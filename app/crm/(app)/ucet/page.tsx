@@ -1,0 +1,82 @@
+import type { Metadata } from 'next';
+import { requireStaff } from '@/lib/crm/session';
+import { Flash, PageTitle } from '@/components/crm-ui';
+import { Button } from '@/components/ui/button';
+import { inputStyles } from '@/components/ui/field';
+import { AVAILABILITY_LABEL, ROLE_LABEL } from '@/lib/crm/nav';
+import { setMyAvailability, setPassword } from '../../actions';
+
+export const metadata: Metadata = { title: 'Môj účet' };
+
+const dateSk = (iso: string) => new Intl.DateTimeFormat('sk-SK', { dateStyle: 'medium', timeZone: 'Europe/Bratislava' }).format(new Date(`${iso}T12:00:00Z`));
+
+export default async function Account({ searchParams }: { searchParams: Promise<{ ok?: string; chyba?: string; heslo?: string }> }) {
+  const { ok, chyba, heslo } = await searchParams;
+  const { supa, me } = await requireStaff();
+  const { data } = await supa.from('staff').select('away_until, branch:branches(name)').eq('id', me.id).maybeSingle();
+  const awayUntil = (data?.away_until as string | null) ?? null;
+  const branch = data?.branch as { name: string } | { name: string }[] | null | undefined;
+  const branchName = Array.isArray(branch) ? branch[0]?.name : branch?.name;
+
+  return (
+    <>
+      <PageTitle lead={`${me.fullName} · ${ROLE_LABEL[me.role]}${branchName ? ` · pobočka ${branchName}` : ''}`}>Môj účet</PageTitle>
+      <Flash ok={ok} error={chyba} />
+
+      {heslo && (
+        <p className="mb-4 rounded-xl border border-subtle bg-white px-4 py-3">Nastavte si heslo, ktorým sa budete prihlasovať. Potom môžete pokračovať do CRM.</p>
+      )}
+
+      <div className="grid gap-6 md:grid-cols-2">
+        {me.role === 'broker' && (
+          <section className="rounded-2xl border border-subtle bg-white p-5 shadow-card" aria-labelledby="dostupnost">
+            <h2 id="dostupnost" className="text-xl font-semibold">Moja dostupnosť</h2>
+            <p className="mt-1 text-muted">
+              Teraz: <strong className="text-green-950">{AVAILABILITY_LABEL[me.availability] ?? me.availability}</strong>
+              {me.availability === 'away' && awayUntil ? ` do ${dateSk(awayUntil)}` : ''}.
+              {' '}Kým ste neprítomný, nové ocenenia z vašej pobočky idú kolegom alebo do záložnej pobočky.
+            </p>
+            {me.availability === 'inactive' ? (
+              <p className="mt-3 text-muted">Váš účet je dlhodobo neaktívny. Zmeniť to môže admin.</p>
+            ) : (
+              <form action={setMyAvailability} className="mt-4 space-y-4">
+                <fieldset className="space-y-2">
+                  <legend className="mb-1.5 text-sm font-medium">Stav</legend>
+                  <label className="flex min-h-11 items-center gap-3">
+                    <input type="radio" name="availability" value="available" defaultChecked={me.availability !== 'away'} className="size-5" />
+                    Dostupný, dostávam ocenenia
+                  </label>
+                  <label className="flex min-h-11 items-center gap-3">
+                    <input type="radio" name="availability" value="away" defaultChecked={me.availability === 'away'} className="size-5" />
+                    Neprítomný (dovolenka, PN)
+                  </label>
+                </fieldset>
+                <div>
+                  <label htmlFor="away_until" className="mb-1.5 block text-sm font-medium">Vrátim sa (pri neprítomnosti)</label>
+                  <input id="away_until" name="away_until" type="date" defaultValue={awayUntil ?? ''} className={inputStyles} />
+                </div>
+                <Button type="submit">Uložiť dostupnosť</Button>
+              </form>
+            )}
+            <p className="mt-4 text-sm text-muted">Rozpracované nábory pred neprítomnosťou odovzdajte kolegovi v detaile náboru.</p>
+          </section>
+        )}
+
+        <section className="rounded-2xl border border-subtle bg-white p-5 shadow-card" aria-labelledby="heslo">
+          <h2 id="heslo" className="text-xl font-semibold">{heslo ? 'Nastaviť heslo' : 'Zmeniť heslo'}</h2>
+          <form action={setPassword} className="mt-4 space-y-4">
+            <div>
+              <label htmlFor="password" className="mb-1.5 block text-sm font-medium">Nové heslo (aspoň 10 znakov)</label>
+              <input id="password" name="password" type="password" autoComplete="new-password" required minLength={10} maxLength={72} className={inputStyles} />
+            </div>
+            <div>
+              <label htmlFor="confirm" className="mb-1.5 block text-sm font-medium">Nové heslo ešte raz</label>
+              <input id="confirm" name="confirm" type="password" autoComplete="new-password" required minLength={10} maxLength={72} className={inputStyles} />
+            </div>
+            <Button type="submit">Uložiť heslo</Button>
+          </form>
+        </section>
+      </div>
+    </>
+  );
+}

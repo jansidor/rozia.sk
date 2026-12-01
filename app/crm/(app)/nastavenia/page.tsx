@@ -1,0 +1,67 @@
+import type { Metadata } from 'next';
+import { requireStaff } from '@/lib/crm/session';
+import { Flash, PageTitle, dateTime } from '@/components/crm-ui';
+import { Button } from '@/components/ui/button';
+import { setAssignmentMode } from '../../actions';
+
+export const metadata: Metadata = { title: 'Nastavenia' };
+
+const INFO: Record<string, string> = {
+  archive_retention_months: 'Archív nedohodnutých náborov (mesiace, potom anonymizácia)',
+  lead_retention_months: 'Ocenenie bez spolupráce (mesiace)',
+  web_lead_retention_months: 'Dopyty z webu rozia.sk (mesiace)',
+  audit_retention_months: 'Záznamy o prístupe a zmenách (mesiace)',
+  return_match_threshold: 'Vrátený klient: zhoda nehnuteľnosti od',
+};
+
+export default async function Settings({ searchParams }: { searchParams: Promise<{ ok?: string; chyba?: string }> }) {
+  const { ok, chyba } = await searchParams;
+  const { supa } = await requireStaff('admin');
+  const { data } = await supa.from('app_settings').select('key, value, updated_at');
+  const rows = (data ?? []) as { key: string; value: unknown; updated_at: string }[];
+  const get = (k: string) => rows.find((r) => r.key === k);
+  const mode = String(get('assignment_mode')?.value ?? 'manual');
+  const show = (k: string, v: unknown) => (k === 'return_match_threshold' ? `${Math.round(Number(v) * 100)} %` : String(v));
+
+  return (
+    <>
+      <PageTitle lead="Zmena platí hneď pre nové ocenenia. Už pridelené ocenenia sa nemenia.">Nastavenia</PageTitle>
+      <Flash ok={ok} error={chyba} />
+
+      <section className="rounded-2xl border border-subtle bg-white p-5 shadow-card" aria-labelledby="pridelenie">
+        <h2 id="pridelenie" className="text-xl font-semibold">Pridelenie nových ocenení</h2>
+        <form action={setAssignmentMode} className="mt-4 space-y-4">
+          <fieldset className="space-y-3">
+            <legend className="sr-only">Spôsob pridelenia</legend>
+            <label className="flex items-start gap-3">
+              <input type="radio" name="mode" value="manual" defaultChecked={mode !== 'round_robin'} className="mt-1 size-5" />
+              <span><strong>Fáza 1: ručne admini.</strong> Všetky nové ocenenia čakajú v zozname Na pridelenie s navrhnutou pobočkou.</span>
+            </label>
+            <label className="flex items-start gap-3">
+              <input type="radio" name="mode" value="round_robin" defaultChecked={mode === 'round_robin'} className="mt-1 size-5" />
+              <span>
+                <strong>Fáza 2: striedavo v pobočke.</strong> Ocenenie dostane dostupný maklér pobočky, ktorý najdlhšie nič nedostal.
+                Ak nie je nikto dostupný, ide do záložnej pobočky, inak ostane v Nepridelených.
+              </span>
+            </label>
+          </fieldset>
+          <Button type="submit">Uložiť</Button>
+        </form>
+        <p className="mt-3 text-sm text-muted">Naposledy zmenené: {dateTime(get('assignment_mode')?.updated_at)}. Každá zmena sa zapíše do auditu.</p>
+      </section>
+
+      <section className="mt-6 rounded-2xl border border-subtle bg-white p-5 shadow-card" aria-labelledby="uchovavanie">
+        <h2 id="uchovavanie" className="text-xl font-semibold">Uchovávanie údajov</h2>
+        <p className="mt-1 text-muted">Hodnoty zodpovedajú zverejneným zásadám ochrany osobných údajov, preto sa tu nemenia.</p>
+        <dl className="mt-3 divide-y divide-subtle">
+          {Object.entries(INFO).map(([k, label]) => (
+            <div key={k} className="flex justify-between gap-4 py-2">
+              <dt>{label}</dt>
+              <dd className="tabular font-medium">{get(k) ? show(k, get(k)?.value) : '–'}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    </>
+  );
+}

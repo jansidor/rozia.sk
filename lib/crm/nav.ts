@@ -4,7 +4,9 @@ export interface NavItem { href: string; label: string }
 
 export const ROLE_LABEL: Record<StaffRole, string> = { broker: 'Maklér', admin: 'Admin', finance: 'Financie' };
 
-/** Menu podľa roly. Je to len pohodlie: oprávnenia vynucuje databáza (RLS a funkcie), nie skrytý odkaz. */
+export const AVAILABILITY_LABEL: Record<string, string> = { available: 'Dostupný', away: 'Neprítomný', inactive: 'Neaktívny' };
+
+/** Menu podľa roly. Je to len pohodlie: oprávnenia vynucuje databáza (RLS a funkcie), nie skrytý odkaz. Môj účet je v hlavičke. */
 export function navFor(role: StaffRole): NavItem[] {
   switch (role) {
     case 'broker':
@@ -18,6 +20,8 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/pridelenie/', label: 'Na pridelenie' },
         { href: '/crm/nabory/', label: 'Nábory' },
         { href: '/crm/financovanie/', label: 'Financovanie' },
+        { href: '/crm/tim/', label: 'Tím' },
+        { href: '/crm/nastavenia/', label: 'Nastavenia' },
       ];
     case 'finance':
       return [{ href: '/crm/financovanie/', label: 'Financovanie' }];
