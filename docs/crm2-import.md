@@ -20,4 +20,6 @@ Zdroj dát je **crm2**, len na čítanie. Originálne CRM sa nikdy nečíta ani 
 Predvolené pravidlá: `supabase/seed/document_rules_default.sql`.
 
 ## Predpoklady (predvolené voľby, na potvrdenie)
-IČO/DIČ import vypnutý; AML dotazník povinný; vypĺňanie len pre ~12 šablón a až po schválení právnikom; 4 varianty zmluvy vyberá maklér; „kúpa“ len v knižnici; nehnuteľnosti (157) a dopyty (66) sa neimportujú; zrušení a zmazaní klienti sa preskočia.
+IČO/DIČ import vypnutý; AML dotazník povinný; vypĺňanie len pre ~12 šablón (odvodené šablóny už právnik skontroloval); 4 varianty zmluvy vyberá maklér; „kúpa“ len v knižnici; nehnuteľnosti (157) a dopyty (66) sa neimportujú; zrušení a zmazaní klienti sa preskočia.
+
+Rozhodnutie 2. 12. 2026: klientov zatiaľ nekontaktujeme (import len do dátovej vrstvy); IČO/DIČ rozhodnutie zatiaľ nie je, prepínač ostáva vypnutý.
