@@ -6,3 +6,7 @@ out
 *.tsbuildinfo
 next-env.d.ts
 .vercel
+
+# Exporty z crm2 a vygenerované importy obsahujú osobné údaje: nikdy do repa
+/import-data/
+*.najbyvanie.sql
