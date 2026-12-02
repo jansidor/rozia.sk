@@ -78,3 +78,9 @@ jobs:
           psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0011_templates_import.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/seed/branches.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/seed/branches.sql
+      - name: Testy návrhu dokumentov aj s predvolenými pravidlami (ako na stagingu)
+        run: |
+          psql -v ON_ERROR_STOP=1 -q -f supabase/seed/document_rules_default.sql
+          psql -v ON_ERROR_STOP=1 -q -f supabase/seed/document_rules_default.sql
+          psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_3.sql
+          psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_9.sql

@@ -4,8 +4,8 @@ Návod pre majiteľa. Žiadne kľúče sa nepíšu do repa ani do chatu. Hodnoty
 
 ## 1. Testovací Supabase projekt
 1. supabase.com → New project. Región **eu-central-1 (Frankfurt)**. Názov napr. `rozia-staging`. Silné databázové heslo ulož do správcu hesiel.
-2. Authentication → Providers → Email: zapni, vypni verejnú registráciu (Allow new users to sign up = vypnuté). Účty zakladá admin.
-3. SQL Editor: spusti po jednom súbore `supabase/migrations/0001` až `0010` (na existujúcom stagingu stačí doplniť chýbajúce, napr. `0009` a `0010`), potom `supabase/seed/branches.sql` (pobočky a okresy) a testy `supabase/tests/rls_crm.sql` až `rls_crm_9.sql`.
+2. Authentication → Sign In / Providers: Email zapnutý, **Allow new users to sign up = vypnuté** (účty zakladá admin). Overené na stagingu 2. 12. 2026.
+3. SQL Editor: spusti po jednom súbore `supabase/migrations/0001` až `0011` (na existujúcom stagingu stačí doplniť chýbajúce), potom `supabase/seed/branches.sql` (pobočky a okresy) a testy `supabase/tests/rls_crm.sql` až `rls_crm_9.sql`.
    `bootstrap_local.sql` na Supabase **nespúšťaj**. Každý test končí výsledkom „VŠETKY TESTY … PRESLI“.
 4. Authentication → Users → Add user (Auto Confirm User): `admin@test.rozia.sk`, `makler@test.rozia.sk`, `financie@test.rozia.sk`.
    Potom spusti `supabase/seed/staging_staff.sql` (role testovacích účtov). Kontrola: výsledok má 3 riadky.
@@ -48,9 +48,16 @@ Prvého admina (alebo pri probléme s e-mailom) založíš ručne: Authenticatio
 `supabase/seed/staff_template.sql` (vyplň mimo repa, v repe nech len šablónu).
 
 ## 8. E-maily pozvánky a obnovy hesla (Supabase → Authentication → Emails)
-CRM overuje odkazy na serveri (`/crm/auth/confirm/`), preto treba v šablónach zmeniť odkaz. Site URL (Authentication → URL Configuration) musí byť adresa nasadenia.
-- **Invite user**: odkaz `{{ .SiteURL }}/crm/auth/confirm/?token_hash={{ .TokenHash }}&type=invite`
-- **Reset password**: odkaz `{{ .SiteURL }}/crm/auth/confirm/?token_hash={{ .TokenHash }}&type=recovery`
+Supabase dovolí šablóny upraviť **až po nastavení vlastného SMTP** a vstavaný e-mail posiela len členom tímu Supabase projektu.
+Bez SMTP preto pozvánky ani obnova hesla nefungujú. Postup (SMTP cez Resend):
+1. resend.com → Domains → Add domain (doména musí mať DNS, napr. `rozia.sk` po registrácii), región EU. Pridaj DNS záznamy, ktoré Resend ukáže, a klikni Verify.
+2. Resend → API Keys → Create, oprávnenie „Sending access“, len táto doména.
+3. Supabase → Authentication → Emails → SMTP Settings: Host `smtp.resend.com`, Port `465`, Username `resend`, Password = API kľúč z Resendu (zadáva človek sám),
+   Sender email `noreply@<doména>`, Sender name `Rozia CRM`.
+4. Šablóny (obsah je v repe, skopíruj celý súbor):
+   - **Invite user**: predmet „Pozvánka do Rozia CRM“, telo `docs/emaily/pozvanka.html`
+   - **Reset password**: predmet „Nové heslo do Rozia CRM“, telo `docs/emaily/nove-heslo.html`
+5. Authentication → URL Configuration: Site URL = adresa nasadenia (napr. `https://<projekt>.vercel.app`, neskôr `https://rozia.sk`), bez lomky na konci.
 
-Predmet a text môžu byť po slovensky, napr. „Pozvánka do Rozia CRM“ a „Nové heslo do Rozia CRM“. Bez zmeny šablón odkaz z e-mailu skončí hláškou „Odkaz je neplatný“.
-Na produkcii nastav vlastný SMTP (Authentication → SMTP Settings): vstavaný e-mail Supabase má nízky denný limit.
+Odkaz v e-maile vedie na `/crm/auth/confirm/`. Kód sa overí až po kliknutí na „Pokračovať“ (POST), aby ho nespotreboval bezpečnostný skener e-mailov.
+Bez zmeny šablón odkaz z e-mailu skončí hláškou „Odkaz je neplatný“.

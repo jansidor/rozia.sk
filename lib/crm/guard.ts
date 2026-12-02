@@ -19,6 +19,9 @@ export function crmRedirect(pathname: string, signedIn: boolean): string | null 
 export type EmailLinkType = 'invite' | 'recovery';
 export const isEmailLinkType = (v: unknown): v is EmailLinkType => v === 'invite' || v === 'recovery';
 
+/** Jednorazový kód z odkazu v e-maile (token_hash, pri PKCE s predponou pkce_). */
+export const isTokenHash = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9_-]{8,200}$/.test(v);
+
 /** Pravidlá nového hesla (kontroluje server pred odoslaním do Supabase). Vráti chybu alebo null. */
 export function passwordProblem(password: string, confirm: string): string | null {
   if (password.length < 10) return 'Heslo musí mať aspoň 10 znakov.';

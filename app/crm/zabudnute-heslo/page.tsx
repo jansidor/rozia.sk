@@ -5,6 +5,7 @@ import { inputStyles } from '@/components/ui/field';
 import { Button } from '@/components/ui/button';
 import { Flash } from '@/components/crm-ui';
 import { CRM_LOGIN } from '@/lib/crm/guard';
+import { crmConfigured } from '@/lib/crm/session';
 
 export const metadata: Metadata = { title: 'Zabudnuté heslo' };
 
@@ -14,6 +15,7 @@ export default async function ForgotPassword({ searchParams }: { searchParams: P
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-4 py-10">
       <h1 className="text-3xl font-semibold">Zabudnuté heslo</h1>
       <p className="mt-1 mb-6 text-muted">Pošleme vám odkaz, cez ktorý si nastavíte nové heslo.</p>
+      {!crmConfigured && <Flash error="Obnova hesla nie je nastavená (chýbajú premenné Supabase)." />}
       {odoslane && <Flash ok="Ak je e-mail zaregistrovaný, odkaz na nové heslo sme práve poslali. Platí krátko, použite ho čím skôr." />}
       <form action={requestPasswordReset} className="space-y-4">
         <div>

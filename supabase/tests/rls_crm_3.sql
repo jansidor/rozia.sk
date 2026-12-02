@@ -303,7 +303,14 @@ begin
   insert into document_templates (code, version, title, format, storage_path, checksum_sha256) values
     ('zmluva-o-sprostredkovani-predaja', 1, 'Zmluva o sprostredkovaní predaja', 'docx', 's/z1.docx', 'c1'),
     ('zmluva-o-sprostredkovani-predaja', 2, 'Zmluva o sprostredkovaní predaja (nová)', 'docx', 's/z2.docx', 'c2');
+  -- Test počíta len s východiskovými pravidlami z 0005. Na stagingu môžu byť ďalšie (seed document_rules_default.sql),
+  -- preto sa v tejto transakcii (ROLLBACK) všetky vypnú a východiskové sa nastavia znova.
+  update document_rules set active = false;
   insert into document_rules (template_code, requirement, when_cond, position) values
+    ('zmluva-o-sprostredkovani-predaja', 'povinna',    '{}',                                              0),
+    ('prepis-vody',                      'odporucana', '{"property_type":"byty","transaction":"predaj"}', 10),
+    ('prepis-elektriny',                 'odporucana', '{"property_type":"byty","transaction":"predaj"}', 11),
+    ('prepis-plynu',                     'odporucana', '{"property_type":"byty","transaction":"predaj"}', 12),
     ('pravidlo-pole', 'odporucana', '{"property_type":["domy","chaty"]}', 20),
     ('pravidlo-neznamy-kluc', 'povinna', '{"vlastnictvo":"spoluvlastnictvo"}', 1);
   perform pg_temp.login(b1);
