@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CRM_HOME, CRM_LOGIN, crmRedirect } from '../lib/crm/guard';
+import { CRM_CONFIRM, CRM_FORGOT, CRM_HOME, CRM_LOGIN, crmRedirect, isEmailLinkType, passwordProblem } from '../lib/crm/guard';
 import { navFor, isRole, ROLE_LABEL } from '../lib/crm/nav';
 import { readdirSync, readFileSync } from 'node:fs';
 import { friendlyError, GENERIC_ERROR, INTERNAL, KNOWN } from '../lib/crm/errors';
@@ -19,6 +19,15 @@ describe('prístup do CRM (crmRedirect)', () => {
     expect(crmRedirect('/crm/login/', true)).toBe(CRM_HOME);
     expect(crmRedirect('/crm/nepridelene/', true)).toBeNull();
   });
+  it('zabudnuté heslo a potvrdenie odkazu z e-mailu sú dostupné bez prihlásenia', () => {
+    expect(crmRedirect(CRM_FORGOT, false)).toBeNull();
+    expect(crmRedirect('/crm/zabudnute-heslo', false)).toBeNull();
+    expect(crmRedirect(CRM_CONFIRM, false)).toBeNull();
+    expect(crmRedirect('/crm/auth/confirm', false)).toBeNull();
+    expect(crmRedirect('/crm/auth/', false)).toBe(CRM_LOGIN);
+    expect(crmRedirect('/crm/ucet/', false)).toBe(CRM_LOGIN);
+    expect(crmRedirect('/crm/tim/', false)).toBe(CRM_LOGIN);
+  });
   it('podobná cesta nie je prihlasovacia stránka', () => {
     expect(crmRedirect('/crm/login-x/', false)).toBe(CRM_LOGIN);
     expect(crmRedirect('/crm/login/../ocenenia/', false)).toBe(CRM_LOGIN);
@@ -30,8 +39,8 @@ describe('menu podľa roly', () => {
     const hrefs = navFor('broker').map((i) => i.href);
     expect(hrefs).toEqual(['/crm/ocenenia/', '/crm/nepridelene/', '/crm/nabory/']);
   });
-  it('admin má pridelenie, nábory a financovanie', () => {
-    expect(navFor('admin').map((i) => i.href)).toEqual(['/crm/pridelenie/', '/crm/nabory/', '/crm/financovanie/']);
+  it('admin má pridelenie, nábory, financovanie, tím a nastavenia', () => {
+    expect(navFor('admin').map((i) => i.href)).toEqual(['/crm/pridelenie/', '/crm/nabory/', '/crm/financovanie/', '/crm/tim/', '/crm/nastavenia/']);
   });
   it('financie majú len financovanie', () => {
     expect(navFor('finance').map((i) => i.href)).toEqual(['/crm/financovanie/']);
@@ -83,5 +92,21 @@ describe('mailHref', () => {
     expect(href.startsWith('mailto:a%3Fbcc')).toBe(true);
     expect(href).not.toContain('?');
     expect(href).not.toContain('&');
+  });
+});
+
+describe('odkaz z e-mailu a nové heslo', () => {
+  it('povolené sú len pozvánka a obnova hesla', () => {
+    expect(isEmailLinkType('invite')).toBe(true);
+    expect(isEmailLinkType('recovery')).toBe(true);
+    expect(isEmailLinkType('signup')).toBe(false);
+    expect(isEmailLinkType('magiclink')).toBe(false);
+    expect(isEmailLinkType(null)).toBe(false);
+  });
+  it('heslo má aspoň 10 a najviac 72 znakov a obe polia sa zhodujú', () => {
+    expect(passwordProblem('kratke', 'kratke')).not.toBeNull();
+    expect(passwordProblem('x'.repeat(73), 'x'.repeat(73))).not.toBeNull();
+    expect(passwordProblem('dlhe-heslo-1', 'dlhe-heslo-2')).toBe('Heslá sa nezhodujú.');
+    expect(passwordProblem('dlhe-heslo-1', 'dlhe-heslo-1')).toBeNull();
   });
 });

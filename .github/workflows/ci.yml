@@ -61,7 +61,11 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_6.sql
       - name: Testy (0009 - opravy z nezávislej kontroly)
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_7.sql
-      - name: Migrácie sú opakovateľné (0003 až 0009 druhýkrát) a seed pobočiek
+      - name: Testy (0010 - správa tímu a prepínač pridelenia)
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_8.sql
+      - name: Testy (0011 - šablóny, varianty, import klientov)
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_9.sql
+      - name: Migrácie sú opakovateľné (0003 až 0011 druhýkrát) a seed pobočiek
         run: |
           psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0003_hardening.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0004_hardening_handoff.sql
@@ -70,5 +74,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0007_retention.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0008_create_mandate.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0009_audit_fixes.sql
+          psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0010_team_settings.sql
+          psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0011_templates_import.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/seed/branches.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/seed/branches.sql

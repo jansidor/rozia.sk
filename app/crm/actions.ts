@@ -1,9 +1,11 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { crmClient } from '@/lib/crm/session';
-import { CRM_HOME, CRM_LOGIN } from '@/lib/crm/guard';
+import { crmClient, requireStaff } from '@/lib/crm/session';
+import { CRM_ACCOUNT, CRM_FORGOT, CRM_HOME, CRM_LOGIN, passwordProblem } from '@/lib/crm/guard';
 import { friendlyError } from '@/lib/crm/errors';
+import { authAdmin } from '@/lib/crm/service';
+import { isRole } from '@/lib/crm/nav';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = (data: FormData, key: string) => String(data.get(key) ?? '').trim();
@@ -183,4 +185,113 @@ export async function linkReturningClient(data: FormData): Promise<void> {
   if (error) redirect(back(valuationPage(valuation), { chyba: friendlyError(error.message) }));
   if (mandate) redirect(back(mandatePage(mandate), { ok: 'Pôvodný nábor je obnovený. Skontrolujte zmenené údaje.' }));
   redirect(back(valuationPage(valuation), { ok: 'Ocenenie je prepojené s existujúcim klientom.' }));
+}
+
+// ───────── Môj účet: dostupnosť a heslo ─────────
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Bratislava' }).format(new Date());
+
+/** Maklér si sám nastaví „Dostupný“ alebo „Neprítomný do dátumu“. Pri neprítomnosti nedostáva nové ocenenia striedaním. */
+export async function setMyAvailability(data: FormData): Promise<void> {
+  const availability = text(data, 'availability');
+  const until = text(data, 'away_until');
+  if (availability !== 'available' && availability !== 'away') redirect(back(CRM_ACCOUNT, { chyba: GENERIC }));
+  if (availability === 'away' && (!DATE.test(until) || until < today())) {
+    redirect(back(CRM_ACCOUNT, { chyba: 'Zadajte dátum návratu (dnes alebo neskôr).' }));
+  }
+  const supa = await crmClient();
+  const { error } = await supa.rpc('set_my_availability', { p_availability: availability, p_away_until: availability === 'away' ? until : null });
+  if (error) redirect(back(CRM_ACCOUNT, { chyba: friendlyError(error.message) }));
+  redirect(back(CRM_ACCOUNT, { ok: availability === 'away' ? 'Ste vedený ako neprítomný.' : 'Ste vedený ako dostupný.' }));
+}
+
+/** Nové heslo prihláseného používateľa (aj po pozvánke alebo odkaze na obnovu hesla). */
+export async function setPassword(data: FormData): Promise<void> {
+  const password = String(data.get('password') ?? '');
+  const problem = passwordProblem(password, String(data.get('confirm') ?? ''));
+  if (problem) redirect(back(CRM_ACCOUNT, { chyba: problem, heslo: '1' }));
+  const supa = await crmClient();
+  const { error } = await supa.auth.updateUser({ password });
+  if (error) redirect(back(CRM_ACCOUNT, { chyba: 'Heslo sa nepodarilo uložiť. Skúste iné heslo.', heslo: '1' }));
+  redirect(back(CRM_ACCOUNT, { ok: 'Heslo je uložené.' }));
+}
+
+/** Žiadosť o odkaz na nové heslo. Odpoveď je vždy rovnaká (neprezrádza, či účet existuje). */
+export async function requestPasswordReset(data: FormData): Promise<void> {
+  const email = text(data, 'email').toLowerCase();
+  if (email && email.length <= 254 && email.includes('@')) {
+    const supa = await crmClient();
+    await supa.auth.resetPasswordForEmail(email);
+  }
+  redirect(back(CRM_FORGOT, { odoslane: '1' }));
+}
+
+// ───────── Admin: nastavenia a tím ─────────
+
+export async function setAssignmentMode(data: FormData): Promise<void> {
+  const mode = text(data, 'mode');
+  const page = '/crm/nastavenia/';
+  if (mode !== 'manual' && mode !== 'round_robin') redirect(back(page, { chyba: GENERIC }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('set_assignment_mode', { p_mode: mode });
+  if (error) redirect(back(page, { chyba: friendlyError(error.message) }));
+  redirect(back(page, { ok: mode === 'round_robin' ? 'Nové ocenenia sa prideľujú striedavo v pobočke.' : 'Nové ocenenia prideľujú admini ručne.' }));
+}
+
+const TEAM = '/crm/tim/';
+const AVAILABILITY = ['available', 'away', 'inactive'] as const;
+
+/** Admin zmení rolu, pobočku, dostupnosť alebo aktívnosť zamestnanca (funkcia v databáze, so záznamom v audite). */
+export async function updateStaff(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  const role = text(data, 'role');
+  const branch = text(data, 'branch');
+  const availability = text(data, 'availability');
+  const until = text(data, 'away_until');
+  const active = text(data, 'active') === '1';
+  if (!UUID.test(id) || !isRole(role) || (branch && !UUID.test(branch)) || !(AVAILABILITY as readonly string[]).includes(availability)) {
+    redirect(back(TEAM, { chyba: GENERIC }));
+  }
+  if (availability === 'away' && !DATE.test(until)) redirect(back(TEAM, { chyba: 'Pri neprítomnosti zadajte dátum návratu.' }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('admin_set_staff', {
+    p_staff: id, p_role: role, p_branch: branch || null, p_active: active, p_availability: availability,
+    p_away_until: availability === 'away' ? until : null,
+  });
+  if (error) redirect(back(TEAM, { chyba: friendlyError(error.message) }));
+  redirect(back(TEAM, { ok: 'Zmeny sú uložené.' }));
+}
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * Pozvánka nového zamestnanca: Supabase pošle e-mail s odkazom, cez ktorý si nastaví heslo.
+ * Rolu admina overí server pred použitím servisného kľúča; zápis do staff ide v mene admina (funkcia s auditom).
+ * Ak zápis zlyhá, pozvaný účet sa zmaže, aby neostal účet bez roly.
+ */
+export async function inviteStaff(data: FormData): Promise<void> {
+  await requireStaff('admin');
+  const email = text(data, 'email').toLowerCase();
+  const fullName = text(data, 'full_name');
+  const role = text(data, 'role');
+  const branch = text(data, 'branch');
+  if (!EMAIL.test(email) || email.length > 254 || !fullName || fullName.length > 120 || !isRole(role) || (branch && !UUID.test(branch))) {
+    redirect(back(TEAM, { chyba: 'Skontrolujte meno, e-mail a rolu.' }));
+  }
+  if (role === 'broker' && !branch) redirect(back(TEAM, { chyba: 'Maklér musí mať pobočku.' }));
+  const admin = authAdmin();
+  if (!admin) redirect(back(TEAM, { chyba: 'Pozvánky nie sú nastavené (chýba serverový kľúč Supabase).' }));
+  const { data: invited, error: inviteError } = await admin.inviteUserByEmail(email, { data: { full_name: fullName } });
+  if (inviteError || !invited.user) {
+    const exists = /already|registered|exists/i.test(inviteError?.message ?? '');
+    redirect(back(TEAM, { chyba: exists ? 'Účet s týmto e-mailom už existuje.' : 'Pozvánku sa nepodarilo odoslať.' }));
+  }
+  const supa = await crmClient();
+  const { error } = await supa.rpc('admin_add_staff', { p_user: invited.user.id, p_full_name: fullName, p_email: email, p_role: role, p_branch: branch || null });
+  if (error) {
+    await admin.deleteUser(invited.user.id);
+    redirect(back(TEAM, { chyba: friendlyError(error.message) }));
+  }
+  redirect(back(TEAM, { ok: 'Pozvánka je odoslaná. Nový kolega si cez odkaz v e-maile nastaví heslo.' }));
 }

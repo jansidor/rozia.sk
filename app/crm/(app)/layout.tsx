@@ -35,7 +35,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-3 text-sm">
-            <span className="text-muted">{s.me.fullName} · {ROLE_LABEL[s.me.role]}</span>
+            <Link href="/crm/ucet/" className="min-h-11 content-center text-muted hover:text-green-950 hover:underline">{s.me.fullName} · {ROLE_LABEL[s.me.role]}</Link>
             <form action={signOut}><Button type="submit" variant="secondary" size="sm">Odhlásiť</Button></form>
           </div>
         </div>

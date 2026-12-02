@@ -47,6 +47,8 @@ psql -v ON_ERROR_STOP=1 -q -d rozia_test -f supabase/tests/rls_crm_4.sql
 psql -v ON_ERROR_STOP=1 -q -d rozia_test -f supabase/tests/rls_crm_5.sql
 psql -v ON_ERROR_STOP=1 -q -d rozia_test -f supabase/tests/rls_crm_6.sql
 psql -v ON_ERROR_STOP=1 -q -d rozia_test -f supabase/tests/rls_crm_7.sql
+psql -v ON_ERROR_STOP=1 -q -d rozia_test -f supabase/tests/rls_crm_8.sql
+psql -v ON_ERROR_STOP=1 -q -d rozia_test -f supabase/tests/rls_crm_9.sql
 ```
 
 Simulácia nenahrádza skúšku na skutočnom Supabase. Po nasadení na staging spusti oba testy v SQL Editore a ručne over, že
@@ -56,6 +58,17 @@ verejný (anon) kľúč nevie volať `rpc/audit`, `rpc/claim_unassigned` ani ďa
 Maklér po „Vziať si“ vidí kontakt klienta (vlastníka klienta nastaví `claim_unassigned`). `link_returning_client` neprevezme klienta s aktívnym alebo predaným nábor iného makléra.
 Na ocenení maklér priamo mení len `status` (nie `client_id`). Na nábore maklér priamo mení len názov, adresu, parcelu, LV, výmeru, cenu a províziu (spúšťač `guard_mandate_columns`);
 nábor vzniká cez `create_mandate_from_valuation`, životný cyklus mení `close_mandate_unagreed`, `restore_mandate`, `handoff_mandate`; priamo vkladať a mazať smie len admin.
+
+## Správa tímu a prepínač pridelenia (0010)
+`set_assignment_mode` (admin prepne fázu 1 ručne / fázu 2 striedavo), `admin_add_staff` (zápis pozvaného účtu do `staff`) a `admin_set_staff`
+(rola, pobočka, dostupnosť, vypnutie účtu). Všetko len pre admina a so záznamom v audite. Admin si nezníži rolu ani nevypne účet sám
+a v systéme ostane aspoň jeden aktívny admin. Testy: `tests/rls_crm_8.sql` (po 0010), úspech = `VŠETKY TESTY 0010 PRESLI`.
+
+## Šablóny, varianty a import klientov (0011)
+`document_templates.family` a `variant_label` (varianty jednej zmluvy), `document_rules.stage` (nábor / rezervácia / po predaji),
+stĺpce firmy a `import_batch_id` na `clients`, a nová verzia `suggest_documents` (rovnaké výstupné stĺpce, pravidlo môže odkazovať na rodinu).
+Predvolené pravidlá: `supabase/seed/document_rules_default.sql` (spúšťa sa ručne). Import: `docs/crm2-import.md`.
+Testy: `tests/rls_crm_9.sql`, úspech = `VŠETKY TESTY 0011 PRESLI`.
 
 ## Pravidlo pre nové funkcie
 Každá nová funkcia v schéme `public` dostane hneď `revoke all on function ... from public, anon, authenticated;` a `grant execute ... to authenticated`
