@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CRM_CONFIRM, CRM_FORGOT, CRM_HOME, CRM_LOGIN, crmRedirect, isEmailLinkType, passwordProblem } from '../lib/crm/guard';
+import { CRM_CONFIRM, CRM_FORGOT, CRM_HOME, CRM_LOGIN, crmRedirect, isEmailLinkType, isTokenHash, passwordProblem } from '../lib/crm/guard';
 import { navFor, isRole, ROLE_LABEL } from '../lib/crm/nav';
 import { readdirSync, readFileSync } from 'node:fs';
 import { friendlyError, GENERIC_ERROR, INTERNAL, KNOWN } from '../lib/crm/errors';
@@ -102,6 +102,14 @@ describe('odkaz z e-mailu a nové heslo', () => {
     expect(isEmailLinkType('signup')).toBe(false);
     expect(isEmailLinkType('magiclink')).toBe(false);
     expect(isEmailLinkType(null)).toBe(false);
+  });
+  it('jednorazový kód z odkazu má bezpečný tvar (aj pkce_)', () => {
+    expect(isTokenHash('pkce_0123456789abcdef')).toBe(true);
+    expect(isTokenHash('a1B2c3D4e5')).toBe(true);
+    expect(isTokenHash('kratky')).toBe(false);
+    expect(isTokenHash('x'.repeat(201))).toBe(false);
+    expect(isTokenHash('abc/../def12')).toBe(false);
+    expect(isTokenHash(undefined)).toBe(false);
   });
   it('heslo má aspoň 10 a najviac 72 znakov a obe polia sa zhodujú', () => {
     expect(passwordProblem('kratke', 'kratke')).not.toBeNull();

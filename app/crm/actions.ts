@@ -1,8 +1,8 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { crmClient, requireStaff } from '@/lib/crm/session';
-import { CRM_ACCOUNT, CRM_FORGOT, CRM_HOME, CRM_LOGIN, passwordProblem } from '@/lib/crm/guard';
+import { crmClient, crmConfigured, requireStaff } from '@/lib/crm/session';
+import { CRM_ACCOUNT, CRM_FORGOT, CRM_HOME, CRM_LOGIN, isEmailLinkType, isTokenHash, passwordProblem } from '@/lib/crm/guard';
 import { friendlyError } from '@/lib/crm/errors';
 import { authAdmin } from '@/lib/crm/service';
 import { isRole } from '@/lib/crm/nav';
@@ -220,11 +220,22 @@ export async function setPassword(data: FormData): Promise<void> {
 /** Žiadosť o odkaz na nové heslo. Odpoveď je vždy rovnaká (neprezrádza, či účet existuje). */
 export async function requestPasswordReset(data: FormData): Promise<void> {
   const email = text(data, 'email').toLowerCase();
-  if (email && email.length <= 254 && email.includes('@')) {
+  if (crmConfigured && email && email.length <= 254 && email.includes('@')) {
     const supa = await crmClient();
     await supa.auth.resetPasswordForEmail(email);
   }
   redirect(back(CRM_FORGOT, { odoslane: '1' }));
+}
+
+/** Potvrdenie odkazu z e-mailu (pozvánka, obnova hesla): overí jednorazový kód, nastaví reláciu a pošle nastaviť heslo. */
+export async function confirmEmailLink(data: FormData): Promise<void> {
+  const tokenHash = text(data, 'token_hash');
+  const type = text(data, 'type');
+  if (!crmConfigured || !isEmailLinkType(type) || !isTokenHash(tokenHash)) redirect(back(CRM_LOGIN, { odkaz: 'neplatny' }));
+  const supa = await crmClient();
+  const { error } = await supa.auth.verifyOtp({ type, token_hash: tokenHash });
+  if (error) redirect(back(CRM_LOGIN, { odkaz: 'neplatny' }));
+  redirect(back(CRM_ACCOUNT, { heslo: '1' }));
 }
 
 // ───────── Admin: nastavenia a tím ─────────
