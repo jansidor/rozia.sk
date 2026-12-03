@@ -1,6 +1,5 @@
 /**
- * Pracovné listy k nehnuteľnosti (interaktívna verzia šablón NajBývania: byt, rodinný dom / vila / chata, komerčný priestor, stavba).
- * Pozemok zatiaľ nemá šablónu, jeho list je NÁVRH (provisional), kým nepríde pôvodný dokument.
+ * Pracovné listy k nehnuteľnosti (interaktívna verzia šablón NajBývania: byt, rodinný dom / vila / chata, pozemok, komerčný priestor, stavba).
  * Hodnoty sa ukladajú ako jeden JSON objekt k náboru (tabuľka mandate_worksheets, migrácia 0013). Kľúče sú stabilné, popisy sa môžu meniť.
  */
 
@@ -14,7 +13,7 @@ export type Field =
   | (Base & { type: 'areas'; items: readonly { k: string; label: string }[] });
 
 export interface Section { title: string; fields: Field[] }
-export interface Worksheet { kind: WorksheetKind; title: string; provisional?: boolean; sections: Section[] }
+export interface Worksheet { kind: WorksheetKind; title: string; sections: Section[] }
 
 export type WorksheetData = Record<string, string | string[]>;
 
@@ -177,31 +176,29 @@ export const WORKSHEETS: Record<WorksheetKind, Worksheet> = {
   pozemky: {
     kind: 'pozemky',
     title: 'Pracovný list – pozemok',
-    provisional: true,
     sections: [
-      { title: 'Poloha', fields: [
-        { k: 'mesto', label: 'Obec / katastrálne územie', type: 'text', wide: true },
-        { k: 'lokalita', label: 'Lokalita (ulica, časť obce)', type: 'text', wide: true },
-        { k: 'parcela', label: 'Číslo parcely', type: 'text', short: true },
-        { k: 'lv', label: 'List vlastníctva', type: 'text', short: true },
-        { k: 'vymera', label: 'Výmera', type: 'number', unit: 'm²' },
-        { k: 'sirka', label: 'Šírka pozemku', type: 'number', unit: 'm' },
+      { title: 'Poloha a evidencia', fields: [
+        { k: 'mesto', label: 'Mesto / mestská časť (štvrť)', type: 'text' },
+        { k: 'lokalita', label: 'Adresa (ulica, číslo)', type: 'text' },
+        { k: 'parcela', label: 'Parcelné číslo (čísla)', type: 'text', short: true },
+        { k: 'lv', label: 'List vlastníctva č.', type: 'text', short: true },
+        { k: 'kat_uzemie', label: 'Katastrálne územie / mesto', type: 'text', wide: true },
+        { k: 'druh', label: 'Druh pozemku (podľa LV)', type: 'many', options: ['zastavaná plocha', 'záhrada', 'lesný pozemok / sad', 'orná pôda', 'vinice / chmeľnice'], other: true, wide: true },
       ] },
-      { title: 'Druh a využitie', fields: [
-        { k: 'druh', label: 'Druh pozemku', type: 'one', options: ['stavebný', 'záhrada', 'orná pôda', 'trvalý trávny porast', 'lesný', 'rekreačný', 'komerčný'], other: true, wide: true },
-        { k: 'povolenie', label: 'Územné rozhodnutie / stavebné povolenie', type: 'one', options: ['áno', 'nie', 'v konaní'] },
-        { k: 'svah', label: 'Terén', type: 'one', options: ['rovinatý', 'mierny svah', 'prudký svah'] },
+      { title: 'Základné údaje', fields: [
+        { k: 'vymera', label: 'Celková rozloha', type: 'number', unit: 'm²' },
+        { k: 'orientacia', label: 'Orientácia (svetové strany)', type: 'text' },
+        { k: 'sklon', label: 'Sklon', type: 'one', options: ['rovina', 'mierny svah', 'väčší svah'] },
+        { k: 'tarchy', label: 'Ťarchy (napr. vecné bremeno – časť C LV)', type: 'textarea', wide: true },
       ] },
-      { title: 'Siete a prístup', fields: [
-        { k: 'siete', label: 'Inžinierske siete na pozemku', type: 'many', options: ['elektrina', 'voda', 'plyn', 'kanalizácia'] },
-        { k: 'siete_blizko', label: 'Siete pri pozemku', type: 'many', options: ['elektrina', 'voda', 'plyn', 'kanalizácia'] },
-        { k: 'pristup', label: 'Prístup', type: 'one', options: ['asfaltová cesta', 'spevnená cesta', 'nespevnená cesta', 'bez prístupovej cesty'] },
+      { title: 'Siete a využitie', fields: [
+        { k: 'siete', label: 'Na pozemku sa nachádza', type: 'many', options: ['prípojka vody', 'kanalizácia', 'studňa', 'zemný plyn', 'el. energia', 'káblová TV sieť', 'pevná tel. sieť', 'pozemok je oplotený'], other: true },
+        { k: 'ucel', label: 'Účel podľa ÚPI (stavebné povolenie môže byť vydané na)', type: 'many', options: ['rodinný dom', 'obytný dom', 'priemyselný objekt', 'rekreačná zástavba (chata)', 'polyfunkčný objekt', 'bez možnosti výstavby (stavebná uzávera)'], other: true },
+        { k: 'blizkost', label: 'V blízkosti sa nachádza', type: 'many', options: ['národný park', 'chránená krajinná oblasť', 'ochranné pásmo železnice', 'rozvody vysokého napätia', 'zastávka hromadnej dopravy'], other: true },
       ] },
-      { title: 'Vlastníctvo a financovanie', fields: [
-        { k: 'vlastnictvo', label: 'Vlastníctvo', type: 'one', options: ['výlučné', 'podielové spoluvlastníctvo', 'BSM'] },
-        { k: 'financovanie', label: 'Financovanie', type: 'many', options: ['hotovosť', 'aj HÚ', 'STSP'] },
+      { title: 'Popis', fields: [
+        { k: 'popis', label: 'Ďalší popis (napr. dĺžka / šírka, situačný nákres, ÚPI)', type: 'textarea', wide: true },
       ] },
-      end('úhrada dlhu zabezpečeného záložným právom, vecné bremeno, predaj podmienený kúpou inej nehnuteľnosti'),
       signature,
     ],
   },

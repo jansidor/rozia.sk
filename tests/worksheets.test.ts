@@ -42,6 +42,6 @@ describe('pracovné listy', () => {
   it('ukazovateľ vyplnenia', () => {
     const total = WORKSHEETS.pozemky.sections.flatMap((s) => s.fields).length;
     expect(progress('pozemky', null)).toEqual({ filled: 0, total });
-    expect(progress('pozemky', { mesto: 'Liptovská Teplá', druh__ine: 'vinica', siete: ['voda'] })).toEqual({ filled: 3, total });
+    expect(progress('pozemky', { mesto: 'Liptovská Teplá', druh__ine: 'pasienok', siete: ['studňa'] })).toEqual({ filled: 3, total });
   });
 });

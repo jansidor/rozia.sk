@@ -57,9 +57,6 @@ export default async function WorksheetPage({ params, searchParams }: { params: 
     <>
       {back}
       <PageTitle lead={row ? `Vyplnené ${filled} z ${total} polí · uložené ${dateTime(row.updated_at)}` : 'Zatiaľ neuložené. Vyplňte, čo viete, zvyšok doplníte neskôr.'}>{sheet.title}</PageTitle>
-      {sheet.provisional && (
-        <p className="mb-4 rounded-xl border-2 border-warning bg-warning-bg px-4 py-3">Návrh listu: pôvodná šablóna pracovného listu pre pozemok ešte nie je v knižnici. Polia sa po jej dodaní upravia.</p>
-      )}
       <Flash ok={ok} error={chyba} />
       {!editable && <p className="mb-4 text-muted">Nábor nie je aktívny, pracovný list sa dá len prezerať.</p>}
 

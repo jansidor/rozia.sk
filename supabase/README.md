@@ -81,7 +81,7 @@ Testy: `tests/rls_crm_10.sql`, úspech = `VŠETKY TESTY 0012 PRESLI`.
 ## Pracovné listy a päť typov (0013)
 Nový nábor ponúka byt, dom (vila, chata), pozemok, komerčný priestor a stavbu (`manual_property_type`). Pracovný list je tabuľka `mandate_worksheets`
 (jeden JSON na nábor a druh, čítanie maklér svojho náboru a admin, Financie nie). Zapisuje sa len cez `save_worksheet` (aktívny nábor, max 32 kB, audit).
-Tvar polí je v `lib/crm/worksheets.ts` (podľa šablón pracovných listov NajBývania; pozemok je návrh, kým nepríde šablóna). Pri anonymizácii náboru sa listy zmažú.
+Tvar polí je v `lib/crm/worksheets.ts` (podľa šablón pracovných listov NajBývania). Pri anonymizácii náboru sa listy zmažú.
 Testy: `tests/rls_crm_11.sql`, úspech = `VŠETKY TESTY 0013 PRESLI`.
 
 ## Pravidlo pre nové funkcie
