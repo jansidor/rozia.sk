@@ -85,7 +85,7 @@ begin
                            'handoff_valuation', 'list_colleagues', 'close_mandate_unagreed', 'restore_mandate',
                            'returning_client_check', 'link_returning_client', 'assign_valuation', 'suggest_documents',
                            'branch_for_municipality', 'create_mandate_from_valuation', 'set_assignment_mode',
-                           'admin_add_staff', 'admin_set_staff', 'create_mandate_manual', 'set_mandate_type');
+                           'admin_add_staff', 'admin_set_staff', 'create_mandate_manual', 'set_mandate_type', 'save_worksheet');
   assert txt is null, format('N9b prihlásený smie volať aj: %s (ak je to zámer, pridaj do zoznamu v teste)', txt);
   -- anon naozaj nezapíše do auditu
   perform pg_temp.login(null, 'anon');

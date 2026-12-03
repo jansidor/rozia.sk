@@ -70,8 +70,8 @@ begin
   assert n = 1, 'B5 klient bez kontaktu je nový';
 
   -- C. neplatné vstupy
-  failed := false; begin perform create_mandate_manual('chata', 'predaj', 'X'); exception when others then failed := true; msg := sqlerrm; end;
-  assert failed and msg = 'Vyberte typ nehnuteľnosti: byt, dom alebo pozemok', 'C1 iný typ než byt, dom, pozemok sa odmietne';
+  failed := false; begin perform create_mandate_manual('garaz', 'predaj', 'X'); exception when others then failed := true; msg := sqlerrm; end;
+  assert failed and msg like 'Vyberte typ nehnuteľnosti%', 'C1 neznámy typ sa odmietne (hlásenie z 0012 alebo 0013)';
   failed := false; begin perform create_mandate_manual('byty', 'kupa', 'X'); exception when others then failed := true; msg := sqlerrm; end;
   assert failed and msg = 'Vyberte predaj alebo prenájom', 'C2 neznáma transakcia sa odmietne';
   failed := false; begin perform create_mandate_manual('byty', 'predaj', '   '); exception when others then failed := true; msg := sqlerrm; end;

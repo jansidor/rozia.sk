@@ -7,6 +7,7 @@ import { friendlyError } from '@/lib/crm/errors';
 import { authAdmin } from '@/lib/crm/service';
 import { isRole } from '@/lib/crm/nav';
 import { isPropertyType, isTransaction, parseNewMandate } from '@/lib/crm/mandate';
+import { isWorksheetKind, parseWorksheet } from '@/lib/crm/worksheets';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = (data: FormData, key: string) => String(data.get(key) ?? '').trim();
@@ -95,7 +96,7 @@ export async function createMandate(data: FormData): Promise<void> {
   redirect(back(mandatePage(mandateId), { ok: 'Nábor je vytvorený. Doplňte údaje.' }));
 }
 
-/** Nový nábor bez ocenenia: maklér vyberie byt, dom alebo pozemok; dokumenty sa priradia podľa typu (pravidlá z knižnice crm2). */
+/** Nový nábor bez ocenenia: maklér vyberie typ (byt, dom, pozemok, komerčný priestor, stavba); dokumenty sa priradia podľa typu a otvorí sa pracovný list. */
 export async function createManualMandate(data: FormData): Promise<void> {
   const parsed = parseNewMandate((k) => text(data, k));
   const keep = { typ: text(data, 'property_type'), transakcia: text(data, 'transaction') };
@@ -107,7 +108,7 @@ export async function createManualMandate(data: FormData): Promise<void> {
     p_phone: input.phone || null, p_email: input.email || null, p_address: input.address || null,
   });
   if (error || typeof mandateId !== 'string') redirect(back('/crm/nabory/novy/', { ...keep, chyba: friendlyError(error?.message) }));
-  redirect(back(mandatePage(mandateId), { ok: 'Nábor je vytvorený a dokumenty sú priradené podľa typu. Doplňte údaje.' }));
+  redirect(back(`${mandatePage(mandateId)}pracovny-list/`, { ok: 'Nábor je vytvorený a dokumenty sú priradené podľa typu. Vyplňte pracovný list.' }));
 }
 
 /** Zmena typu nehnuteľnosti alebo transakcie v nábore (zmenia sa aj navrhnuté dokumenty). */
@@ -116,7 +117,7 @@ export async function setMandateType(data: FormData): Promise<void> {
   if (!UUID.test(id)) redirect(back('/crm/nabory/', { chyba: GENERIC }));
   const ptype = text(data, 'property_type');
   const transaction = text(data, 'transaction');
-  if (!isPropertyType(ptype)) redirect(back(mandatePage(id), { chyba: 'Vyberte typ nehnuteľnosti: byt, dom alebo pozemok' }));
+  if (!isPropertyType(ptype)) redirect(back(mandatePage(id), { chyba: 'Vyberte typ nehnuteľnosti' }));
   if (!isTransaction(transaction)) redirect(back(mandatePage(id), { chyba: 'Vyberte predaj alebo prenájom' }));
   const supa = await crmClient();
   const { error } = await supa.rpc('set_mandate_type', { p_mandate: id, p_property_type: ptype, p_transaction: transaction });
@@ -335,4 +336,19 @@ export async function inviteStaff(data: FormData): Promise<void> {
     redirect(back(TEAM, { chyba: friendlyError(error.message) }));
   }
   redirect(back(TEAM, { ok: 'Pozvánka je odoslaná. Nový kolega si cez odkaz v e-maile nastaví heslo.' }));
+}
+
+/** Uloženie pracovného listu (rozpracovaný stav sa dá uložiť kedykoľvek). „hotovo“ = späť do detailu náboru. */
+export async function saveWorksheet(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  const kind = text(data, 'kind');
+  if (!UUID.test(id) || !isWorksheetKind(kind)) redirect(back('/crm/nabory/', { chyba: GENERIC }));
+  const page = `${mandatePage(id)}pracovny-list/`;
+  const parsed = parseWorksheet(kind, (k) => data.getAll(k).map((v) => String(v)));
+  if ('error' in parsed) redirect(back(page, { chyba: `${parsed.error}. Neuložené – opravte a uložte znova.` }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('save_worksheet', { p_mandate: id, p_kind: kind, p_data: parsed.data });
+  if (error) redirect(back(page, { chyba: friendlyError(error.message) }));
+  if (text(data, 'po') === 'detail') redirect(back(mandatePage(id), { ok: 'Pracovný list je uložený.' }));
+  redirect(back(page, { ok: 'Uložené.' }));
 }

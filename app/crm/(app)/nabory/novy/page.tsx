@@ -20,13 +20,13 @@ export default async function NewMandate({ searchParams }: { searchParams: Promi
   return (
     <>
       <p className="mb-2"><Link href="/crm/nabory/" className="text-green-700 underline">← Nábory</Link></p>
-      <PageTitle lead="Vyberte, čo idete naberať. Podľa toho sa k náboru priradia dokumenty z knižnice šablón.">Nový nábor</PageTitle>
+      <PageTitle lead="Vyberte, čo idete naberať. Podľa toho sa priradia dokumenty a hneď sa otvorí pracovný list.">Nový nábor</PageTitle>
       <Flash error={chyba} />
 
       <form action={createManualMandate} className="space-y-6">
         <fieldset>
           <legend className="mb-2 text-lg font-semibold">Čo idete naberať?</legend>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {PROPERTY_TYPES.map((t) => (
               <label key={t.value} className={tile}>
                 <span className="flex items-center gap-2 text-lg font-semibold">
@@ -63,7 +63,7 @@ export default async function NewMandate({ searchParams }: { searchParams: Promi
           <p className="mt-2 text-muted">Ak už máte klienta s rovnakým telefónom alebo e-mailom, nábor sa priradí jemu.</p>
         </fieldset>
 
-        <Button type="submit" size="lg">Vytvoriť nábor</Button>
+        <Button type="submit" size="lg">Vytvoriť nábor a otvoriť pracovný list</Button>
       </form>
     </>
   );
