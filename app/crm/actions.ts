@@ -6,6 +6,7 @@ import { CRM_ACCOUNT, CRM_FORGOT, CRM_HOME, CRM_LOGIN, isEmailLinkType, isTokenH
 import { friendlyError } from '@/lib/crm/errors';
 import { authAdmin } from '@/lib/crm/service';
 import { isRole } from '@/lib/crm/nav';
+import { isPropertyType, isTransaction, parseNewMandate } from '@/lib/crm/mandate';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = (data: FormData, key: string) => String(data.get(key) ?? '').trim();
@@ -92,6 +93,35 @@ export async function createMandate(data: FormData): Promise<void> {
   const { data: mandateId, error } = await supa.rpc('create_mandate_from_valuation', { p_valuation: id });
   if (error || typeof mandateId !== 'string') redirect(back(valuationPage(id), { chyba: friendlyError(error?.message) }));
   redirect(back(mandatePage(mandateId), { ok: 'Nábor je vytvorený. Doplňte údaje.' }));
+}
+
+/** Nový nábor bez ocenenia: maklér vyberie byt, dom alebo pozemok; dokumenty sa priradia podľa typu (pravidlá z knižnice crm2). */
+export async function createManualMandate(data: FormData): Promise<void> {
+  const parsed = parseNewMandate((k) => text(data, k));
+  const keep = { typ: text(data, 'property_type'), transakcia: text(data, 'transaction') };
+  if ('error' in parsed) redirect(back('/crm/nabory/novy/', { ...keep, chyba: parsed.error }));
+  const { input } = parsed;
+  const supa = await crmClient();
+  const { data: mandateId, error } = await supa.rpc('create_mandate_manual', {
+    p_property_type: input.propertyType, p_transaction: input.transaction, p_full_name: input.fullName,
+    p_phone: input.phone || null, p_email: input.email || null, p_address: input.address || null,
+  });
+  if (error || typeof mandateId !== 'string') redirect(back('/crm/nabory/novy/', { ...keep, chyba: friendlyError(error?.message) }));
+  redirect(back(mandatePage(mandateId), { ok: 'Nábor je vytvorený a dokumenty sú priradené podľa typu. Doplňte údaje.' }));
+}
+
+/** Zmena typu nehnuteľnosti alebo transakcie v nábore (zmenia sa aj navrhnuté dokumenty). */
+export async function setMandateType(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(back('/crm/nabory/', { chyba: GENERIC }));
+  const ptype = text(data, 'property_type');
+  const transaction = text(data, 'transaction');
+  if (!isPropertyType(ptype)) redirect(back(mandatePage(id), { chyba: 'Vyberte typ nehnuteľnosti: byt, dom alebo pozemok' }));
+  if (!isTransaction(transaction)) redirect(back(mandatePage(id), { chyba: 'Vyberte predaj alebo prenájom' }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('set_mandate_type', { p_mandate: id, p_property_type: ptype, p_transaction: transaction });
+  if (error) redirect(back(mandatePage(id), { chyba: friendlyError(error.message) }));
+  redirect(back(mandatePage(id), { ok: 'Typ je zmenený, dokumenty sú navrhnuté nanovo.' }));
 }
 
 const numberOrNull = (raw: string, min: number, max: number): number | null | 'bad' => {
