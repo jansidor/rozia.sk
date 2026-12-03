@@ -50,6 +50,7 @@ psql -v ON_ERROR_STOP=1 -q -d rozia_test -f supabase/tests/rls_crm_7.sql
 psql -v ON_ERROR_STOP=1 -q -d rozia_test -f supabase/tests/rls_crm_8.sql
 psql -v ON_ERROR_STOP=1 -q -d rozia_test -f supabase/tests/rls_crm_9.sql
 psql -v ON_ERROR_STOP=1 -q -d rozia_test -f supabase/tests/rls_crm_10.sql
+psql -v ON_ERROR_STOP=1 -q -d rozia_test -f supabase/tests/rls_crm_11.sql
 ```
 
 Simulácia nenahrádza skúšku na skutočnom Supabase. Po nasadení na staging spusti oba testy v SQL Editore a ručne over, že
@@ -76,6 +77,12 @@ Testy: `tests/rls_crm_9.sql`, úspech = `VŠETKY TESTY 0011 PRESLI`.
 Maklér aj admin zakladá nábor na seba; klient s rovnakým telefónom alebo e-mailom u toho istého makléra sa použije znova. Dokumenty sa priradia
 podľa typu a transakcie cez `document_rules` a `suggest_documents` (0011), teda podľa knižnice šablón z crm2.
 Testy: `tests/rls_crm_10.sql`, úspech = `VŠETKY TESTY 0012 PRESLI`.
+
+## Pracovné listy a päť typov (0013)
+Nový nábor ponúka byt, dom (vila, chata), pozemok, komerčný priestor a stavbu (`manual_property_type`). Pracovný list je tabuľka `mandate_worksheets`
+(jeden JSON na nábor a druh, čítanie maklér svojho náboru a admin, Financie nie). Zapisuje sa len cez `save_worksheet` (aktívny nábor, max 32 kB, audit).
+Tvar polí je v `lib/crm/worksheets.ts` (podľa šablón pracovných listov NajBývania; pozemok je návrh, kým nepríde šablóna). Pri anonymizácii náboru sa listy zmažú.
+Testy: `tests/rls_crm_11.sql`, úspech = `VŠETKY TESTY 0013 PRESLI`.
 
 ## Pravidlo pre nové funkcie
 Každá nová funkcia v schéme `public` dostane hneď `revoke all on function ... from public, anon, authenticated;` a `grant execute ... to authenticated`

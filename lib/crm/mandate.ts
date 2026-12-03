@@ -1,8 +1,10 @@
-/** Typy nehnuteľnosti a transakcie pri novom nábore. Hodnoty sedia s norm_property_type a manual_property_type v databáze (migrácia 0012). */
+/** Typy nehnuteľnosti a transakcie pri novom nábore. Hodnoty sedia s norm_property_type a manual_property_type v databáze (migrácie 0012 a 0013). */
 export const PROPERTY_TYPES = [
   { value: 'byty', label: 'Byt', hint: 'Pracovný list bytu, plnomocenstvo a prepisy energií a vody.' },
-  { value: 'domy', label: 'Dom', hint: 'Pracovný list domu, plnomocenstvo na prevod domu a prepisy energií a vody.' },
+  { value: 'domy', label: 'Dom, vila, chata', hint: 'Pracovný list domu, plnomocenstvo na prevod domu a prepisy energií a vody.' },
   { value: 'pozemky', label: 'Pozemok', hint: 'Pracovný list pozemku.' },
+  { value: 'komercnepriestory', label: 'Komerčný priestor', hint: 'Kancelária, predajňa, sklad, výroba. Pracovný list priestoru.' },
+  { value: 'stavby', label: 'Stavba', hint: 'Areál, hotel, historický či iný objekt. Pracovný list stavby.' },
 ] as const;
 
 export const TRANSACTIONS = [
@@ -35,7 +37,7 @@ export function parseNewMandate(get: (key: string) => string): { error: string }
   const phone = get('phone');
   const email = get('email').toLowerCase();
   const address = get('address');
-  if (!isPropertyType(propertyType)) return { error: 'Vyberte typ nehnuteľnosti: byt, dom alebo pozemok' };
+  if (!isPropertyType(propertyType)) return { error: 'Vyberte typ nehnuteľnosti' };
   if (!isTransaction(transaction)) return { error: 'Vyberte predaj alebo prenájom' };
   if (!fullName || fullName.length > 120) return { error: 'Uveďte meno a priezvisko' };
   if (phone.length > 40 || email.length > 200 || (email && !EMAIL.test(email)) || address.length > 300) {

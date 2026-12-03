@@ -5,12 +5,12 @@ import { KNOWN } from '../lib/crm/errors';
 const form = (v: Record<string, string>) => (k: string) => (v[k] ?? '').trim();
 
 describe('nový nábor: výber typu', () => {
-  it('ponúka práve byt, dom a pozemok', () => {
-    expect(PROPERTY_TYPES.map((t) => t.label)).toEqual(['Byt', 'Dom', 'Pozemok']);
+  it('ponúka päť typov podľa pracovných listov', () => {
+    expect(PROPERTY_TYPES.map((t) => t.label)).toEqual(['Byt', 'Dom, vila, chata', 'Pozemok', 'Komerčný priestor', 'Stavba']);
   });
   it('bez typu alebo s iným typom sa nábor nevytvorí', () => {
-    expect(parseNewMandate(form({ full_name: 'Ján' }))).toEqual({ error: 'Vyberte typ nehnuteľnosti: byt, dom alebo pozemok' });
-    expect(parseNewMandate(form({ property_type: 'chaty', full_name: 'Ján' }))).toHaveProperty('error');
+    expect(parseNewMandate(form({ full_name: 'Ján' }))).toEqual({ error: 'Vyberte typ nehnuteľnosti' });
+    expect(parseNewMandate(form({ property_type: 'garaz', full_name: 'Ján' }))).toHaveProperty('error');
   });
   it('predvolená transakcia je predaj, neznáma sa odmietne', () => {
     const ok = parseNewMandate(form({ property_type: 'domy', full_name: 'Ján Novák' }));

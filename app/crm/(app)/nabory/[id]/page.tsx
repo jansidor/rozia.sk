@@ -3,9 +3,10 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireStaff } from '@/lib/crm/session';
 import { FINANCING_SK, Flash, PageTitle, STATUS_SK, dateTime, one, mailHref } from '@/components/crm-ui';
-import { Button } from '@/components/ui/button';
+import { Button, ButtonLink } from '@/components/ui/button';
 import { inputStyles } from '@/components/ui/field';
 import { PROPERTY_TYPES, TRANSACTIONS, propertyTypeLabel, transactionLabel } from '@/lib/crm/mandate';
+import { WORKSHEETS, isWorksheetKind, progress, type WorksheetData } from '@/lib/crm/worksheets';
 import { addMandateNote, closeMandate, handoffMandate, restoreMandate, setMandateType, updateMandate } from '../../../actions';
 
 export const metadata: Metadata = { title: 'Nábor' };
@@ -38,12 +39,19 @@ export default async function MandateDetail({ params, searchParams }: { params: 
   const active = m.status === 'aktivny';
   const archived = m.status === 'nedohodnuty';
 
-  const [{ data: docs }, { data: notes }, { data: fnotes }, { data: colleagues }] = await Promise.all([
+  const wsKind = m.property_type === 'chaty' ? 'domy' : m.property_type;
+  const [{ data: docs }, { data: notes }, { data: fnotes }, { data: colleagues }, { data: ws }] = await Promise.all([
     supa.rpc('suggest_documents', { p_mandate: id }),
     supa.from('mandate_notes').select('id, body, created_at').eq('mandate_id', id).order('created_at', { ascending: false }).limit(100),
     supa.from('financing_notes').select('id, body, created_at').eq('mandate_id', id).order('created_at', { ascending: false }).limit(50),
     active ? supa.rpc('list_colleagues') : Promise.resolve({ data: [] }),
+    isWorksheetKind(wsKind)
+      ? supa.from('mandate_worksheets').select('data, updated_at').eq('mandate_id', id).eq('kind', wsKind).maybeSingle()
+      : Promise.resolve({ data: null }),
   ]);
+  const sheet = isWorksheetKind(wsKind) ? WORKSHEETS[wsKind] : null;
+  const wsRow = ws as { data: WorksheetData; updated_at: string } | null;
+  const wsProgress = sheet ? progress(sheet.kind, wsRow?.data) : null;
   const documents = (docs ?? []) as Doc[];
   const mates = ((colleagues ?? []) as Colleague[]).filter((k) => k.availability === 'available');
 
@@ -65,6 +73,16 @@ export default async function MandateDetail({ params, searchParams }: { params: 
         <p className="mt-2 text-sm text-muted">Financovanie: {FINANCING_SK[m.financing_status] ?? m.financing_status}{m.financing_reason ? ` (${m.financing_reason})` : ''}</p>
         {m.valuation_id && <p className="mt-1 text-sm"><Link className="text-green-700 underline" href={`/crm/ocenenia/${m.valuation_id}/`}>Pôvodné ocenenie</Link></p>}
       </section>
+
+      {sheet && wsProgress && !m.anonymized_at && (
+        <section className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-green-950 bg-white p-4 shadow-card" aria-labelledby="pracovny-list">
+          <div>
+            <h2 id="pracovny-list" className="text-lg font-semibold">{sheet.title}</h2>
+            <p className="text-muted">{wsRow ? `Vyplnené ${wsProgress.filled} z ${wsProgress.total} polí · uložené ${dateTime(wsRow.updated_at)}` : 'Zatiaľ nevyplnený.'}</p>
+          </div>
+          <ButtonLink href={`/crm/nabory/${id}/pracovny-list/`}>{wsRow ? 'Otvoriť pracovný list' : 'Vyplniť pracovný list'}</ButtonLink>
+        </section>
+      )}
 
       {archived && (
         <section className="mb-6 rounded-2xl border-2 border-warning bg-warning-bg p-4" aria-labelledby="archiv">
