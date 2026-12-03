@@ -5,14 +5,15 @@ import { requireStaff } from '@/lib/crm/session';
 import { FINANCING_SK, Flash, PageTitle, STATUS_SK, dateTime, one, mailHref } from '@/components/crm-ui';
 import { Button } from '@/components/ui/button';
 import { inputStyles } from '@/components/ui/field';
-import { addMandateNote, closeMandate, handoffMandate, restoreMandate, updateMandate } from '../../../actions';
+import { PROPERTY_TYPES, TRANSACTIONS, propertyTypeLabel, transactionLabel } from '@/lib/crm/mandate';
+import { addMandateNote, closeMandate, handoffMandate, restoreMandate, setMandateType, updateMandate } from '../../../actions';
 
 export const metadata: Metadata = { title: 'Nábor' };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface Mandate {
-  id: string; title: string; status: string; address: string | null; parcel_no: string | null; lv_no: string | null; area_m2: number | null;
+  id: string; title: string; status: string; property_type: string | null; transaction: string; address: string | null; parcel_no: string | null; lv_no: string | null; area_m2: number | null;
   asking_price: number | null; commission_pct: number | null; financing_status: string; financing_reason: string | null; created_at: string;
   archived_at: string | null; archive_reason: string | null; anonymized_at: string | null; valuation_id: string | null;
   client: { full_name: string; phone: string | null; email: string | null } | { full_name: string; phone: string | null; email: string | null }[] | null;
@@ -28,7 +29,7 @@ export default async function MandateDetail({ params, searchParams }: { params: 
 
   const { data } = await supa
     .from('mandates')
-    .select('id, title, status, address, parcel_no, lv_no, area_m2, asking_price, commission_pct, financing_status, financing_reason, created_at, archived_at, archive_reason, anonymized_at, valuation_id, client:clients(full_name, phone, email)')
+    .select('id, title, status, property_type, transaction, address, parcel_no, lv_no, area_m2, asking_price, commission_pct, financing_status, financing_reason, created_at, archived_at, archive_reason, anonymized_at, valuation_id, client:clients(full_name, phone, email)')
     .eq('id', id)
     .maybeSingle();
   if (!data) notFound();
@@ -95,9 +96,25 @@ export default async function MandateDetail({ params, searchParams }: { params: 
       )}
 
       <section className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="dokumenty">
-        <h2 id="dokumenty" className="text-lg font-semibold">Navrhnuté dokumenty</h2>
-        {documents.length === 0 ? <p className="mt-1 text-muted">Pre tento nábor zatiaľ nie sú pravidlá dokumentov.</p> : (
-          <ul className="mt-2 space-y-1">
+        <h2 id="dokumenty" className="text-lg font-semibold">Dokumenty k náboru</h2>
+        <p className="mt-1 text-muted">Podľa typu: <strong>{propertyTypeLabel(m.property_type)}</strong>, {transactionLabel(m.transaction).toLowerCase()}.</p>
+        {active && (
+          <form action={setMandateType} className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+            <input type="hidden" name="id" value={id} />
+            <div><label htmlFor="property_type" className="mb-1.5 block text-sm font-medium">Typ nehnuteľnosti</label>
+              <select id="property_type" name="property_type" required defaultValue={PROPERTY_TYPES.some((t) => t.value === m.property_type) ? m.property_type ?? '' : ''} className={inputStyles}>
+                <option value="" disabled>Vyberte typ</option>
+                {PROPERTY_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+              </select></div>
+            <div><label htmlFor="transaction" className="mb-1.5 block text-sm font-medium">Transakcia</label>
+              <select id="transaction" name="transaction" required defaultValue={m.transaction} className={inputStyles}>
+                {TRANSACTIONS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+              </select></div>
+            <Button type="submit" variant="secondary">Zmeniť typ</Button>
+          </form>
+        )}
+        {documents.length === 0 ? <p className="mt-3 text-muted">Pre tento nábor zatiaľ nie sú pravidlá dokumentov.</p> : (
+          <ul className="mt-3 space-y-1">
             {documents.map((d) => (
               <li key={d.template_code}>
                 <span className="font-medium">{d.title ?? d.template_code}</span>{' '}

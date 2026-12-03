@@ -49,6 +49,7 @@ psql -v ON_ERROR_STOP=1 -q -d rozia_test -f supabase/tests/rls_crm_6.sql
 psql -v ON_ERROR_STOP=1 -q -d rozia_test -f supabase/tests/rls_crm_7.sql
 psql -v ON_ERROR_STOP=1 -q -d rozia_test -f supabase/tests/rls_crm_8.sql
 psql -v ON_ERROR_STOP=1 -q -d rozia_test -f supabase/tests/rls_crm_9.sql
+psql -v ON_ERROR_STOP=1 -q -d rozia_test -f supabase/tests/rls_crm_10.sql
 ```
 
 Simulácia nenahrádza skúšku na skutočnom Supabase. Po nasadení na staging spusti oba testy v SQL Editore a ručne over, že
@@ -69,6 +70,12 @@ a v systéme ostane aspoň jeden aktívny admin. Testy: `tests/rls_crm_8.sql` (p
 stĺpce firmy a `import_batch_id` na `clients`, a nová verzia `suggest_documents` (rovnaké výstupné stĺpce, pravidlo môže odkazovať na rodinu).
 Predvolené pravidlá: `supabase/seed/document_rules_default.sql` (spúšťa sa ručne). Import: `docs/crm2-import.md`.
 Testy: `tests/rls_crm_9.sql`, úspech = `VŠETKY TESTY 0011 PRESLI`.
+
+## Nový nábor bez ocenenia (0012)
+`create_mandate_manual` (tlačidlo „Nový nábor“: byt / dom / pozemok, predaj / prenájom, klient) a `set_mandate_type` (zmena typu v detaile náboru).
+Maklér aj admin zakladá nábor na seba; klient s rovnakým telefónom alebo e-mailom u toho istého makléra sa použije znova. Dokumenty sa priradia
+podľa typu a transakcie cez `document_rules` a `suggest_documents` (0011), teda podľa knižnice šablón z crm2.
+Testy: `tests/rls_crm_10.sql`, úspech = `VŠETKY TESTY 0012 PRESLI`.
 
 ## Pravidlo pre nové funkcie
 Každá nová funkcia v schéme `public` dostane hneď `revoke all on function ... from public, anon, authenticated;` a `grant execute ... to authenticated`
