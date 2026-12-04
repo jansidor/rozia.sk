@@ -19,7 +19,7 @@ export default async function NewMandate({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <p className="mb-2"><Link href="/crm/nabory/" className="text-green-700 underline">← Nábory</Link></p>
+      <p className="mb-2"><Link href="/crm/nabory/" className="text-green-700 underline">← Nehnuteľnosti</Link></p>
       <PageTitle lead="Vyberte, čo idete naberať. Podľa toho sa priradia dokumenty a hneď sa otvorí pracovný list.">Nový nábor</PageTitle>
       <Flash error={chyba} />
 

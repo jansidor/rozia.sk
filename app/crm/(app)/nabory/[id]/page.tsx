@@ -57,7 +57,7 @@ export default async function MandateDetail({ params, searchParams }: { params: 
 
   return (
     <>
-      <p className="mb-2"><Link href="/crm/nabory/" className="text-green-700 underline">← Nábory</Link></p>
+      <p className="mb-2"><Link href="/crm/nabory/" className="text-green-700 underline">← Nehnuteľnosti</Link></p>
       <PageTitle lead={`${STATUS_SK[m.status] ?? m.status} · vytvorený ${dateTime(m.created_at)}`}>{m.title}</PageTitle>
       <Flash ok={ok} error={chyba} />
 
