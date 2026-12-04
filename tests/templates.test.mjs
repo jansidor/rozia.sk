@@ -45,6 +45,7 @@ describe('classify', () => {
     expect(c('Prepis SPP/Žiadosť o zmenu odberateľa plyn.pdf')).toMatchObject({ family: 'prepis-plynu', action: 'import' });
     expect(c('Prepis SSE a SSD/Žiadosť o zmenu užívateľa.pdf').family).toBe('prepis-elektriny');
     expect(c('Nájom plus/Informácia o blížiacom sa uplynutí doby nájmu.docx').family).toBeNull();
+    expect(c('Nájom plus/Doplnkove-sluzby-cennik (1).docx').code).toBe('cennik-doplnkovych-sluzieb');
     expect(c('Prepis SPP/1990_Ziadost_o_zmenu_odberatela_plynu_prepis_DO_a_MPO.pdf').family).toBe('prepis-plynu');
     expect(c('Vodárenská spoločnosť/Prihláška odberu vody.pdf').family).toBe('prepis-vody');
   });

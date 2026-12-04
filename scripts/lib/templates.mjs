@@ -72,7 +72,7 @@ const RULES = [
   { id: 'express', test: ({ n }) => /express/.test(n) && propertyOf(n) !== null, make: ({ n }) => ({ family: 'express-dohoda', code: `express-dohoda-${propertyOf(n)}` }) },
   { id: 'n-plus-checklist', test: ({ n }) => /n ?plus checklist|n ?\+ checklist/.test(n), make: () => ({ code: 'n-plus-checklist' }) },
   { id: 'informacny-list', test: ({ n }) => /informacny list zaujemca/.test(n), make: () => ({ code: 'informacny-list-zaujemca' }) },
-  { id: 'cennik', test: ({ n }) => /cennik doplnkovych/.test(n), make: () => ({ code: 'cennik-doplnkovych-sluzieb' }) },
+  { id: 'cennik', test: ({ n }) => /cennik doplnkovych|doplnkove sluzby cennik/.test(n), make: () => ({ code: 'cennik-doplnkovych-sluzieb' }) },
 ];
 
 export const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
