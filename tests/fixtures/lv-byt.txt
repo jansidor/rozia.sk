@@ -1,0 +1,35 @@
+Okres: Ružomberok                                          Dátum vyhotovenia: 04.12.2026
+Obec: RUŽOMBEROK                                           Čas vyhotovenia: 10:12:44
+Katastrálne územie: Ružomberok
+              VÝPIS Z KATASTRA NEHNUTEĽNOSTÍ
+                  LIST VLASTNÍCTVA č. 4512
+ČASŤ A: MAJETKOVÁ PODSTATA
+STAVBY
+Súpisné   na parcele    Druh    Popis stavby               Druh    Umiest.
+číslo     číslo         stavby                             ch.n.   stavby
+  2000    2000/25       9       Bytový dom Klačno                  1
+Legenda:
+Druh stavby: 9 - Bytový dom
+BYTY A NEBYTOVÉ PRIESTORY
+Číslo vchodu: 25
+Číslo poschodia: 3
+Číslo bytu: 12    Podiel priestoru na spoločných častiach a spoločných zariadeniach domu: 6812 / 385624
+ČASŤ B: VLASTNÍCI A INÉ OPRÁVNENÉ OSOBY Z PRÁVA K NEHNUTEĽNOSTI
+Poradové číslo   Priezvisko, meno (názov), rodné priezvisko, dátum narodenia, rodné číslo (IČO) a miesto trvalého pobytu (sídlo) vlastníka
+                 Spoluvlastnícky podiel
+Účastník právneho vzťahu: Vlastník
+  1   Novák Ján, r. Novák, Klačno 2000/25, Ružomberok, PSČ 034 01, SR      1 / 2
+      Dátum narodenia :   01.01.1970
+      Rodné číslo :   700101/1234
+      Titul nadobudnutia  Kúpna zmluva V 1234/2010 zo dňa 12.05.2010
+  2   Nováková Mária, r. Horváthová, 755215/4321, Klačno 2000/25, Ružomberok,
+      PSČ 034 01, SR                                                     1 / 2
+      Dátum narodenia :   15.02.1975
+      Titul nadobudnutia  Kúpna zmluva V 1234/2010 zo dňa 12.05.2010
+ČASŤ C: ŤARCHY
+  1   Záložné právo v prospech Slovenská sporiteľňa, a.s., Tomášikova 48, Bratislava,
+      IČO 00151653 na byt č. 12 - V 456/2015 zo dňa 03.03.2015
+Iné údaje:
+Bez zápisu.
+Poznámka:
+Bez zápisu.
