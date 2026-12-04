@@ -79,7 +79,7 @@ export function IncomeCalculator() {
           <div className="mt-2 grid grid-cols-2 gap-2">
             {([['first-year', '1. rok v Rozii'], ['steady', 'Ustálený stav']] as const).map(([v, l]) => (
               <label key={v} className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-control px-3.5 text-sm font-medium has-[:checked]:border-2 has-[:checked]:border-green-950 has-[:checked]:bg-green-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-green-950">
-                <input type="radio" name={`${id}-mode`} value={v} checked={mode === v} onChange={() => setMode(v)} className="size-5" />
+                <input type="radio" name={`${id}-mode`} value={v} checked={mode === v} onChange={() => setMode(v)} className="size-5 shrink-0" />
                 {l}
               </label>
             ))}

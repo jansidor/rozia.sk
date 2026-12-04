@@ -22,7 +22,7 @@ export default function CalculatorPage() {
   return (
     <>
       <PageHeader crumbs={[{ name: 'Kariéra', path: '/kariera/' }, { name: 'Kalkulačka príjmu', path: '/kariera/kalkulacka-prijmu/' }]} title="Kalkulačka príjmu makléra" lead="Podiel 60, 70 a 80 % podľa vašej produkcie za 12 mesiacov. Vzorec je celý na tejto stránke." />
-      <Section id="kalkulacka"><IncomeCalculator /></Section>
+      <Section id="kalkulacka"><h2 className="sr-only">Výpočet príjmu</h2><IncomeCalculator /></Section>
       <Section id="vzorec" tone="surface" title="Ako to počítame">
         <div className="grid gap-6 lg:grid-cols-2">
           <IncomeFormula />

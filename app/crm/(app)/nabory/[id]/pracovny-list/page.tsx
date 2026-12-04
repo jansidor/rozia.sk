@@ -68,10 +68,11 @@ export default async function WorksheetPage({ params, searchParams }: { params: 
         </fieldset>
         {editable && (
           <div className="no-print fixed inset-x-0 bottom-0 z-20 border-t border-subtle bg-white/95 px-4 py-3 shadow-card backdrop-blur">
-            <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-end gap-2">
-              <PrintButton>Tlačiť</PrintButton>
-              <Button type="submit" name="po" value="ostat" variant="secondary">Uložiť rozpracované</Button>
-              <Button type="submit" name="po" value="detail">Uložiť a späť</Button>
+            {/* Mobil: všetky tri tlačidlá v jednom riadku (Tlačiť len ikona), aby lišta nezakrývala formulár. */}
+            <div className="mx-auto flex max-w-5xl items-center justify-end gap-2">
+              <PrintButton compact>Tlačiť</PrintButton>
+              <Button type="submit" name="po" value="ostat" variant="secondary" className="px-3 sm:px-5">Uložiť<span className="sr-only sm:not-sr-only">&nbsp;rozpracované</span></Button>
+              <Button type="submit" name="po" value="detail" className="px-3 sm:px-5">Uložiť a späť</Button>
             </div>
           </div>
         )}

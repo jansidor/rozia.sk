@@ -84,6 +84,11 @@
   html[data-cookie-banner='open'] {
     scroll-padding-bottom: 16rem;
   }
+  /* Súhlas už je uložený alebo nebeží JavaScript: lišta zo servera sa neukáže (pozri consentPrecheck). */
+  html[data-consent] [data-cookie-auto],
+  html:not([data-js]) [data-cookie-auto] {
+    display: none;
+  }
   body {
     font-family: var(--font-sans);
     font-size: 16px;

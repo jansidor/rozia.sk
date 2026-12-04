@@ -6,6 +6,7 @@ import { CRM_LOGIN } from '@/lib/crm/guard';
 import { navFor, ROLE_LABEL } from '@/lib/crm/nav';
 import { signOut } from '../actions';
 import { Button } from '@/components/ui/button';
+import { CrmNav } from '@/components/crm-nav';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,15 +28,14 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh">
       <header className="border-b border-subtle bg-white">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-          <Link href="/crm/" className="text-lg font-semibold">Rozia CRM</Link>
-          <nav aria-label="Hlavné menu" className="flex flex-wrap gap-x-4 gap-y-1">
-            {nav.map((i) => (
-              <Link key={i.href} href={i.href} className="min-h-11 content-center text-base font-medium text-green-700 hover:text-green-950 hover:underline">{i.label}</Link>
-            ))}
-          </nav>
-          <div className="ml-auto flex items-center gap-3 text-sm">
-            <Link href="/crm/ucet/" className="min-h-11 content-center text-muted hover:text-green-950 hover:underline">{s.me.fullName} · {ROLE_LABEL[s.me.role]}</Link>
+        {/* Mobil a tablet: hore názov, účet a odhlásenie, pod tým menu v jednom posúvateľnom riadku. Počítač: všetko v jednom riadku. */}
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-3 px-4 pt-1 lg:gap-x-6 lg:py-2">
+          <Link href="/crm/" className="flex min-h-11 items-center text-lg font-semibold">Rozia CRM</Link>
+          <div className="order-last w-full lg:order-none lg:w-auto"><CrmNav items={nav} /></div>
+          <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2 text-sm lg:flex-none lg:gap-3">
+            <Link href="/crm/ucet/" className="flex min-h-11 min-w-0 items-center text-muted hover:text-green-950 hover:underline">
+              <span className="truncate">{s.me.fullName}</span><span className="hidden whitespace-pre sm:inline"> · {ROLE_LABEL[s.me.role]}</span>
+            </Link>
             <form action={signOut}><Button type="submit" variant="secondary" size="sm">Odhlásiť</Button></form>
           </div>
         </div>

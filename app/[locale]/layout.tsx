@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import '../globals.css';
 import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
-import { CookieBanner } from '@/components/cookie-banner';
+import { CookieBanner, consentPrecheck } from '@/components/cookie-banner';
 import { JsonLd } from '@/components/json-ld';
 import { agencyLd, graph } from '@/lib/jsonld';
 import { isLocale, locales } from '@/lib/i18n';
@@ -31,8 +31,9 @@ export default async function LocaleLayout({ children, params }: { children: Rea
   if (!isLocale(locale)) notFound();
 
   return (
-    <html lang={locale}>
+    <html lang={locale} suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: consentPrecheck }} />
         {FONTS.map((f) => (
           <link key={f} rel="preload" href={`/fonts/${f}-wght-normal.woff2`} as="font" type="font/woff2" crossOrigin="anonymous" />
         ))}

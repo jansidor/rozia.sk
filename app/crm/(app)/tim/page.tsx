@@ -123,7 +123,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ o
                       <input id={`until-${m.id}`} name="away_until" type="date" defaultValue={m.away_until ?? ''} className={inputStyles} />
                     </div>
                     <label className="flex min-h-11 items-center gap-3 sm:col-span-2">
-                      <input type="checkbox" name="active" value="1" defaultChecked={m.active} disabled={self} className="size-5" />
+                      <input type="checkbox" name="active" value="1" defaultChecked={m.active} disabled={self} className="size-5 shrink-0" />
                       Účet je aktívny (vypnutý účet sa do CRM neprihlási)
                       {self && <input type="hidden" name="active" value="1" />}
                     </label>

@@ -34,11 +34,11 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <fieldset className="space-y-3">
             <legend className="sr-only">Spôsob pridelenia</legend>
             <label className="flex items-start gap-3">
-              <input type="radio" name="mode" value="manual" defaultChecked={mode !== 'round_robin'} className="mt-1 size-5" />
+              <input type="radio" name="mode" value="manual" defaultChecked={mode !== 'round_robin'} className="mt-1 size-5 shrink-0" />
               <span><strong>Fáza 1: ručne admini.</strong> Všetky nové ocenenia čakajú v zozname Na pridelenie s navrhnutou pobočkou.</span>
             </label>
             <label className="flex items-start gap-3">
-              <input type="radio" name="mode" value="round_robin" defaultChecked={mode === 'round_robin'} className="mt-1 size-5" />
+              <input type="radio" name="mode" value="round_robin" defaultChecked={mode === 'round_robin'} className="mt-1 size-5 shrink-0" />
               <span>
                 <strong>Fáza 2: striedavo v pobočke.</strong> Ocenenie dostane dostupný maklér pobočky, ktorý najdlhšie nič nedostal.
                 Ak nie je nikto dostupný, ide do záložnej pobočky, inak ostane v Nepridelených.

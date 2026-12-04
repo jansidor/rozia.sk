@@ -30,7 +30,7 @@ export default async function NewMandate({ searchParams }: { searchParams: Promi
             {PROPERTY_TYPES.map((t) => (
               <label key={t.value} className={tile}>
                 <span className="flex items-center gap-2 text-lg font-semibold">
-                  <input type="radio" name="property_type" value={t.value} required defaultChecked={type === t.value} className="size-5 accent-green-950" />
+                  <input type="radio" name="property_type" value={t.value} required defaultChecked={type === t.value} className="size-5 shrink-0 accent-green-950" />
                   {t.label}
                 </span>
                 <span className="text-muted">{t.hint}</span>
@@ -44,7 +44,7 @@ export default async function NewMandate({ searchParams }: { searchParams: Promi
           <div className="flex flex-wrap gap-3">
             {TRANSACTIONS.map((t) => (
               <label key={t.value} className={`${tile} flex-row items-center px-5 py-3`}>
-                <input type="radio" name="transaction" value={t.value} defaultChecked={transaction === t.value} className="size-5 accent-green-950" />
+                <input type="radio" name="transaction" value={t.value} defaultChecked={transaction === t.value} className="size-5 shrink-0 accent-green-950" />
                 <span className="font-medium">{t.label}</span>
               </label>
             ))}
