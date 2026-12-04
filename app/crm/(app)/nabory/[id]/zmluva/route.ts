@@ -1,0 +1,89 @@
+import { NextResponse } from 'next/server';
+import { requireStaff } from '@/lib/crm/session';
+import { templateBytes } from '@/lib/crm/service';
+import { TEMPLATES_BUCKET, isTemplatePath } from '@/lib/crm/templates';
+import { TemplateError, contractKind, skDate, contractTemplateCode, fillContractDocx, type ContractPlace } from '@/lib/crm/contract';
+import { parseStoredLv } from '@/lib/crm/lv';
+import { friendlyError } from '@/lib/crm/errors';
+
+/**
+ * Zmluva o sprostredkovaní vyplnená z náboru (/crm/nabory/<id>/zmluva/?druh=&miesto=&platnost=&podpis_v=&podpis_dna=).
+ * Nábor, klient a LV sa čítajú v mene používateľa (RLS: vlastný nábor alebo admin). Šablóna sa stiahne z privátneho bucketu
+ * servisným kľúčom, vyplní sa v pamäti a vráti ako .docx. Nič sa neukladá; vygenerovanie ide do auditu (migrácia 0015).
+ */
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const asciiSlug = (s: string) =>
+  s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'nabor';
+
+interface Row {
+  id: string; title: string; status: string; transaction: string; property_type: string | null; lv_no: string | null; parcel_no: string | null;
+  area_m2: number | null; asking_price: number | null; commission_pct: number | null; anonymized_at: string | null;
+  client: { full_name: string; phone: string | null; email: string | null; address: string | null } | { full_name: string; phone: string | null; email: string | null; address: string | null }[] | null;
+}
+
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response> {
+  const { id } = await params;
+  const { supa } = await requireStaff('broker', 'admin');
+  if (!UUID.test(id)) return NextResponse.redirect(new URL('/crm/nabory/', request.url), 303);
+  const back = (msg: string) =>
+    NextResponse.redirect(new URL(`/crm/nabory/${id}/?krok=1&chyba=${encodeURIComponent(msg)}#obchod`, request.url), 303);
+
+  const q = new URL(request.url).searchParams;
+  const place: ContractPlace = q.get('miesto') === 'v-priestoroch' ? 'v-priestoroch' : 'mimo-priestorov';
+  const exclusive = q.get('druh') !== 'neexkluzivna';
+
+  const { data } = await supa
+    .from('mandates')
+    .select('id, title, status, transaction, property_type, lv_no, parcel_no, area_m2, asking_price, commission_pct, anonymized_at, client:clients(full_name, phone, email, address)')
+    .eq('id', id)
+    .maybeSingle();
+  if (!data) return back('Nábor neexistuje');
+  const m = data as unknown as Row;
+  const client = Array.isArray(m.client) ? m.client[0] : m.client;
+  if (m.anonymized_at || !client) return back('Nábor je anonymizovaný');
+  if (m.status !== 'aktivny') return back('Nábor nie je aktívny');
+
+  const variant = { transaction: m.transaction === 'prenajom' ? 'prenajom' as const : 'predaj' as const, place, exclusive };
+  const code = contractTemplateCode(variant);
+  const [{ data: tpl }, { data: lvRow }] = await Promise.all([
+    supa.from('document_templates').select('storage_path, format').eq('code', code).order('version', { ascending: false }).limit(1).maybeSingle(),
+    supa.from('mandate_lv').select('data').eq('mandate_id', id).maybeSingle(),
+  ]);
+  if (!tpl || tpl.format !== 'docx' || !isTemplatePath(tpl.storage_path)) return back('Šablóna tejto zmluvy v knižnici chýba. Dajte vedieť správcovi.');
+  const bytes = await templateBytes(tpl.storage_path, process.env.CRM_TEMPLATES_BUCKET || TEMPLATES_BUCKET);
+  if (!bytes) return back('Súbor šablóny sa nepodarilo načítať. Šablóny ešte možno nie sú nahraté. Dajte vedieť správcovi.');
+
+  let out: ReturnType<typeof fillContractDocx>;
+  try {
+    out = fillContractDocx(bytes, {
+      variant,
+      kind: contractKind(m.property_type),
+      client: { name: client.full_name, address: client.address, phone: client.phone, email: client.email },
+      lv: parseStoredLv((lvRow as { data?: unknown } | null)?.data ?? null),
+      mandate: { lvNo: m.lv_no, parcelNo: m.parcel_no, areaM2: m.area_m2 == null ? null : Number(m.area_m2) },
+      askingPrice: m.asking_price == null ? null : Number(m.asking_price),
+      commissionPct: m.commission_pct == null ? null : Number(m.commission_pct),
+      validUntil: skDate(q.get('platnost')),
+      signPlace: (q.get('podpis_v') ?? '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 60) || null,
+      signDate: skDate(q.get('podpis_dna')),
+    });
+  } catch (e) {
+    return back(e instanceof TemplateError ? e.message : 'Zmluvu sa nepodarilo vyplniť. Dajte vedieť správcovi.');
+  }
+
+  const { error } = await supa.rpc('log_contract_generated', { p_mandate: id, p_code: code });
+  if (error) return back(friendlyError(error.message));
+
+  const name = `Dohoda-o-sprostredkovani-${variant.transaction === 'prenajom' ? 'prenajmu' : 'predaja'}-${asciiSlug(m.title)}.docx`;
+  return new NextResponse(Buffer.from(out.bytes), {
+    headers: {
+      'content-type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'content-disposition': `attachment; filename="${name}"`,
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
+    },
+  });
+}

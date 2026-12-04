@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { Check, ChevronLeft, ChevronRight, FileText, Square, SquareCheckBig } from 'lucide-react';
 import { DEAL_STEPS, PHASES, STEP_COUNT, STEP_STATE_LABEL, stepProgress, stepState, type StepState } from '@/lib/crm/deal';
 import { setDealStep, toggleDealCheck } from '@/app/crm/actions';
@@ -18,8 +19,10 @@ const CIRCLE: Record<StepState, string> = {
  * Detail obchodu: horizontálny 7-krokový postup v troch fázach, karta zvoleného kroku (čo sa deje / čo treba doložiť)
  * a tlačidlá Predchádzajúci / Ďalší krok. Funguje bez JavaScriptu (formuláre a odkazy). `view` je krok, ktorý si maklér prezerá.
  */
-export function DealTimeline({ id, current, view, done, editable, mandatePath }: {
+export function DealTimeline({ id, current, view, done, editable, mandatePath, firstStepExtra }: {
   id: string; current: number; view: number; done: ReadonlySet<string>; editable: boolean; mandatePath: string;
+  /** Doplnok do karty 1. kroku (zmluva o sprostredkovaní). */
+  firstStepExtra?: ReactNode;
 }) {
   const step = DEAL_STEPS[view - 1]!;
   const prog = stepProgress(step, done);
@@ -142,6 +145,8 @@ export function DealTimeline({ id, current, view, done, editable, mandatePath }:
             </ul>
           </div>
         </div>
+
+        {view === 1 && firstStepExtra}
 
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-subtle pt-4">
           {editable && isCurrent ? (

@@ -9,6 +9,7 @@ import { authAdmin } from '@/lib/crm/service';
 import { isRole } from '@/lib/crm/nav';
 import { isPropertyType, isTransaction, parseNewMandate } from '@/lib/crm/mandate';
 import { isWorksheetKind, parseWorksheet } from '@/lib/crm/worksheets';
+import { parseStoredLv } from '@/lib/crm/lv';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = (data: FormData, key: string) => String(data.get(key) ?? '').trim();
@@ -125,7 +126,10 @@ export async function createManualMandate(data: FormData): Promise<void> {
     const { error: e2 } = note && auth.user
       ? await supa.from('mandate_notes').insert({ mandate_id: mandateId, author: auth.user.id, body: note })
       : { error: null };
-    lvOk = !e1 && !e2 && area !== 'bad';
+    // Popis nehnuteľnosti z LV pre zmluvu o sprostredkovaní (migrácia 0015). Vlastníci a ťarchy sa neukladajú.
+    const stored = parseStoredLv(text(data, 'lv_data'));
+    const { error: e3 } = stored ? await supa.rpc('save_mandate_lv', { p_mandate: mandateId, p_data: stored }) : { error: null };
+    lvOk = !e1 && !e2 && !e3 && area !== 'bad';
   }
   redirect(back(`${mandatePage(mandateId)}pracovny-list/`, {
     ok: lvOk

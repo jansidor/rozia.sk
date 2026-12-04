@@ -1,0 +1,325 @@
+/**
+ * Zmluva (dohoda) o sprostredkovaní predaja alebo prenájmu vyplnená z náboru.
+ *
+ * Vstupom je Word šablóna z knižnice (document_templates, bucket crm-templates), výstupom ten istý dokument,
+ * v ktorom sú bodkované medzery nahradené údajmi z náboru. Text zmluvy sa nemení, len sa doplnia známe údaje:
+ * záujemca (meno, adresa, telefón, e-mail), opis nehnuteľnosti z LV, cena, provízia v %, doba a miesto podpisu.
+ * Čo nevieme, ostane bodkované na ručné doplnenie. Dátum narodenia sa nikdy nedopĺňa sám.
+ *
+ * Funkcie sú čisté (bez siete a databázy), aby sa dali testovať.
+ */
+
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import type { StoredLv } from './lv';
+
+export type ContractPlace = 'mimo-priestorov' | 'v-priestoroch';
+export interface ContractVariant { transaction: 'predaj' | 'prenajom'; place: ContractPlace; exclusive: boolean }
+
+/** Kód šablóny v knižnici, napr. zmluva-o-sprostredkovani-predaja-mimo-priestorov-exkluzivna. */
+export const contractTemplateCode = (v: ContractVariant) =>
+  `zmluva-o-sprostredkovani-${v.transaction === 'prenajom' ? 'prenajmu' : 'predaja'}-${v.place}-${v.exclusive ? 'exkluzivna' : 'neexkluzivna'}`;
+
+export const CONTRACT_CODE = /^zmluva-o-sprostredkovani-(predaja|prenajmu)-(mimo-priestorov|v-priestoroch)-(exkluzivna|neexkluzivna)$/;
+
+/** Druh nehnuteľnosti v článku I šablóny (byt, rodinný dom, pozemok); iné typy nechajú všetky tri varianty. */
+export type ContractKind = 'byt' | 'dom' | 'pozemok';
+export function contractKind(propertyType: string | null): ContractKind | null {
+  if (propertyType === 'byty') return 'byt';
+  if (propertyType === 'domy' || propertyType === 'chaty') return 'dom';
+  if (propertyType === 'pozemky') return 'pozemok';
+  return null;
+}
+
+export interface ContractData {
+  variant: ContractVariant;
+  kind: ContractKind | null;
+  client: { name: string; address: string | null; phone: string | null; email: string | null };
+  lv: StoredLv | null;
+  /** Údaje z karty náboru, ak LV nie je uložený (staršie nábory). */
+  mandate: { lvNo: string | null; parcelNo: string | null; areaM2: number | null };
+  askingPrice: number | null;
+  commissionPct: number | null;
+  /** Dátum vo formáte d. m. rrrr (už naformátovaný). */
+  validUntil: string | null;
+  signPlace: string | null;
+  signDate: string | null;
+}
+
+export interface FillResult { xml: string; filled: string[]; warnings: string[] }
+
+export class TemplateError extends Error {}
+
+// ───────── pomocné ─────────
+
+const BLANK = /\.{3,}|…+/g;
+const decode = (s: string) =>
+  s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+const encode = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const T_RE = /<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>|<w:t(?:\s[^>]*)?\/>/g;
+const norm = (s: string) => s.replace(/[\s ]+/g, ' ').trim();
+
+/** Číslo s medzerami po tisícoch, desatinná čiarka: 125 000 / 3,5. */
+export function formatNumber(n: number): string {
+  const [i, d] = (Math.round(n * 100) / 100).toFixed(2).split('.') as [string, string];
+  const int = i.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  return d === '00' ? int : `${int},${d.replace(/0$/, '')}`;
+}
+
+const ONES = ['nula', 'jeden', 'dva', 'tri', 'štyri', 'päť', 'šesť', 'sedem', 'osem', 'deväť', 'desať', 'jedenásť', 'dvanásť', 'trinásť', 'štrnásť', 'pätnásť', 'šestnásť', 'sedemnásť', 'osemnásť', 'devätnásť'];
+const TENS = ['', '', 'dvadsať', 'tridsať', 'štyridsať', 'päťdesiat', 'šesťdesiat', 'sedemdesiat', 'osemdesiat', 'deväťdesiat'];
+const HUNDREDS = ['', 'sto', 'dvesto', 'tristo', 'štyristo', 'päťsto', 'šesťsto', 'sedemsto', 'osemsto', 'deväťsto'];
+
+function words999(n: number): string {
+  if (n < 20) return ONES[n]!;
+  const h = Math.floor(n / 100), rest = n % 100;
+  const tail = rest === 0 ? '' : rest < 20 ? ONES[rest]! : TENS[Math.floor(rest / 10)]! + (rest % 10 ? ONES[rest % 10]! : '');
+  return HUNDREDS[h]! + tail;
+}
+
+/** Slovom pre percentá provízie (0 až 999,99): 3 → „tri“, 3,5 → „tri celé päť“, 2,25 → „dva celé dvadsaťpäť“. */
+export function numberToWordsSk(n: number): string {
+  if (!Number.isFinite(n) || n < 0 || n >= 1000) throw new RangeError('Mimo rozsahu');
+  const [i, d] = (Math.round(n * 100) / 100).toFixed(2).split('.') as [string, string];
+  const dec = d.replace(/0+$/, '');
+  const base = words999(Number(i));
+  return dec ? `${base} celé ${words999(Number(dec))}` : base;
+}
+
+/** Názov obce z LV (VEĽKÉ PÍSMENÁ) → Liptovský Trnovec. */
+const titleCase = (s: string | null) =>
+  s ? s.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase()) : null;
+/** Okresný úrad, katastrálny odbor sídli v okresnom meste: Bratislava II → Bratislava. */
+const officeOf = (district: string | null) => (district ? district.replace(/\s+[IVX]+$/, '').trim() || null : null);
+const floorOf = (f: string | null) => (f && /^\d+$/.test(f.trim()) ? `${f.trim()}.` : f);
+
+const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** 2027-05-31 → „31. 5. 2027“; neplatný alebo prázdny vstup → null. */
+export function skDate(v: string | null): string | null {
+  const m = (v ?? '').match(ISO);
+  if (!m) return null;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d || y < 2000 || y > 2100) return null;
+  return `${d}. ${mo}. ${y}`;
+}
+
+// ───────── odseky ─────────
+
+interface Para { xml: string; text: string }
+
+/** Nahradí bodkované medzery v odseku hodnotami v poradí; null alebo chýbajúca hodnota medzeru nechá. Zachová formát behov. */
+export function fillParagraphXml(pXml: string, values: (string | null | undefined)[]): { xml: string; count: number } {
+  const runs: { start: number; end: number; text: string; selfClosing: boolean }[] = [];
+  for (const m of pXml.matchAll(T_RE)) runs.push({ start: m.index!, end: m.index! + m[0].length, text: m[1] === undefined ? '' : decode(m[1]), selfClosing: m[1] === undefined });
+  const full = runs.map((r) => r.text).join('');
+  const reps: { s: number; e: number; v: string }[] = [];
+  let k = 0;
+  for (const m of full.matchAll(BLANK)) {
+    const v = values[k++];
+    if (v != null && v.trim() !== '') reps.push({ s: m.index!, e: m.index! + m[0].length, v: v.trim() });
+  }
+  if (reps.length === 0) return { xml: pXml, count: 0 };
+  const texts = runs.map((r) => r.text);
+  const offs: number[] = [];
+  let acc = 0;
+  for (const t of texts) { offs.push(acc); acc += t.length; }
+  // Beh, v ktorom leží znak na pozícii pos (posledný beh so začiatkom <= pos; prázdne behy majú rovnaký začiatok ako ďalší).
+  const at = (pos: number) => { let i = offs.length - 1; while (i > 0 && offs[i]! > pos) i--; return i; };
+  for (const r of [...reps].reverse()) {
+    const i = at(r.s), j = at(r.e - 1);
+    const a = r.s - offs[i]!, b = r.e - offs[j]!;
+    if (i === j) texts[i] = texts[i]!.slice(0, a) + r.v + texts[i]!.slice(b);
+    else {
+      texts[i] = texts[i]!.slice(0, a) + r.v;
+      for (let x = i + 1; x < j; x++) texts[x] = '';
+      texts[j] = texts[j]!.slice(b);
+    }
+  }
+  let out = '';
+  let last = 0;
+  runs.forEach((r, idx) => {
+    out += pXml.slice(last, r.start);
+    out += r.selfClosing && texts[idx] === '' ? pXml.slice(r.start, r.end) : `<w:t xml:space="preserve">${encode(texts[idx]!)}</w:t>`;
+    last = r.end;
+  });
+  out += pXml.slice(last);
+  return { xml: out, count: reps.length };
+}
+
+const paraText = (pXml: string) => [...pXml.matchAll(T_RE)].map((m) => (m[1] === undefined ? '' : decode(m[1]))).join('');
+
+// ───────── tabuľka záujemcu ─────────
+
+const CLIENT_LABELS: Record<string, keyof ContractData['client'] | 'birth'> = {
+  'meno a priezvisko:': 'name',
+  'trvale bytom:': 'address',
+  'dátum nar.:': 'birth',
+  'tel.:': 'phone',
+  'e-mail:': 'email',
+};
+
+/** Do bunky dá text (prvý odsek bunky, formát podľa bunky s popisom). Bunka musí byť prázdna alebo bodkovaná. */
+function fillCell(cellXml: string, value: string, rPr: string): string {
+  const pm = cellXml.match(/<w:p[ >][\s\S]*?<\/w:p>|<w:p\/>/);
+  if (!pm) return cellXml;
+  const p = pm[0];
+  const run = `<w:r>${rPr}<w:t xml:space="preserve">${encode(value)}</w:t></w:r>`;
+  let np: string;
+  if (p === '<w:p/>') np = `<w:p>${run}</w:p>`;
+  else if (/<w:t[\s>]/.test(p)) np = fillParagraphXml(p, [value]).xml;
+  else np = p.replace(/<\/w:p>$/, `${run}</w:p>`);
+  return cellXml.replace(p, np);
+}
+
+function fillClientTables(xml: string, c: ContractData['client'], filled: string[]): string {
+  let seen = 0;
+  return xml.replace(/<w:tbl>[\s\S]*?<\/w:tbl>/g, (tbl) => {
+    const found = [...tbl.matchAll(/<w:tc>[\s\S]*?<\/w:tc>/g)];
+    const cells = found.map((m) => m[0]);
+    const labels = cells.map((cx) => norm(paraText(cx)).toLowerCase());
+    if (!labels.includes('meno a priezvisko:')) return tbl;
+    seen++;
+    if (seen > 1) throw new TemplateError('Šablóna obsahuje viac záujemcov. Použite čistú šablónu.');
+    // Bunky sa menia podľa poradia (nie podľa textu): prázdne bunky môžu mať rovnaké XML.
+    const next = [...cells];
+    labels.forEach((label, i) => {
+      const key = CLIENT_LABELS[label];
+      const valueCell = cells[i + 1];
+      if (!key || valueCell === undefined) return;
+      const existing = norm(paraText(valueCell)).replace(BLANK, '').trim();
+      if (existing) throw new TemplateError('Šablóna už obsahuje údaje iného záujemcu. Použite čistú šablónu.');
+      if (key === 'birth') return;
+      const value = c[key];
+      if (!value) return;
+      const rPr = cells[i]!.match(/<w:rPr>[\s\S]*?<\/w:rPr>/)?.[0] ?? '';
+      next[i + 1] = fillCell(valueCell, value, rPr);
+      filled.push(key === 'name' ? 'meno záujemcu' : key === 'address' ? 'adresa' : key === 'phone' ? 'telefón' : 'e-mail');
+    });
+    let out = '';
+    let last = 0;
+    found.forEach((m, i) => { out += tbl.slice(last, m.index!) + next[i]!; last = m.index! + m[0].length; });
+    return out + tbl.slice(last);
+  });
+}
+
+// ───────── článok I ─────────
+
+function bytValues(d: ContractData, warnings: string[]): (string | null)[] {
+  const lv = d.lv;
+  const unit = lv?.units[0];
+  const bld = lv?.buildings[0];
+  if (lv && lv.units.length > 1) warnings.push('Na LV je viac bytov. Číslo bytu skontrolujte.');
+  const [shareA, shareB] = (unit?.commonShare ?? '').split('/').map((x) => x.trim() || null);
+  return [
+    unit?.number ?? null, floorOf(unit?.floor ?? null), bld?.supisne ?? null, null, unit?.entrance ?? null,
+    titleCase(lv?.municipality ?? null), null, lv?.district ?? null, lv?.cadastralArea ?? null,
+    bld?.parcel ?? d.mandate.parcelNo, shareA ?? null, shareB ?? null, lv?.lvNo ?? d.mandate.lvNo, officeOf(lv?.district ?? null),
+  ];
+}
+
+function domValues(d: ContractData, warnings: string[]): (string | null)[] {
+  const lv = d.lv;
+  const bld = lv?.buildings[0];
+  const under = bld?.parcel ?? d.mandate.parcelNo;
+  const others = (lv?.parcels ?? []).filter((p) => p.number !== under);
+  if (others.length > 2) warnings.push(`Na LV je ${others.length + 1} parciel, zmluva má miesto na tri. Ostatné doplňte ručne.`);
+  const area = (n: number | null | undefined) => (n == null ? null : formatNumber(n));
+  return [
+    // „v ....“ za číslom ulice chce obec v 6. páde (v Ružomberku), ten z LV neurobíme → ostane na ručné doplnenie.
+    bld?.supisne ?? null, null, null, null, under,
+    others[0]?.number ?? null, area(others[0]?.areaM2), others[1]?.number ?? null, area(others[1]?.areaM2),
+    lv?.cadastralArea ?? null, titleCase(lv?.municipality ?? null), null, lv?.district ?? null, lv?.lvNo ?? d.mandate.lvNo, officeOf(lv?.district ?? null),
+  ];
+}
+
+function pozemokValues(d: ContractData): (string | null)[] {
+  const lv = d.lv;
+  const ps = lv?.parcels ?? [];
+  const nums = ps.length ? ps.map((p) => p.number).join(', ') : d.mandate.parcelNo;
+  const areas = ps.length && ps.every((p) => p.areaM2 != null)
+    ? ps.map((p) => formatNumber(p.areaM2!)).join(', ')
+    : (!ps.length && d.mandate.areaM2 != null ? formatNumber(d.mandate.areaM2) : null);
+  const kinds = ps.length && ps.every((p) => p.kind) ? [...new Set(ps.map((p) => p.kind.toLowerCase()))].join(', ') : null;
+  return [
+    nums, areas, kinds, lv?.cadastralArea ?? null, titleCase(lv?.municipality ?? null), null, lv?.district ?? null,
+    lv?.lvNo ?? d.mandate.lvNo, officeOf(lv?.district ?? null),
+  ];
+}
+
+const VARIANT_START: Record<ContractKind, RegExp> = {
+  byt: /^bytu č\./,
+  dom: /^rodinného domu/,
+  pozemok: /^pozemku s parcelným/,
+};
+
+// ───────── celý dokument ─────────
+
+/** Vyplní word/document.xml šablóny. Vyhodí TemplateError, ak šablóna nie je čistá (obsahuje cudzieho záujemcu). */
+export function fillContractXml(xml: string, d: ContractData): FillResult {
+  const filled: string[] = [];
+  const warnings: string[] = [];
+  let out = fillClientTables(xml, d.client, filled);
+
+  const paras: Para[] = [...out.matchAll(/<w:p[ >][\s\S]*?<\/w:p>/g)].map((m) => ({ xml: m[0], text: norm(paraText(m[0])) }));
+  const variantIdx = (k: ContractKind) => paras.findIndex((p) => VARIANT_START[k].test(p.text));
+  const idx = { byt: variantIdx('byt'), dom: variantIdx('dom'), pozemok: variantIdx('pozemok') };
+  const replace = new Map<number, string>();
+  const fill = (i: number, values: (string | null)[], label: string) => {
+    if (i < 0) return;
+    const r = fillParagraphXml(paras[i]!.xml, values);
+    if (r.count) { replace.set(i, r.xml); filled.push(label); }
+  };
+
+  if (d.kind && idx[d.kind] >= 0) {
+    if (d.kind === 'byt') fill(idx.byt, bytValues(d, warnings), 'opis bytu');
+    if (d.kind === 'dom') fill(idx.dom, domValues(d, warnings), 'opis domu');
+    if (d.kind === 'pozemok') fill(idx.pozemok, pozemokValues(d), 'opis pozemku');
+    // Ostatné dva varianty a oddeľovače „alebo“ medzi nimi preč.
+    const all = [idx.byt, idx.dom, idx.pozemok].filter((i) => i >= 0);
+    const from = Math.min(...all), to = Math.max(...all);
+    for (let i = from; i <= to; i++) {
+      if (i === idx[d.kind]) continue;
+      const empty = paras[i]!.text === '' && !/<w:sectPr|<w:drawing|<w:pict/.test(paras[i]!.xml);
+      if (all.includes(i) || paras[i]!.text === 'alebo' || empty) replace.set(i, '');
+    }
+  } else if (!d.kind) {
+    warnings.push('Typ nehnuteľnosti nie je byt, dom ani pozemok. Opis v článku I doplňte ručne a nehodiace sa varianty vymažte.');
+  }
+
+  paras.forEach((p, i) => {
+    if (/^Strany sa dohodli, že Sprostredkovateľ bude Nehnuteľnosť ponúkať/.test(p.text)) {
+      fill(i, [d.askingPrice != null ? formatNumber(d.askingPrice) : null], d.variant.transaction === 'prenajom' ? 'nájomné' : 'cena');
+    } else if (/^Strany sa dohodli, že výška sprostredkovateľskej provízie/.test(p.text)) {
+      if (d.variant.transaction === 'predaj' && d.commissionPct != null && d.commissionPct > 0 && d.commissionPct < 100) {
+        fill(i, [null, null, formatNumber(d.commissionPct), numberToWordsSk(d.commissionPct)], 'provízia v %');
+        warnings.push('Pri provízii nechajte len jeden spôsob (pevná suma alebo percentá), druhý prečiarknite.');
+      }
+    } else if (/^Strany sa dohodli, že túto Dohodu uzatvárajú na dobu/.test(p.text)) {
+      if (d.validUntil) fill(i, [d.validUntil], 'doba platnosti');
+    } else if (/^V \.{3,}.*dňa/.test(p.text) || /^V \S.* dňa \.{3,}/.test(p.text)) {
+      const placeBlank = /^V \.{3,}/.test(p.text);
+      fill(i, placeBlank ? [d.signPlace, d.signDate] : [d.signDate], 'miesto a dátum podpisu');
+    }
+  });
+
+  if (replace.size) {
+    let k = 0;
+    out = out.replace(/<w:p[ >][\s\S]*?<\/w:p>/g, (m) => {
+      const r = replace.get(k++);
+      return r === undefined ? m : r;
+    });
+  }
+  return { xml: out, filled: [...new Set(filled)], warnings };
+}
+
+/** Celý .docx: rozbalí, vyplní document.xml, zabalí späť. Ostatné časti dokumentu ostanú bajt po bajte rovnaké. */
+export function fillContractDocx(docx: Uint8Array, d: ContractData): { bytes: Uint8Array; filled: string[]; warnings: string[] } {
+  let files: Record<string, Uint8Array>;
+  try { files = unzipSync(docx); } catch { throw new TemplateError('Šablóna nie je platný Word dokument.'); }
+  const doc = files['word/document.xml'];
+  if (!doc) throw new TemplateError('Šablóna nie je platný Word dokument.');
+  const r = fillContractXml(strFromU8(doc), d);
+  files['word/document.xml'] = strToU8(r.xml);
+  return { bytes: zipSync(files, { level: 6 }), filled: r.filled, warnings: r.warnings };
+}

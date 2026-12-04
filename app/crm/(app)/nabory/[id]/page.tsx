@@ -7,11 +7,15 @@ import { Button, ButtonLink } from '@/components/ui/button';
 import { inputStyles } from '@/components/ui/field';
 import { PROPERTY_TYPES, TRANSACTIONS, propertyTypeLabel, transactionLabel } from '@/lib/crm/mandate';
 import { DealTimeline } from '@/components/deal-timeline';
+import { ContractForm } from '@/components/contract-form';
 import { clampStep } from '@/lib/crm/deal';
 import { WORKSHEETS, isWorksheetKind, progress, type WorksheetData } from '@/lib/crm/worksheets';
 import { addMandateNote, closeMandate, handoffMandate, restoreMandate, setMandateType, updateMandate } from '../../../actions';
 
 export const metadata: Metadata = { title: 'Nábor' };
+
+/** Dnešok v Bratislave (YYYY-MM-DD) pre predvolený dátum podpisu. */
+const todayIso = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Bratislava' }).format(new Date());
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -71,7 +75,10 @@ export default async function MandateDetail({ params, searchParams }: { params: 
       <Flash ok={ok} error={chyba} />
 
       {dealReady && m.status !== 'nedohodnuty' && !m.anonymized_at && (
-        <DealTimeline id={m.id} current={current} view={view} done={doneChecks} editable={active} mandatePath={`/crm/nabory/${m.id}/`} />
+        <DealTimeline
+          id={m.id} current={current} view={view} done={doneChecks} editable={active} mandatePath={`/crm/nabory/${m.id}/`}
+          firstStepExtra={active ? <ContractForm id={m.id} transaction={m.transaction} today={todayIso()} /> : undefined}
+        />
       )}
 
       <section className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="klient">

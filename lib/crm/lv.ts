@@ -8,6 +8,8 @@
  * (do CRM ich nepotrebujeme, overenie totožnosti ide cez AML). Čo parser nenašiel, ostane prázdne a pribudne upozornenie.
  */
 
+import { z } from 'zod';
+
 export interface LvParcel { register: 'C' | 'E' | '?'; number: string; areaM2: number | null; kind: string }
 export interface LvBuilding { supisne: string; parcel: string; description: string }
 export interface LvUnit { entrance: string | null; floor: string | null; number: string; commonShare: string | null }
@@ -228,4 +230,34 @@ export function mandateDraftFromLv(lv: LvData, propertyType: string | null): {
     lv.hasPlomba ? 'POZOR: na LV je plomba.' : '',
   ].filter(Boolean);
   return { lvNo: lv.lvNo ?? '', parcelNo, areaM2: landArea, address, note: lines.join('\n').slice(0, 2000) };
+}
+
+/**
+ * Časť LV, ktorá sa ukladá k náboru (migrácia 0015) a slúži na vyplnenie zmluvy o sprostredkovaní.
+ * Len popis nehnuteľnosti: vlastníci, rodné čísla ani ťarchy sa neukladajú.
+ */
+export type StoredLv = Pick<LvData, 'lvNo' | 'district' | 'municipality' | 'cadastralArea' | 'parcels' | 'buildings' | 'units'>;
+
+const s60 = z.string().max(120).nullable();
+const storedLvSchema = z.object({
+  lvNo: s60, district: s60, municipality: s60, cadastralArea: s60,
+  parcels: z.array(z.object({ register: z.enum(['C', 'E', '?']), number: z.string().max(40), areaM2: z.number().nonnegative().max(1e8).nullable(), kind: z.string().max(120) })).max(40),
+  buildings: z.array(z.object({ supisne: z.string().max(40), parcel: z.string().max(40), description: z.string().max(200) })).max(20),
+  units: z.array(z.object({ entrance: z.string().max(40).nullable(), floor: z.string().max(40).nullable(), number: z.string().max(40), commonShare: z.string().max(60).nullable() })).max(40),
+}).strict();
+
+export const toStoredLv = (lv: LvData): StoredLv => ({
+  lvNo: lv.lvNo, district: lv.district, municipality: lv.municipality, cadastralArea: lv.cadastralArea,
+  parcels: lv.parcels.slice(0, 40), buildings: lv.buildings.slice(0, 20), units: lv.units.slice(0, 40),
+});
+
+/** Overí JSON z formulára alebo z databázy. Neplatné alebo cudzie polia (napr. vlastníci) → null. */
+export function parseStoredLv(input: unknown): StoredLv | null {
+  let v = input;
+  if (typeof v === 'string') {
+    if (v.length > 16_000) return null;
+    try { v = JSON.parse(v); } catch { return null; }
+  }
+  const r = storedLvSchema.safeParse(v);
+  return r.success ? r.data : null;
 }

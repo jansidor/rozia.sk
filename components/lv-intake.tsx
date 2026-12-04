@@ -4,7 +4,7 @@ import { useRef, useState, type DragEvent } from 'react';
 import { AlertTriangle, CheckCircle2, FileUp, Loader2, RotateCcw } from 'lucide-react';
 import { MandateFields } from '@/components/mandate-fields';
 import { Button } from '@/components/ui/button';
-import { MAX_LV_BYTES, htmlToText, mandateDraftFromLv, parseLvText, type LvData } from '@/lib/crm/lv';
+import { MAX_LV_BYTES, htmlToText, mandateDraftFromLv, parseLvText, toStoredLv, type LvData } from '@/lib/crm/lv';
 
 type State =
   | { step: 'idle'; error?: string }
@@ -132,6 +132,7 @@ export function LvIntake({ action, type, transaction }: { action: (fd: FormData)
 
       <form action={action} className="space-y-6" key={`${name}-${owner}`}>
         <input type="hidden" name="source" value="lv" />
+        <input type="hidden" name="lv_data" value={JSON.stringify(toStoredLv(lv))} />
         <MandateFields
           withLv
           onTypeChange={setPtype}
