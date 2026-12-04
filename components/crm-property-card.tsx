@@ -1,0 +1,49 @@
+import Link from 'next/link';
+import { Building, Building2, Home, MapPin, Store, Trees, UserRound } from 'lucide-react';
+import { StatusBadge, eur } from '@/components/crm-ui';
+import { propertyTypeLabel, transactionLabel } from '@/lib/crm/mandate';
+
+export interface PropertyCardData {
+  id: string; title: string; status: string; property_type: string | null; transaction: string;
+  address: string | null; asking_price: number | null; area_m2: number | null; lv_no: string | null; clientName: string | null;
+}
+
+/** Horný banner podľa typu nehnuteľnosti. Fotky zatiaľ CRM nemá, preto banner nesie len typ a farbu značky. */
+const BANNER: Record<string, { Icon: typeof Home; cls: string }> = {
+  byty: { Icon: Building2, cls: 'from-green-950 to-green-700' },
+  domy: { Icon: Home, cls: 'from-green-900 to-green-600' },
+  chaty: { Icon: Home, cls: 'from-green-900 to-green-600' },
+  pozemky: { Icon: Trees, cls: 'from-green-700 to-green-500' },
+  komercnepriestory: { Icon: Store, cls: 'from-green-950 to-green-900' },
+  stavby: { Icon: Building, cls: 'from-green-950 to-green-600' },
+};
+
+export function PropertyCard({ p }: { p: PropertyCardData }) {
+  const b = BANNER[p.property_type ?? ''] ?? { Icon: Building2, cls: 'from-green-950 to-green-700' };
+  return (
+    <article className="group relative flex flex-col overflow-hidden rounded-2xl border border-subtle bg-white shadow-card transition-shadow hover:shadow-lift">
+      <div className={`relative flex h-28 items-end justify-between bg-gradient-to-br p-3 ${b.cls}`}>
+        <b.Icon aria-hidden className="absolute right-3 top-3 size-14 text-white/15" strokeWidth={1.25} />
+        <StatusBadge status={p.status} className="ring-0" />
+        <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-sm font-medium text-white">{transactionLabel(p.transaction)}</span>
+      </div>
+      <div className="flex flex-1 flex-col gap-1.5 p-4">
+        <p className="text-sm font-medium uppercase tracking-[0.06em] text-green-700">{propertyTypeLabel(p.property_type)}</p>
+        <h2 className="text-lg font-semibold leading-snug">
+          <Link href={`/crm/nabory/${p.id}/`} className="card-link hover:underline">{p.title}</Link>
+        </h2>
+        <p className="flex items-start gap-1.5 text-muted">
+          <MapPin aria-hidden className="mt-0.5 size-4 shrink-0" />
+          <span>{p.address || 'Adresa zatiaľ nevyplnená'}</span>
+        </p>
+        <div className="mt-auto flex items-end justify-between gap-3 border-t border-subtle pt-3">
+          <span className="tabular text-xl font-bold">{p.asking_price != null ? eur(p.asking_price) : <span className="text-base font-medium text-muted">Cena nezadaná</span>}</span>
+          <span className="tabular text-sm text-muted">{p.area_m2 != null ? `${new Intl.NumberFormat('sk-SK').format(p.area_m2)} m²` : ''}{p.lv_no ? `${p.area_m2 != null ? ' · ' : ''}LV ${p.lv_no}` : ''}</span>
+        </div>
+        {p.clientName && (
+          <p className="flex items-center gap-1.5 text-sm text-muted"><UserRound aria-hidden className="size-4" /> {p.clientName}</p>
+        )}
+      </div>
+    </article>
+  );
+}

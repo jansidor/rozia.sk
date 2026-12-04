@@ -51,3 +51,21 @@ export const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArr
 export const FIELD_SK: Record<string, string> = {
   city_slug: 'Obec', property_type: 'Typ nehnuteľnosti', area_m2: 'Výmera (m²)', price: 'Cena', address: 'Adresa',
 };
+
+const BADGE: Record<string, string> = {
+  aktivny: 'bg-green-50 text-success ring-success/30',
+  predany: 'bg-green-500 text-green-950 ring-green-700/40',
+  nedohodnuty: 'bg-warning-bg text-warning ring-warning/30',
+  archiv: 'bg-surface text-muted ring-subtle',
+  pridelene: 'bg-info-bg text-info ring-info/30',
+  nepridelene: 'bg-warning-bg text-warning ring-warning/30',
+};
+
+/** Stavový odznak (Aktívny, Predaný, …). */
+export function StatusBadge({ status, className = '' }: { status: string; className?: string }) {
+  return (
+    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-semibold ring-1 ring-inset ${BADGE[status] ?? 'bg-surface text-muted ring-subtle'} ${className}`}>
+      {STATUS_SK[status] ?? status}
+    </span>
+  );
+}

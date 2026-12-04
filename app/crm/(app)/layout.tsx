@@ -3,10 +3,11 @@ import type { ReactNode } from 'react';
 import { redirect } from 'next/navigation';
 import { currentSession } from '@/lib/crm/session';
 import { CRM_LOGIN } from '@/lib/crm/guard';
-import { navFor, ROLE_LABEL } from '@/lib/crm/nav';
+import { ROLE_LABEL, sidebarFor } from '@/lib/crm/nav';
 import { signOut } from '../actions';
-import { Button } from '@/components/ui/button';
-import { CrmNav } from '@/components/crm-nav';
+import { LogOut, Plus } from 'lucide-react';
+import { Button, ButtonLink } from '@/components/ui/button';
+import { CrmSidebar } from '@/components/crm-sidebar';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,23 +25,45 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     );
   }
 
-  const nav = navFor(s.me.role);
-  return (
-    <div className="min-h-dvh">
-      <header className="border-b border-subtle bg-white">
-        {/* Mobil a tablet: hore názov, účet a odhlásenie, pod tým menu v jednom posúvateľnom riadku. Počítač: všetko v jednom riadku. */}
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-3 px-4 pt-1 lg:gap-x-6 lg:py-2">
-          <Link href="/crm/" className="flex min-h-11 items-center text-lg font-semibold">Rozia CRM</Link>
-          <div className="order-last w-full lg:order-none lg:w-auto"><CrmNav items={nav} /></div>
-          <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2 text-sm lg:flex-none lg:gap-3">
-            <Link href="/crm/ucet/" className="flex min-h-11 min-w-0 items-center text-muted hover:text-green-950 hover:underline">
-              <span className="truncate">{s.me.fullName}</span><span className="hidden whitespace-pre sm:inline"> · {ROLE_LABEL[s.me.role]}</span>
-            </Link>
-            <form action={signOut}><Button type="submit" variant="secondary" size="sm">Odhlásiť</Button></form>
-          </div>
-        </div>
-      </header>
-      <main className="mx-auto max-w-5xl px-4 py-6">{children}</main>
+  const canMandate = s.me.role === 'broker' || s.me.role === 'admin';
+  const account = (
+    <div className="flex items-center gap-3">
+      <Link href="/crm/ucet/" className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg hover:bg-white/8">
+        <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-green-500 text-sm font-bold text-green-950">{initials(s.me.fullName)}</span>
+        <span className="min-w-0 leading-tight">
+          <span className="block truncate text-base font-medium text-white">{s.me.fullName}</span>
+          <span className="block text-sm text-white/70">{ROLE_LABEL[s.me.role]} · Môj účet</span>
+        </span>
+      </Link>
+      <form action={signOut}>
+        <button type="submit" className="inline-flex size-11 items-center justify-center rounded-lg text-white/80 hover:bg-white/10 hover:text-white" aria-label="Odhlásiť" title="Odhlásiť">
+          <LogOut aria-hidden className="size-5" />
+        </button>
+      </form>
     </div>
   );
+
+  return (
+    <div className="min-h-dvh bg-surface">
+      <CrmSidebar
+        groups={sidebarFor(s.me.role)}
+        account={account}
+        action={canMandate ? <Link href="/crm/nabory/novy/" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-green-500 px-3 text-base font-semibold text-green-950 hover:bg-green-400"><Plus aria-hidden className="size-4" /> Nábor</Link> : undefined}
+      />
+      <div className="lg:pl-72">
+        {canMandate && (
+          <div className="sticky top-0 z-20 hidden border-b border-subtle bg-white/95 backdrop-blur lg:block">
+            <div className="mx-auto flex max-w-6xl items-center justify-end gap-3 px-4 py-2 sm:px-6 lg:px-8">
+              <ButtonLink href="/crm/nabory/novy/" variant="brand" size="sm"><Plus aria-hidden className="size-4" /> Nový nábor nehnuteľnosti</ButtonLink>
+            </div>
+          </div>
+        )}
+        <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>
+      </div>
+    </div>
+  );
+}
+
+function initials(name: string): string {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '?';
 }

@@ -1,0 +1,139 @@
+'use client';
+
+import Image from 'next/image';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useEffect, useState, type ReactNode } from 'react';
+import {
+  Banknote, Bell, BookOpen, Building2, ClipboardList, Coins, FileCheck2, FileMinus, FileSpreadsheet, FileText,
+  HelpCircle, Inbox, KanbanSquare, LayoutDashboard, ListChecks, Megaphone, Menu, NotebookPen, ReceiptText, Settings,
+  ShieldCheck, TrendingUp, Users, UserRound, X, type LucideIcon,
+} from 'lucide-react';
+import mark from '@/public/logo-mark.png';
+import { isSidebarActive, type NavIcon, type SidebarGroup } from '@/lib/crm/nav';
+
+const ICONS: Record<NavIcon, LucideIcon> = {
+  academy: BookOpen, overview: LayoutDashboard, pipeline: KanbanSquare, valuation: ClipboardList, unassigned: Inbox,
+  property: Building2, listing: Megaphone, clients: UserRound, contracts: FileText, tasks: ListChecks,
+  team: Users, financing: Banknote, commission: Coins, statement: FileSpreadsheet, revenue: TrendingUp, ledger: NotebookPen,
+  invoice: ReceiptText, credit: FileMinus, aml: ShieldCheck, 'docs-check': FileCheck2, bell: Bell, settings: Settings, help: HelpCircle,
+};
+
+function Brand() {
+  return (
+    <Link href="/crm/" className="flex min-h-11 items-center gap-2.5 rounded-lg" aria-label="Rozia CRM – prehľad">
+      <span className="grid size-10 place-items-center rounded-xl bg-white p-1">
+        <Image src={mark} alt="" width={40} height={36} className="h-7 w-auto" />
+      </span>
+      <span className="font-display text-xl font-extrabold tracking-[0.06em] text-white">ROZIA</span>
+    </Link>
+  );
+}
+
+function Groups({ groups, pathname }: { groups: SidebarGroup[]; pathname: string }) {
+  return (
+    <nav aria-label="Hlavné menu" className="flex flex-col gap-5">
+      {groups.map((g, gi) => (
+        <div key={g.title ?? gi}>
+          {g.title && <p className="mb-1.5 px-3 text-xs font-semibold uppercase tracking-[0.08em] text-green-400">{g.title}</p>}
+          <ul className="flex flex-col gap-0.5">
+            {g.items.map((i) => {
+              const Icon = ICONS[i.icon];
+              if (!i.href) {
+                return (
+                  <li key={i.label} className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-[15px] text-white/55" aria-disabled="true">
+                    <Icon aria-hidden className="size-[18px] shrink-0" />
+                    <span className="flex-1">{i.label}</span>
+                    <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs font-medium text-white/70">Čoskoro</span>
+                  </li>
+                );
+              }
+              const active = isSidebarActive(pathname, i.href);
+              return (
+                <li key={i.href}>
+                  <Link
+                    href={i.href}
+                    aria-current={active ? 'page' : undefined}
+                    className={
+                      'relative flex min-h-11 items-center gap-3 rounded-lg px-3 text-base font-medium transition-colors ' +
+                      (active
+                        ? 'bg-white/12 text-white before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-green-400'
+                        : 'text-white/85 hover:bg-white/8 hover:text-white')
+                    }
+                  >
+                    <Icon aria-hidden className={'size-[18px] shrink-0 ' + (active ? 'text-green-400' : '')} />
+                    {i.label}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+/**
+ * Tmavý bočný panel CRM. Na počítači (lg+) je pevne vľavo; na mobile a tablete je hore tmavá lišta s tlačidlom Menu,
+ * ktoré vysunie ten istý panel zľava. `account` je pätička panelu (meno, rola, odhlásenie) zo servera, `action` je hlavná akcia v mobilnej lište (Nábor).
+ */
+export function CrmSidebar({ groups, account, action }: { groups: SidebarGroup[]; account: ReactNode; action?: ReactNode }) {
+  const pathname = usePathname() ?? '';
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('keydown', onKey);
+    document.documentElement.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.documentElement.style.overflow = '';
+    };
+  }, [open]);
+
+  return (
+    <>
+      {/* Mobil a tablet: horná lišta */}
+      <div className="on-dark sticky top-0 z-30 flex h-14 items-center justify-between bg-green-950 px-4 lg:hidden">
+        <Brand />
+        <div className="flex items-center gap-1">
+          {action}
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            aria-expanded={open}
+            aria-controls="crm-sidebar"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-base font-medium text-white hover:bg-white/10"
+          >
+            <Menu aria-hidden className="size-5" /> Menu
+          </button>
+        </div>
+      </div>
+
+      {open && <div className="fixed inset-0 z-40 bg-green-950/50 lg:hidden" onClick={() => setOpen(false)} aria-hidden />}
+
+      <aside
+        id="crm-sidebar"
+        className={
+          'on-dark fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-green-950 text-white transition-transform duration-200 lg:z-20 lg:translate-x-0 ' +
+          (open ? 'visible translate-x-0 shadow-lift' : 'invisible -translate-x-full lg:visible')
+        }
+        aria-label="Bočný panel"
+      >
+        <div className="flex h-16 shrink-0 items-center justify-between px-4">
+          <Brand />
+          <button type="button" onClick={() => setOpen(false)} className="inline-flex size-11 items-center justify-center rounded-lg text-white hover:bg-white/10 lg:hidden" aria-label="Zavrieť menu">
+            <X aria-hidden className="size-5" />
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto overscroll-contain px-3 pb-4 pt-2 [scrollbar-color:rgb(255_255_255/0.2)_transparent] [scrollbar-width:thin]">
+          <Groups groups={groups} pathname={pathname} />
+        </div>
+        <div className="shrink-0 border-t border-white/10 px-4 py-3">{account}</div>
+      </aside>
+    </>
+  );
+}

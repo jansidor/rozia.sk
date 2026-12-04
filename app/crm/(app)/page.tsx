@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { requireStaff } from '@/lib/crm/session';
 import { PageTitle } from '@/components/crm-ui';
-import { navFor } from '@/lib/crm/nav';
 
 export const metadata: Metadata = { title: 'Prehľad' };
 
@@ -47,7 +46,6 @@ export default async function CrmHome() {
           </li>
         ))}
       </ul>
-      <p className="mt-6 text-sm text-muted">Menu: {navFor(me.role).map((i) => i.label).join(', ')}.</p>
     </>
   );
 }

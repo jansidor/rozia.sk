@@ -36,3 +36,63 @@ export function isRole(value: unknown): value is StaffRole {
 
 /** Aktívna položka menu: presná zhoda alebo podstránka (/crm/nabory/123/ patrí pod Nábory). */
 export const isNavActive = (pathname: string, href: string): boolean => pathname === href || pathname.startsWith(href);
+
+/**
+ * Bočné menu v skupinách podľa návrhu ROZIA (Hlavná, Tím a financie, Compliance a administrácia).
+ * Položka bez `href` je modul, ktorý ešte neexistuje: ukáže sa sivo s nápisom „Čoskoro“ a nedá sa na ňu kliknúť.
+ * `icon` je názov ikony z lucide-react (mapuje ho components/crm-sidebar.tsx).
+ */
+export type NavIcon =
+  | 'academy' | 'overview' | 'pipeline' | 'valuation' | 'unassigned' | 'property' | 'listing' | 'clients' | 'contracts' | 'tasks'
+  | 'team' | 'financing' | 'commission' | 'statement' | 'revenue' | 'ledger' | 'invoice' | 'credit'
+  | 'aml' | 'docs-check' | 'bell' | 'settings' | 'help';
+
+export interface SidebarItem { label: string; icon: NavIcon; href?: string }
+export interface SidebarGroup { title: string | null; items: SidebarItem[] }
+
+const soon = (label: string, icon: NavIcon): SidebarItem => ({ label, icon });
+
+export function sidebarFor(role: StaffRole): SidebarGroup[] {
+  const real = new Map(navFor(role).map((i) => [i.href, i.label]));
+  const link = (href: string, icon: NavIcon): SidebarItem[] => (real.has(href) ? [{ href, label: real.get(href)!, icon }] : []);
+
+  const main: SidebarItem[] = [
+    soon('Akadémia', 'academy'),
+    { href: '/crm/', label: 'Prehľad', icon: 'overview' },
+    soon('Pipeline obchodov', 'pipeline'),
+    ...link('/crm/pridelenie/', 'unassigned'),
+    ...link('/crm/ocenenia/', 'valuation'),
+    ...link('/crm/nepridelene/', 'unassigned'),
+    ...(real.has('/crm/nabory/') ? [{ href: '/crm/nabory/', label: 'Nehnuteľnosti', icon: 'property' as const }] : []),
+    soon('Inzeráty', 'listing'),
+    soon('Klienti', 'clients'),
+    ...(real.has('/crm/sablony/') ? [{ href: '/crm/sablony/', label: 'Zmluvy a šablóny', icon: 'contracts' as const }] : []),
+    soon('Úlohy', 'tasks'),
+  ];
+  const money: SidebarItem[] = [
+    ...link('/crm/tim/', 'team'),
+    ...link('/crm/financovanie/', 'financing'),
+    soon('Provízie', 'commission'),
+    soon('Výpis provízií', 'statement'),
+    soon('Revenue Share', 'revenue'),
+    soon('Denník pohybov', 'ledger'),
+    soon('Faktúry', 'invoice'),
+    soon('Dobropisy', 'credit'),
+  ];
+  const compliance: SidebarItem[] = [
+    soon('AML / KYC', 'aml'),
+    soon('Kontrola dokladov', 'docs-check'),
+    soon('Notifikácie', 'bell'),
+    ...link('/crm/nastavenia/', 'settings'),
+    soon('Pomoc', 'help'),
+  ];
+  return [
+    { title: null, items: main },
+    { title: 'Tím a financie', items: money },
+    { title: 'Compliance a administrácia', items: compliance },
+  ];
+}
+
+/** Aktívna položka bočného menu; Prehľad (/crm/) je aktívny len na úvodnej stránke. */
+export const isSidebarActive = (pathname: string, href: string): boolean =>
+  href === '/crm/' ? pathname === '/crm/' || pathname === '/crm' : isNavActive(pathname, href);
