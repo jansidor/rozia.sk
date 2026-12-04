@@ -31,3 +31,6 @@ export function navFor(role: StaffRole): NavItem[] {
 export function isRole(value: unknown): value is StaffRole {
   return value === 'broker' || value === 'admin' || value === 'finance';
 }
+
+/** Aktívna položka menu: presná zhoda alebo podstránka (/crm/nabory/123/ patrí pod Nábory). */
+export const isNavActive = (pathname: string, href: string): boolean => pathname === href || pathname.startsWith(href);

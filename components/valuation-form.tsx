@@ -171,7 +171,7 @@ export function ValuationForm({ initialAddress = '', initialLocality = '' }: { i
           <div className="mt-6 grid gap-3 sm:grid-cols-3">
             {(Object.keys(PROPERTY_TYPES) as PropertyType[]).map((t) => (
               <label key={t} className={cn('flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border px-4 font-medium has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-green-950', type === t ? 'border-2 border-green-950 bg-green-50' : 'border-control')}>
-                <input type="radio" name="type-radio" value={t} checked={type === t} onChange={() => { setType(t); setErrors({}); }} className="size-5" />
+                <input type="radio" name="type-radio" value={t} checked={type === t} onChange={() => { setType(t); setErrors({}); }} className="size-5 shrink-0" />
                 {PROPERTY_TYPES[t].label}
               </label>
             ))}
@@ -254,7 +254,7 @@ export function ValuationForm({ initialAddress = '', initialLocality = '' }: { i
             <div className="mt-2 flex flex-wrap gap-2">
               {TIMING.map((t) => (
                 <label key={t.value} className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-control px-4 has-[:checked]:border-2 has-[:checked]:border-green-950 has-[:checked]:bg-green-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-green-950">
-                  <input type="radio" name="timing" value={t.value} className="size-5" />
+                  <input type="radio" name="timing" value={t.value} className="size-5 shrink-0" />
                   {t.label}
                 </label>
               ))}

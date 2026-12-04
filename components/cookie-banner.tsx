@@ -41,16 +41,26 @@ export function CookieSettingsButton({ className }: { className?: string }) {
 
 const equalButton = cn(buttonStyles({ variant: 'secondary' }), 'whitespace-nowrap');
 
+/**
+ * Pred hydratáciou: ak návštevník už súhlas dal, lištu skryje CSS (html[data-consent]), aby na pomalom mobile
+ * neblikla. Bez JavaScriptu sa lišta neukáže vôbec (tlačidlá by nefungovali). Skript beží v <head> pred vykreslením tela, je malý a nemení nič iné.
+ */
+export const consentPrecheck = `document.documentElement.setAttribute('data-js','');if(document.cookie.split('; ').some(function(c){return c.indexOf('${COOKIE}=')===0}))document.documentElement.setAttribute('data-consent','')`;
+
 export function CookieBanner() {
-  const [open, setOpen] = useState(false);
+  // Lišta je v HTML zo servera hneď (na mobile sa neobjaví až o niekoľko sekúnd po načítaní JS a nezhorší LCP).
+  // Kto už súhlas dal, toho skryje consentPrecheck a po hydratácii sa lišta odstráni.
+  const [open, setOpen] = useState(true);
+  const [auto, setAuto] = useState(true);
   const [details, setDetails] = useState(false);
   const [analytics, setAnalytics] = useState(false);
   const [marketing, setMarketing] = useState(false);
 
   useEffect(() => {
     const existing = readConsent();
-    if (!existing) setOpen(true);
+    if (existing) setOpen(false);
     const reopen = () => {
+      setAuto(false);
       const c = readConsent();
       setAnalytics(c?.analytics ?? false);
       setMarketing(c?.marketing ?? false);
@@ -77,6 +87,7 @@ export function CookieBanner() {
     <section
       role="region"
       aria-label="Súhlas s cookies"
+      data-cookie-auto={auto ? '' : undefined}
       className="no-print fixed inset-x-0 bottom-0 z-50 border-t-2 border-green-950 bg-white shadow-lift"
     >
       <div className="container-page max-h-[85dvh] overflow-y-auto py-4 sm:py-5">
@@ -108,15 +119,15 @@ export function CookieBanner() {
           <legend className="sr-only">Kategórie cookies</legend>
           <div className="grid gap-x-8 sm:grid-cols-3">
             <label className="flex min-h-11 items-start gap-3 py-2.5 text-sm text-muted">
-              <input type="checkbox" checked disabled className="mt-0.5 size-5" />
+              <input type="checkbox" checked disabled className="mt-0.5 size-5 shrink-0" />
               <span><strong className="text-green-950">Nevyhnutné</strong> – vždy zapnuté (uloženie tejto voľby).</span>
             </label>
             <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2.5 text-sm text-muted">
-              <input type="checkbox" checked={analytics} onChange={(e) => setAnalytics(e.target.checked)} className="mt-0.5 size-5" />
+              <input type="checkbox" checked={analytics} onChange={(e) => setAnalytics(e.target.checked)} className="mt-0.5 size-5 shrink-0" />
               <span><strong className="text-green-950">Analytické</strong> – anonymné meranie návštevnosti.</span>
             </label>
             <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2.5 text-sm text-muted">
-              <input type="checkbox" checked={marketing} onChange={(e) => setMarketing(e.target.checked)} className="mt-0.5 size-5" />
+              <input type="checkbox" checked={marketing} onChange={(e) => setMarketing(e.target.checked)} className="mt-0.5 size-5 shrink-0" />
               <span><strong className="text-green-950">Marketingové</strong> – meranie reklamy.</span>
             </label>
           </div>

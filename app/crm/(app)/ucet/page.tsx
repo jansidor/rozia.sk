@@ -43,11 +43,11 @@ export default async function Account({ searchParams }: { searchParams: Promise<
                 <fieldset className="space-y-2">
                   <legend className="mb-1.5 text-sm font-medium">Stav</legend>
                   <label className="flex min-h-11 items-center gap-3">
-                    <input type="radio" name="availability" value="available" defaultChecked={me.availability !== 'away'} className="size-5" />
+                    <input type="radio" name="availability" value="available" defaultChecked={me.availability !== 'away'} className="size-5 shrink-0" />
                     Dostupný, dostávam ocenenia
                   </label>
                   <label className="flex min-h-11 items-center gap-3">
-                    <input type="radio" name="availability" value="away" defaultChecked={me.availability === 'away'} className="size-5" />
+                    <input type="radio" name="availability" value="away" defaultChecked={me.availability === 'away'} className="size-5 shrink-0" />
                     Neprítomný (dovolenka, PN)
                   </label>
                 </fieldset>
