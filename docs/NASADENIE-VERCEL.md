@@ -1,7 +1,7 @@
 # Nasadenie rozia.sk na Vercel (krok za krokom)
 
 Postup na vykonanie hneď po prihlásení do Vercelu. Hodnoty kľúčov a tajomstiev zadáva človek sám priamo do polí, nikdy do chatu ani do repa.
-Stav k 4. 12. 2026: Vercel projekt `rozia-sk` existuje (produkčná vetva `claude/eager-edison-tqydun`, adresa `https://rozia-sk.vercel.app`), Production premenné mieria zatiaľ na staging Supabase. Staging `rozia-staging` má migrácie 0001 až 0013 a seed `document_rules_default.sql`, prešli na ňom testy `rls_crm.sql` až `rls_crm_11.sql`. Produkčný Supabase ešte neexistuje. Ďalší postup do ostrej prevádzky: `docs/OSTRY-START.md`.
+Stav k 4. 12. 2026: Vercel projekt `rozia-sk` existuje (produkčná vetva `claude/eager-edison-tqydun`, adresa `https://rozia-sk.vercel.app`), Production premenné mieria zatiaľ na staging Supabase. Staging `rozia-staging` má migrácie 0001 až 0014 a seed `document_rules_default.sql`, prešli na ňom testy `rls_crm.sql` až `rls_crm_12.sql`. Produkčný Supabase ešte neexistuje. Ďalší postup do ostrej prevádzky: `docs/OSTRY-START.md`.
 
 ## 0. Predpoklady
 - Prístup do Vercelu (účet prihlásený cez GitHub `jansidor`).

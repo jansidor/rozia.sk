@@ -5,7 +5,7 @@ sa nikdy nepíšu do repa, PR ani chatu: zadávajú sa priamo do Vercelu, Supaba
 
 ## 1. Čo je hotové
 - Vercel projekt `rozia-sk`, produkčná adresa `https://rozia-sk.vercel.app`, nasadzuje sa vetva `claude/eager-edison-tqydun`.
-- Staging Supabase `rozia-staging` (Frankfurt): migrácie 0001 až 0013, testy `rls_crm.sql` až `rls_crm_11.sql` prešli.
+- Staging Supabase `rozia-staging` (Frankfurt): migrácie 0001 až 0014 (0014 spustená 4. 12. 2026), testy `rls_crm.sql` až `rls_crm_12.sql` prešli.
 - Funkcie Vercelu vo Frankfurte (`vercel.json` → `regions: ["fra1"]`), Node 22 podľa `engines` (rovnako ako CI).
 - Knižnica šablón v CRM (menu Šablóny, sťahovanie podpísaným odkazom), postup nahratia v `docs/crm2-import.md`.
 
