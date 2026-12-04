@@ -1,6 +1,6 @@
 'use server';
 
-import { stepByKey } from '@/lib/crm/deal';
+import { ALL_CHECK_KEYS, stepByKey } from '@/lib/crm/deal';
 import { redirect } from 'next/navigation';
 import { crmClient, crmConfigured, requireStaff } from '@/lib/crm/session';
 import { CRM_ACCOUNT, CRM_FORGOT, CRM_HOME, CRM_LOGIN, isEmailLinkType, isTokenHash, passwordProblem } from '@/lib/crm/guard';
@@ -402,4 +402,24 @@ export async function toggleDealCheck(data: FormData): Promise<void> {
   const { error } = await supa.rpc('set_deal_check', { p_mandate: id, p_step: step.n, p_item: item, p_done: text(data, 'done') === '1' });
   if (error) redirect(back(mandatePage(id), { chyba: friendlyError(error.message) }));
   redirect(`${mandatePage(id)}${/^[1-7]$/.test(view) ? `?krok=${view}` : ''}#obchod`);
+}
+
+/** Potvrdenie uzavretého obchodu v 7. kroku: nábor prejde do stavu Predaný s dátumom uzavretia (close_deal, 0016). */
+export async function closeDeal(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(back('/crm/nabory/', { chyba: GENERIC }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('close_deal', { p_mandate: id, p_items: [...ALL_CHECK_KEYS] });
+  if (error) redirect(`${mandatePage(id)}?${new URLSearchParams({ chyba: friendlyError(error.message) }).toString()}#obchod`);
+  redirect(`${mandatePage(id)}?${new URLSearchParams({ ok: 'Obchod je uzavretý a označený zelenou fajkou v zozname.' }).toString()}#obchod`);
+}
+
+/** Omylom uzavretý obchod vráti do aktívnych len admin (reopen_deal, 0016). */
+export async function reopenDeal(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(back('/crm/nabory/', { chyba: GENERIC }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('reopen_deal', { p_mandate: id });
+  if (error) redirect(`${mandatePage(id)}?${new URLSearchParams({ chyba: friendlyError(error.message) }).toString()}#obchod`);
+  redirect(`${mandatePage(id)}?${new URLSearchParams({ ok: 'Obchod je znova otvorený v 7. kroku.' }).toString()}#obchod`);
 }

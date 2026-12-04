@@ -146,3 +146,8 @@ Vyskúšanie na testovacom Supabase: vo Verceli (Preview) nastav `NEXT_PUBLIC_SU
 `mandate_lv`: popis nehnuteľnosti z listu vlastníctva uložený pri nábore „Z LV“ (číslo LV, okres, obec, k. ú., parcely, stavby, byty a podiely). Vlastníci, rodné čísla ani ťarchy sa neukladajú, `save_mandate_lv()` ich odmietne. Číta maklér náboru a admin, zapisuje sa len cez funkciu, pri anonymizácii náboru sa zmaže.
 `log_contract_generated()`: každé stiahnutie vyplnenej zmluvy o sprostredkovaní (`/crm/nabory/<id>/zmluva/`) ide do auditu ako `document.generated`. Súbor sa nikde neukladá.
 Testy: `tests/rls_crm_13.sql`, úspech = `VŠETKY TESTY 0015 PRESLI`.
+
+## Potvrdenie uzavretého obchodu (0016)
+
+`mandates.closed_at`. `close_deal(mandát, doklady[])`: maklér náboru alebo admin, len aktívny nábor v 7. kroku a len ak sú všetky poslané doklady v `deal_checks` (zoznam posiela aplikácia, `ALL_CHECK_KEYS` v `lib/crm/deal.ts`). Nábor prejde do stavu `predany` s dátumom uzavretia, v zozname má zelenú fajku. `reopen_deal` vráti obchod do aktívnych, smie len admin. Obe akcie sú v audite.
+Testy: `tests/rls_crm_14.sql`, úspech = `VŠETKY TESTY 0016 PRESLI`.

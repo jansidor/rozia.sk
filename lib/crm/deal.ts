@@ -119,3 +119,16 @@ export const stepByKey = (key: string): DealStep | undefined => DEAL_STEPS.find(
 export function stepProgress(step: DealStep, done: ReadonlySet<string>): { done: number; total: number } {
   return { done: step.checks.filter((c) => done.has(c.key)).length, total: step.checks.length };
 }
+
+/** Všetky doklady celého postupu (pri potvrdení uzavretia ich overí aj databáza, close_deal v 0016). */
+export const ALL_CHECK_KEYS: readonly string[] = DEAL_STEPS.flatMap((s) => s.checks.map((c) => c.key));
+
+/** Chýbajúce doklady po krokoch (len kroky, kde niečo chýba). */
+export function missingChecks(done: ReadonlySet<string>): { n: number; title: string; missing: string[] }[] {
+  return DEAL_STEPS
+    .map((s) => ({ n: s.n, title: s.title, missing: s.checks.filter((c) => !done.has(c.key)).map((c) => c.label) }))
+    .filter((s) => s.missing.length > 0);
+}
+
+/** Stav kroku s ohľadom na uzavretý obchod: po uzavretí sú vyplnené všetky kroky. */
+export const stepStateClosed = (n: number, current: number, closed: boolean): StepState => (closed ? 'vyplnene' : stepState(n, current));

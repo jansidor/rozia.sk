@@ -46,7 +46,7 @@ export default async function MandateDetail({ params, searchParams }: { params: 
   const archived = m.status === 'nedohodnuty';
 
   const wsKind = m.property_type === 'chaty' ? 'domy' : m.property_type;
-  const [{ data: docs }, { data: notes }, { data: fnotes }, { data: colleagues }, { data: ws }, { data: checks, error: dealError }, { data: deal }] = await Promise.all([
+  const [{ data: docs }, { data: notes }, { data: fnotes }, { data: colleagues }, { data: ws }, { data: checks, error: dealError }, { data: deal }, { data: closedRow }] = await Promise.all([
     supa.rpc('suggest_documents', { p_mandate: id }),
     supa.from('mandate_notes').select('id, body, created_at').eq('mandate_id', id).order('created_at', { ascending: false }).limit(100),
     supa.from('financing_notes').select('id, body, created_at').eq('mandate_id', id).order('created_at', { ascending: false }).limit(50),
@@ -57,7 +57,10 @@ export default async function MandateDetail({ params, searchParams }: { params: 
     // Postup obchodu (migrácia 0014). Kým migrácia nebeží, detail funguje ďalej, len bez časovej osi.
     supa.from('deal_checks').select('item').eq('mandate_id', id),
     supa.from('mandates').select('deal_step').eq('id', id).maybeSingle(),
+    // Dátum uzavretia (migrácia 0016); bez nej sa uzavretie len neukáže.
+    supa.from('mandates').select('closed_at').eq('id', id).maybeSingle(),
   ]);
+  const closedAt = m.status === 'predany' ? ((closedRow as { closed_at?: string | null } | null)?.closed_at ?? null) : null;
   const dealReady = !dealError && deal != null;
   const current = clampStep((deal as { deal_step?: number } | null)?.deal_step ?? 1);
   const view = krok ? clampStep(krok) : current;
@@ -78,6 +81,7 @@ export default async function MandateDetail({ params, searchParams }: { params: 
         <DealTimeline
           id={m.id} current={current} view={view} done={doneChecks} editable={active} mandatePath={`/crm/nabory/${m.id}/`}
           firstStepExtra={active ? <ContractForm id={m.id} transaction={m.transaction} today={todayIso()} /> : undefined}
+          closedAt={closedAt} canReopen={me.role === 'admin'}
         />
       )}
 

@@ -1,8 +1,10 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { Check, ChevronLeft, ChevronRight, FileText, Square, SquareCheckBig } from 'lucide-react';
-import { DEAL_STEPS, PHASES, STEP_COUNT, STEP_STATE_LABEL, stepProgress, stepState, type StepState } from '@/lib/crm/deal';
-import { setDealStep, toggleDealCheck } from '@/app/crm/actions';
+import { Check, ChevronLeft, ChevronRight, CircleCheckBig, FileText, RotateCcw, Square, SquareCheckBig } from 'lucide-react';
+import { DEAL_STEPS, PHASES, STEP_COUNT, STEP_STATE_LABEL, missingChecks, stepProgress, stepStateClosed, type StepState } from '@/lib/crm/deal';
+import { closeDeal, reopenDeal, setDealStep, toggleDealCheck } from '@/app/crm/actions';
+
+const skDay = (iso: string | null) => (iso ? new Intl.DateTimeFormat('sk-SK', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'Europe/Bratislava' }).format(new Date(iso)) : '');
 
 const STATE_BADGE: Record<StepState, string> = {
   vyplnene: 'bg-green-50 text-success ring-success/30',
@@ -19,11 +21,19 @@ const CIRCLE: Record<StepState, string> = {
  * Detail obchodu: horizontálny 7-krokový postup v troch fázach, karta zvoleného kroku (čo sa deje / čo treba doložiť)
  * a tlačidlá Predchádzajúci / Ďalší krok. Funguje bez JavaScriptu (formuláre a odkazy). `view` je krok, ktorý si maklér prezerá.
  */
-export function DealTimeline({ id, current, view, done, editable, mandatePath, firstStepExtra }: {
+export function DealTimeline({ id, current, view, done, editable, mandatePath, firstStepExtra, closedAt = null, canReopen = false }: {
   id: string; current: number; view: number; done: ReadonlySet<string>; editable: boolean; mandatePath: string;
   /** Doplnok do karty 1. kroku (zmluva o sprostredkovaní). */
   firstStepExtra?: ReactNode;
+  /** Dátum potvrdenia uzavretia (0016); vtedy sú všetky kroky vyplnené. */
+  closedAt?: string | null;
+  /** Admin smie omylom uzavretý obchod vrátiť do aktívnych. */
+  canReopen?: boolean;
 }) {
+  const closed = closedAt != null;
+  const stateOf = (n: number) => stepStateClosed(n, current, closed);
+  const missing = missingChecks(done);
+  const missingCount = missing.reduce((a, m) => a + m.missing.length, 0);
   const step = DEAL_STEPS[view - 1]!;
   const prog = stepProgress(step, done);
   const isCurrent = view === current;
@@ -34,7 +44,9 @@ export function DealTimeline({ id, current, view, done, editable, mandatePath, f
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-subtle px-4 py-3 sm:px-5">
         <div>
           <h2 id="obchod-nadpis" className="text-lg font-semibold">Postup obchodu</h2>
-          <p className="text-muted">Krok {current} zo {STEP_COUNT}: {DEAL_STEPS[current - 1]!.title}</p>
+          {closed
+            ? <p className="flex items-center gap-1.5 font-semibold text-success"><CircleCheckBig aria-hidden className="size-5" /> Obchod uzavretý {skDay(closedAt)}</p>
+            : <p className="text-muted">Krok {current} zo {STEP_COUNT}: {DEAL_STEPS[current - 1]!.title}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
           <span aria-disabled="true" title="Pripravujeme" className="inline-flex min-h-11 cursor-not-allowed items-center gap-2 rounded-xl border-2 border-subtle px-4 font-semibold text-disabled">
@@ -48,7 +60,7 @@ export function DealTimeline({ id, current, view, done, editable, mandatePath, f
       {/* Mobil: zvislý zoznam krokov */}
       <ol className="space-y-1 px-4 pt-3 sm:hidden">
         {DEAL_STEPS.map((s) => {
-          const st = stepState(s.n, current);
+          const st = stateOf(s.n);
           const selected = s.n === view;
           return (
             <li key={s.n}>
@@ -72,11 +84,11 @@ export function DealTimeline({ id, current, view, done, editable, mandatePath, f
                 <p className="mb-3 border-b-2 border-green-500 pb-1 text-xs font-semibold uppercase tracking-[0.08em] text-green-700">{p.label}</p>
                 <ol className="grid" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
                   {steps.map((s) => {
-                    const st = stepState(s.n, current);
+                    const st = stateOf(s.n);
                     const selected = s.n === view;
                     return (
                       <li key={s.n} className="relative flex flex-col items-center text-center">
-                        {s.n < STEP_COUNT && <span aria-hidden className={`absolute left-1/2 top-5 h-0.5 w-full ${s.n < current ? 'bg-green-700' : 'bg-subtle'}`} />}
+                        {s.n < STEP_COUNT && <span aria-hidden className={`absolute left-1/2 top-5 h-0.5 w-full ${closed || s.n < current ? 'bg-green-700' : 'bg-subtle'}`} />}
                         <Link
                           href={href(s.n)}
                           aria-current={selected ? 'step' : undefined}
@@ -103,7 +115,7 @@ export function DealTimeline({ id, current, view, done, editable, mandatePath, f
       <div className="m-4 mt-3 rounded-2xl bg-surface p-4 sm:m-5 sm:mt-3 sm:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h3 className="text-xl font-semibold">Krok {step.n} – {step.title}</h3>
-          <span className={`rounded-full px-2.5 py-0.5 text-sm font-semibold ring-1 ring-inset ${STATE_BADGE[stepState(step.n, current)]}`}>{STEP_STATE_LABEL[stepState(step.n, current)]}</span>
+          <span className={`rounded-full px-2.5 py-0.5 text-sm font-semibold ring-1 ring-inset ${STATE_BADGE[stateOf(step.n)]}`}>{STEP_STATE_LABEL[stateOf(step.n)]}</span>
         </div>
         <div className="mt-4 grid gap-5 lg:grid-cols-2">
           <div>
@@ -148,6 +160,44 @@ export function DealTimeline({ id, current, view, done, editable, mandatePath, f
 
         {view === 1 && firstStepExtra}
 
+        {view === STEP_COUNT && (closed ? (
+          <div className="mt-5 flex flex-wrap items-center gap-4 rounded-2xl bg-green-50 p-4 ring-1 ring-success/30">
+            <span className="grid size-16 shrink-0 place-items-center rounded-full bg-green-500 text-green-950 shadow-card"><Check aria-hidden className="size-9" strokeWidth={3} /></span>
+            <div className="min-w-0 flex-1">
+              <p className="text-lg font-semibold text-success">Obchod je uzavretý</p>
+              <p className="text-muted">Potvrdené {skDay(closedAt)}. V zozname nehnuteľností je označený zelenou fajkou.</p>
+            </div>
+            {canReopen && (
+              <form action={reopenDeal}>
+                <input type="hidden" name="id" value={id} />
+                <button type="submit" className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 font-semibold text-green-700 hover:bg-white"><RotateCcw aria-hidden className="size-4" /> Vrátiť medzi aktívne</button>
+              </form>
+            )}
+          </div>
+        ) : editable && current === STEP_COUNT && (
+          <div className="mt-5 rounded-2xl bg-white p-4 ring-1 ring-subtle">
+            <h4 className="font-semibold">Potvrdenie uzavretia</h4>
+            {missingCount > 0 ? (
+              <>
+                <p className="mt-1 text-warning">Pred uzavretím odškrtnite všetky doklady. Chýba {missingCount}:</p>
+                <ul className="mt-2 space-y-1 text-muted">
+                  {missing.map((m) => (
+                    <li key={m.n}><Link className="text-green-700 underline" href={href(m.n)}>Krok {m.n}</Link>: {m.missing.join(', ')}</li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p className="mt-1 text-muted">Všetky doklady sú odškrtnuté. Po potvrdení sa nehnuteľnosť označí ako uzavretá a zmeniť ju vie už len admin.</p>
+            )}
+            <form action={closeDeal} className="mt-3">
+              <input type="hidden" name="id" value={id} />
+              <button type="submit" disabled={missingCount > 0} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-green-500 px-5 text-lg font-semibold text-green-950 hover:bg-green-400 disabled:cursor-not-allowed disabled:bg-surface disabled:text-disabled">
+                <CircleCheckBig aria-hidden className="size-6" /> Potvrdiť uzavretie obchodu
+              </button>
+            </form>
+          </div>
+        ))}
+
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-subtle pt-4">
           {editable && isCurrent ? (
             <>
@@ -171,7 +221,7 @@ export function DealTimeline({ id, current, view, done, editable, mandatePath, f
             </>
           ) : (
             <p className="text-muted">
-              {isCurrent ? 'Krok mení len maklér náboru alebo admin pri aktívnom nábore.' : <>Prezeráte krok {view}. <Link className="text-green-700 underline" href={href(current)}>Späť na aktuálny krok {current}</Link></>}
+              {closed ? 'Uzavretý obchod sa už nemení.' : isCurrent ? 'Krok mení len maklér náboru alebo admin pri aktívnom nábore.' : <>Prezeráte krok {view}. <Link className="text-green-700 underline" href={href(current)}>Späť na aktuálny krok {current}</Link></>}
             </p>
           )}
         </div>

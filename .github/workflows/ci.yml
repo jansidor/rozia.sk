@@ -73,7 +73,9 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_12.sql
       - name: Testy (0015 - LV k náboru a zmluva o sprostredkovaní)
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_13.sql
-      - name: Migrácie sú opakovateľné (0003 až 0015 druhýkrát) a seed pobočiek
+      - name: Testy (0016 - potvrdenie uzavretého obchodu)
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_14.sql
+      - name: Migrácie sú opakovateľné (0003 až 0016 druhýkrát) a seed pobočiek
         run: |
           psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0003_hardening.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0004_hardening_handoff.sql
@@ -88,6 +90,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0013_worksheets.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0014_deal_steps.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0015_mandate_lv.sql
+          psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0016_deal_close.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/seed/branches.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/seed/branches.sql
       - name: Testy návrhu dokumentov aj s predvolenými pravidlami (ako na stagingu)

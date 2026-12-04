@@ -25,3 +25,16 @@ describe('7 krokov obchodu', () => {
     expect(stepProgress(DEAL_STEPS[0]!, new Set(['lv_overeny', 'rz_podpisana']))).toEqual({ done: 1, total: 5 });
   });
 });
+
+describe('uzavretie obchodu', () => {
+  it('zoznam všetkých dokladov a chýbajúce po krokoch', async () => {
+    const { ALL_CHECK_KEYS, DEAL_STEPS, missingChecks, stepStateClosed } = await import('../lib/crm/deal');
+    expect(ALL_CHECK_KEYS.length).toBe(DEAL_STEPS.reduce((a, s) => a + s.checks.length, 0));
+    expect(new Set(ALL_CHECK_KEYS).size).toBe(ALL_CHECK_KEYS.length);
+    expect(missingChecks(new Set(ALL_CHECK_KEYS))).toEqual([]);
+    const m = missingChecks(new Set(ALL_CHECK_KEYS.filter((k) => k !== 'provizia_uhradena')));
+    expect(m).toEqual([{ n: 7, title: 'Obchod uzavretý', missing: ['Provízia uhradená'] }]);
+    expect(stepStateClosed(7, 7, true)).toBe('vyplnene');
+    expect(stepStateClosed(7, 7, false)).toBe('na_rade');
+  });
+});
