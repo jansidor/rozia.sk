@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireStaff } from '@/lib/crm/session';
-import { FINANCING_SK, Flash, PageTitle, STATUS_SK, dateTime, one, mailHref } from '@/components/crm-ui';
+import { FINANCING_SK, Flash, PageTitle, STATUS_SK, dateTime, eur, one, mailHref } from '@/components/crm-ui';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { inputStyles } from '@/components/ui/field';
 import { PROPERTY_TYPES, TRANSACTIONS, propertyTypeLabel, transactionLabel } from '@/lib/crm/mandate';
@@ -120,7 +120,24 @@ export default async function MandateDetail({ params, searchParams }: { params: 
         </section>
       )}
 
-      {!m.anonymized_at && (
+      {!m.anonymized_at && !active && me.role !== 'admin' && (
+        <section className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="udaje">
+          <h2 id="udaje" className="text-lg font-semibold">Údaje náboru</h2>
+          <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2">
+            {([
+              ['Adresa', m.address], ['Parcela', m.parcel_no], ['List vlastníctva', m.lv_no],
+              ['Výmera (m²)', m.area_m2 == null ? null : new Intl.NumberFormat('sk-SK').format(Number(m.area_m2))],
+              ['Predajná cena', m.asking_price == null ? null : eur(Number(m.asking_price))],
+              ['Provízia', m.commission_pct == null ? null : `${new Intl.NumberFormat('sk-SK').format(Number(m.commission_pct))} %`],
+            ] as const).map(([k, v]) => (
+              <div key={k}><dt className="text-sm text-muted">{k}</dt><dd>{v || '–'}</dd></div>
+            ))}
+          </dl>
+          <p className="mt-3 text-sm text-muted">{m.status === 'predany' ? 'Obchod je uzavretý, údaje mení už len admin.' : 'Údaje sa dajú meniť po obnovení náboru.'}</p>
+        </section>
+      )}
+
+      {!m.anonymized_at && (active || me.role === 'admin') && (
         <section className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="udaje">
           <h2 id="udaje" className="text-lg font-semibold">Údaje náboru</h2>
           <form action={updateMandate} className="mt-3 grid grid-cols-2 gap-3">

@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Banknote, Bell, BookOpen, Building2, ClipboardList, Coins, FileCheck2, FileMinus, FileSpreadsheet, FileText,
   HelpCircle, Inbox, KanbanSquare, LayoutDashboard, ListChecks, Megaphone, Menu, NotebookPen, ReceiptText, Settings,
@@ -81,11 +81,23 @@ function Groups({ groups, pathname }: { groups: SidebarGroup[]; pathname: string
 export function CrmSidebar({ groups, account, action }: { groups: SidebarGroup[]; account: ReactNode; action?: ReactNode }) {
   const pathname = usePathname() ?? '';
   const [open, setOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  // Klávesnica a čítačka: po otvorení ide fokus do panelu, po zatvorení (Esc, krížik, klik mimo) späť na tlačidlo Menu.
+  const close = () => {
+    setOpen(false);
+    menuButton.current?.focus();
+  };
 
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    closeButton.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      menuButton.current?.focus();
+    };
     document.addEventListener('keydown', onKey);
     document.documentElement.style.overflow = 'hidden';
     return () => {
@@ -102,6 +114,7 @@ export function CrmSidebar({ groups, account, action }: { groups: SidebarGroup[]
         <div className="flex items-center gap-1">
           {action}
           <button
+            ref={menuButton}
             type="button"
             onClick={() => setOpen(true)}
             aria-expanded={open}
@@ -113,7 +126,7 @@ export function CrmSidebar({ groups, account, action }: { groups: SidebarGroup[]
         </div>
       </div>
 
-      {open && <div className="fixed inset-0 z-40 bg-green-950/50 lg:hidden" onClick={() => setOpen(false)} aria-hidden />}
+      {open && <div className="fixed inset-0 z-40 bg-green-950/50 lg:hidden" onClick={close} aria-hidden />}
 
       <aside
         id="crm-sidebar"
@@ -125,7 +138,7 @@ export function CrmSidebar({ groups, account, action }: { groups: SidebarGroup[]
       >
         <div className="flex h-16 shrink-0 items-center justify-between px-4">
           <Brand />
-          <button type="button" onClick={() => setOpen(false)} className="inline-flex size-11 items-center justify-center rounded-lg text-white hover:bg-white/10 lg:hidden" aria-label="Zavrieť menu">
+          <button ref={closeButton} type="button" onClick={close} className="inline-flex size-11 items-center justify-center rounded-lg text-white hover:bg-white/10 lg:hidden" aria-label="Zavrieť menu">
             <X aria-hidden className="size-5" />
           </button>
         </div>

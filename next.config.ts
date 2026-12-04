@@ -10,6 +10,14 @@ const config: NextConfig = {
   // CRM sa nesmie vkladať do cudzích stránok (clickjacking na tlačidlá „Vziať si“, „Prideliť“) a neposiela adresu ďalej
   async headers() {
     return [{
+      // Celý web: prehliadač nehádá typ súboru a cudzím webom posiela len doménu, nie celú adresu (napr. s filtrami).
+      source: '/(.*)',
+      headers: [
+        { key: 'X-Content-Type-Options', value: 'nosniff' },
+        { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+      ],
+    }, {
+      // Neskoršie pravidlo prepíše rovnakú hlavičku (Referrer-Policy pre CRM ostáva no-referrer).
       source: '/crm/:path*',
       headers: [
         { key: 'X-Frame-Options', value: 'DENY' },
