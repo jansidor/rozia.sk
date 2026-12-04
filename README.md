@@ -32,7 +32,7 @@ Bez Supabase web beží s prázdnymi dátami (bloky s číslami sa skryjú). Na 
 - **Routing a jazyky.** Stránky sú v `app/[locale]/`. Slovenčina beží bez prefixu, `proxy.ts` ju interne mapuje na `/sk/`. Ďalší jazyk = pridať kód do `locales` v `lib/i18n.ts` a preložiť obsah.
 - **Filtre** (`?cena-do=`, `?izby=`, `?plocha-od=`, `?sort=`) žijú v URL, sú zakázané v `robots.txt`, nemajú canonical a kombinácia bez výsledku vracia 404.
 - **Odhad ceny** (`lib/valuation.ts`): vážený medián €/m² porovnateľných bytov × koeficienty, rozsah ±7 % (≥ 10 porovnaní) alebo ±10 % (5–9). Menej než 5, alebo dom/chata/pozemok → „ocenenie maklérom“.
-- **Kalkulačka príjmu** (`lib/income.ts`): podiel 60/70/80 % podľa hrubej provízie za 12 mesiacov; parametre sú v `lib/site.ts`.
+- **Kalkulačka príjmu** (`lib/income.ts`): podiel 60/70 % podľa hrubej provízie za 12 mesiacov; parametre sú v `lib/site.ts`.
 - **Mapa** sa načíta až na klik (OpenFreeMap, bez API kľúča); rovnaké údaje sú vždy aj v tabuľke.
 - **Budúce moduly** (CRM, AML, online podpis, klientsky portál) sa pripoja cez `agents.id`, `listings.id`, `leads.id`; tabuľky majú pripravený `org_id` na pobočky.
 

@@ -10,21 +10,21 @@ import { benefits, costs, positions } from '@/content/career';
 import { careerFaq } from '@/content/faq';
 
 export const metadata = pageMeta({
-  title: 'Kariéra: realitný maklér na Liptove s podielom až 80 %',
-  description: 'Nechajte si až 80 % z provízie. Inzerciu, právnu kontrolu, zmluvy a CRM rieši Rozia. Spočítajte si príjem na transparentnej kalkulačke.',
+  title: 'Kariéra: realitný maklér na Liptove s podielom až 70 %',
+  description: 'Nechajte si až 70 % z provízie. Inzerciu, právnu kontrolu, zmluvy a CRM rieši Rozia. Spočítajte si príjem na transparentnej kalkulačke.',
   path: '/kariera/',
 });
 
 export default function CareerPage() {
   return (
     <>
-      <PageHeader crumbs={[{ name: 'Kariéra', path: '/kariera/' }]} title="Nechajte si až 80 % z provízie." lead="Inzerciu, právnu kontrolu, zmluvy a CRM rieši Rozia. Vy riešite klientov na Liptove. Spočítajte si, čo to znamená pri vašom počte obchodov.">
+      <PageHeader crumbs={[{ name: 'Kariéra', path: '/kariera/' }]} title="Nechajte si až 70 % z provízie." lead="Inzerciu, právnu kontrolu, zmluvy a CRM rieši Rozia. Vy riešite klientov na Liptove. Spočítajte si, čo to znamená pri vašom počte obchodov.">
         <div className="flex flex-wrap gap-3">
           <ButtonLink href="#kalkulacka" size="lg">Spočítať môj príjem</ButtonLink>
           <ButtonLink href="#rozhovor" variant="secondary" size="lg">Dohodnúť 20-minútový rozhovor</ButtonLink>
         </div>
         <p className="mt-5 max-w-2xl text-muted">
-          Podiel rastie s vašou produkciou: 60 %, 70 % a 80 %. Pravidlá a všetky poplatky nájdete nižšie na jednej obrazovke.
+          Podiel rastie s vašou produkciou: 60 % a od 20 000 € provízie za rok 70 %. Pravidlá a všetky poplatky nájdete nižšie na jednej obrazovke.
         </p>
       </PageHeader>
 
