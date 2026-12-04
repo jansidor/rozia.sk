@@ -135,14 +135,16 @@ export default async function MandateDetail({ params, searchParams }: { params: 
           <ul className="mt-3 space-y-1">
             {documents.map((d) => (
               <li key={d.template_code}>
-                <span className="font-medium">{d.title ?? d.template_code}</span>{' '}
+                {d.template_missing
+                  ? <span className="font-medium">{d.title ?? d.template_code}</span>
+                  : <a href={`/crm/sablony/${d.template_code}/`} className="font-medium text-green-700 underline hover:text-green-950" download>{d.title ?? d.template_code}</a>}{' '}
                 <span className={d.requirement === 'povinna' ? 'font-semibold text-danger' : 'text-muted'}>{d.requirement === 'povinna' ? '(povinný)' : '(odporúčaný)'}</span>
                 {d.template_missing && <span className="text-sm text-muted"> · šablóna zatiaľ nie je v knižnici</span>}
               </li>
             ))}
           </ul>
         )}
-        <p className="mt-2 text-sm text-muted">Knižnica šablón a vyplnenie dokumentov pribudnú po prevzatí šablón z duplikátu NajBývania.</p>
+        <p className="mt-2 text-sm text-muted">Kliknutím stiahnete prázdnu šablónu. Celá knižnica je v menu Šablóny; vypĺňanie dokumentov pribudne neskôr.</p>
       </section>
 
       <section className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="poznamky">
