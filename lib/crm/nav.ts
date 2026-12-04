@@ -14,12 +14,14 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/ocenenia/', label: 'Moje ocenenia' },
         { href: '/crm/nepridelene/', label: 'Nepridelené' },
         { href: '/crm/nabory/', label: 'Moje nábory' },
+        { href: '/crm/sablony/', label: 'Šablóny' },
       ];
     case 'admin':
       return [
         { href: '/crm/pridelenie/', label: 'Na pridelenie' },
         { href: '/crm/nabory/', label: 'Nábory' },
         { href: '/crm/financovanie/', label: 'Financovanie' },
+        { href: '/crm/sablony/', label: 'Šablóny' },
         { href: '/crm/tim/', label: 'Tím' },
         { href: '/crm/nastavenia/', label: 'Nastavenia' },
       ];
