@@ -5,7 +5,7 @@ Návod pre majiteľa. Žiadne kľúče sa nepíšu do repa ani do chatu. Hodnoty
 ## 1. Testovací Supabase projekt
 1. supabase.com → New project. Región **eu-central-1 (Frankfurt)**. Názov napr. `rozia-staging`. Silné databázové heslo ulož do správcu hesiel.
 2. Authentication → Sign In / Providers: Email zapnutý, **Allow new users to sign up = vypnuté** (účty zakladá admin). Overené na stagingu 2. 12. 2026.
-3. SQL Editor: spusti po jednom súbore `supabase/migrations/0001` až `0013` (na existujúcom stagingu stačí doplniť chýbajúce), potom `supabase/seed/branches.sql` (pobočky a okresy) a testy `supabase/tests/rls_crm.sql` až `rls_crm_11.sql`.
+3. SQL Editor: spusti po jednom súbore `supabase/migrations/0001` až `0013` (na existujúcom stagingu stačí doplniť chýbajúce), potom `supabase/seed/branches.sql` (pobočky a okresy) a testy `supabase/tests/rls_crm.sql` až `rls_crm_12.sql`.
    `bootstrap_local.sql` na Supabase **nespúšťaj**. Každý test končí výsledkom „VŠETKY TESTY … PRESLI“.
 4. Authentication → Users → Add user (Auto Confirm User): `admin@test.rozia.sk`, `makler@test.rozia.sk`, `financie@test.rozia.sk`.
    Potom spusti `supabase/seed/staging_staff.sql` (role testovacích účtov). Kontrola: výsledok má 3 riadky.

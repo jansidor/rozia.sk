@@ -84,6 +84,12 @@ Nový nábor ponúka byt, dom (vila, chata), pozemok, komerčný priestor a stav
 Tvar polí je v `lib/crm/worksheets.ts` (podľa šablón pracovných listov NajBývania). Pri anonymizácii náboru sa listy zmažú.
 Testy: `tests/rls_crm_11.sql`, úspech = `VŠETKY TESTY 0013 PRESLI`.
 
+## 7 krokov obchodu (0014)
+`mandates.deal_step` (1 až 7, predvolene 1) a `deal_step_at`; tabuľka `deal_checks` (odškrtnuté doklady ku kroku, kľúče položiek sú v `lib/crm/deal.ts`).
+Krok mení `set_deal_step` (maklér o jeden dopredu/dozadu, admin ľubovoľne, len aktívny nábor, audit), doklady `set_deal_check`. Priamy zápis
+do `deal_step` zastaví `guard_mandate_columns`, do `deal_checks` nemá nikto právo. Čítanie: maklér svojho náboru a admin, Financie nie.
+Testy: `tests/rls_crm_12.sql`, úspech = `VŠETKY TESTY 0014 PRESLI`.
+
 ## Pravidlo pre nové funkcie
 Každá nová funkcia v schéme `public` dostane hneď `revoke all on function ... from public, anon, authenticated;` a `grant execute ... to authenticated`
 len ak ju má volať prihlásený používateľ (a vo vnútri si kontroluje rolu). Test N9 zlyhá, ak nejaká funkcia ostane volateľná anonymom.
