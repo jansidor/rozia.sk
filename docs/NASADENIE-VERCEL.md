@@ -1,7 +1,7 @@
 # Nasadenie rozia.sk na Vercel (krok za krokom)
 
 Postup na vykonanie hneď po prihlásení do Vercelu. Hodnoty kľúčov a tajomstiev zadáva človek sám priamo do polí, nikdy do chatu ani do repa.
-Stav k 2. 12. 2026: staging Supabase `rozia-staging` má migrácie 0001 až 0011 a seed `document_rules_default.sql`, prešli na ňom testy `rls_crm.sql` až `rls_crm_9.sql`. Produkčný Supabase ešte neexistuje.
+Stav k 4. 12. 2026: Vercel projekt `rozia-sk` existuje (produkčná vetva `claude/eager-edison-tqydun`, adresa `https://rozia-sk.vercel.app`), Production premenné mieria zatiaľ na staging Supabase. Staging `rozia-staging` má migrácie 0001 až 0013 a seed `document_rules_default.sql`, prešli na ňom testy `rls_crm.sql` až `rls_crm_11.sql`. Produkčný Supabase ešte neexistuje. Ďalší postup do ostrej prevádzky: `docs/OSTRY-START.md`.
 
 ## 0. Predpoklady
 - Prístup do Vercelu (účet prihlásený cez GitHub `jansidor`).
@@ -11,7 +11,7 @@ Stav k 2. 12. 2026: staging Supabase `rozia-staging` má migrácie 0001 až 0011
 ## 1. Projekt
 1. Vercel → Add New → Project → Import `jansidor/rozia.sk` (ak repo nevidíš: Adjust GitHub App Permissions → povoliť repo).
 2. Framework Preset: **Next.js** (zistí sám). Root Directory: `./`. Build a Install príkazy nechaj predvolené.
-3. Settings → General → Node.js Version: **22.x** (rovnako ako CI).
+3. Node.js: **22.x** určuje `engines` v `package.json` (rovnako ako CI). Funkcie bežia vo Frankfurte (`regions: ["fra1"]` vo `vercel.json`), pri databáze Supabase eu-central-1.
 4. Settings → Git → Production Branch: predvolená vetva repa **`claude/eager-edison-tqydun`** (alebo ju v GitHube premenuj na `main` a nastav `main`). Každý push do nej = produkčné nasadenie, ostatné vetvy a PR = Preview.
 5. Prvý Deploy môže prebehnúť aj bez premenných: verejný web beží s prázdnymi dátami a CRM ukáže „Prihlásenie nie je nastavené“.
 
@@ -59,7 +59,7 @@ Resend potrebuje doménu s DNS. Kým `rozia.sk` neexistuje, dá sa dočasne pou�
 ## 7. Ostrá produkcia (až po rozhodnutí majiteľa)
 1. Nový Supabase projekt (Frankfurt), plán **Pro** (denné zálohy, PITR); over obnovenie zálohy.
 2. Auth: verejná registrácia vypnutá, SMTP a šablóny ako na stagingu, Site URL `https://rozia.sk`.
-3. SQL Editor: migrácie `0001` až `0011` v poradí, `supabase/seed/branches.sql`, testy `rls_crm*.sql`, potom (po schválení pravidiel) `document_rules_default.sql`. Seed `staging_staff.sql` **nie**.
+3. SQL Editor: migrácie `0001` až `0013` v poradí, `supabase/seed/branches.sql`, testy `rls_crm*.sql`, potom (po schválení pravidiel) `document_rules_default.sql`. Seed `staging_staff.sql` **nie**.
 4. Vercel Production premenné z ostrého projektu, Redeploy.
 5. Prvý admin ručne (Authentication → Users + `supabase/seed/staff_template.sql` mimo repa), ďalší cez CRM → Tím → Pozvať.
 6. Až potom webhook z nacenime (nacenime `docs/ULOHY-MAJITEL.md` bod 7).
