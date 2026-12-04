@@ -6,8 +6,8 @@ Každý bod označený **overiť** treba pred ostrým použitím potvrdiť u adv
 ## 1. List vlastníctva (LV) a jeho čítanie v CRM
 
 - Čo CRM robí (etapa 2): maklér nahrá výpis LV (PDF s textom alebo HTML), prehliadač z neho vytiahne číslo LV, okres, obec,
-  katastrálne územie, parcely registra C/E, stavby, byty, vlastníkov s podielmi a ťarchy. Súbor sa nikam neukladá, na server
-  ide len formulár, ktorý maklér skontroloval. Rodné čísla sa vždy zahodia (`lib/crm/lv.ts`).
+  katastrálne územie, parcely registra C/E, stavby, byty, vlastníkov s podielmi a ťarchy. Súbor sa nikam neposiela, na server
+  ide len formulár, ktorý maklér skontroloval, a k náboru sa uložia údaje o nehnuteľnosti bez vlastníkov (0015). Rodné čísla sa vždy zahodia (`lib/crm/lv.ts`).
 - Výpis z LV na katasterportal.sk je informatívny; na právne úkony (zmluva, vklad) sa používa aktuálny výpis. Pred podpisom
   zmluvy a pred kúpnou zmluvou vždy znovu skontrolovať ťarchy (časť C) a plomby (prebiehajúce konanie). **overiť**, či na
   kúpnu zmluvu stačí elektronický výpis s autorizáciou.
