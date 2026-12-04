@@ -1,6 +1,6 @@
 'use server';
 
-import { stepByKey } from '@/lib/crm/deal';
+import { ALL_CHECK_KEYS, stepByKey } from '@/lib/crm/deal';
 import { redirect } from 'next/navigation';
 import { crmClient, crmConfigured, requireStaff } from '@/lib/crm/session';
 import { CRM_ACCOUNT, CRM_FORGOT, CRM_HOME, CRM_LOGIN, isEmailLinkType, isTokenHash, passwordProblem } from '@/lib/crm/guard';
@@ -9,6 +9,7 @@ import { authAdmin } from '@/lib/crm/service';
 import { isRole } from '@/lib/crm/nav';
 import { isPropertyType, isTransaction, parseNewMandate } from '@/lib/crm/mandate';
 import { isWorksheetKind, parseWorksheet } from '@/lib/crm/worksheets';
+import { parseStoredLv } from '@/lib/crm/lv';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = (data: FormData, key: string) => String(data.get(key) ?? '').trim();
@@ -125,7 +126,10 @@ export async function createManualMandate(data: FormData): Promise<void> {
     const { error: e2 } = note && auth.user
       ? await supa.from('mandate_notes').insert({ mandate_id: mandateId, author: auth.user.id, body: note })
       : { error: null };
-    lvOk = !e1 && !e2 && area !== 'bad';
+    // Popis nehnuteľnosti z LV pre zmluvu o sprostredkovaní (migrácia 0015). Vlastníci a ťarchy sa neukladajú.
+    const stored = parseStoredLv(text(data, 'lv_data'));
+    const { error: e3 } = stored ? await supa.rpc('save_mandate_lv', { p_mandate: mandateId, p_data: stored }) : { error: null };
+    lvOk = !e1 && !e2 && !e3 && area !== 'bad';
   }
   redirect(back(`${mandatePage(mandateId)}pracovny-list/`, {
     ok: lvOk
@@ -398,4 +402,24 @@ export async function toggleDealCheck(data: FormData): Promise<void> {
   const { error } = await supa.rpc('set_deal_check', { p_mandate: id, p_step: step.n, p_item: item, p_done: text(data, 'done') === '1' });
   if (error) redirect(back(mandatePage(id), { chyba: friendlyError(error.message) }));
   redirect(`${mandatePage(id)}${/^[1-7]$/.test(view) ? `?krok=${view}` : ''}#obchod`);
+}
+
+/** Potvrdenie uzavretého obchodu v 7. kroku: nábor prejde do stavu Predaný s dátumom uzavretia (close_deal, 0016). */
+export async function closeDeal(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(back('/crm/nabory/', { chyba: GENERIC }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('close_deal', { p_mandate: id, p_items: [...ALL_CHECK_KEYS] });
+  if (error) redirect(`${mandatePage(id)}?${new URLSearchParams({ chyba: friendlyError(error.message) }).toString()}#obchod`);
+  redirect(`${mandatePage(id)}?${new URLSearchParams({ ok: 'Obchod je uzavretý a označený zelenou fajkou v zozname.' }).toString()}#obchod`);
+}
+
+/** Omylom uzavretý obchod vráti do aktívnych len admin (reopen_deal, 0016). */
+export async function reopenDeal(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(back('/crm/nabory/', { chyba: GENERIC }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('reopen_deal', { p_mandate: id });
+  if (error) redirect(`${mandatePage(id)}?${new URLSearchParams({ chyba: friendlyError(error.message) }).toString()}#obchod`);
+  redirect(`${mandatePage(id)}?${new URLSearchParams({ ok: 'Obchod je znova otvorený v 7. kroku.' }).toString()}#obchod`);
 }
