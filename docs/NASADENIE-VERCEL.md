@@ -59,7 +59,7 @@ Resend potrebuje doménu s DNS. Kým `rozia.sk` neexistuje, dá sa dočasne pou�
 ## 7. Ostrá produkcia (až po rozhodnutí majiteľa)
 1. Nový Supabase projekt (Frankfurt), plán **Pro** (denné zálohy, PITR); over obnovenie zálohy.
 2. Auth: verejná registrácia vypnutá, SMTP a šablóny ako na stagingu, Site URL `https://rozia.sk`.
-3. SQL Editor: migrácie `0001` až `0013` v poradí, `supabase/seed/branches.sql`, testy `rls_crm*.sql`, potom (po schválení pravidiel) `document_rules_default.sql`. Seed `staging_staff.sql` **nie**.
+3. SQL Editor: migrácie `0001` až `0014` v poradí, `supabase/seed/branches.sql`, testy `rls_crm*.sql`, potom (po schválení pravidiel) `document_rules_default.sql`. Seed `staging_staff.sql` **nie**.
 4. Vercel Production premenné z ostrého projektu, Redeploy.
 5. Prvý admin ručne (Authentication → Users + `supabase/seed/staff_template.sql` mimo repa), ďalší cez CRM → Tím → Pozvať.
 6. Až potom webhook z nacenime (nacenime `docs/ULOHY-MAJITEL.md` bod 7).

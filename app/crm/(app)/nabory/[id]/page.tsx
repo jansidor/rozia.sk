@@ -6,6 +6,8 @@ import { FINANCING_SK, Flash, PageTitle, STATUS_SK, dateTime, one, mailHref } fr
 import { Button, ButtonLink } from '@/components/ui/button';
 import { inputStyles } from '@/components/ui/field';
 import { PROPERTY_TYPES, TRANSACTIONS, propertyTypeLabel, transactionLabel } from '@/lib/crm/mandate';
+import { DealTimeline } from '@/components/deal-timeline';
+import { clampStep } from '@/lib/crm/deal';
 import { WORKSHEETS, isWorksheetKind, progress, type WorksheetData } from '@/lib/crm/worksheets';
 import { addMandateNote, closeMandate, handoffMandate, restoreMandate, setMandateType, updateMandate } from '../../../actions';
 
@@ -22,9 +24,9 @@ interface Mandate {
 interface Doc { template_code: string; requirement: string; title: string | null; template_missing: boolean }
 interface Colleague { id: string; full_name: string; branch_name: string | null; availability: string; away_until: string | null }
 
-export default async function MandateDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; chyba?: string }> }) {
+export default async function MandateDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; chyba?: string; krok?: string }> }) {
   const { id } = await params;
-  const { ok, chyba } = await searchParams;
+  const { ok, chyba, krok } = await searchParams;
   if (!UUID.test(id)) notFound();
   const { supa, me } = await requireStaff('broker', 'admin');
 
@@ -40,7 +42,7 @@ export default async function MandateDetail({ params, searchParams }: { params: 
   const archived = m.status === 'nedohodnuty';
 
   const wsKind = m.property_type === 'chaty' ? 'domy' : m.property_type;
-  const [{ data: docs }, { data: notes }, { data: fnotes }, { data: colleagues }, { data: ws }] = await Promise.all([
+  const [{ data: docs }, { data: notes }, { data: fnotes }, { data: colleagues }, { data: ws }, { data: checks, error: dealError }, { data: deal }] = await Promise.all([
     supa.rpc('suggest_documents', { p_mandate: id }),
     supa.from('mandate_notes').select('id, body, created_at').eq('mandate_id', id).order('created_at', { ascending: false }).limit(100),
     supa.from('financing_notes').select('id, body, created_at').eq('mandate_id', id).order('created_at', { ascending: false }).limit(50),
@@ -48,7 +50,14 @@ export default async function MandateDetail({ params, searchParams }: { params: 
     isWorksheetKind(wsKind)
       ? supa.from('mandate_worksheets').select('data, updated_at').eq('mandate_id', id).eq('kind', wsKind).maybeSingle()
       : Promise.resolve({ data: null }),
+    // Postup obchodu (migrácia 0014). Kým migrácia nebeží, detail funguje ďalej, len bez časovej osi.
+    supa.from('deal_checks').select('item').eq('mandate_id', id),
+    supa.from('mandates').select('deal_step').eq('id', id).maybeSingle(),
   ]);
+  const dealReady = !dealError && deal != null;
+  const current = clampStep((deal as { deal_step?: number } | null)?.deal_step ?? 1);
+  const view = krok ? clampStep(krok) : current;
+  const doneChecks = new Set(((checks ?? []) as { item: string }[]).map((c) => c.item));
   const sheet = isWorksheetKind(wsKind) ? WORKSHEETS[wsKind] : null;
   const wsRow = ws as { data: WorksheetData; updated_at: string } | null;
   const wsProgress = sheet ? progress(sheet.kind, wsRow?.data) : null;
@@ -60,6 +69,10 @@ export default async function MandateDetail({ params, searchParams }: { params: 
       <p className="mb-2"><Link href="/crm/nabory/" className="text-green-700 underline">← Nehnuteľnosti</Link></p>
       <PageTitle lead={`${STATUS_SK[m.status] ?? m.status} · vytvorený ${dateTime(m.created_at)}`}>{m.title}</PageTitle>
       <Flash ok={ok} error={chyba} />
+
+      {dealReady && m.status !== 'nedohodnuty' && !m.anonymized_at && (
+        <DealTimeline id={m.id} current={current} view={view} done={doneChecks} editable={active} mandatePath={`/crm/nabory/${m.id}/`} />
+      )}
 
       <section className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="klient">
         <h2 id="klient" className="text-lg font-semibold">Klient</h2>
