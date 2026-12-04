@@ -29,6 +29,7 @@ describe('classify', () => {
   it('kúpa a elektronická zmluva majú vlastné kódy bez rodiny', () => {
     expect(c('zmluvy o sprostredkovaní/Zmluva o sprostredkovaní kúpa mimo priestorov 1.2.docx')).toMatchObject({ code: 'zmluva-o-sprostredkovani-kupa-mimo-priestorov', family: null });
     expect(c('zmluvy o sprostredkovaní/Elektronická zmluva 2 text e-mailu.docx').code).toBe('elektronicka-zmluva-2');
+    expect(c('zmluvy o sprostredkovaní/Elektronická sprostredkovateľská zmluva 3_PRILOHY 1.3.docx')).toMatchObject({ code: 'elektronicka-zmluva-3', family: null });
   });
   it('AML, PNZ, obhliadka, protokol, pracovné listy', () => {
     expect(c('AML dokument/AML dotazník maklér.docx').code).toBe('aml-dotaznik-makler');
@@ -43,6 +44,8 @@ describe('classify', () => {
     expect(c('Plnomocenstvo/Plnomocenstvo prevod domu 1.3.docx').code).toBe('plnomocenstvo-prevod-domu');
     expect(c('Prepis SPP/Žiadosť o zmenu odberateľa plyn.pdf')).toMatchObject({ family: 'prepis-plynu', action: 'import' });
     expect(c('Prepis SSE a SSD/Žiadosť o zmenu užívateľa.pdf').family).toBe('prepis-elektriny');
+    expect(c('Nájom plus/Informácia o blížiacom sa uplynutí doby nájmu.docx').family).toBeNull();
+    expect(c('Prepis SPP/1990_Ziadost_o_zmenu_odberatela_plynu_prepis_DO_a_MPO.pdf').family).toBe('prepis-plynu');
     expect(c('Vodárenská spoločnosť/Prihláška odberu vody.pdf').family).toBe('prepis-vody');
   });
   it('rezervácie podľa typu', () => {
