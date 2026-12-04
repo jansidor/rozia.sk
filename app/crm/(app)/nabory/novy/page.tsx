@@ -1,70 +1,63 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { FileText, PencilLine } from 'lucide-react';
 import { requireStaff } from '@/lib/crm/session';
 import { Flash, PageTitle } from '@/components/crm-ui';
 import { Button } from '@/components/ui/button';
-import { inputStyles } from '@/components/ui/field';
-import { PROPERTY_TYPES, TRANSACTIONS, isPropertyType, isTransaction } from '@/lib/crm/mandate';
+import { MandateFields } from '@/components/mandate-fields';
+import { LvIntake } from '@/components/lv-intake';
+import { isPropertyType, isTransaction } from '@/lib/crm/mandate';
 import { createManualMandate } from '../../../actions';
 
-export const metadata: Metadata = { title: 'Nový nábor' };
+export const metadata: Metadata = { title: 'Nábor nehnuteľnosti' };
 
-const tile = 'flex cursor-pointer flex-col gap-1 rounded-2xl border-2 border-subtle bg-white p-4 shadow-card hover:border-green-700 has-[:checked]:border-green-950 has-[:checked]:bg-green-50 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-green-700';
+const MODES = [
+  { value: 'lv', label: 'Z listu vlastníctva', hint: 'Nahrajte LV, údaje sa načítajú na kontrolu.', Icon: FileText },
+  { value: 'rucne', label: 'Ručne', hint: 'Novostavba alebo LV zatiaľ nemáte.', Icon: PencilLine },
+] as const;
 
-export default async function NewMandate({ searchParams }: { searchParams: Promise<{ chyba?: string; typ?: string; transakcia?: string }> }) {
-  const { chyba, typ, transakcia } = await searchParams;
+export default async function NewMandate({ searchParams }: { searchParams: Promise<{ chyba?: string; typ?: string; transakcia?: string; rezim?: string }> }) {
+  const { chyba, typ, transakcia, rezim } = await searchParams;
   await requireStaff('broker', 'admin');
   const type = isPropertyType(typ) ? typ : undefined;
   const transaction = isTransaction(transakcia) ? transakcia : 'predaj';
+  const mode = rezim === 'rucne' ? 'rucne' : 'lv';
+  const qs = (m: string) => `/crm/nabory/novy/?${new URLSearchParams({ rezim: m, ...(type ? { typ: type } : {}), transakcia: transaction }).toString()}`;
 
   return (
     <>
       <p className="mb-2"><Link href="/crm/nabory/" className="text-green-700 underline">← Nehnuteľnosti</Link></p>
-      <PageTitle lead="Vyberte, čo idete naberať. Podľa toho sa priradia dokumenty a hneď sa otvorí pracovný list.">Nový nábor</PageTitle>
+      <PageTitle lead="Z listu vlastníctva sa načíta kataster aj vlastníci. Potom sa priradia dokumenty podľa typu a otvorí sa pracovný list.">Nábor nehnuteľnosti</PageTitle>
       <Flash error={chyba} />
 
-      <form action={createManualMandate} className="space-y-6">
-        <fieldset>
-          <legend className="mb-2 text-lg font-semibold">Čo idete naberať?</legend>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {PROPERTY_TYPES.map((t) => (
-              <label key={t.value} className={tile}>
-                <span className="flex items-center gap-2 text-lg font-semibold">
-                  <input type="radio" name="property_type" value={t.value} required defaultChecked={type === t.value} className="size-5 shrink-0 accent-green-950" />
-                  {t.label}
-                </span>
-                <span className="text-muted">{t.hint}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+      <nav aria-label="Spôsob náboru" className="mb-6 grid gap-2 rounded-2xl bg-white p-1.5 shadow-card ring-1 ring-subtle sm:inline-grid sm:grid-cols-2">
+        {MODES.map(({ value, label, hint, Icon }) => {
+          const active = mode === value;
+          return (
+            <Link
+              key={value}
+              href={qs(value)}
+              aria-current={active ? 'page' : undefined}
+              className={'flex min-h-11 items-center gap-3 rounded-xl px-4 py-2.5 ' + (active ? 'bg-green-950 text-white' : 'text-green-950 hover:bg-green-50')}
+            >
+              <Icon aria-hidden className={'size-5 shrink-0 ' + (active ? 'text-green-400' : 'text-green-700')} />
+              <span>
+                <span className="block font-semibold">{label}</span>
+                <span className={'block text-sm ' + (active ? 'text-white/75' : 'text-muted')}>{hint}</span>
+              </span>
+            </Link>
+          );
+        })}
+      </nav>
 
-        <fieldset>
-          <legend className="mb-2 text-lg font-semibold">Predaj alebo prenájom</legend>
-          <div className="flex flex-wrap gap-3">
-            {TRANSACTIONS.map((t) => (
-              <label key={t.value} className={`${tile} flex-row items-center px-5 py-3`}>
-                <input type="radio" name="transaction" value={t.value} defaultChecked={transaction === t.value} className="size-5 shrink-0 accent-green-950" />
-                <span className="font-medium">{t.label}</span>
-              </label>
-            ))}
-          </div>
-          <p className="mt-2 text-muted">Každý nábor dostane AML dotazník a zmluvu o sprostredkovaní podľa transakcie.</p>
-        </fieldset>
-
-        <fieldset className="rounded-2xl border border-subtle bg-white p-4 shadow-card">
-          <legend className="px-1 text-lg font-semibold">Klient</legend>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="sm:col-span-2"><label htmlFor="full_name" className="mb-1.5 block font-medium">Meno a priezvisko</label><input id="full_name" name="full_name" required maxLength={120} autoComplete="off" className={inputStyles} /></div>
-            <div><label htmlFor="phone" className="mb-1.5 block font-medium">Telefón</label><input id="phone" name="phone" type="tel" maxLength={40} autoComplete="off" className={inputStyles} /></div>
-            <div><label htmlFor="email" className="mb-1.5 block font-medium">E-mail</label><input id="email" name="email" type="email" maxLength={200} autoComplete="off" className={inputStyles} /></div>
-            <div className="sm:col-span-2"><label htmlFor="address" className="mb-1.5 block font-medium">Adresa nehnuteľnosti</label><input id="address" name="address" maxLength={300} className={inputStyles} /></div>
-          </div>
-          <p className="mt-2 text-muted">Ak už máte klienta s rovnakým telefónom alebo e-mailom, nábor sa priradí jemu.</p>
-        </fieldset>
-
-        <Button type="submit" size="lg">Vytvoriť nábor a otvoriť pracovný list</Button>
-      </form>
+      {mode === 'lv' ? (
+        <LvIntake action={createManualMandate} type={type} transaction={transaction} />
+      ) : (
+        <form action={createManualMandate} className="space-y-6">
+          <MandateFields d={{ type, transaction }} />
+          <Button type="submit" size="lg">Vytvoriť nábor a otvoriť pracovný list</Button>
+        </form>
+      )}
     </>
   );
 }

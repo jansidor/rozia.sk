@@ -1,0 +1,101 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { htmlToText, mandateDraftFromLv, parseLvText } from '../lib/crm/lv';
+
+const fx = (n: string) => readFileSync(new URL(`./fixtures/${n}`, import.meta.url), 'utf8');
+
+describe('LV: byt s dvoma vlastníkmi a záložným právom (vzorový text, nie skutočný výpis)', () => {
+  const lv = parseLvText(fx('lv-byt.txt'));
+  it('hlavička', () => {
+    expect(lv.lvNo).toBe('4512');
+    expect(lv.district).toBe('Ružomberok');
+    expect(lv.municipality).toBe('RUŽOMBEROK');
+    expect(lv.cadastralArea).toBe('Ružomberok');
+  });
+  it('stavba a byt', () => {
+    expect(lv.buildings).toEqual([{ supisne: '2000', parcel: '2000/25', description: 'Bytový dom Klačno' }]);
+    expect(lv.units).toEqual([{ entrance: '25', floor: '3', number: '12', commonShare: '6812/385624' }]);
+  });
+  it('vlastníci s podielmi, bez rodných čísel', () => {
+    expect(lv.owners.map((o) => [o.name, o.share, o.birthDate])).toEqual([
+      ['Novák Ján', '1/2', '01.01.1970'],
+      ['Nováková Mária', '1/2', '15.02.1975'],
+    ]);
+    expect(JSON.stringify(lv)).not.toMatch(/700101|755215/);
+  });
+  it('ťarcha a upozornenia', () => {
+    expect(lv.encumbrances).toHaveLength(1);
+    expect(lv.encumbrances[0]).toMatch(/^Záložné právo v prospech Slovenská sporiteľňa.*V 456\/2015/);
+    expect(lv.hasPlomba).toBe(false);
+    expect(lv.warnings.join(' ')).toMatch(/ťarchy/);
+    expect(lv.warnings.join(' ')).toMatch(/Vlastníkov je 2/);
+  });
+  it('návrh náboru', () => {
+    const d = mandateDraftFromLv(lv, 'byty');
+    expect(d).toMatchObject({ lvNo: '4512', parcelNo: '2000/25', areaM2: '', address: 'Ružomberok, súp. č. 2000, byt č. 12' });
+    expect(d.note).toMatch(/Vlastníci: Novák Ján \(1\/2\); Nováková Mária \(1\/2\)/);
+  });
+});
+
+describe('LV: pozemky C aj E, plomba', () => {
+  const lv = parseLvText(fx('lv-pozemok.txt'));
+  it('parcely s registrom a výmerou', () => {
+    expect(lv.parcels).toEqual([
+      { register: 'C', number: '512/7', areaM2: 612, kind: 'Trvalý trávny porast' },
+      { register: 'C', number: '512/8', areaM2: 200, kind: 'Záhrada' },
+      { register: 'E', number: '1044', areaM2: 1312, kind: 'Orná pôda' },
+    ]);
+    expect(lv.owners).toHaveLength(1);
+    expect(lv.encumbrances).toEqual([]);
+    expect(lv.hasPlomba).toBe(true);
+  });
+  it('pri pozemku navrhne súčet výmer', () => {
+    expect(mandateDraftFromLv(lv, 'pozemky').areaM2).toBe('2124');
+    expect(mandateDraftFromLv(lv, 'byty').areaM2).toBe('');
+    expect(mandateDraftFromLv(lv, 'pozemky').address).toBe('Liptovský Trnovec');
+  });
+});
+
+describe('LV: iné vstupy', () => {
+  it('HTML výpis prejde cez htmlToText', () => {
+    const html = `<html><body><p>Okres: Ružomberok</p><p>Obec: LIKAVKA</p><p>Katastrálne&nbsp;územie: Likavka</p><h2>LIST VLASTNÍCTVA č. 77</h2>
+      <h3>ČASŤ A: MAJETKOVÁ PODSTATA</h3><p>PARCELY registra "C" evidované na katastrálnej mape</p>
+      <table><tr><td>301/2</td><td>540</td><td>Zastavaná plocha a nádvorie</td><td>15</td></tr></table>
+      <h3>ČASŤ B: VLASTNÍCI A INÉ OPRÁVNENÉ OSOBY</h3><table><tr><td>1</td><td>Malý Juraj, Likavka 12, SR</td><td>1 / 1</td></tr></table>
+      <h3>ČASŤ C: ŤARCHY</h3><p>Bez zápisu.</p></body></html>`;
+    const lv = parseLvText(htmlToText(html));
+    expect(lv.lvNo).toBe('77');
+    expect(lv.cadastralArea).toBe('Likavka');
+    expect(lv.parcels[0]).toMatchObject({ number: '301/2', areaM2: 540 });
+    expect(lv.owners[0]).toMatchObject({ name: 'Malý Juraj', share: '1/1' });
+  });
+  it('sken bez textu vráti len upozornenie', () => {
+    const lv = parseLvText('   \n  ');
+    expect(lv.owners).toEqual([]);
+    expect(lv.warnings[0]).toMatch(/sken/);
+  });
+  it('iný dokument nevymyslí údaje', () => {
+    const lv = parseLvText('Faktúra č. 2026001\n'.repeat(20));
+    expect(lv.lvNo).toBeNull();
+    expect(lv.owners).toEqual([]);
+    expect(lv.warnings.join(' ')).toMatch(/časti A a B/);
+  });
+});
+
+import { itemsToLines } from '../lib/crm/pdf-text';
+describe('PDF: skladanie riadkov', () => {
+  it('zoradí podľa výšky a stĺpce oddelí medzerami', () => {
+    const it = (str: string, x: number, y: number, width = str.length * 5) => ({ str, transform: [1, 0, 0, 1, x, y], width });
+    const text = itemsToLines([it('612', 100, 700), it('512/7', 20, 700), it('Okres:', 20, 760), it(' Ružomberok', 50, 760)]);
+    expect(text).toBe('Okres: Ružomberok\n512/7   612');
+  });
+});
+
+describe('LV: hlavička bez širokých medzier (text z PDF)', () => {
+  it('okres sa neprilepí k dátumu vyhotovenia', () => {
+    const lv = parseLvText(`${fx('lv-byt.txt').replace(/ {2,}/g, ' ')}`);
+    expect(lv.district).toBe('Ružomberok');
+    expect(lv.municipality).toBe('RUŽOMBEROK');
+    expect(lv.owners).toHaveLength(2);
+  });
+});

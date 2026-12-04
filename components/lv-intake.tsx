@@ -1,0 +1,145 @@
+'use client';
+
+import { useRef, useState, type DragEvent } from 'react';
+import { AlertTriangle, CheckCircle2, FileUp, Loader2, RotateCcw } from 'lucide-react';
+import { MandateFields } from '@/components/mandate-fields';
+import { Button } from '@/components/ui/button';
+import { MAX_LV_BYTES, htmlToText, mandateDraftFromLv, parseLvText, type LvData } from '@/lib/crm/lv';
+
+type State =
+  | { step: 'idle'; error?: string }
+  | { step: 'reading'; name: string }
+  | { step: 'done'; name: string; lv: LvData };
+
+/** Typ podľa obsahu LV, ak ho maklér ešte nevybral: byt/NP → byt, stavba → dom, inak pozemok. */
+const guessType = (lv: LvData): string | undefined =>
+  lv.units.length ? 'byty' : lv.buildings.length ? 'domy' : lv.parcels.length ? 'pozemky' : undefined;
+
+const isPdf = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+const isHtml = (f: File) => f.type === 'text/html' || /\.html?$/i.test(f.name);
+
+/**
+ * Nábor z listu vlastníctva. Súbor sa číta len v prehliadači makléra: na server ani do úložiska sa LV neposiela,
+ * na server ide až formulár, ktorý maklér skontroloval (rovnaký ako pri ručnom nábore + LV, parcela, výmera, poznámka).
+ */
+export function LvIntake({ action, type, transaction }: { action: (fd: FormData) => Promise<void>; type?: string | undefined; transaction?: string | undefined }) {
+  const [state, setState] = useState<State>({ step: 'idle' });
+  const [owner, setOwner] = useState(0);
+  const [ptype, setPtype] = useState<string | undefined>(type);
+  const [drag, setDrag] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+
+  async function read(file: File | undefined) {
+    if (!file) return;
+    if (!isPdf(file) && !isHtml(file)) return setState({ step: 'idle', error: 'Nahrajte PDF alebo HTML výpis listu vlastníctva.' });
+    if (file.size > MAX_LV_BYTES) return setState({ step: 'idle', error: 'Súbor je väčší ako 10 MB.' });
+    setState({ step: 'reading', name: file.name });
+    try {
+      const text = isPdf(file) ? await (await import('@/lib/crm/pdf-text')).pdfToText(await file.arrayBuffer()) : htmlToText(await file.text());
+      const lv = parseLvText(text);
+      setOwner(0);
+      setPtype((t) => t ?? guessType(lv));
+      setState({ step: 'done', name: file.name, lv });
+    } catch {
+      setState({ step: 'idle', error: 'Súbor sa nepodarilo prečítať. Skúste iný výpis alebo prepnite na Ručne.' });
+    }
+  }
+
+  const onDrop = (e: DragEvent) => {
+    e.preventDefault();
+    setDrag(false);
+    void read(e.dataTransfer.files[0]);
+  };
+
+  if (state.step !== 'done') {
+    return (
+      <div className="space-y-3">
+        <label
+          onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
+          onDragLeave={() => setDrag(false)}
+          onDrop={onDrop}
+          className={
+            'flex cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed px-6 py-12 text-center transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-green-700 ' +
+            (drag ? 'border-green-700 bg-green-50' : 'border-control bg-white hover:border-green-700')
+          }
+        >
+          {state.step === 'reading'
+            ? <Loader2 aria-hidden className="size-10 animate-spin text-green-700" />
+            : <span className="grid size-16 place-items-center rounded-2xl bg-green-50 text-green-700"><FileUp aria-hidden className="size-8" /></span>}
+          <span className="text-xl font-semibold">{state.step === 'reading' ? `Čítam ${state.name}…` : 'Pretiahnite sem list vlastníctva'}</span>
+          <span className="max-w-lg text-muted">
+            PDF alebo HTML výpis z katastra (ESKN, katasterportal.sk), najviac 10 MB. Načítame katastrálne územie, parcely, stavby, vlastníkov a ťarchy na kontrolu.
+          </span>
+          <span className="inline-flex min-h-11 items-center rounded-xl border-2 border-green-950 bg-white px-5 font-semibold">Vybrať súbor</span>
+          <input ref={input} type="file" accept="application/pdf,.pdf,text/html,.html,.htm" className="sr-only" onChange={(e) => void read(e.target.files?.[0])} disabled={state.step === 'reading'} />
+        </label>
+        {state.step === 'idle' && state.error && <p role="alert" className="rounded-xl border border-danger bg-danger-bg px-4 py-3 font-medium text-danger">{state.error}</p>}
+        <p className="text-muted">Súbor sa spracuje len vo vašom prehliadači a nikam sa neukladá. Skenované LV (fotka, obrázok) zatiaľ nevieme prečítať, vtedy prepnite na Ručne.</p>
+      </div>
+    );
+  }
+
+  const { lv, name } = state;
+  const chosen = lv.owners[owner];
+  const draft = mandateDraftFromLv(lv, ptype ?? null);
+  const found = [
+    lv.lvNo && `LV č. ${lv.lvNo}`,
+    lv.cadastralArea && `k. ú. ${lv.cadastralArea}`,
+    lv.parcels.length && `${lv.parcels.length} parc.`,
+    lv.buildings.length && `${lv.buildings.length} stavba`,
+    lv.units.length && `${lv.units.length} byt/NP`,
+    `${lv.owners.length} vlastník${lv.owners.length === 1 ? '' : 'ov'}`,
+  ].filter(Boolean).join(' · ');
+
+  return (
+    <div className="space-y-6">
+      <section className="rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="lv-vysledok">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 id="lv-vysledok" className="flex items-center gap-2 text-lg font-semibold"><CheckCircle2 aria-hidden className="size-5 text-success" /> Načítané z {name}</h2>
+            <p className="text-muted">{found}</p>
+          </div>
+          <button type="button" onClick={() => setState({ step: 'idle' })} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 font-medium text-green-700 hover:bg-green-50"><RotateCcw aria-hidden className="size-4" /> Iný súbor</button>
+        </div>
+        {lv.warnings.length > 0 && (
+          <ul className="mt-3 space-y-1.5 rounded-xl bg-warning-bg p-3 text-warning">
+            {lv.warnings.map((w) => <li key={w} className="flex gap-2"><AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />{w}</li>)}
+          </ul>
+        )}
+        {lv.owners.length > 0 && (
+          <fieldset className="mt-4">
+            <legend className="mb-2 font-semibold">Kto je klient (zmluvná strana)?</legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {lv.owners.map((o, i) => (
+                <label key={`${o.order}-${o.name}`} className="flex cursor-pointer items-start gap-3 rounded-xl border-2 border-subtle p-3 has-[:checked]:border-green-950 has-[:checked]:bg-green-50">
+                  <input type="radio" name="lv_owner" checked={owner === i} onChange={() => setOwner(i)} className="mt-1 size-5 shrink-0" />
+                  <span>
+                    <span className="block font-semibold">{o.name} <span className="font-normal text-muted">· podiel {o.share}</span></span>
+                    <span className="block text-muted">{[o.birthDate && `nar. ${o.birthDate}`, o.detail].filter(Boolean).join(' · ')}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        {lv.encumbrances.length > 0 && (
+          <details className="mt-4">
+            <summary className="min-h-11 cursor-pointer content-center font-semibold">Ťarchy (časť C): {lv.encumbrances.length}</summary>
+            <ol className="ml-5 list-decimal space-y-1 text-muted">{lv.encumbrances.map((t) => <li key={t}>{t}</li>)}</ol>
+          </details>
+        )}
+      </section>
+
+      <form action={action} className="space-y-6" key={`${name}-${owner}`}>
+        <input type="hidden" name="source" value="lv" />
+        <MandateFields
+          withLv
+          onTypeChange={setPtype}
+          d={{ type: ptype, transaction, fullName: chosen?.name ?? '', address: draft.address, lvNo: draft.lvNo, parcelNo: draft.parcelNo, areaM2: draft.areaM2, lvNote: draft.note }}
+        />
+        <p className="rounded-xl bg-info-bg p-3 text-info">Údaje z LV sú návrh. Pred vytvorením náboru ich porovnajte s výpisom.</p>
+        <Button type="submit" size="lg">Vytvoriť nábor a otvoriť pracovný list</Button>
+      </form>
+    </div>
+  );
+}

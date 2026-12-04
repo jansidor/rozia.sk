@@ -99,7 +99,7 @@ export async function createMandate(data: FormData): Promise<void> {
 /** Nový nábor bez ocenenia: maklér vyberie typ (byt, dom, pozemok, komerčný priestor, stavba); dokumenty sa priradia podľa typu a otvorí sa pracovný list. */
 export async function createManualMandate(data: FormData): Promise<void> {
   const parsed = parseNewMandate((k) => text(data, k));
-  const keep = { typ: text(data, 'property_type'), transakcia: text(data, 'transaction') };
+  const keep = { typ: text(data, 'property_type'), transakcia: text(data, 'transaction'), rezim: text(data, 'source') === 'lv' ? 'lv' : 'rucne' };
   if ('error' in parsed) redirect(back('/crm/nabory/novy/', { ...keep, chyba: parsed.error }));
   const { input } = parsed;
   const supa = await crmClient();
@@ -108,7 +108,29 @@ export async function createManualMandate(data: FormData): Promise<void> {
     p_phone: input.phone || null, p_email: input.email || null, p_address: input.address || null,
   });
   if (error || typeof mandateId !== 'string') redirect(back('/crm/nabory/novy/', { ...keep, chyba: friendlyError(error?.message) }));
-  redirect(back(`${mandatePage(mandateId)}pracovny-list/`, { ok: 'Nábor je vytvorený a dokumenty sú priradené podľa typu. Vyplňte pracovný list.' }));
+
+  // Nábor z listu vlastníctva: doplní kataster a zhrnutie z LV (maklér ho skontroloval vo formulári). Chyba tu nábor nezruší.
+  let lvOk = true;
+  if (text(data, 'source') === 'lv') {
+    const area = numberOrNull(text(data, 'area_m2'), 0.01, 999_999);
+    const { error: e1 } = await supa.from('mandates').update({
+      lv_no: text(data, 'lv_no').slice(0, 60) || null,
+      parcel_no: text(data, 'parcel_no').slice(0, 60) || null,
+      area_m2: area === 'bad' ? null : area,
+      updated_at: new Date().toISOString(),
+    }).eq('id', mandateId);
+    const note = text(data, 'lv_note').slice(0, 2000);
+    const { data: auth } = await supa.auth.getUser();
+    const { error: e2 } = note && auth.user
+      ? await supa.from('mandate_notes').insert({ mandate_id: mandateId, author: auth.user.id, body: note })
+      : { error: null };
+    lvOk = !e1 && !e2 && area !== 'bad';
+  }
+  redirect(back(`${mandatePage(mandateId)}pracovny-list/`, {
+    ok: lvOk
+      ? 'Nábor je vytvorený a dokumenty sú priradené podľa typu. Vyplňte pracovný list.'
+      : 'Nábor je vytvorený, ale údaje z LV sa neuložili celé. Doplňte ich v detaile náboru.',
+  }));
 }
 
 /** Zmena typu nehnuteľnosti alebo transakcie v nábore (zmenia sa aj navrhnuté dokumenty). */
