@@ -32,7 +32,7 @@ export const positions: Position[] = [
   {
     slug: 'realitny-makler',
     title: 'Realitný maklér / realitná maklérka – Liptov',
-    lead: 'Spolupráca na živnosť s podielom 60 až 80 % z provízie. Inzerciu, právnu kontrolu, zmluvy a CRM rieši Rozia.',
+    lead: 'Spolupráca na živnosť s podielom 60 až 70 % z provízie. Inzerciu, právnu kontrolu, zmluvy a CRM rieši Rozia.',
     location: 'Ružomberok, Liptovský Mikuláš a okolie',
     employmentType: 'CONTRACTOR',
     datePosted: '2026-11-20',

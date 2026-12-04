@@ -17,7 +17,7 @@ export const metadata = { alternates: { canonical: '/' } };
 const pillars = [
   { Icon: Search, title: 'Cenu vidíte hneď', text: 'Po zadaní adresy dostanete orientačný rozsah ceny z porovnateľných bytov v okolí. Presné ocenenie od makléra do 24 hodín.', href: '/predat-nehnutelnost/ocenenie/', cta: 'Zistiť cenu' },
   { Icon: ListChecks, title: 'Viete, v ktorom kroku je predaj', text: 'Od ocenenia po zápis do katastra má každý krok svoj termín a zodpovedného človeka. Každý týždeň dostanete report.', href: '/predat-nehnutelnost/', cta: 'Ako predávame' },
-  { Icon: Calculator, title: 'Makléri vedia, koľko zarobia', text: 'Podiel 60, 70 a 80 % z provízie podľa produkcie. Vzorec aj všetky poplatky sú zverejnené.', href: '/kariera/kalkulacka-prijmu/', cta: 'Spočítať príjem' },
+  { Icon: Calculator, title: 'Makléri vedia, koľko zarobia', text: 'Podiel 60 a 70 % z provízie podľa produkcie. Vzorec aj všetky poplatky sú zverejnené.', href: '/kariera/kalkulacka-prijmu/', cta: 'Spočítať príjem' },
 ];
 
 export default async function HomePage() {

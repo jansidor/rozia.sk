@@ -7,7 +7,7 @@ import { benefits, costs } from '@/content/career';
 
 export const metadata = pageMeta({
   title: 'Model spolupráce s maklérmi: podiely, poplatky a čo hradí Rozia',
-  description: 'Podiel makléra 60, 70 a 80 % podľa produkcie, mesačný poplatok za platformu, žiadny vstupný poplatok. Všetky pravidlá na jednej stránke.',
+  description: 'Podiel makléra 60 a 70 % podľa produkcie, mesačný poplatok za platformu, žiadny vstupný poplatok. Všetky pravidlá na jednej stránke.',
   path: '/kariera/model-spoluprace/',
 });
 

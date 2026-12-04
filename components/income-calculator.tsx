@@ -159,9 +159,11 @@ export function IncomeFormula() {
               <tr><th scope="col" className="py-1.5 font-medium">Hrubá provízia za 12 mesiacov</th><th scope="col" className="py-1.5 font-medium">Váš podiel</th></tr>
             </thead>
             <tbody>
-              <tr className="border-t border-subtle"><td className="py-2">pod {eur(tiers[0].upTo)}</td><td className="py-2 font-semibold">{pct(tiers[0].share * 100)}</td></tr>
-              <tr className="border-t border-subtle"><td className="py-2">{eur(tiers[0].upTo)} až {eur(tiers[1].upTo)}</td><td className="py-2 font-semibold">{pct(tiers[1].share * 100)}</td></tr>
-              <tr className="border-t border-subtle"><td className="py-2">nad {eur(tiers[1].upTo)}</td><td className="py-2 font-semibold">{pct(tiers[2].share * 100)}</td></tr>
+              {tiers.map((t, i) => {
+                const from = i > 0 ? tiers[i - 1]!.upTo : null;
+                const label = from == null ? `pod ${eur(t.upTo)}` : t.upTo === Infinity ? `od ${eur(from)}` : `${eur(from)} až ${eur(t.upTo)}`;
+                return <tr key={t.share} className="border-t border-subtle"><td className="py-2">{label}</td><td className="py-2 font-semibold">{pct(t.share * 100)}</td></tr>;
+              })}
             </tbody>
           </table>
         </li>

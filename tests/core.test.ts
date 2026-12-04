@@ -12,7 +12,8 @@ describe('kalkulačka príjmu (príklady zo špecifikácie)', () => {
     expect(shareFor(19_999)).toBe(0.6);
     expect(shareFor(20_000)).toBe(0.7);
     expect(shareFor(40_000)).toBe(0.7);
-    expect(shareFor(40_001)).toBe(0.8);
+    expect(shareFor(40_001)).toBe(0.7);
+    expect(shareFor(1_000_000)).toBe(0.7); // najvyšší podiel je 70 %
   });
   it('nováčik, 1. rok: 5 × 155 000 € × 3 %', () => {
     const r = calculateIncome({ ...base, deals: 5, price: 155_000, commissionRate: 0.03, mode: 'first-year' });
@@ -23,15 +24,15 @@ describe('kalkulačka príjmu (príklady zo špecifikácie)', () => {
   });
   it('skúsený, 1. rok od 0: 12 × 170 000 € × 3,5 %', () => {
     const r = calculateIncome({ ...base, deals: 12, price: 170_000, commissionRate: 0.035, mode: 'first-year' });
-    expect(r.dealsByShare.map((d) => d.deals)).toEqual([4, 3, 5]);
-    expect(r.agentPayout).toBeCloseTo(50_575);
-    expect(r.net).toBeCloseTo(50_134);
-    expect(r.effectiveShare * 100).toBeCloseTo(70.8, 1);
+    expect(r.dealsByShare.map((d) => d.deals)).toEqual([4, 8]);
+    expect(r.agentPayout).toBeCloseTo(47_600);
+    expect(r.net).toBeCloseTo(47_159);
+    expect(r.effectiveShare * 100).toBeCloseTo(66.7, 1);
   });
   it('skúsený, ustálený stav', () => {
     const r = calculateIncome({ ...base, deals: 12, price: 170_000, commissionRate: 0.035, mode: 'steady' });
-    expect(r.agentPayout).toBeCloseTo(57_120);
-    expect(r.net).toBeCloseTo(56_532);
+    expect(r.agentPayout).toBeCloseTo(49_980);
+    expect(r.net).toBeCloseTo(49_392);
   });
 });
 

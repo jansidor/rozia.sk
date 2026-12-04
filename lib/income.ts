@@ -28,12 +28,10 @@ export interface IncomeResult {
   dealsByShare: { share: number; deals: number; payout: number }[];
 }
 
-/** Pod 20 000 € → 60 %, od 20 000 € do 40 000 € → 70 %, nad 40 000 € → 80 %. */
+/** Pod 20 000 € → 60 %, od 20 000 € → 70 % (najvyšší podiel makléra je 70 %). */
 export function shareFor(gci12m: number): number {
-  const [t1, t2, t3] = site.career.tiers;
-  if (gci12m < t1.upTo) return t1.share;
-  if (gci12m <= t2.upTo) return t2.share;
-  return t3.share;
+  const { tiers } = site.career;
+  return (tiers.find((t) => gci12m < t.upTo) ?? tiers[tiers.length - 1]!).share;
 }
 
 /**

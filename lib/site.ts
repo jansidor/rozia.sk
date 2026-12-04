@@ -29,8 +29,7 @@ export const site = {
   career: {
     tiers: [
       { upTo: 20_000, share: 0.6 },
-      { upTo: 40_000, share: 0.7 },
-      { upTo: Infinity, share: 0.8 },
+      { upTo: Infinity, share: 0.7 },
     ],
     monthlyFee: 49,
     freeMonths: 3,
