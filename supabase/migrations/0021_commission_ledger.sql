@@ -1,4 +1,4 @@
--- Rozia CRM – 0020: denník pohybov provízií (modul Financie → Denník pohybov).
+-- Rozia CRM – 0021: denník pohybov provízií (modul Financie → Denník pohybov).
 -- Nadväzuje na 0018. Pridáva jednu tabuľku a trigger na deal_commissions. Nič nemaže ani nemení v existujúcich údajoch.
 -- Bezpečné spustiť opakovane.
 --

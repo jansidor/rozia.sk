@@ -26,8 +26,8 @@ describe('denník pohybov', () => {
     expect(csvCell(null)).toBe('');
     expect(toCsv(['A', 'B'], [[1, 'x']])).toBe('﻿A;B\r\n1;x\r\n');
   });
-  it('druhy pohybov sedia s migráciou 0020', () => {
-    const sql = readFileSync('supabase/migrations/0020_commission_ledger.sql', 'utf8');
+  it('druhy pohybov sedia s migráciou 0021', () => {
+    const sql = readFileSync('supabase/migrations/0021_commission_ledger.sql', 'utf8');
     const m = /kind in \(([^)]+)\)/.exec(sql)!;
     expect(m[1]!.split(',').map((s) => s.trim().replace(/'/g, '')).sort()).toEqual(Object.keys(LEDGER_KIND_LABEL).sort());
   });

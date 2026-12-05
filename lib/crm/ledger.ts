@@ -1,5 +1,5 @@
 /**
- * Denník pohybov provízií (Financie → Denník pohybov, migrácia 0020). Riadky zapisuje len databáza (trigger na deal_commissions),
+ * Denník pohybov provízií (Financie → Denník pohybov, migrácia 0021). Riadky zapisuje len databáza (trigger na deal_commissions),
  * tu sú popisy, súčty a export do CSV. Každý riadok je rozdiel, nie stav: súčet „broker“ − súčet „payout“ = zostatok na vyplatenie.
  */
 export type LedgerKind = 'zauctovanie' | 'oprava' | 'prepocet' | 'vyplata' | 'storno_vyplaty' | 'zrusenie';

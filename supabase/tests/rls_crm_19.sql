@@ -1,5 +1,5 @@
--- Testy k migrácii 0020 (denník pohybov provízií). Spúšťa sa PO 0020.
--- Beží v transakcii a vráti sa (ROLLBACK). Úspech = výsledok "VŠETKY TESTY 0020 PRESLI". Dáta sú vymyslené.
+-- Testy k migrácii 0021 (denník pohybov provízií). Spúšťa sa PO 0021.
+-- Beží v transakcii a vráti sa (ROLLBACK). Úspech = výsledok "VŠETKY TESTY 0021 PRESLI". Dáta sú vymyslené.
 begin;
 
 create function pg_temp.login(p_uid uuid, p_role text default 'authenticated') returns void language plpgsql as $$
@@ -120,7 +120,7 @@ begin
   failed := false; begin select count(*) into n from commission_ledger; exception when others then failed := true; end;
   assert failed or n = 0, 'D9 anon nič';
   perform pg_temp.logout();
-  raise notice 'VŠETKY TESTY 0020 PRESLI';
+  raise notice 'VŠETKY TESTY 0021 PRESLI';
 end $$;
 
 rollback;
