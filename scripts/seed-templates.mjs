@@ -3,13 +3,14 @@
 // PREDVOLENE LEN DRY-RUN: nič nezapíše ani nenahrá, nepripája sa k databáze. Vypíše súhrn a zoznam toho, čo sa nezaradilo podľa pravidla.
 //
 // Použitie:
-//   node scripts/seed-templates.mjs <priečinok-so-sablonami> [--manifest import-data/sablony.csv] [--sql import-data/sablony.najbyvanie.sql] [--upload --yes-staging]
+//   node scripts/seed-templates.mjs <priečinok-so-sablonami> [--manifest import-data/sablony.csv] [--sql import-data/sablony.najbyvanie.sql] [--upload --yes-staging | --upload --yes-production <ref>]
 // Priečinok: prvý podpriečinok = kategória (napr. "Rezervácia nehnuteľnosti/Trojdohoda byt v2.5.docx"). Súbory mimo podpriečinka sú kategória "Ostatné".
 // Preskočí sa: obrázky a logá, xlsx, dohody s obchodnými zástupcami (Manažérstvo), duplikáty (rovnaký kontrolný súčet).
 // Starý .doc sa nezaradí, kým ho niekto nepreoperuje na .docx (napr. `soffice --headless --convert-to docx --outdir <cieľ> *.doc`) a nespustí sa to znova.
 //
 // --upload nahrá súbory do PRIVÁTNEHO bucketu Supabase Storage (predvolene `crm-templates`, premenná CRM_TEMPLATES_BUCKET) servisným kľúčom
-// (NEXT_PUBLIC_SUPABASE_URL a SUPABASE_SERVICE_ROLE_KEY z prostredia). Vyžaduje --yes-staging (vedome na stagingu). Nič neprepíše (upsert vypnutý).
+// (NEXT_PUBLIC_SUPABASE_URL a SUPABASE_SERVICE_ROLE_KEY z prostredia). Vyžaduje --yes-staging (vedome na stagingu) alebo
+// --yes-production <ref projektu> (ostrý projekt; ref musí sedieť s adresou v NEXT_PUBLIC_SUPABASE_URL). Nič neprepíše (upsert vypnutý).
 // Bucket vytvor ručne ako Private a nepridávaj mu žiadne politiky pre anon ani authenticated.
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -21,7 +22,7 @@ const flag = (n) => args.includes(n);
 const value = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };
 const fail = (m) => { console.error(m); process.exit(2); };
 
-const dir = args.find((a) => !a.startsWith('--') && a !== value('--manifest') && a !== value('--sql'));
+const dir = args.find((a) => !a.startsWith('--') && a !== value('--manifest') && a !== value('--sql') && a !== value('--yes-production'));
 if (!dir) fail('Použitie: node scripts/seed-templates.mjs <priečinok-so-sablonami> [--manifest súbor.csv] [--sql súbor.sql] [--upload --yes-staging]');
 const root = resolve(dir);
 if (!existsSync(root) || !statSync(root).isDirectory()) fail(`Priečinok neexistuje: ${root}`);
@@ -65,10 +66,16 @@ if (sqlPath) {
 }
 
 if (flag('--upload')) {
-  if (!flag('--yes-staging')) fail('--upload vyžaduje aj --yes-staging (vedomé nahrávanie na staging).');
+  const prodRef = value('--yes-production');
+  if (!flag('--yes-staging') && !prodRef) fail('--upload vyžaduje --yes-staging alebo --yes-production <ref projektu>.');
+  if (flag('--yes-staging') && flag('--yes-production')) fail('Zvoľte len jedno: --yes-staging alebo --yes-production.');
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) fail('Chýba NEXT_PUBLIC_SUPABASE_URL alebo SUPABASE_SERVICE_ROLE_KEY v prostredí.');
+  if (flag('--yes-production')) {
+    const host = new URL(url).host;
+    if (!prodRef || prodRef.startsWith('--') || host !== `${prodRef}.supabase.co`) fail(`--yes-production ${prodRef ?? ''} nesedí s ${host}. Nič sa nenahralo.`);
+  }
   const bucket = process.env.CRM_TEMPLATES_BUCKET || 'crm-templates';
   const { createClient } = await import('@supabase/supabase-js');
   const supa = createClient(url, key, { auth: { persistSession: false } });

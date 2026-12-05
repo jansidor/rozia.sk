@@ -109,3 +109,11 @@ jobs:
           psql -v ON_ERROR_STOP=1 -q -f "$RUNNER_TEMP/import.najbyvanie.sql"
           psql -v ON_ERROR_STOP=1 -q -f "$RUNNER_TEMP/import.najbyvanie.sql"
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/import_najbyvanie_check.sql
+      - name: Zlúčené migrácie (scripts/bundle-migrations.mjs) na prázdnej databáze, testy a poistka proti druhému spusteniu
+        run: |
+          node scripts/bundle-migrations.mjs --seed --out /tmp/zlucene.sql
+          createdb -h localhost -U postgres rozia_bundle
+          psql -v ON_ERROR_STOP=1 -q -d rozia_bundle -f supabase/tests/bootstrap_local.sql
+          psql -v ON_ERROR_STOP=1 -q -d rozia_bundle -f /tmp/zlucene.sql | grep -q 'MIGRÁCIE 0001–[0-9]* OK'
+          for t in supabase/tests/rls_crm*.sql; do echo "== $t"; psql -v ON_ERROR_STOP=1 -q -d rozia_bundle -f "$t"; done
+          if psql -v ON_ERROR_STOP=1 -q -d rozia_bundle -f /tmp/zlucene.sql; then echo 'Poistka nezastavila druhé spustenie'; exit 1; fi
