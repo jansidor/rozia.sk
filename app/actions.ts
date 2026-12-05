@@ -6,6 +6,7 @@ import { contactSchema, fieldErrors, GDPR_TEXT, HONEYPOT_FIELD, GDPR_TEXT_CONTAC
 import { estimate, VALUATION_VERSION, type ValuationResult } from '@/lib/valuation';
 import { getComparables } from '@/lib/data';
 import { getCity } from '@/lib/localities';
+import { clientIp, FORM_LIMIT_PER_10_MIN, FORM_LIMIT_PER_DAY, throttleKey, TOO_MANY } from '@/lib/throttle';
 
 export type FormState =
   | { status: 'idle' }
@@ -16,7 +17,9 @@ const UNAVAILABLE = 'Formulár je dočasne nedostupný. Napíšte nám, prosím,
 
 const clip = (v: string | null, max: number): string | null => (v == null ? null : v.slice(0, max));
 
-async function saveLead(row: Record<string, unknown>): Promise<boolean> {
+type SaveResult = 'ok' | 'error' | 'limit';
+
+async function saveLead(row: Record<string, unknown>): Promise<SaveResult> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const h = await headers();
@@ -26,15 +29,28 @@ async function saveLead(row: Record<string, unknown>): Promise<boolean> {
     // Lokálny vývoj bez databázy: lead len zalogujeme. V produkcii je to chyba.
     if (process.env.NODE_ENV === 'production') {
       console.error('[lead] Supabase nie je nakonfigurovaný, lead sa NEULOŽIL.');
-      return false;
+      return 'error';
     }
     console.info('[lead:dev]', full);
-    return true;
+    return 'ok';
   }
-  const { error } = await createClient(url, key, { auth: { persistSession: false } }).from('leads').insert(full);
+  const db = createClient(url, key, { auth: { persistSession: false } });
+  // Limit odoslaní z jednej IP (0020). Pri chybe limitu (napr. migrácia ešte nie je spustená) lead radšej uložíme.
+  const ip = clientIp((n) => h.get(n));
+  if (ip) {
+    const { data: allowed, error } = await db.rpc('form_throttle_hit', {
+      p_key: throttleKey(ip, key), p_per_10min: FORM_LIMIT_PER_10_MIN, p_per_day: FORM_LIMIT_PER_DAY,
+    });
+    if (error) console.error('[lead] limit odoslaní sa nepodarilo overiť');
+    else if (allowed === false) return 'limit';
+  }
+  const { error } = await db.from('leads').insert(full);
   if (error) console.error(`[lead] ${error.message}`);
-  return !error;
+  return error ? 'error' : 'ok';
 }
+
+const result = (r: SaveResult): FormState =>
+  r === 'ok' ? { status: 'ok' } : { status: 'error', errors: {}, message: r === 'limit' ? TOO_MANY : UNAVAILABLE };
 
 /** Krok 4 → 5 formulára ocenenia: rozsah ceny alebo fallback na makléra. */
 export async function estimateAction(data: FormData): Promise<{ errors: FieldErrors } | { result: ValuationResult }> {
@@ -54,12 +70,12 @@ export async function submitValuationLead(_prev: FormState, data: FormData): Pro
   const parsed = valuationLeadSchema.safeParse(Object.fromEntries(data));
   if (!parsed.success) return { status: 'error', errors: fieldErrors(parsed.error) };
   const { name, phone, email, gdpr, marketing, ...property } = parsed.data;
-  const ok = await saveLead({
+  const saved = await saveLead({
     kind: 'ocenenie', name, phone, email: email || null,
     payload: { ...property, estimate: String(data.get('estimate') ?? '').slice(0, 200), valuationVersion: VALUATION_VERSION },
     gdpr_consent: gdpr, gdpr_consent_text: GDPR_TEXT, marketing_consent: marketing,
   });
-  return ok ? { status: 'ok' } : { status: 'error', errors: {}, message: UNAVAILABLE };
+  return result(saved);
 }
 
 /** Skryté pole proti robotom (components/honeypot.tsx): robotovi tvrdíme úspech, nič neukladáme. */
@@ -72,9 +88,9 @@ export async function submitContact(_prev: FormState, data: FormData): Promise<F
   const parsed = contactSchema.safeParse(Object.fromEntries(data));
   if (!parsed.success) return { status: 'error', errors: fieldErrors(parsed.error) };
   const { kind, name, phone, email, message, context, gdpr } = parsed.data;
-  const ok = await saveLead({
+  const saved = await saveLead({
     kind, name, phone, email: email || null, message, payload: context ? { context } : {},
     gdpr_consent: gdpr, gdpr_consent_text: GDPR_TEXT_CONTACT, marketing_consent: false,
   });
-  return ok ? { status: 'ok' } : { status: 'error', errors: {}, message: UNAVAILABLE };
+  return result(saved);
 }
