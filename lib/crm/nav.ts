@@ -14,6 +14,7 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/ocenenia/', label: 'Moje ocenenia' },
         { href: '/crm/nepridelene/', label: 'Nepridelené' },
         { href: '/crm/nabory/', label: 'Moje nábory' },
+        { href: '/crm/provizie/', label: 'Provízie' },
         { href: '/crm/sablony/', label: 'Šablóny' },
       ];
     case 'admin':
@@ -22,6 +23,7 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/dopyty/', label: 'Dopyty z webu' },
         { href: '/crm/nabory/', label: 'Nábory' },
         { href: '/crm/financovanie/', label: 'Financovanie' },
+        { href: '/crm/provizie/', label: 'Provízie' },
         { href: '/crm/sablony/', label: 'Šablóny' },
         { href: '/crm/tim/', label: 'Tím' },
         { href: '/crm/nastavenia/', label: 'Nastavenia' },
@@ -74,7 +76,7 @@ export function sidebarFor(role: StaffRole): SidebarGroup[] {
   const money: SidebarItem[] = [
     ...link('/crm/tim/', 'team'),
     ...link('/crm/financovanie/', 'financing'),
-    soon('Provízie', 'commission'),
+    ...link('/crm/provizie/', 'commission'),
     soon('Výpis provízií', 'statement'),
     soon('Revenue Share', 'revenue'),
     soon('Denník pohybov', 'ledger'),

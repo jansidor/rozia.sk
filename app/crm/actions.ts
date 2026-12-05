@@ -12,6 +12,7 @@ import { isPropertyType, isTransaction, parseNewMandate } from '@/lib/crm/mandat
 import { isWorksheetKind, parseWorksheet } from '@/lib/crm/worksheets';
 import { parseStoredLv } from '@/lib/crm/lv';
 import { mandateValues, type MandateFormState } from '@/lib/crm/mandate-form';
+import { parseCommissionForm } from '@/lib/crm/commission';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = (data: FormData, key: string) => String(data.get(key) ?? '').trim();
@@ -428,4 +429,32 @@ export async function reopenDeal(data: FormData): Promise<void> {
   const { error } = await supa.rpc('reopen_deal', { p_mandate: id });
   if (error) redirect(`${mandatePage(id)}?${new URLSearchParams({ chyba: friendlyError(error.message) }).toString()}#obchod`);
   redirect(`${mandatePage(id)}?${new URLSearchParams({ ok: 'Obchod je znova otvorený v 7. kroku.' }).toString()}#obchod`);
+}
+
+const COMMISSIONS = '/crm/provizie/';
+
+/** Admin zapíše alebo opraví províziu uzavretého obchodu. Podiel makléra (60/70 %) vypočíta databáza (record_commission, 0018). */
+export async function recordCommission(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(back(COMMISSIONS, { chyba: GENERIC }));
+  const form = parseCommissionForm(text(data, 'sale_price'), text(data, 'gross'), text(data, 'note'));
+  if (!form.ok) redirect(`${COMMISSIONS}?${new URLSearchParams({ chyba: form.error, upravit: id }).toString()}#p-${id}`);
+  const supa = await crmClient();
+  const { data: share, error } = await supa.rpc('record_commission', { p_mandate: id, p_sale_price: form.salePrice, p_gross: form.gross, p_note: form.note });
+  if (error) redirect(`${COMMISSIONS}?${new URLSearchParams({ chyba: friendlyError(error.message), upravit: id }).toString()}#p-${id}`);
+  revalidatePath(COMMISSIONS);
+  const pct = Math.round(Number(share) * 100);
+  redirect(`${COMMISSIONS}?${new URLSearchParams({ ok: `Provízia je zaúčtovaná, podiel makléra ${pct} %.` }).toString()}#p-${id}`);
+}
+
+/** Admin označí províziu ako vyplatenú alebo omyl vráti (set_commission_paid, 0018). */
+export async function setCommissionPaid(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(back(COMMISSIONS, { chyba: GENERIC }));
+  const paid = text(data, 'paid') === '1';
+  const supa = await crmClient();
+  const { error } = await supa.rpc('set_commission_paid', { p_mandate: id, p_paid: paid });
+  if (error) redirect(back(COMMISSIONS, { chyba: friendlyError(error.message) }));
+  revalidatePath(COMMISSIONS);
+  redirect(`${COMMISSIONS}?${new URLSearchParams({ ok: paid ? 'Provízia je označená ako vyplatená.' : 'Provízia je vrátená medzi nevyplatené.' }).toString()}#p-${id}`);
 }
