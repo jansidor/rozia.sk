@@ -1,22 +1,28 @@
 #!/usr/bin/env node
-// Import klientov z crm2 (kópia CRM NajBývania) do CRM rozia. PREDVOLENE LEN DRY-RUN: nič nezapíše, nepripája sa k žiadnej databáze,
-// vypíše len počty (nikdy mená, telefóny, e-maily ani adresy). SQL na vloženie sa vygeneruje len s --sql a spúšťa ho človek na STAGINGU.
+// Import z crm2 (kópia CRM NajBývania) do CRM rozia: klienti, nehnuteľnosti (→ nábory) a rozbor dopytov.
+// PREDVOLENE LEN DRY-RUN: nič nezapíše, nepripája sa k žiadnej databáze (ani k MySQL crm2, ani k Supabase),
+// vypíše len počty (nikdy mená, telefóny, e-maily, adresy ani id riadkov). SQL sa vygeneruje len s --sql a spúšťa ho človek na STAGINGU.
 //
-// Vstup (CSV exportované Jankom z phpMyAdminu, pozri docs/crm2-import.md):
-//   --clients <clients.csv>   stĺpce: id, agent_id, state_id, name, surname, street, city, zip, phone, email, date_of_birth, canceled, deleted
-//                             (voliteľne is_company, company, ico, dic, ic_dph). Citlivé stĺpce (číslo dokladu, poznámka, súhlasy...) sa ignorujú.
-//   --users <users.csv>       stĺpce: id, email, deleted (makléri v crm2; na párovanie s účtami rozia podľa e-mailu)
-//   --staff <staff.txt>       voliteľné: e-maily zamestnancov rozia (jeden na riadok) na kontrolu párovania v dry-run
+// Vstup: CSV exportované Jankom z phpMyAdminu (len SELECT, návod crm2/NAVOD-JANKO-EXPORT-CSV.md, technicky docs/crm2-import.md).
+//   --dir <priečinok>         načíta súbory so štandardnými názvami (ktorýkoľvek môže chýbať, okrem clients.csv):
+//                             clients.csv, users.csv, staff.txt, n_properties.csv, property_clients.csv, n_categories.csv,
+//                             n_subcategories.csv, n_actions.csv, n_statuses.csv, n_districts.csv, inquiries.csv,
+//                             inquiry_categories.csv, inquiry_states.csv
+//   Jednotlivé súbory sa dajú zadať aj priamo (prepíšu --dir):
+//   --clients <csv>  --users <csv>  --staff <txt>  --properties <csv>  --property-clients <csv>  --inquiries <csv>
+//   --staff <staff.txt>       e-maily zamestnancov rozia (jeden na riadok) na kontrolu párovania maklérov
 // Voľby:
-//   --with-company            prevezme aj firemné údaje (is_company, company, ico, dic, ic_dph). PREDVOLENE VYPNUTÉ (čaká na rozhodnutie majiteľa).
+//   --with-company            prevezme aj firemné údaje klienta (IČO, DIČ, IČ DPH). PREDVOLENE VYPNUTÉ (čaká na rozhodnutie majiteľa).
+//   --no-properties           nehnuteľnosti ani pri prítomnom n_properties.csv nezahrnie do SQL (len rozbor).
 //   --sql <súbor>             zapíše import ako SQL. Súbor musí byť MIMO repa alebo v priečinku import-data/ (je v .gitignore).
 //   --batch <uuid>            id dávky (predvolene náhodné); podľa neho sa dá import vrátiť.
 //   --force                   prepíše existujúci výstupný súbor.
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { dirname, resolve, relative, sep } from 'node:path';
+import { dirname, join, resolve, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { analyzeClients, buildSql, parseCsv } from './lib/najbyvanie-clients.mjs';
+import { analyzeInquiries, analyzeProperties, buildMandatesSql } from './lib/najbyvanie-properties.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
@@ -26,27 +32,67 @@ const value = (name) => {
 };
 const fail = (msg) => { console.error(msg); process.exit(2); };
 
-const clientsPath = value('--clients');
-if (!clientsPath) fail('Použitie: node scripts/import-najbyvanie.mjs --clients clients.csv [--users users.csv] [--staff staff.txt] [--with-company] [--sql import-data/klienti.najbyvanie.sql]');
+const dir = value('--dir');
+/** Cesta zo zadaného prepínača, inak štandardný súbor v --dir (ak existuje). */
+const pathOf = (opt, file) => value(opt) ?? (dir && existsSync(join(dir, file)) ? join(dir, file) : undefined);
 const read = (p, what) => {
   if (!existsSync(p)) fail(`Súbor ${what} neexistuje: ${p}`);
   return readFileSync(p, 'utf8');
 };
+const csv = (opt, file) => {
+  const p = pathOf(opt, file);
+  return p ? parseCsv(read(p, file)) : undefined;
+};
 
-const clients = parseCsv(read(clientsPath, 'clients'));
-const usersPath = value('--users');
-const users = usersPath ? parseCsv(read(usersPath, 'users')) : undefined;
-const staffPath = value('--staff');
-const staffEmails = staffPath ? read(staffPath, 'staff').split(/\r?\n/).map((l) => l.trim().toLowerCase()).filter(Boolean) : null;
+const clientsPath = pathOf('--clients', 'clients.csv');
+if (!clientsPath) fail('Použitie: node scripts/import-najbyvanie.mjs --dir import-data [--with-company] [--sql import-data/import.najbyvanie.sql]\n'
+  + '   alebo: --clients clients.csv [--users users.csv] [--staff staff.txt] [--properties n_properties.csv] [--inquiries inquiries.csv]');
+
+const clients = parseCsv(read(clientsPath, 'clients.csv'));
+const users = csv('--users', 'users.csv');
+const staffPath = pathOf('--staff', 'staff.txt');
+const staffEmails = staffPath ? read(staffPath, 'staff.txt').split(/\r?\n/).map((l) => l.trim().toLowerCase()).filter(Boolean) : null;
 const withCompany = flag('--with-company');
 
 const { records, report } = analyzeClients({ clients, users, staffEmails, withCompany });
 if (report.missing_columns.length > 0) fail(`V clients.csv chýbajú stĺpce: ${report.missing_columns.join(', ')}`);
+const importedClients = new Map(records.map((r) => [r.source_id, r.owner_email]));
+
+const properties = csv('--properties', 'n_properties.csv');
+let propertyResult = null;
+if (properties) {
+  propertyResult = analyzeProperties({
+    properties,
+    propertyClients: csv('--property-clients', 'property_clients.csv'),
+    users, staffEmails, importedClients,
+    categories: csv('--categories', 'n_categories.csv'),
+    subcategories: csv('--subcategories', 'n_subcategories.csv'),
+    actions: csv('--actions', 'n_actions.csv'),
+    statuses: csv('--statuses', 'n_statuses.csv'),
+    districts: csv('--districts', 'n_districts.csv'),
+  });
+  if (propertyResult.report.missing_columns.length > 0) fail(`V n_properties.csv chýbajú stĺpce: ${propertyResult.report.missing_columns.join(', ')}`);
+}
+
+const inquiries = csv('--inquiries', 'inquiries.csv');
+let inquiryReport = null;
+if (inquiries) {
+  inquiryReport = analyzeInquiries({
+    inquiries, users, importedClients,
+    inquiryCategories: csv('--inquiry-categories', 'inquiry_categories.csv'),
+    states: csv('--inquiry-states', 'inquiry_states.csv'),
+  }).report;
+  if (inquiryReport.missing_columns.length > 0) fail(`V inquiries.csv chýbajú stĺpce: ${inquiryReport.missing_columns.join(', ')}`);
+}
 
 console.log('DRY-RUN (nič sa nezapísalo, výstup obsahuje len počty)');
-console.log(JSON.stringify(report, null, 2));
-if (!users) console.log('Upozornenie: bez --users sa vlastníci (makléri) nepárujú, všetci klienti pôjdu na pridelenie.');
+console.log(JSON.stringify({ klienti: report, nehnutelnosti: propertyResult?.report ?? 'nezadané', dopyty: inquiryReport ?? 'nezadané' }, null, 2));
+if (!users) console.log('Upozornenie: bez users.csv sa makléri nepárujú, všetci klienti pôjdu na pridelenie.');
 if (!withCompany) console.log('Firemné údaje (IČO, DIČ, IČ DPH) sa NEPREBERAJÚ (zapnúť prepínačom --with-company po rozhodnutí majiteľa).');
+if (propertyResult && propertyResult.report.client_link_source === 'žiadna') {
+  console.log('Upozornenie: nehnuteľnosti nemajú väzbu na klienta (ani client_id, ani property_clients.csv), do rozia nepôjde žiadna.');
+}
+if (inquiryReport) console.log('Dopyty sa len spočítali: rozia pre dopyty kupujúcich zatiaľ nemá tabuľku, do SQL nejdú.');
 
 const sqlPath = value('--sql');
 if (sqlPath) {
@@ -57,7 +103,10 @@ if (sqlPath) {
   if (insideRepo && !rel.startsWith(`import-data${sep}`)) fail('Výstupný súbor obsahuje osobné údaje a nesmie byť v repe. Použite priečinok import-data/ alebo cestu mimo repa.');
   if (existsSync(out) && !flag('--force')) fail(`Súbor už existuje: ${out} (použite --force na prepísanie)`);
   const batchId = value('--batch') ?? randomUUID();
-  const sql = buildSql(records, { batchId, withCompany });
+  let sql = buildSql(records, { batchId, withCompany });
+  if (propertyResult && !flag('--no-properties')) {
+    sql = sql.replace(/commit;\n$/, `${buildMandatesSql(propertyResult.records, { batchId })}commit;\n`);
+  }
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, sql, { mode: 0o600 });
   console.log(`SQL zapísané do ${out} (dávka ${batchId}). Obsahuje osobné údaje: spusti najprv na stagingu a potom súbor zmaž.`);
