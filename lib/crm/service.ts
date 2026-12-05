@@ -35,3 +35,32 @@ export async function templateBytes(path: string, bucket: string): Promise<Uint8
   if (error || !data || data.size > 5 * 1024 * 1024) return null;
   return new Uint8Array(await data.arrayBuffer());
 }
+
+export type WebLeadKind = 'ocenenie' | 'kontakt' | 'kariera' | 'dopyt';
+export interface WebLead {
+  id: string; kind: WebLeadKind; name: string; phone: string | null; email: string | null; message: string | null;
+  payload: Record<string, unknown>; marketing_consent: boolean; source_path: string | null; created_at: string;
+}
+
+/**
+ * Dopyty z formulárov verejného webu (tabuľka leads, RLS bez politík = len servisný kľúč). Volá ju LEN stránka, ktorá predtým
+ * overila rolu admin cez reláciu (requireStaff('admin')). Vráti null, ak server nemá servisný kľúč alebo čítanie zlyhalo.
+ */
+export async function webLeads(kind: WebLeadKind | null, limit = 200): Promise<WebLead[] | null> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return null;
+  const client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  let q = client
+    .from('leads')
+    .select('id, kind, name, phone, email, message, payload, marketing_consent, source_path, created_at')
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (kind) q = q.eq('kind', kind);
+  const { data, error } = await q;
+  if (error) {
+    console.error(`[crm:dopyty] ${error.message}`);
+    return null;
+  }
+  return data as WebLead[];
+}

@@ -19,6 +19,7 @@ export function navFor(role: StaffRole): NavItem[] {
     case 'admin':
       return [
         { href: '/crm/pridelenie/', label: 'Na pridelenie' },
+        { href: '/crm/dopyty/', label: 'Dopyty z webu' },
         { href: '/crm/nabory/', label: 'Nábory' },
         { href: '/crm/financovanie/', label: 'Financovanie' },
         { href: '/crm/sablony/', label: 'Šablóny' },
@@ -45,7 +46,7 @@ export const isNavActive = (pathname: string, href: string): boolean => pathname
 export type NavIcon =
   | 'academy' | 'overview' | 'pipeline' | 'valuation' | 'unassigned' | 'property' | 'listing' | 'clients' | 'contracts' | 'tasks'
   | 'team' | 'financing' | 'commission' | 'statement' | 'revenue' | 'ledger' | 'invoice' | 'credit'
-  | 'aml' | 'docs-check' | 'bell' | 'settings' | 'help';
+  | 'aml' | 'docs-check' | 'bell' | 'settings' | 'help' | 'web-leads';
 
 export interface SidebarItem { label: string; icon: NavIcon; href?: string }
 export interface SidebarGroup { title: string | null; items: SidebarItem[] }
@@ -61,6 +62,7 @@ export function sidebarFor(role: StaffRole): SidebarGroup[] {
     { href: '/crm/', label: 'Prehľad', icon: 'overview' },
     soon('Pipeline obchodov', 'pipeline'),
     ...link('/crm/pridelenie/', 'unassigned'),
+    ...link('/crm/dopyty/', 'web-leads'),
     ...link('/crm/ocenenia/', 'valuation'),
     ...link('/crm/nepridelene/', 'unassigned'),
     ...(real.has('/crm/nabory/') ? [{ href: '/crm/nabory/', label: 'Nehnuteľnosti', icon: 'property' as const }] : []),

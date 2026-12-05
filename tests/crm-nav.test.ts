@@ -18,3 +18,11 @@ describe('menu CRM: aktívna položka', () => {
     }
   });
 });
+
+describe('menu CRM: Dopyty z webu', () => {
+  it('vidí len admin', () => {
+    expect(navFor('admin').some((i) => i.href === '/crm/dopyty/')).toBe(true);
+    expect(navFor('broker').some((i) => i.href === '/crm/dopyty/')).toBe(false);
+    expect(navFor('finance').some((i) => i.href === '/crm/dopyty/')).toBe(false);
+  });
+});
