@@ -10,7 +10,7 @@ import {
   ShieldCheck, TrendingUp, Users, UserRound, X, type LucideIcon,
 } from 'lucide-react';
 import mark from '@/public/logo-mark.png';
-import { isSidebarActive, type NavIcon, type SidebarGroup } from '@/lib/crm/nav';
+import { activeSidebarHref, type NavIcon, type SidebarGroup } from '@/lib/crm/nav';
 
 const ICONS: Record<NavIcon, LucideIcon> = {
   academy: BookOpen, overview: LayoutDashboard, pipeline: KanbanSquare, valuation: ClipboardList, unassigned: Inbox,
@@ -32,8 +32,10 @@ function Brand() {
 }
 
 function Groups({ groups, pathname }: { groups: SidebarGroup[]; pathname: string }) {
+  const current = activeSidebarHref(pathname, groups);
   return (
     <nav aria-label="Hlavné menu" className="flex flex-col gap-5">
+      {/* najkonkrétnejšia zhoda, aby pri podstránke nesvietili dve položky */}
       {groups.map((g, gi) => (
         <div key={g.title ?? gi}>
           {g.title && <p className="mb-1.5 px-3 text-xs font-semibold uppercase tracking-[0.08em] text-green-400">{g.title}</p>}
@@ -49,7 +51,7 @@ function Groups({ groups, pathname }: { groups: SidebarGroup[]; pathname: string
                   </li>
                 );
               }
-              const active = isSidebarActive(pathname, i.href);
+              const active = i.href === current;
               return (
                 <li key={i.href}>
                   <Link
@@ -110,7 +112,7 @@ export function CrmSidebar({ groups, account, action }: { groups: SidebarGroup[]
   return (
     <>
       {/* Mobil a tablet: horná lišta */}
-      <div className="on-dark sticky top-0 z-30 flex h-14 items-center justify-between bg-green-950 px-4 lg:hidden">
+      <div className="on-dark sticky top-0 z-30 flex h-14 no-print items-center justify-between bg-green-950 px-4 lg:hidden">
         <Brand />
         <div className="flex items-center gap-1">
           {action}
@@ -132,7 +134,7 @@ export function CrmSidebar({ groups, account, action }: { groups: SidebarGroup[]
       <aside
         id="crm-sidebar"
         className={
-          'on-dark fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-green-950 text-white transition-transform duration-200 lg:z-20 lg:translate-x-0 ' +
+          'on-dark fixed inset-y-0 left-0 z-50 flex w-72 no-print flex-col bg-green-950 text-white transition-transform duration-200 lg:z-20 lg:translate-x-0 ' +
           (open ? 'visible translate-x-0 shadow-lift' : 'invisible -translate-x-full lg:visible')
         }
         aria-label="Bočný panel"
