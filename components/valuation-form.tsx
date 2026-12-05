@@ -10,6 +10,7 @@ import { CONDITIONS, PROPERTY_TYPES, type PropertyType } from '@/lib/types';
 import { eur, eurPerM2, normalizePhone } from '@/lib/format';
 import { localityOptions } from '@/lib/localities';
 import { Button } from './ui/button';
+import { Honeypot } from './honeypot';
 import { Checkbox, FieldError, Notice, SelectField, TextField } from './ui/field';
 import { cn } from '@/lib/cn';
 
@@ -147,6 +148,7 @@ export function ValuationForm({ initialAddress = '', initialLocality = '' }: { i
           else submit();
         }}
       >
+        <Honeypot />
         <input type="hidden" name="type" value={type} />
         <input type="hidden" name="estimate" value={estimateText} />
 
