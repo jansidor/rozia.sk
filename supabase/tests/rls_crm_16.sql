@@ -110,7 +110,7 @@ begin
   select count(*) into n from deal_commissions;
   assert n = 0, 'E4 Financie nevidia provízie';
   perform pg_temp.login(a1);
-  select count(*) into n from deal_commissions;
+  select count(*) into n from deal_commissions where broker_id in (b1, b2);  -- na stagingu môžu byť aj iné provízie
   assert n = 3, 'E5 admin vidí všetky';
 
   -- F. výplata zamkne províziu
