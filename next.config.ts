@@ -15,6 +15,11 @@ const config: NextConfig = {
       headers: [
         { key: 'X-Content-Type-Options', value: 'nosniff' },
         { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+        // Web nepotrebuje kameru, mikrofón, polohu ani platby; vložené skripty tretích strán ich tak nedostanú.
+        { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' },
+        // Základná CSP bez obmedzenia skriptov (tie zatiaľ nechávame, web má inline skript súhlasu a JSON-LD):
+        // žiadne <base> na cudziu doménu, žiadne pluginy, formuláre len na vlastnú doménu, vkladanie len do vlastných stránok.
+        { key: 'Content-Security-Policy', value: "base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'self'" },
       ],
     }, {
       // Neskoršie pravidlo prepíše rovnakú hlavičku (Referrer-Policy pre CRM ostáva no-referrer).
@@ -23,6 +28,7 @@ const config: NextConfig = {
         { key: 'X-Frame-Options', value: 'DENY' },
         { key: 'X-Content-Type-Options', value: 'nosniff' },
         { key: 'Referrer-Policy', value: 'no-referrer' },
+        { key: 'Content-Security-Policy', value: "base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'" },
       ],
     }];
   },

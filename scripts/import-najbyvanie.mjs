@@ -17,7 +17,7 @@
 //   --sql <súbor>             zapíše import ako SQL. Súbor musí byť MIMO repa alebo v priečinku import-data/ (je v .gitignore).
 //   --batch <uuid>            id dávky (predvolene náhodné); podľa neho sa dá import vrátiť.
 //   --force                   prepíše existujúci výstupný súbor.
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { chmodSync, readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { dirname, join, resolve, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -109,6 +109,7 @@ if (sqlPath) {
   }
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, sql, { mode: 0o600 });
+  chmodSync(out, 0o600); // mode platí len pre nový súbor; pri --force by ostali staré (napr. čitateľné pre všetkých) práva
   console.log(`SQL zapísané do ${out} (dávka ${batchId}). Obsahuje osobné údaje: spusti najprv na stagingu a potom súbor zmaž.`);
 } else {
   console.log('SQL sa negenerovalo (pridajte --sql na zápis súboru).');
