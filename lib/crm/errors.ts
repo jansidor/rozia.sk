@@ -87,6 +87,7 @@ export const INTERNAL: readonly string[] = [
   'Neplatná cena',
   'Neplatná výmera',
   'Neplatné ID udalosti',
+  'Neplatný kľúč',
   'Povolené stavy: available, away',
   'Stav financovania sa mení len cez set_financing_status()',
   'Telo udalosti nie je objekt',
