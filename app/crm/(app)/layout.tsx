@@ -44,15 +44,15 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="min-h-dvh bg-surface">
+    <div className="min-h-dvh bg-surface print:bg-white">
       <CrmSidebar
         groups={sidebarFor(s.me.role)}
         account={account}
         action={canMandate ? <Link href="/crm/nabory/novy/" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-green-500 px-3 text-base font-semibold text-green-950 hover:bg-green-400"><Plus aria-hidden className="size-4" /> Nábor</Link> : undefined}
       />
-      <div className="lg:pl-72">
+      <div className="lg:pl-72 print:pl-0">
         {canMandate && (
-          <div className="sticky top-0 z-20 hidden border-b border-subtle bg-white/95 backdrop-blur lg:block">
+          <div className="sticky top-0 z-20 hidden border-b no-print border-subtle bg-white/95 backdrop-blur lg:block">
             <div className="mx-auto flex max-w-6xl items-center justify-end gap-3 px-4 py-2 sm:px-6 lg:px-8">
               <ButtonLink href="/crm/nabory/novy/" variant="brand" size="sm"><Plus aria-hidden className="size-4" /> Nový nábor nehnuteľnosti</ButtonLink>
             </div>
