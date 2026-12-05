@@ -5,6 +5,7 @@ import { useActionState } from 'react';
 import { submitContact, type FormState } from '@/app/actions';
 import { GDPR_TEXT_CONTACT } from '@/lib/schemas';
 import { Button } from './ui/button';
+import { Honeypot } from './honeypot';
 import { Checkbox, Notice, TextArea, TextField } from './ui/field';
 
 interface Props {
@@ -30,6 +31,7 @@ export function ContactForm({ kind = 'kontakt', context = '', messageLabel = 'Sp
 
   return (
     <form action={action} noValidate className="space-y-4">
+      <Honeypot />
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="context" value={context} />
       {state.status === 'error' && (

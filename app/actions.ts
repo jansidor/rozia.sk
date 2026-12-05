@@ -2,7 +2,7 @@
 
 import { headers } from 'next/headers';
 import { createClient } from '@supabase/supabase-js';
-import { contactSchema, fieldErrors, GDPR_TEXT, GDPR_TEXT_CONTACT, propertySchema, valuationLeadSchema, type FieldErrors } from '@/lib/schemas';
+import { contactSchema, fieldErrors, GDPR_TEXT, HONEYPOT_FIELD, GDPR_TEXT_CONTACT, propertySchema, valuationLeadSchema, type FieldErrors } from '@/lib/schemas';
 import { estimate, VALUATION_VERSION, type ValuationResult } from '@/lib/valuation';
 import { getComparables } from '@/lib/data';
 import { getCity } from '@/lib/localities';
@@ -47,6 +47,7 @@ export async function estimateAction(data: FormData): Promise<{ errors: FieldErr
 }
 
 export async function submitValuationLead(_prev: FormState, data: FormData): Promise<FormState> {
+  if (isBot(data)) return { status: 'ok' };
   const parsed = valuationLeadSchema.safeParse(Object.fromEntries(data));
   if (!parsed.success) return { status: 'error', errors: fieldErrors(parsed.error) };
   const { name, phone, email, gdpr, marketing, ...property } = parsed.data;
@@ -58,7 +59,13 @@ export async function submitValuationLead(_prev: FormState, data: FormData): Pro
   return ok ? { status: 'ok' } : { status: 'error', errors: {}, message: UNAVAILABLE };
 }
 
+/** Skryté pole proti robotom (components/honeypot.tsx): robotovi tvrdíme úspech, nič neukladáme. */
+function isBot(data: FormData): boolean {
+  return String(data.get(HONEYPOT_FIELD) ?? '').trim() !== '';
+}
+
 export async function submitContact(_prev: FormState, data: FormData): Promise<FormState> {
+  if (isBot(data)) return { status: 'ok' };
   const parsed = contactSchema.safeParse(Object.fromEntries(data));
   if (!parsed.success) return { status: 'error', errors: fieldErrors(parsed.error) };
   const { kind, name, phone, email, message, context, gdpr } = parsed.data;

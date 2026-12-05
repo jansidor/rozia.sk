@@ -4,6 +4,8 @@ import { normalizePhone } from './format';
 export const PHONE_ERROR = 'Číslo zadajte v tvare +421 9xx xxx xxx.';
 export const GDPR_TEXT = 'Súhlasím so spracovaním údajov na účel ocenenia a kontaktovania zo strany NajBývanie Ružomberok, s. r. o. (Rozia).';
 export const GDPR_TEXT_CONTACT = 'Súhlasím so spracovaním údajov na účel vybavenia mojej správy zo strany NajBývanie Ružomberok, s. r. o. (Rozia).';
+/** Názov skrytého poľa proti robotom vo verejných formulároch. */
+export const HONEYPOT_FIELD = 'web';
 export const MARKETING_TEXT = 'Chcem raz za štvrťrok dostať cenovú mapu Liptova e-mailom.';
 
 const phone = z.string().trim().transform((v, ctx) => {
