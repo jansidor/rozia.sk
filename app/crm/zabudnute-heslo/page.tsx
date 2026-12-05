@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { requestPasswordReset } from '../actions';
 import { inputStyles } from '@/components/ui/field';
-import { Button } from '@/components/ui/button';
+import { SubmitButton } from '@/components/submit-button';
+import { CrmAuthShell } from '@/components/crm-auth-shell';
 import { Flash } from '@/components/crm-ui';
 import { CRM_LOGIN } from '@/lib/crm/guard';
 import { crmConfigured } from '@/lib/crm/session';
@@ -12,7 +13,7 @@ export const metadata: Metadata = { title: 'Zabudnuté heslo' };
 export default async function ForgotPassword({ searchParams }: { searchParams: Promise<{ odoslane?: string }> }) {
   const { odoslane } = await searchParams;
   return (
-    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-4 py-10">
+    <CrmAuthShell>
       <h1 className="text-3xl font-semibold">Zabudnuté heslo</h1>
       <p className="mt-1 mb-6 text-muted">Pošleme vám odkaz, cez ktorý si nastavíte nové heslo.</p>
       {!crmConfigured && <Flash error="Obnova hesla nie je nastavená (chýbajú premenné Supabase)." />}
@@ -22,9 +23,9 @@ export default async function ForgotPassword({ searchParams }: { searchParams: P
           <label htmlFor="email" className="mb-1.5 block text-sm font-medium">E-mail</label>
           <input id="email" name="email" type="email" autoComplete="username" required maxLength={254} className={inputStyles} />
         </div>
-        <Button type="submit" full>Poslať odkaz</Button>
+        <SubmitButton full pendingLabel="Posielam…">Poslať odkaz</SubmitButton>
       </form>
       <p className="mt-6"><Link href={CRM_LOGIN} className="font-medium text-green-700 underline">Späť na prihlásenie</Link></p>
-    </main>
+    </CrmAuthShell>
   );
 }

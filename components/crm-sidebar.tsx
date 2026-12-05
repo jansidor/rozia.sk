@@ -60,7 +60,7 @@ function Groups({ groups, pathname }: { groups: SidebarGroup[]; pathname: string
                     className={
                       'relative flex min-h-11 items-center gap-3 rounded-lg px-3 text-base font-medium transition-colors ' +
                       (active
-                        ? 'bg-white/12 text-white before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-green-400'
+                        ? 'crm-nav-active bg-white/12 text-white before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-green-400'
                         : 'text-white/85 hover:bg-white/8 hover:text-white')
                     }
                   >
@@ -129,7 +129,7 @@ export function CrmSidebar({ groups, account, action }: { groups: SidebarGroup[]
         </div>
       </div>
 
-      {open && <div className="fixed inset-0 z-40 bg-green-950/50 lg:hidden" onClick={close} aria-hidden />}
+      {open && <div className="crm-scrim fixed inset-0 z-40 bg-green-950/50 lg:hidden" onClick={close} aria-hidden />}
 
       <aside
         id="crm-sidebar"

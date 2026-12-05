@@ -1,0 +1,72 @@
+/*
+ * Pohyb v CRM (smer B „Plynulý“, schválený 5. 12. 2026).
+ * Zásady: krátko (110–260 ms), len transform a opacity, nikdy nečaká používateľ na animáciu.
+ * Všetko je v prefers-reduced-motion: no-preference, takže pri „obmedziť pohyb“ sa nič nehýbe.
+ * Súbor sa načítava len v CRM (app/crm/layout.tsx), verejný web ho nemá.
+ */
+:root {
+  --crm-t1: 110ms;
+  --crm-t2: 180ms;
+  --crm-t3: 260ms;
+  --crm-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes crm-enter {
+  from { opacity: 0.4; transform: translateY(6px); }
+}
+@keyframes crm-fade {
+  from { opacity: 0; }
+}
+@keyframes crm-drop {
+  from { opacity: 0; transform: translateY(-6px); }
+}
+@keyframes crm-grow-y {
+  from { transform: scaleY(0); }
+}
+@keyframes crm-spin {
+  to { transform: rotate(1turn); }
+}
+@keyframes crm-rise {
+  from { opacity: 0; transform: translateY(12px); }
+}
+@keyframes crm-drift {
+  to { transform: translateX(-4%); }
+}
+
+/* Indikátor odosielania vo formulári: točí sa len pri povolenom pohybe, inak ostane statický kruh. */
+.crm-spinner {
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  border-radius: 50%;
+  border: 2.5px solid currentColor;
+  border-right-color: transparent;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .crm-spinner { animation: crm-spin 0.6s linear infinite; }
+
+  /* Tlačidlá: krátke stlačenie (transform nemení rozloženie, CLS 0). */
+  .btn-press {
+    transition-property: color, background-color, border-color, transform;
+    transition-duration: var(--crm-t2), var(--crm-t2), var(--crm-t2), var(--crm-t1);
+    transition-timing-function: var(--crm-out);
+  }
+  .btn-press:not(:disabled):active { transform: scale(0.97); }
+
+  /* Obsah stránky po prechode na inú obrazovku (template.tsx sa pri navigácii znova pripojí). */
+  .crm-page { animation: crm-enter var(--crm-t2) var(--crm-out) backwards; }
+
+  /* Hlásenia (Uložené, chyba) vojdú zhora, aby si ich bolo vidieť. */
+  .crm-flash { animation: crm-drop var(--crm-t3) var(--crm-out) backwards; }
+
+  /* Mobilné menu: stmavenie pozadia sa objaví plynule. */
+  .crm-scrim { animation: crm-fade var(--crm-t2) var(--crm-out) backwards; }
+
+  /* Aktívna položka menu: zelený prúžok narastie pri zmene stránky. */
+  .crm-nav-active::before { animation: crm-grow-y var(--crm-t3) var(--crm-out) backwards; }
+
+  /* Prihlásenie: formulár a panel značky vojdú raz pri načítaní. */
+  .crm-login-in { animation: crm-rise var(--crm-t3) var(--crm-out) backwards; }
+  .crm-login-ridge { animation: crm-rise 600ms var(--crm-out) backwards; }
+}
