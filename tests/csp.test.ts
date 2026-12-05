@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest';
+import { crmCsp, makeNonce } from '../lib/crm/csp';
+
+describe('CSP pre CRM', () => {
+  it('skripty len s nonce, bez unsafe-inline a unsafe-eval; bez vkladania do rámcov', () => {
+    const csp = crmCsp('abc', { supabaseUrl: 'https://x.supabase.co/' });
+    const script = csp.split('; ').find((d) => d.startsWith('script-src '))!;
+    expect(script).toContain("'nonce-abc'");
+    expect(script).not.toContain("'unsafe-inline'");
+    expect(script).not.toContain("'unsafe-eval'");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("object-src 'none'");
+    expect(csp).toContain("form-action 'self'");
+    expect(csp).toContain('img-src \'self\' data: blob: https://x.supabase.co;');
+  });
+  it('vývoj povolí eval a websocket (HMR), produkcia nie', () => {
+    expect(crmCsp('n', { dev: true })).toContain("'unsafe-eval'");
+    expect(crmCsp('n', { dev: true })).toContain('ws:');
+    expect(crmCsp('n')).toContain('upgrade-insecure-requests');
+  });
+  it('neplatná adresa Supabase sa vynechá; nonce je zakaždým iný', () => {
+    expect(crmCsp('n', { supabaseUrl: 'nie je url' })).toContain("img-src 'self' data: blob:;");
+    const a = makeNonce();
+    expect(a).toMatch(/^[A-Za-z0-9+/]{22}==$/);
+    expect(makeNonce()).not.toBe(a);
+  });
+});

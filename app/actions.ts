@@ -4,7 +4,7 @@ import { headers } from 'next/headers';
 import { createClient } from '@supabase/supabase-js';
 import { contactSchema, fieldErrors, GDPR_TEXT, HONEYPOT_FIELD, GDPR_TEXT_CONTACT, propertySchema, valuationLeadSchema, type FieldErrors } from '@/lib/schemas';
 import { estimate, VALUATION_VERSION, type ValuationResult } from '@/lib/valuation';
-import { getComparables } from '@/lib/data';
+import { demoMode, getComparables } from '@/lib/data';
 import { getCity } from '@/lib/localities';
 import { clientIp, FORM_LIMIT_PER_10_MIN, FORM_LIMIT_PER_DAY, throttleKey, TOO_MANY } from '@/lib/throttle';
 
@@ -26,12 +26,13 @@ async function saveLead(row: Record<string, unknown>): Promise<SaveResult> {
   // Hlavičky posiela prehliadač (alebo robot) a databáza ich dĺžku neobmedzuje: uložíme len rozumnú časť.
   const full = { ...row, source_path: clip(h.get('referer'), 500), user_agent: clip(h.get('user-agent'), 300) };
   if (!url || !key) {
-    // Lokálny vývoj bez databázy: lead len zalogujeme. V produkcii je to chyba.
-    if (process.env.NODE_ENV === 'production') {
+    // Lokálny vývoj a náhľad s ukážkovými dátami (ROZIA_DEMO_DATA, nikdy produkcia) bez databázy: lead len zalogujeme
+    // bez osobných údajov. Inak je to v produkčnom builde chyba.
+    if (process.env.NODE_ENV === 'production' && !demoMode) {
       console.error('[lead] Supabase nie je nakonfigurovaný, lead sa NEULOŽIL.');
       return 'error';
     }
-    console.info('[lead:dev]', full);
+    console.info('[lead:dev]', demoMode ? { kind: row.kind } : full);
     return 'ok';
   }
   const db = createClient(url, key, { auth: { persistSession: false } });
