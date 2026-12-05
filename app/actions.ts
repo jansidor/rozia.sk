@@ -14,11 +14,14 @@ export type FormState =
 
 const UNAVAILABLE = 'Formulár je dočasne nedostupný. Napíšte nám, prosím, na info@rozia.sk.';
 
+const clip = (v: string | null, max: number): string | null => (v == null ? null : v.slice(0, max));
+
 async function saveLead(row: Record<string, unknown>): Promise<boolean> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const h = await headers();
-  const full = { ...row, source_path: h.get('referer'), user_agent: h.get('user-agent') };
+  // Hlavičky posiela prehliadač (alebo robot) a databáza ich dĺžku neobmedzuje: uložíme len rozumnú časť.
+  const full = { ...row, source_path: clip(h.get('referer'), 500), user_agent: clip(h.get('user-agent'), 300) };
   if (!url || !key) {
     // Lokálny vývoj bez databázy: lead len zalogujeme. V produkcii je to chyba.
     if (process.env.NODE_ENV === 'production') {
@@ -53,7 +56,7 @@ export async function submitValuationLead(_prev: FormState, data: FormData): Pro
   const { name, phone, email, gdpr, marketing, ...property } = parsed.data;
   const ok = await saveLead({
     kind: 'ocenenie', name, phone, email: email || null,
-    payload: { ...property, estimate: String(data.get('estimate') ?? ''), valuationVersion: VALUATION_VERSION },
+    payload: { ...property, estimate: String(data.get('estimate') ?? '').slice(0, 200), valuationVersion: VALUATION_VERSION },
     gdpr_consent: gdpr, gdpr_consent_text: GDPR_TEXT, marketing_consent: marketing,
   });
   return ok ? { status: 'ok' } : { status: 'error', errors: {}, message: UNAVAILABLE };
