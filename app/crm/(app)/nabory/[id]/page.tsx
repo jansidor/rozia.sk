@@ -8,9 +8,10 @@ import { inputStyles } from '@/components/ui/field';
 import { PROPERTY_TYPES, TRANSACTIONS, propertyTypeLabel, transactionLabel } from '@/lib/crm/mandate';
 import { DealTimeline } from '@/components/deal-timeline';
 import { ContractForm } from '@/components/contract-form';
+import { MandateDataForm } from '@/components/mandate-data-form';
 import { clampStep } from '@/lib/crm/deal';
 import { WORKSHEETS, isWorksheetKind, progress, type WorksheetData } from '@/lib/crm/worksheets';
-import { addMandateNote, closeMandate, handoffMandate, restoreMandate, setMandateType, updateMandate } from '../../../actions';
+import { addMandateNote, closeMandate, handoffMandate, restoreMandate, setMandateType } from '../../../actions';
 
 export const metadata: Metadata = { title: 'Nábor' };
 
@@ -140,17 +141,11 @@ export default async function MandateDetail({ params, searchParams }: { params: 
       {!m.anonymized_at && (active || me.role === 'admin') && (
         <section className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="udaje">
           <h2 id="udaje" className="text-lg font-semibold">Údaje náboru</h2>
-          <form action={updateMandate} className="mt-3 grid grid-cols-2 gap-3">
-            <input type="hidden" name="id" value={id} />
-            <div className="col-span-2"><label htmlFor="title" className="mb-1.5 block text-sm font-medium">Názov</label><input id="title" name="title" required maxLength={200} defaultValue={m.title} className={inputStyles} /></div>
-            <div className="col-span-2"><label htmlFor="address" className="mb-1.5 block text-sm font-medium">Adresa</label><input id="address" name="address" maxLength={300} defaultValue={m.address ?? ''} className={inputStyles} /></div>
-            <div><label htmlFor="parcel_no" className="mb-1.5 block text-sm font-medium">Parcela</label><input id="parcel_no" name="parcel_no" maxLength={60} defaultValue={m.parcel_no ?? ''} className={inputStyles} /></div>
-            <div><label htmlFor="lv_no" className="mb-1.5 block text-sm font-medium">List vlastníctva</label><input id="lv_no" name="lv_no" maxLength={60} defaultValue={m.lv_no ?? ''} className={inputStyles} /></div>
-            <div><label htmlFor="area_m2" className="mb-1.5 block text-sm font-medium">Výmera (m²)</label><input id="area_m2" name="area_m2" inputMode="decimal" defaultValue={m.area_m2 ?? ''} className={inputStyles} /></div>
-            <div><label htmlFor="asking_price" className="mb-1.5 block text-sm font-medium">Predajná cena (€)</label><input id="asking_price" name="asking_price" inputMode="decimal" defaultValue={m.asking_price ?? ''} className={inputStyles} /></div>
-            <div><label htmlFor="commission_pct" className="mb-1.5 block text-sm font-medium">Provízia (%)</label><input id="commission_pct" name="commission_pct" inputMode="decimal" defaultValue={m.commission_pct ?? ''} className={inputStyles} /></div>
-            <div className="col-span-2"><Button type="submit">Uložiť údaje</Button></div>
-          </form>
+          <MandateDataForm id={id} saved={{
+            title: m.title, address: m.address ?? '', parcel_no: m.parcel_no ?? '', lv_no: m.lv_no ?? '',
+            area_m2: m.area_m2 == null ? '' : String(m.area_m2), asking_price: m.asking_price == null ? '' : String(m.asking_price),
+            commission_pct: m.commission_pct == null ? '' : String(m.commission_pct),
+          }} />
         </section>
       )}
 

@@ -2,6 +2,7 @@
 
 import { ALL_CHECK_KEYS, stepByKey } from '@/lib/crm/deal';
 import { redirect } from 'next/navigation';
+import { revalidatePath } from 'next/cache';
 import { crmClient, crmConfigured, requireStaff } from '@/lib/crm/session';
 import { CRM_ACCOUNT, CRM_FORGOT, CRM_HOME, CRM_LOGIN, isEmailLinkType, isTokenHash, passwordProblem } from '@/lib/crm/guard';
 import { friendlyError } from '@/lib/crm/errors';
@@ -10,6 +11,7 @@ import { isRole } from '@/lib/crm/nav';
 import { isPropertyType, isTransaction, parseNewMandate } from '@/lib/crm/mandate';
 import { isWorksheetKind, parseWorksheet } from '@/lib/crm/worksheets';
 import { parseStoredLv } from '@/lib/crm/lv';
+import { mandateValues, type MandateFormState } from '@/lib/crm/mandate-form';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = (data: FormData, key: string) => String(data.get(key) ?? '').trim();
@@ -158,16 +160,18 @@ const numberOrNull = (raw: string, min: number, max: number): number | null | 'b
   return Number.isFinite(n) && n >= min && n <= max ? n : 'bad';
 };
 
-/** Úprava údajov náboru (len vlastný nábor, RLS). Stav financovania sa tadiaľto nemení. */
-export async function updateMandate(data: FormData): Promise<void> {
+/** Úprava údajov náboru (len vlastný aktívny nábor; RLS a zámok 0017). Pri chybe vráti zadané hodnoty, formulár ich nestratí. */
+export async function updateMandate(prev: MandateFormState, data: FormData): Promise<MandateFormState> {
   const id = text(data, 'id');
   if (!UUID.test(id)) redirect(back('/crm/nabory/', { chyba: GENERIC }));
+  const values = mandateValues(data);
+  const fail = (error: string): MandateFormState => ({ error, ok: null, values, seq: prev.seq + 1 });
   const title = text(data, 'title');
   const area = numberOrNull(text(data, 'area_m2'), 0.01, 999_999);
   const price = numberOrNull(text(data, 'asking_price'), 0, 999_999_999);
   const commission = numberOrNull(text(data, 'commission_pct'), 0, 100);
   if (!title || title.length > 200 || area === 'bad' || price === 'bad' || commission === 'bad') {
-    redirect(back(mandatePage(id), { chyba: 'Skontrolujte údaje: názov je povinný, čísla musia byť platné.' }));
+    return fail('Skontrolujte údaje: názov je povinný, čísla musia byť platné.');
   }
   const supa = await crmClient();
   const { data: rows, error } = await supa
@@ -182,8 +186,10 @@ export async function updateMandate(data: FormData): Promise<void> {
     })
     .eq('id', id)
     .select('id');
-  if (error || !rows || rows.length === 0) redirect(back(mandatePage(id), { chyba: error ? friendlyError(error.message) : NOT_FOUND }));
-  redirect(back(mandatePage(id), { ok: 'Údaje sú uložené.' }));
+  if (error || !rows || rows.length === 0) return fail(error ? friendlyError(error.message) : NOT_FOUND);
+  // Bez presmerovania: stránka sa načíta nanovo s uloženými údajmi a formulár ukáže potvrdenie.
+  revalidatePath(mandatePage(id));
+  return { error: null, ok: 'Údaje sú uložené.', values: null, seq: prev.seq + 1 };
 }
 
 export async function addMandateNote(data: FormData): Promise<void> {

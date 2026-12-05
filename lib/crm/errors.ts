@@ -57,6 +57,7 @@ export const KNOWN: readonly string[] = [
   'Treba uviesť dôvod',
   'Uveďte meno a priezvisko',
   'Uzavrieť môžete len svoj nábor',
+  'Uzavretý nábor mení už len admin',
   'V systéme musí ostať aspoň jeden aktívny admin',
   'Vyberte predaj alebo prenájom',
   'Vyberte typ nehnuteľnosti',
