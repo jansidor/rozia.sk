@@ -15,6 +15,7 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/nepridelene/', label: 'Nepridelené' },
         { href: '/crm/nabory/', label: 'Moje nábory' },
         { href: '/crm/provizie/', label: 'Provízie' },
+        { href: '/crm/dennik/', label: 'Denník pohybov' },
         { href: '/crm/sablony/', label: 'Šablóny' },
       ];
     case 'admin':
@@ -24,6 +25,7 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/nabory/', label: 'Nábory' },
         { href: '/crm/financovanie/', label: 'Financovanie' },
         { href: '/crm/provizie/', label: 'Provízie' },
+        { href: '/crm/dennik/', label: 'Denník pohybov' },
         { href: '/crm/sablony/', label: 'Šablóny' },
         { href: '/crm/tim/', label: 'Tím' },
         { href: '/crm/nastavenia/', label: 'Nastavenia' },
@@ -79,7 +81,7 @@ export function sidebarFor(role: StaffRole): SidebarGroup[] {
     ...link('/crm/provizie/', 'commission'),
     real.has('/crm/provizie/') ? { href: '/crm/provizie/vypis/', label: 'Výpis provízií', icon: 'statement' } : soon('Výpis provízií', 'statement'),
     soon('Revenue Share', 'revenue'),
-    soon('Denník pohybov', 'ledger'),
+    ...(real.has('/crm/dennik/') ? link('/crm/dennik/', 'ledger') : [soon('Denník pohybov', 'ledger')]),
     soon('Faktúry', 'invoice'),
     soon('Dobropisy', 'credit'),
   ];
