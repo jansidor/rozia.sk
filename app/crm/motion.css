@@ -70,3 +70,43 @@
   .crm-login-in { animation: crm-rise var(--crm-t3) var(--crm-out) backwards; }
   .crm-login-ridge { animation: crm-rise 600ms var(--crm-out) backwards; }
 }
+
+/*
+ * Prechody medzi obrazovkami (React <ViewTransition>, nastavenia v lib/crm/motion.ts).
+ * Bez podpory View Transitions v prehliadači sa obrazovka len vymení, nič sa nerozbije.
+ */
+@keyframes crm-vt-fade-out { to { opacity: 0; } }
+@keyframes crm-vt-fade-in { from { opacity: 0; } }
+@keyframes crm-vt-slide { from { transform: translateX(var(--crm-from, 0)); } to { transform: translateX(var(--crm-to, 0)); } }
+@keyframes crm-vt-pop-in { from { opacity: 0; transform: scale(0.96); } }
+@keyframes crm-vt-pop-out { to { opacity: 0; transform: scale(0.96); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Názov karty sa presunie do nadpisu detailu. */
+  ::view-transition-group(.crm-morph) { animation-duration: var(--crm-t3); animation-timing-function: var(--crm-out); }
+
+  /* Stránka dopredu: stará odíde doľava, nová príde sprava. Späť naopak. */
+  ::view-transition-old(.nav-forward) { --crm-to: -40px; animation: var(--crm-t2) var(--crm-out) both crm-vt-fade-out, var(--crm-t2) var(--crm-out) both crm-vt-slide; }
+  ::view-transition-new(.nav-forward) { --crm-from: 40px; animation: var(--crm-t3) var(--crm-out) both crm-vt-fade-in, var(--crm-t3) var(--crm-out) both crm-vt-slide; }
+  ::view-transition-old(.nav-back) { --crm-to: 40px; animation: var(--crm-t2) var(--crm-out) both crm-vt-fade-out, var(--crm-t2) var(--crm-out) both crm-vt-slide; }
+  ::view-transition-new(.nav-back) { --crm-from: -40px; animation: var(--crm-t3) var(--crm-out) both crm-vt-fade-in, var(--crm-t3) var(--crm-out) both crm-vt-slide; }
+
+  /* Karta kroku obchodu: kratší posun, aby kroky nepôsobili ako nová stránka. */
+  ::view-transition-old(.step-forward) { --crm-to: -24px; animation: var(--crm-t1) var(--crm-out) both crm-vt-fade-out, var(--crm-t1) var(--crm-out) both crm-vt-slide; }
+  ::view-transition-new(.step-forward) { --crm-from: 24px; animation: var(--crm-t2) var(--crm-out) both crm-vt-fade-in, var(--crm-t2) var(--crm-out) both crm-vt-slide; }
+  ::view-transition-old(.step-back) { --crm-to: 24px; animation: var(--crm-t1) var(--crm-out) both crm-vt-fade-out, var(--crm-t1) var(--crm-out) both crm-vt-slide; }
+  ::view-transition-new(.step-back) { --crm-from: -24px; animation: var(--crm-t2) var(--crm-out) both crm-vt-fade-in, var(--crm-t2) var(--crm-out) both crm-vt-slide; }
+
+  /* Filter v Nehnuteľnostiach: karty sa preskupia na nové miesta. */
+  ::view-transition-group(.crm-filter-move) { animation-duration: var(--crm-t3); animation-timing-function: var(--crm-out); }
+  ::view-transition-new(.crm-filter-in) { animation: var(--crm-t2) var(--crm-out) both crm-vt-pop-in; }
+  ::view-transition-old(.crm-filter-out) { animation: var(--crm-t1) var(--crm-out) both crm-vt-pop-out; }
+
+  /* Zvyšok obrazovky sa pri prechode nemá prelínať (inak bliká celá stránka). */
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--crm-t1); }
+}
+
+/* Obmedzený pohyb: prechody sa nespustia vôbec, obrazovka sa vymení okamžite. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

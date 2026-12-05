@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ViewTransition } from 'react';
 import { Building, Building2, Check, Home, MapPin, Store, Trees, UserRound } from 'lucide-react';
 import { StatusBadge, eur } from '@/components/crm-ui';
 import { propertyTypeLabel, transactionLabel } from '@/lib/crm/mandate';
@@ -38,9 +39,11 @@ export function PropertyCard({ p }: { p: PropertyCardData }) {
       </div>
       <div className="flex flex-1 flex-col gap-1.5 p-4">
         <p className="text-sm font-medium uppercase tracking-[0.06em] text-green-700">{propertyTypeLabel(p.property_type)}</p>
-        <h2 className="text-lg font-semibold leading-snug">
-          <Link href={`/crm/nabory/${p.id}/`} className="card-link hover:underline">{p.title}</Link>
-        </h2>
+        <ViewTransition name={`nabor-${p.id}`} share="crm-morph" default="none">
+          <h2 className="text-lg font-semibold leading-snug">
+            <Link href={`/crm/nabory/${p.id}/`} transitionTypes={['nav-forward']} className="card-link hover:underline">{p.title}</Link>
+          </h2>
+        </ViewTransition>
         <p className="flex items-start gap-1.5 text-muted">
           <MapPin aria-hidden className="mt-0.5 size-4 shrink-0" />
           <span>{p.address || 'Adresa zatiaľ nevyplnená'}</span>

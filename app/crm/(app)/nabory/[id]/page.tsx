@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { ViewTransition } from 'react';
+import { NAV_SLIDE } from '@/lib/crm/motion';
 import { notFound } from 'next/navigation';
 import { requireStaff } from '@/lib/crm/session';
 import { FINANCING_SK, Flash, PageTitle, STATUS_SK, dateTime, eur, one, mailHref } from '@/components/crm-ui';
@@ -77,9 +79,12 @@ export default async function MandateDetail({ params, searchParams }: { params: 
   const mates = ((colleagues ?? []) as Colleague[]).filter((k) => k.availability === 'available');
 
   return (
-    <>
-      <p className="mb-2"><Link href="/crm/nabory/" className="text-green-700 underline">← Nehnuteľnosti</Link></p>
-      <PageTitle lead={`${STATUS_SK[m.status] ?? m.status} · vytvorený ${dateTime(m.created_at)}`}>{m.title}</PageTitle>
+    <ViewTransition {...NAV_SLIDE}>
+    <div>
+      <p className="mb-2"><Link href="/crm/nabory/" transitionTypes={['nav-back']} className="text-green-700 underline">← Nehnuteľnosti</Link></p>
+      <ViewTransition name={`nabor-${m.id}`} share="crm-morph" default="none">
+        <div><PageTitle lead={`${STATUS_SK[m.status] ?? m.status} · vytvorený ${dateTime(m.created_at)}`}>{m.title}</PageTitle></div>
+      </ViewTransition>
       <Flash ok={ok} error={chyba} />
 
       {dealReady && m.status !== 'nedohodnuty' && !m.anonymized_at && (
@@ -260,6 +265,7 @@ export default async function MandateDetail({ params, searchParams }: { params: 
         </>
       )}
       {me.role === 'admin' && <p className="text-sm text-muted">Pozeráte ako admin.</p>}
-    </>
+    </div>
+    </ViewTransition>
   );
 }
