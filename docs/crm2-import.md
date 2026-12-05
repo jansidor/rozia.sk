@@ -8,19 +8,32 @@ Zdroj dát je **crm2**, len na čítanie. Originálne CRM sa nikdy nečíta ani 
 - IČO/DIČ/IČ DPH a firma len s prepínačom `--with-company` (predvolene VYPNUTÉ).
 - Skript v hlásení vypisuje len počty a názvy stĺpcov.
 
-## Klienti
-1. Janko exportuje CSV podľa `PROMPT-JANKO-EXPORT.md` (explicitné stĺpce).
-2. Dry-run: `node scripts/import-najbyvanie.mjs --clients import-data/clients.csv --users import-data/users.csv --staff import-data/staff.txt`
-3. SQL: pridaj `--sql import-data/import.najbyvanie.sql`; spusti **len na stagingu** v SQL Editore.
-4. Upsert `on conflict (source, source_id) do nothing` (opakovateľné). Majiteľ a pobočka sa určia z `staff` podľa e-mailu (pobočky v crm2 sú nespoľahlivé).
-5. Vrátenie: `delete from clients where import_batch_id = '<batch>';`
+## Klienti, nehnuteľnosti a dopyty
+1. Janko exportuje CSV podľa návodu `crm2/NAVOD-JANKO-EXPORT-CSV.md` v priečinku projektu (len SELECT, explicitné stĺpce, 12 súborov so štandardnými názvami).
+2. Dry-run (nič nezapíše, nepripája sa k žiadnej databáze, vypíše len počty): `node scripts/import-najbyvanie.mjs --dir import-data`
+3. SQL: pridaj `--sql import-data/import.najbyvanie.sql`; spusti **len na stagingu** v SQL Editore. Klienti aj nábory sú v jednej transakcii.
+4. Opakovateľné: `on conflict (source, source_id) do nothing` pre klientov aj nábory. Majiteľ a pobočka klienta sa určia zo `staff` podľa e-mailu (pobočky v crm2 sú nespoľahlivé). Po pozvaní ďalších maklérov sa dá súbor spustiť znova, doplnia sa len chýbajúce nábory (existujúci klienti sa nemenia).
+5. Vrátenie: najprv `delete from mandates m using clients c where m.client_id = c.id and m.source = 'najbyvanie-import' and c.import_batch_id = '<batch>';`, potom `delete from clients where import_batch_id = '<batch>';`
+
+### Nehnuteľnosti (`n_properties` → `mandates`)
+- Nábor v rozia musí mať klienta a makléra. Väzba na klienta sa berie z `n_properties.client_id` alebo z `property_clients`. **V crm2 je `property_clients` prázdna**, takže ak `n_properties` nemá `client_id`, neprejde nič a dry-run to povie (`client_link_source: žiadna`).
+- Klient musí byť medzi importovanými (zmazaní a zrušení sa preskočia, ich nehnuteľnosti tiež).
+- Maklér podľa e-mailu v `staff`; ak chýba, vezme sa vlastník klienta; ak nie je ani ten, nehnuteľnosť sa preskočí (`skipped_no_broker`).
+- Prevod číselníkov podľa názvu (`scripts/lib/najbyvanie-properties.mjs`): akcia → `predaj`/`prenajom` (kúpa sa preskočí), kategória → `byty`/`domy`/`pozemky`/`komercnepriestory`/`stavby`, stav → `aktivny`/`predany`/`archiv`. Neznámy stav ide do archívu, neznáme hodnoty dry-run vypíše podľa názvu číselníka (`unmapped_*`).
+- Nikdy sa neprenáša: `data`, provízie, predajná cena, tipy, spolupráca, poznámky (`PROPERTY_NEVER_IMPORT`).
+
+### Dopyty (`inquiries`)
+Len rozbor (počty, väzba na importovaných klientov, stav, počet kategórií). Rozia pre dopyty kupujúcich zatiaľ nemá tabuľku (mapovanie 2.4), do SQL nejdú.
+
+### Test
+CI (job `databaza`) vygeneruje SQL z vymyslených dát `tests/fixtures/crm2`, spustí ho dvakrát a overí počty, prevod a vrátenie dávky (`supabase/tests/import_najbyvanie_*.sql`).
 
 ## Šablóny
 `node scripts/seed-templates.mjs <priečinok s 84 súbormi>` je dry-run (manifest, duplicity cez SHA-256, kategórie). `--sql` vygeneruje vloženie, `--upload --yes-staging` nahrá do privátneho bucketu `crm-templates`. `.doc` treba najprv previesť na `.docx`. Bez logov, tabuliek xlsx a priečinka Manažérstvo / Dohody s obchodnými zástupcami.
 Predvolené pravidlá: `supabase/seed/document_rules_default.sql`.
 
 ## Predpoklady (predvolené voľby, na potvrdenie)
-IČO/DIČ import vypnutý; AML dotazník povinný; vypĺňanie len pre ~12 šablón (odvodené šablóny už právnik skontroloval); 4 varianty zmluvy vyberá maklér; „kúpa“ len v knižnici; nehnuteľnosti (157) a dopyty (66) sa neimportujú; zrušení a zmazaní klienti sa preskočia.
+IČO/DIČ import vypnutý; AML dotazník povinný; vypĺňanie len pre ~12 šablón (odvodené šablóny už právnik skontroloval); 4 varianty zmluvy vyberá maklér; „kúpa“ len v knižnici; nehnuteľnosti (157) sa importujú len s väzbou na importovaného klienta, dopyty (66) sa len spočítajú; zrušení a zmazaní klienti sa preskočia.
 
 Rozhodnutie 2. 12. 2026: klientov zatiaľ nekontaktujeme (import len do dátovej vrstvy); IČO/DIČ rozhodnutie zatiaľ nie je, prepínač ostáva vypnutý.
 

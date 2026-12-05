@@ -102,3 +102,10 @@ jobs:
           psql -v ON_ERROR_STOP=1 -q -f supabase/seed/document_rules_default.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_3.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_9.sql
+      - name: Import z crm2 (vymyslené dáta, SQL dvakrát = idempotencia, vrátenie dávky)
+        run: |
+          node scripts/import-najbyvanie.mjs --dir tests/fixtures/crm2 --sql "$RUNNER_TEMP/import.najbyvanie.sql" --batch 11111111-2222-3333-4444-555555555555
+          psql -v ON_ERROR_STOP=1 -q -f supabase/tests/import_najbyvanie_setup.sql
+          psql -v ON_ERROR_STOP=1 -q -f "$RUNNER_TEMP/import.najbyvanie.sql"
+          psql -v ON_ERROR_STOP=1 -q -f "$RUNNER_TEMP/import.najbyvanie.sql"
+          psql -v ON_ERROR_STOP=1 -q -f supabase/tests/import_najbyvanie_check.sql

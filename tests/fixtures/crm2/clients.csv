@@ -1,0 +1,6 @@
+id,agent_id,state_id,name,surname,street,city,zip,phone,email,date_of_birth,is_company,company,ico,dic,ic_dph,canceled,deleted
+101,2,1,Testo,Prvý,Skúšobná 1,Ružomberok,03401,0900 000 001,testo1@priklad.invalid,1970-01-01,0,,,,,0,0
+102,3,1,Testa,Druhá,,Martin,,0900000002,testa2@priklad.invalid,,0,,,,,0,0
+103,0,2,Bez,Makléra,,,,0900000003,,,0,,,,,0,0
+104,2,1,Zmazaný,Testo,,,,,,,0,,,,,0,1
+105,5,1,Starý,Maklér,,,,0900000005,,,0,,,,,0,0
