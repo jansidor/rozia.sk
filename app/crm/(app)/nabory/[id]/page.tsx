@@ -11,7 +11,7 @@ import { ContractForm } from '@/components/contract-form';
 import { MandateDataForm } from '@/components/mandate-data-form';
 import { clampStep } from '@/lib/crm/deal';
 import { WORKSHEETS, isWorksheetKind, progress, type WorksheetData } from '@/lib/crm/worksheets';
-import { addMandateNote, closeMandate, handoffMandate, restoreMandate, setMandateType } from '../../../actions';
+import { addMandateNote, closeMandate, handoffMandate, restoreMandate, setFinancingWanted, setMandateType } from '../../../actions';
 
 export const metadata: Metadata = { title: 'Nábor' };
 
@@ -47,7 +47,7 @@ export default async function MandateDetail({ params, searchParams }: { params: 
   const archived = m.status === 'nedohodnuty';
 
   const wsKind = m.property_type === 'chaty' ? 'domy' : m.property_type;
-  const [{ data: docs }, { data: notes }, { data: fnotes }, { data: colleagues }, { data: ws }, { data: checks, error: dealError }, { data: deal }, { data: closedRow }] = await Promise.all([
+  const [{ data: docs }, { data: notes }, { data: fnotes }, { data: colleagues }, { data: ws }, { data: checks, error: dealError }, { data: deal }, { data: closedRow }, { data: fwRow, error: fwError }] = await Promise.all([
     supa.rpc('suggest_documents', { p_mandate: id }),
     supa.from('mandate_notes').select('id, body, created_at').eq('mandate_id', id).order('created_at', { ascending: false }).limit(100),
     supa.from('financing_notes').select('id, body, created_at').eq('mandate_id', id).order('created_at', { ascending: false }).limit(50),
@@ -60,7 +60,11 @@ export default async function MandateDetail({ params, searchParams }: { params: 
     supa.from('mandates').select('deal_step').eq('id', id).maybeSingle(),
     // Dátum uzavretia (migrácia 0016); bez nej sa uzavretie len neukáže.
     supa.from('mandates').select('closed_at').eq('id', id).maybeSingle(),
+    // Klient chce financovanie cez nás (migrácia 0019); bez nej sa prepínač len neukáže.
+    supa.from('mandates').select('financing_wanted').eq('id', id).maybeSingle(),
   ]);
+  const financingWanted = (fwRow as { financing_wanted?: boolean } | null)?.financing_wanted === true;
+  const canFlagFinancing = !fwError && fwRow != null && !m.anonymized_at && (active || me.role === 'admin');
   const closedAt = m.status === 'predany' ? ((closedRow as { closed_at?: string | null } | null)?.closed_at ?? null) : null;
   const dealReady = !dealError && deal != null;
   const current = clampStep((deal as { deal_step?: number } | null)?.deal_step ?? 1);
@@ -96,6 +100,20 @@ export default async function MandateDetail({ params, searchParams }: { params: 
           </p>
         ) : <p className="mt-1 text-muted">Údaje klienta nie sú dostupné.</p>}
         <p className="mt-2 text-sm text-muted">Financovanie: {FINANCING_SK[m.financing_status] ?? m.financing_status}{m.financing_reason ? ` (${m.financing_reason})` : ''}</p>
+        {!fwError && fwRow != null && (
+          <div className={`mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 ${financingWanted ? 'border-green-700 bg-green-50' : 'border-subtle'}`}>
+            <p className="text-base">
+              {financingWanted ? <><strong>Klient chce financovanie cez nás.</strong> Financie to vidia zvýraznené.</> : 'Klient zatiaľ nechce financovanie cez nás.'}
+            </p>
+            {canFlagFinancing && (
+              <form action={setFinancingWanted}>
+                <input type="hidden" name="id" value={m.id} />
+                <input type="hidden" name="wanted" value={financingWanted ? '0' : '1'} />
+                <Button type="submit" variant="secondary">{financingWanted ? 'Zrušiť' : 'Chce financovanie cez nás'}</Button>
+              </form>
+            )}
+          </div>
+        )}
         {m.valuation_id && <p className="mt-1 text-sm"><Link className="text-green-700 underline" href={`/crm/ocenenia/${m.valuation_id}/`}>Pôvodné ocenenie</Link></p>}
       </section>
 

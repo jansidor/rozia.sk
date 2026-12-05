@@ -28,6 +28,7 @@ export default async function CrmHome() {
     );
   } else {
     cards.push(
+      { label: 'Chcú financovanie cez nás', value: await count(supa.from('mandates').select('id', head).eq('financing_wanted', true).eq('status', 'aktivny')), href: '/crm/financovanie/?cez=nas' },
       { label: 'Nové nábory na posúdenie', value: await count(supa.from('mandates').select('id', head).eq('financing_status', 'nove')), href: '/crm/financovanie/?stav=nove' },
       { label: 'Rieši sa', value: await count(supa.from('mandates').select('id', head).eq('financing_status', 'riesi_sa')), href: '/crm/financovanie/?stav=riesi_sa' },
     );

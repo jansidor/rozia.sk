@@ -38,16 +38,24 @@ export default async function FinancingDetail({ params, searchParams }: { params
   const { data: contactRows, error: contactError } = await supa.rpc('finance_view_client', { p_client: mandate.client_id });
   const contact = ((contactRows ?? []) as Contact[])[0];
 
-  const [{ data: notes }, { data: history }] = await Promise.all([
+  const [{ data: notes }, { data: history }, { data: fw }] = await Promise.all([
     supa.from('financing_notes').select('id, body, created_at').eq('mandate_id', id).order('created_at', { ascending: false }).limit(100),
     supa.from('financing_status_history').select('id, from_status, to_status, reason, changed_at').eq('mandate_id', id).order('changed_at', { ascending: false }).limit(50),
+    // Príznak z migrácie 0019; bez nej sa pruh len neukáže.
+    supa.from('mandates').select('financing_wanted, financing_wanted_at').eq('id', id).maybeSingle(),
   ]);
+  const wanted = fw as { financing_wanted?: boolean; financing_wanted_at?: string | null } | null;
 
   return (
     <>
       <p className="mb-2"><Link href="/crm/financovanie/" className="text-green-700 underline">← Späť na zoznam</Link></p>
       <PageTitle lead={`${branch?.name ?? 'bez pobočky'} · ${STATUS_SK[mandate.status] ?? mandate.status} · vytvorené ${dateTime(mandate.created_at)}`}>{mandate.title}</PageTitle>
       <Flash ok={ok} error={chyba} />
+      {wanted?.financing_wanted && (
+        <p className="mb-6 rounded-2xl border-2 border-green-700 bg-green-50 p-4 font-semibold">
+          Klient chce financovanie cez nás{wanted.financing_wanted_at ? ` (označil maklér ${dateTime(wanted.financing_wanted_at)})` : ''}.
+        </p>
+      )}
 
       <section className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="klient">
         <h2 id="klient" className="text-lg font-semibold">Klient</h2>
