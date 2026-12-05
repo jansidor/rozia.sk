@@ -19,8 +19,9 @@ const isPdf = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name
 const isHtml = (f: File) => f.type === 'text/html' || /\.html?$/i.test(f.name);
 
 /**
- * Nábor z listu vlastníctva. Súbor sa číta len v prehliadači makléra: na server ani do úložiska sa LV neposiela,
- * na server ide až formulár, ktorý maklér skontroloval (rovnaký ako pri ručnom nábore + LV, parcela, výmera, poznámka).
+ * Nábor z listu vlastníctva. Súbor sa číta len v prehliadači makléra: na server ani do úložiska sa súbor LV neposiela,
+ * na server ide až formulár, ktorý maklér skontroloval (rovnaký ako pri ručnom nábore + LV, parcela, výmera, poznámka)
+ * a údaje o nehnuteľnosti z LV bez vlastníkov (toStoredLv, mandate_lv z migrácie 0015).
  */
 export function LvIntake({ action, type, transaction }: { action: (fd: FormData) => Promise<void>; type?: string | undefined; transaction?: string | undefined }) {
   const [state, setState] = useState<State>({ step: 'idle' });
@@ -74,7 +75,7 @@ export function LvIntake({ action, type, transaction }: { action: (fd: FormData)
           <input ref={input} type="file" accept="application/pdf,.pdf,text/html,.html,.htm" className="sr-only" onChange={(e) => void read(e.target.files?.[0])} disabled={state.step === 'reading'} />
         </label>
         {state.step === 'idle' && state.error && <p role="alert" className="rounded-xl border border-danger bg-danger-bg px-4 py-3 font-medium text-danger">{state.error}</p>}
-        <p className="text-muted">Súbor sa spracuje len vo vašom prehliadači a nikam sa neukladá. Skenované LV (fotka, obrázok) zatiaľ nevieme prečítať, vtedy prepnite na Ručne.</p>
+        <p className="text-muted">Súbor sa spracuje len vo vašom prehliadači a nikam sa neposiela. K náboru sa uložia len údaje o nehnuteľnosti (parcely, stavby, byty), nie vlastníci ani rodné čísla. Skenované LV (fotka, obrázok) zatiaľ nevieme prečítať, vtedy prepnite na Ručne.</p>
       </div>
     );
   }

@@ -14,7 +14,7 @@ export const periodLabel = (p: string) => {
 export function LocalityPriceTable({ stats }: { stats: PriceStat[] }) {
   const rows = stats.filter((s) => s.rooms === null && s.condition === null).sort((a, b) => b.medianPerM2 - a.medianPerM2);
   return (
-    <div className="overflow-x-auto rounded-2xl border border-subtle bg-white">
+    <div className="overflow-x-auto rounded-2xl border border-subtle bg-white" tabIndex={0} role="region" aria-label="Ceny podľa lokality">
       <table className="tabular w-full min-w-[26rem] text-left">
         <caption className="sr-only">Medián ponukovej ceny bytov v €/m² podľa lokality</caption>
         <thead className="bg-surface text-sm text-muted">
@@ -53,7 +53,7 @@ export function BreakdownTable({ stats }: { stats: PriceStat[] }) {
   const rows = stats.filter((s) => s.rooms !== null || s.condition !== null).sort((a, b) => (a.rooms ?? 0) - (b.rooms ?? 0));
   if (rows.length === 0) return null;
   return (
-    <div className="overflow-x-auto rounded-2xl border border-subtle bg-white">
+    <div className="overflow-x-auto rounded-2xl border border-subtle bg-white" tabIndex={0} role="region" aria-label="Ceny podľa izieb a stavu">
       <table className="tabular w-full min-w-[26rem] text-left">
         <caption className="sr-only">Medián €/m² podľa počtu izieb a stavu</caption>
         <thead className="bg-surface text-sm text-muted">

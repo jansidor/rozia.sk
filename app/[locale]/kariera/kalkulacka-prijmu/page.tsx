@@ -28,7 +28,7 @@ export default function CalculatorPage() {
           <IncomeFormula />
           <div className="min-w-0 rounded-3xl border border-subtle bg-white p-6 shadow-card sm:p-8">
             <h3 className="text-xl">Modelové príklady</h3>
-            <div className="mt-4 overflow-x-auto">
+            <div className="mt-4 overflow-x-auto" tabIndex={0} role="region" aria-label="Modelové príklady (tabuľka sa dá posúvať do strán)">
               <table className="tabular w-full min-w-[30rem] text-left text-[15px]">
                 <caption className="sr-only">Modelové príklady príjmu makléra, bez DPH, pred zdanením a odvodmi</caption>
                 <thead className="text-sm text-muted">

@@ -13,7 +13,7 @@ export default function CookiesPage() {
       <p><CookieSettingsButton className={buttonStyles({ variant: 'secondary' })} /></p>
       <p>Svoju voľbu môžete zmeniť alebo odvolať kedykoľvek, rovnako jednoducho ako ste ju udelili: tlačidlom vyššie alebo odkazom „Nastavenia cookies“ v pätičke.</p>
       <h2>Nevyhnutné</h2>
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Nevyhnutné cookies">
         <table className="w-full min-w-[30rem] text-left text-[15px]">
           <thead className="text-sm text-muted"><tr><th scope="col" className="py-2 pr-4 font-medium">Názov</th><th scope="col" className="py-2 pr-4 font-medium">Účel</th><th scope="col" className="py-2 font-medium">Platnosť</th></tr></thead>
           <tbody>
