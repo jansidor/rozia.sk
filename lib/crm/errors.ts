@@ -5,6 +5,7 @@
  */
 export const KNOWN: readonly string[] = [
   'Archivované ocenenie sa nedá prideliť',
+  'Chýba hodnota',
   'Cieľ musí byť aktívny a dostupný maklér',
   'Klient má aktívny alebo predaný nábor iného makléra',
   'Klient nemá nábor',

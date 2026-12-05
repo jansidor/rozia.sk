@@ -71,6 +71,17 @@ export async function setFinancing(data: FormData): Promise<void> {
   redirect(back(page, { ok: 'Stav financovania je uložený.' }));
 }
 
+/** Maklér (svoj aktívny nábor) alebo admin označí, že klient chce financovanie cez Financie Rozie (set_financing_wanted, 0019). */
+export async function setFinancingWanted(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  const wanted = text(data, 'wanted');
+  if (!UUID.test(id) || (wanted !== '1' && wanted !== '0')) redirect(back('/crm/nabory/', { chyba: GENERIC }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('set_financing_wanted', { p_mandate: id, p_wanted: wanted === '1' });
+  if (error) redirect(back(mandatePage(id), { chyba: friendlyError(error.message) }));
+  redirect(back(mandatePage(id), { ok: wanted === '1' ? 'Financie uvidia, že klient chce financovanie cez nás.' : 'Označenie financovania je zrušené.' }));
+}
+
 /** Poznámka k financovaniu (len Financie a admin; RLS to vynucuje aj v databáze). */
 export async function addFinancingNote(data: FormData): Promise<void> {
   const id = text(data, 'id');
