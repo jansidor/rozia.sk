@@ -1,0 +1,109 @@
+/**
+ * Provízie z uzavretých obchodov (modul Financie → Provízie, migrácia 0018).
+ * Výpočet, ktorý sa ukladá, robí databáza (record_commission). Tu je rovnaký výpočet pre prehľad makléra
+ * (aktuálne pásmo, koľko chýba do 70 %) a kontrola formulára admina. Pásma sú tie isté ako na webe (lib/site.ts),
+ * test (tests/commission.test.ts) stráži, že sedia aj s migráciou.
+ */
+import { site } from '@/lib/site';
+import { shareFor } from '@/lib/income';
+
+export const MAX_SHARE = 0.7;
+export const WINDOW_DAYS = 365;
+/** Hranica vyššieho pásma (20 000 € hrubej provízie za 12 mesiacov). */
+export const TOP_TIER_FROM = site.career.tiers[0]!.upTo;
+
+export type CommissionStatus = 'schvalena' | 'vyplatena';
+export const COMMISSION_STATUS_LABEL: Record<CommissionStatus, string> = { schvalena: 'Na vyplatenie', vyplatena: 'Vyplatená' };
+
+export interface CommissionRow {
+  mandate_id: string;
+  broker_id: string;
+  closed_at: string;
+  sale_price: number | null;
+  gross: number;
+  gci_12m: number;
+  share: number;
+  broker_amount: number;
+  company_amount: number;
+  status: CommissionStatus;
+  paid_at: string | null;
+  note: string | null;
+}
+
+/** Podiel makléra podľa hrubej provízie za 12 mesiacov (nikdy viac ako 70 %). */
+export const commissionShare = (gci12m: number): number => Math.min(MAX_SHARE, shareFor(Math.max(0, gci12m)));
+
+/** Rozdelenie hrubej provízie: maklér (zaokrúhlené na centy ako v databáze) a zvyšok Rozia. */
+export function splitCommission(gross: number, share: number): { broker: number; company: number } {
+  const broker = Math.round(gross * share * 100) / 100;
+  return { broker, company: Math.round((gross - broker) * 100) / 100 };
+}
+
+const DAY = 86_400_000;
+
+/** Hrubá provízia makléra za 365 dní pred okamihom `at` (okno ako v databáze: od at − 365 dní vrátane, do at bez). */
+export function gciBefore(rows: readonly Pick<CommissionRow, 'closed_at' | 'gross'>[], at: Date): number {
+  const end = at.getTime();
+  const start = end - WINDOW_DAYS * DAY;
+  return rows.reduce((sum, r) => {
+    const t = Date.parse(r.closed_at);
+    return t >= start && t < end ? sum + Number(r.gross) : sum;
+  }, 0);
+}
+
+export interface BrokerSummary {
+  /** Hrubá provízia za posledných 365 dní (vrátane dnešných obchodov). */
+  gci12m: number;
+  /** Podiel, ktorý by dostal obchod uzavretý teraz. */
+  shareNow: number;
+  /** Koľko hrubej provízie chýba do 70 % (0, ak už má 70 %). */
+  toTopTier: number;
+  unpaid: number;
+  paidThisYear: number;
+  count: number;
+}
+
+export function brokerSummary(rows: readonly CommissionRow[], now: Date = new Date()): BrokerSummary {
+  const gci12m = gciBefore(rows, new Date(now.getTime() + 1));
+  const year = now.getFullYear();
+  return {
+    gci12m,
+    shareNow: commissionShare(gci12m),
+    toTopTier: Math.max(0, TOP_TIER_FROM - gci12m),
+    unpaid: rows.filter((r) => r.status === 'schvalena').reduce((s, r) => s + Number(r.broker_amount), 0),
+    paidThisYear: rows
+      .filter((r) => r.status === 'vyplatena' && r.paid_at && new Date(r.paid_at).getFullYear() === year)
+      .reduce((s, r) => s + Number(r.broker_amount), 0),
+    count: rows.length,
+  };
+}
+
+/** Návrh hrubej provízie pre formulár: cena × provízia náboru v % (len predvyplnenie, admin ju prepíše). */
+export function suggestGross(price: number | null, pct: number | null): number | null {
+  if (price == null || pct == null || !(price > 0) || !(pct > 0)) return null;
+  return Math.round(price * pct) / 100;
+}
+
+/** Suma zo slovenského zápisu: „120 000“, „4 500,50“, „4500.5“. Prázdne → null, nezmysel → NaN. */
+export function parseAmount(raw: string): number | null {
+  const s = raw.replace(/[\s €]/g, '').replace(',', '.');
+  if (s === '') return null;
+  if (!/^\d{1,10}(\.\d{1,2})?$/.test(s)) return NaN;
+  return Number(s);
+}
+
+export type CommissionForm = { ok: true; salePrice: number | null; gross: number; note: string | null } | { ok: false; error: string };
+
+/** Kontrola formulára zaúčtovania (tie isté pravidlá vynucuje databáza). */
+export function parseCommissionForm(salePriceRaw: string, grossRaw: string, noteRaw: string): CommissionForm {
+  const salePrice = parseAmount(salePriceRaw);
+  const gross = parseAmount(grossRaw);
+  const note = noteRaw.trim() || null;
+  if (gross == null || Number.isNaN(gross) || gross <= 0 || gross > 10_000_000) return { ok: false, error: 'Zadajte hrubú províziu' };
+  if (salePrice != null && (Number.isNaN(salePrice) || salePrice <= 0 || salePrice > 1_000_000_000)) return { ok: false, error: 'Skontrolujte predajnú cenu' };
+  if (salePrice != null && gross > salePrice) return { ok: false, error: 'Provízia je vyššia ako predajná cena' };
+  if (note && note.length > 500) return { ok: false, error: 'Poznámka je príliš dlhá' };
+  return { ok: true, salePrice, gross, note };
+}
+
+export const pctLabel = (share: number): string => `${Math.round(share * 100)} %`;

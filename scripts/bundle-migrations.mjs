@@ -3,7 +3,7 @@
 // Nič sa nepripája k databáze, len číta súbory v repe a zapíše výsledok (súbor neobsahuje žiadne tajomstvá).
 //
 // Použitie:
-//   node scripts/bundle-migrations.mjs [--od 0001] [--do 0017] [--seed] [--bucket] [--out súbor.sql] [--force]
+//   node scripts/bundle-migrations.mjs [--od 0001] [--do 0018] [--seed] [--bucket] [--out súbor.sql] [--force]
 //     --od, --do  rozsah migrácií (predvolene všetky). Pri --od 0001 sa pridá poistka: skript sa zastaví, ak databáza nie je prázdna.
 //     --seed      na koniec pridá supabase/seed/branches.sql (pobočky a okresy, idempotentné, bezpečné na produkcii).
 //     --bucket    na koniec pridá privátny bucket crm-templates (len Supabase, na obyčajnom Postgrese schéma storage nie je).
