@@ -1,6 +1,6 @@
 # Ostrý štart rozia.sk (plán)
 
-Stav k 4. 12. 2026. Kroky, ktoré menia produkciu, DNS alebo posielajú e-maily, robí alebo schvaľuje majiteľ. Hodnoty kľúčov a tajomstiev
+Stav k 5. 12. 2026. Kroky, ktoré menia produkciu, DNS alebo posielajú e-maily, robí alebo schvaľuje majiteľ. Hodnoty kľúčov a tajomstiev
 sa nikdy nepíšu do repa, PR ani chatu: zadávajú sa priamo do Vercelu, Supabase alebo `shared/.env` na serveri nacenime.
 
 ## 1. Čo je hotové
@@ -71,6 +71,18 @@ Preview má teraz len `NEXT_PUBLIC_SUPABASE_URL` a `ROZIA_DEMO_DATA`. Aby CRM fu
 ## 6. Pred ostrou prevádzkou (rozhoduje majiteľ)
 - Doména `rozia.sk`: registrácia, pripojenie vo Verceli, `NEXT_PUBLIC_SITE_URL` a Site URL v Supabase na `https://rozia.sk`.
 - Vercel **Pro** (Hobby je len na nekomerčné použitie).
-- Ostrý Supabase projekt (Frankfurt, Pro so zálohami a PITR), migrácie 0001 až 0018, testy, pravidlá dokumentov, šablóny, prvý admin.
+- Ostrý Supabase projekt (Frankfurt, Pro so zálohami a PITR), migrácie 0001 až 0018, testy, pravidlá dokumentov, šablóny, prvý admin:
+  postup krok za krokom v `docs/SUPABASE-PRODUKCIA.md` (bod 7).
 - Údaje na webe v `lib/site.ts`: telefón, výška provízie, DIČ a IČ DPH; obchodné podmienky schválené advokátom (`approvedDocuments.terms`).
 - Webhook z nacenime až po overení ostrej databázy (nacenime `docs/ULOHY-MAJITEL.md` bod 7).
+
+## 7. Ostrý Supabase projekt
+Celý postup je v `docs/SUPABASE-PRODUKCIA.md`. Stručne a v tomto poradí:
+1. Nový projekt `rozia-prod` v organizácii najbyvanie, Frankfurt, plán Pro, heslo do správcu hesiel.
+2. Migrácie jedným súborom: `node scripts/bundle-migrations.mjs --seed --bucket --out ../rozia-prod-0001-0018.sql`, celý obsah do SQL Editora → `MIGRÁCIE 0001–0018 OK`.
+3. Testy `rls_crm.sql` až `rls_crm_15.sql` (každý `PRESLI`).
+4. Šablóny: `seed-templates.mjs --upload --yes-production <ref>`, riadky šablón, `document_rules_default.sql`.
+5. Auth: registrácia vypnutá, Site URL a Redirect URLs na produkčnú adresu, prvý admin cez `staff_template.sql` mimo repa.
+6. SMTP Resend s vlastným kľúčom pre produkciu, šablóny e-mailov.
+7. Vercel Production premenné na ostrý projekt, Preview na staging, Production Branch `main`, Redeploy.
+8. Zálohy (denné, voliteľne PITR, skúška obnovy do nového projektu) a kontrolný zoznam po štarte (bod 10 návodu).

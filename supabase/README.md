@@ -1,5 +1,8 @@
 # Supabase (región eu-central-1, Frankfurt)
 
+Nový (ostrý) projekt: všetky migrácie naraz cez `node scripts/bundle-migrations.mjs --seed --bucket --out <súbor mimo repa>`, postup v `docs/SUPABASE-PRODUKCIA.md`.
+Existujúci projekt (staging): migrácie po jednej v poradí nižšie.
+
 ## Poradie spustenia (SQL Editor, jeden súbor po druhom)
 
 1. `migrations/0001_public_web.sql`: verejný web (makléri, ponuky, predaje, leady).
