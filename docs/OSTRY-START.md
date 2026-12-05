@@ -5,7 +5,7 @@ sa nikdy nepíšu do repa, PR ani chatu: zadávajú sa priamo do Vercelu, Supaba
 
 ## 1. Čo je hotové
 - Vercel projekt `rozia-sk`, produkčná adresa `https://rozia-sk.vercel.app`, nasadzuje sa vetva `claude/eager-edison-tqydun`.
-- Staging Supabase `rozia-staging` (Frankfurt): migrácie 0001 až 0016 (0015 a 0016 spustené 4. 12. 2026), testy `rls_crm.sql` až `rls_crm_14.sql` prešli.
+- Staging Supabase `rozia-staging` (Frankfurt): migrácie 0001 až 0017 (0015 a 0016 spustené 4. 12. 2026, 0017 5. 12. 2026), testy `rls_crm.sql` až `rls_crm_15.sql` prešli.
 - Funkcie Vercelu vo Frankfurte (`vercel.json` → `regions: ["fra1"]`), Node 22 podľa `engines` (rovnako ako CI).
 - Knižnica šablón v CRM (menu Šablóny, sťahovanie podpísaným odkazom), postup nahratia v `docs/crm2-import.md`.
 
@@ -71,6 +71,6 @@ Preview má teraz len `NEXT_PUBLIC_SUPABASE_URL` a `ROZIA_DEMO_DATA`. Aby CRM fu
 ## 6. Pred ostrou prevádzkou (rozhoduje majiteľ)
 - Doména `rozia.sk`: registrácia, pripojenie vo Verceli, `NEXT_PUBLIC_SITE_URL` a Site URL v Supabase na `https://rozia.sk`.
 - Vercel **Pro** (Hobby je len na nekomerčné použitie).
-- Ostrý Supabase projekt (Frankfurt, Pro so zálohami a PITR), migrácie 0001 až 0016, testy, pravidlá dokumentov, šablóny, prvý admin.
+- Ostrý Supabase projekt (Frankfurt, Pro so zálohami a PITR), migrácie 0001 až 0017, testy, pravidlá dokumentov, šablóny, prvý admin.
 - Údaje na webe v `lib/site.ts`: telefón, výška provízie, DIČ a IČ DPH; obchodné podmienky schválené advokátom (`approvedDocuments.terms`).
 - Webhook z nacenime až po overení ostrej databázy (nacenime `docs/ULOHY-MAJITEL.md` bod 7).

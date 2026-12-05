@@ -1,7 +1,7 @@
 # Nasadenie rozia.sk na Vercel (krok za krokom)
 
 Postup na vykonanie hneď po prihlásení do Vercelu. Hodnoty kľúčov a tajomstiev zadáva človek sám priamo do polí, nikdy do chatu ani do repa.
-Stav k 4. 12. 2026: Vercel projekt `rozia-sk` existuje (produkčná vetva `claude/eager-edison-tqydun`, adresa `https://rozia-sk.vercel.app`), Production premenné mieria zatiaľ na staging Supabase. Staging `rozia-staging` má migrácie 0001 až 0016 a seed `document_rules_default.sql`, prešli na ňom testy `rls_crm.sql` až `rls_crm_14.sql`. Produkčný Supabase ešte neexistuje. Ďalší postup do ostrej prevádzky: `docs/OSTRY-START.md`.
+Stav k 4. 12. 2026: Vercel projekt `rozia-sk` existuje (produkčná vetva `claude/eager-edison-tqydun`, adresa `https://rozia-sk.vercel.app`), Production premenné mieria zatiaľ na staging Supabase. Staging `rozia-staging` má migrácie 0001 až 0017 a seed `document_rules_default.sql`, prešli na ňom testy `rls_crm.sql` až `rls_crm_15.sql`. Produkčný Supabase ešte neexistuje. Ďalší postup do ostrej prevádzky: `docs/OSTRY-START.md`.
 
 ## 0. Predpoklady
 - Prístup do Vercelu (účet prihlásený cez GitHub `jansidor`).
@@ -59,7 +59,7 @@ Resend potrebuje doménu s DNS. Kým `rozia.sk` neexistuje, dá sa dočasne pou�
 ## 7. Ostrá produkcia (až po rozhodnutí majiteľa)
 1. Nový Supabase projekt (Frankfurt), plán **Pro** (denné zálohy, PITR); over obnovenie zálohy.
 2. Auth: verejná registrácia vypnutá, SMTP a šablóny ako na stagingu, Site URL `https://rozia.sk`.
-3. SQL Editor: migrácie `0001` až `0016` v poradí, `supabase/seed/branches.sql`, testy `rls_crm*.sql`, potom (po schválení pravidiel) `document_rules_default.sql`. Seed `staging_staff.sql` **nie**.
+3. SQL Editor: migrácie `0001` až `0017` v poradí, `supabase/seed/branches.sql`, testy `rls_crm*.sql`, potom (po schválení pravidiel) `document_rules_default.sql`. Seed `staging_staff.sql` **nie**.
 4. Vercel Production premenné z ostrého projektu, Redeploy.
 5. Prvý admin ručne (Authentication → Users + `supabase/seed/staff_template.sql` mimo repa), ďalší cez CRM → Tím → Pozvať.
 6. Až potom webhook z nacenime (nacenime `docs/ULOHY-MAJITEL.md` bod 7).
