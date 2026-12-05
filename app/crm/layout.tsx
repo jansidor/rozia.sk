@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import '../globals.css';
+import './motion.css';
 
 /** Interná aplikácia pre maklérov. Vlastný koreňový layout: bez hlavičky, päty a cookie lišty verejného webu, neindexuje sa. */
 export const metadata: Metadata = {

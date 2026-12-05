@@ -1,4 +1,7 @@
 import Link from 'next/link';
+import { ViewTransition } from 'react';
+import { SubmitButton } from './submit-button';
+import { STEP_SLIDE, stepTypes } from '@/lib/crm/motion';
 import type { ReactNode } from 'react';
 import { Check, ChevronLeft, ChevronRight, CircleCheckBig, FileText, RotateCcw, Square, SquareCheckBig } from 'lucide-react';
 import { DEAL_STEPS, PHASES, STEP_COUNT, STEP_STATE_LABEL, missingChecks, stepProgress, stepStateClosed, type StepState } from '@/lib/crm/deal';
@@ -38,6 +41,7 @@ export function DealTimeline({ id, current, view, done, editable, mandatePath, f
   const prog = stepProgress(step, done);
   const isCurrent = view === current;
   const href = (n: number) => (n === current ? `${mandatePath}#obchod` : `${mandatePath}?krok=${n}#obchod`);
+  const types = (n: number) => stepTypes(n, view);
 
   return (
     <section id="obchod" className="mb-6 scroll-mt-24 rounded-2xl border border-subtle bg-white shadow-card" aria-labelledby="obchod-nadpis">
@@ -64,7 +68,7 @@ export function DealTimeline({ id, current, view, done, editable, mandatePath, f
           const selected = s.n === view;
           return (
             <li key={s.n}>
-              <Link href={href(s.n)} aria-current={selected ? 'step' : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-2 ${selected ? 'bg-green-50' : ''}`}>
+              <Link href={href(s.n)} transitionTypes={types(s.n)} aria-current={selected ? 'step' : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-2 ${selected ? 'bg-green-50' : ''}`}>
                 <span className={`grid size-8 shrink-0 place-items-center rounded-full border-2 text-sm font-bold ${CIRCLE[st]}`}>{st === 'vyplnene' ? <Check aria-hidden className="size-4" /> : s.n}</span>
                 <span className={`flex-1 ${selected ? 'font-semibold' : ''}`}>{s.title}</span>
                 <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${STATE_BADGE[st]}`}>{STEP_STATE_LABEL[st]}</span>
@@ -91,13 +95,14 @@ export function DealTimeline({ id, current, view, done, editable, mandatePath, f
                         {s.n < STEP_COUNT && <span aria-hidden className={`absolute left-1/2 top-5 h-0.5 w-full ${closed || s.n < current ? 'bg-green-700' : 'bg-subtle'}`} />}
                         <Link
                           href={href(s.n)}
+                          transitionTypes={types(s.n)}
                           aria-current={selected ? 'step' : undefined}
                           className={`relative z-10 grid size-10 place-items-center rounded-full border-2 text-base font-bold ${CIRCLE[st]} ${selected ? 'outline outline-2 outline-offset-4 outline-green-950' : ''}`}
                         >
                           {st === 'vyplnene' ? <Check aria-hidden className="size-5" /> : s.n}
                           <span className="sr-only">Krok {s.n}: {s.title}, {STEP_STATE_LABEL[st]}</span>
                         </Link>
-                        <Link href={href(s.n)} className={`mt-2 min-h-11 px-1 text-sm leading-tight hover:underline ${selected ? 'font-semibold' : ''}`} aria-hidden tabIndex={-1}>
+                        <Link href={href(s.n)} transitionTypes={types(s.n)} className={`mt-2 min-h-11 px-1 text-sm leading-tight hover:underline ${selected ? 'font-semibold' : ''}`} aria-hidden tabIndex={-1}>
                           {s.title}
                         </Link>
                         <span className={`mt-1 rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${STATE_BADGE[st]}`}>{STEP_STATE_LABEL[st]}</span>
@@ -111,7 +116,8 @@ export function DealTimeline({ id, current, view, done, editable, mandatePath, f
         </ol>
       </div>
 
-      {/* Karta kroku */}
+      {/* Karta kroku: pri zmene kroku (key) stará odíde a nová vojde zo strany podľa smeru. */}
+      <ViewTransition key={view} {...STEP_SLIDE}>
       <div className="m-4 mt-3 rounded-2xl bg-surface p-4 sm:m-5 sm:mt-3 sm:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h3 className="text-xl font-semibold">Krok {step.n} – {step.title}</h3>
@@ -204,18 +210,18 @@ export function DealTimeline({ id, current, view, done, editable, mandatePath, f
               <form action={setDealStep}>
                 <input type="hidden" name="id" value={id} />
                 <input type="hidden" name="step" value={current - 1} />
-                <button type="submit" disabled={current <= 1} className="inline-flex min-h-11 items-center gap-1 rounded-xl border-2 border-green-950 bg-white px-4 font-semibold hover:bg-green-50 disabled:cursor-not-allowed disabled:border-subtle disabled:text-disabled">
+                <SubmitButton variant="secondary" disabled={current <= 1} className="gap-1 px-4" pendingLabel="Ukladám…">
                   <ChevronLeft aria-hidden className="size-5" /> Predchádzajúci
-                </button>
+                </SubmitButton>
               </form>
               {current < STEP_COUNT && (
                 <form action={setDealStep} className="flex flex-wrap items-center justify-end gap-3">
                   {prog.done < prog.total && <span className="text-warning">Chýba {prog.total - prog.done} z {prog.total} dokladov.</span>}
                   <input type="hidden" name="id" value={id} />
                   <input type="hidden" name="step" value={current + 1} />
-                  <button type="submit" className="inline-flex min-h-11 items-center gap-1 rounded-xl bg-green-950 px-5 font-semibold text-white hover:bg-green-900">
+                  <SubmitButton className="gap-1" pendingLabel="Ukladám…">
                     Ďalší krok <ChevronRight aria-hidden className="size-5" />
-                  </button>
+                  </SubmitButton>
                 </form>
               )}
             </>
@@ -226,6 +232,7 @@ export function DealTimeline({ id, current, view, done, editable, mandatePath, f
           )}
         </div>
       </div>
+      </ViewTransition>
     </section>
   );
 }

@@ -5,7 +5,7 @@ export function Flash({ ok, error }: { ok?: string | undefined; error?: string |
   if (!ok && !error) return null;
   const cls = error ? 'border-danger bg-danger-bg text-danger' : 'border-success bg-green-50 text-success';
   return (
-    <p role={error ? 'alert' : 'status'} className={`mb-4 rounded-xl border px-4 py-3 text-sm font-medium ${cls}`}>
+    <p role={error ? 'alert' : 'status'} className={`crm-flash mb-4 rounded-xl border px-4 py-3 text-sm font-medium ${cls}`}>
       {error ?? ok}
     </p>
   );
