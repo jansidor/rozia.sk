@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cleanSearch, countByStatus, filterHref, parseFilters } from '../lib/crm/listing';
-import { isSidebarActive, navFor, sidebarFor } from '../lib/crm/nav';
+import { SIDEBAR_SUBPAGES, isSidebarActive, navFor, sidebarFor } from '../lib/crm/nav';
 
 describe('zoznam Nehnuteľnosti: filtre', () => {
   it('predvolene ukáže všetky a nepíše predvolené hodnoty do URL', () => {
@@ -30,7 +30,7 @@ describe('bočné menu', () => {
     for (const role of ['broker', 'admin', 'finance'] as const) {
       const links = sidebarFor(role).flatMap((g) => g.items).filter((i) => i.href).map((i) => i.href);
       expect(new Set(links).size).toBe(links.length);
-      expect(links.filter((h) => h !== '/crm/').sort()).toEqual(navFor(role).map((i) => i.href).sort());
+      expect(links.filter((h) => h !== '/crm/' && !SIDEBAR_SUBPAGES.includes(h!)).sort()).toEqual(navFor(role).map((i) => i.href).sort());
     }
   });
   it('má tri skupiny podľa návrhu', () => {

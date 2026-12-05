@@ -77,7 +77,7 @@ export function sidebarFor(role: StaffRole): SidebarGroup[] {
     ...link('/crm/tim/', 'team'),
     ...link('/crm/financovanie/', 'financing'),
     ...link('/crm/provizie/', 'commission'),
-    soon('Výpis provízií', 'statement'),
+    real.has('/crm/provizie/') ? { href: '/crm/provizie/vypis/', label: 'Výpis provízií', icon: 'statement' } : soon('Výpis provízií', 'statement'),
     soon('Revenue Share', 'revenue'),
     soon('Denník pohybov', 'ledger'),
     soon('Faktúry', 'invoice'),
@@ -97,6 +97,18 @@ export function sidebarFor(role: StaffRole): SidebarGroup[] {
   ];
 }
 
-/** Aktívna položka bočného menu; Prehľad (/crm/) je aktívny len na úvodnej stránke. */
+/** Podstránky, ktoré majú v bočnom menu vlastnú položku (navFor ich nemá, patria pod nadradenú stránku). */
+export const SIDEBAR_SUBPAGES = ['/crm/provizie/vypis/'];
+
+/** Zodpovedá položka bočného menu adrese? Prehľad (/crm/) len na úvodnej stránke. */
 export const isSidebarActive = (pathname: string, href: string): boolean =>
   href === '/crm/' ? pathname === '/crm/' || pathname === '/crm' : isNavActive(pathname, href);
+
+/** Aktívna položka bočného menu: najkonkrétnejšia zhoda (/crm/provizie/vypis/ je Výpis provízií, nie Provízie). */
+export function activeSidebarHref(pathname: string, groups: SidebarGroup[]): string | null {
+  let best: string | null = null;
+  for (const g of groups) for (const i of g.items) {
+    if (i.href && isSidebarActive(pathname, i.href) && (!best || i.href.length > best.length)) best = i.href;
+  }
+  return best;
+}
