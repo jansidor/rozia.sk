@@ -41,7 +41,7 @@ Každý bod označený **overiť** treba pred ostrým použitím potvrdiť u adv
 ## 4. Povinné časti webu (už riešené alebo na kontrolu)
 
 - Zásady ochrany osobných údajov (schválené, `app/[locale]/ochrana-osobnych-udajov`), cookies a lišta súhlasu, obchodné podmienky,
-  vyhlásenie o prístupnosti, identifikácia firmy v pätičke (`lib/site.ts`, zatiaľ doplniť IČO, sídlo, register).
+  vyhlásenie o prístupnosti, identifikácia firmy v pätičke (`lib/site.ts`; IČO, sídlo a register sú vyplnené, chýba DIČ a IČ DPH).
 - Doplniť: reklamačný poriadok k sprostredkovaniu, informácia o alternatívnom riešení sporov (SOI), cenník služieb. **overiť**.
 
 ## 5. Lokálne SEO pre Liptov

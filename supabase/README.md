@@ -37,23 +37,13 @@ a schémy `auth` (`auth.uid()`, `auth.role()`, `auth.users`). Takto boli overen�
 ## Testy bez Supabase (lokálne a v CI)
 
 `tests/bootstrap_local.sql` vytvorí na obyčajnom Postgrese 16 role `anon`, `authenticated`, `service_role`, schému `auth` a rovnaké predvolené
-práva ako Supabase. Potom pusti migrácie v poradí a oba testy (`.github/workflows/ci.yml` robí presne toto). Nikdy ho nespúšťaj na Supabase.
+práva ako Supabase. Potom pusti migrácie v poradí a testy (`.github/workflows/ci.yml` robí presne toto). Nikdy ho nespúšťaj na Supabase.
 
 ```bash
 createdb rozia_test
 psql -v ON_ERROR_STOP=1 -q -d rozia_test -f supabase/tests/bootstrap_local.sql
 for f in supabase/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -q -d rozia_test -f "$f"; done
-psql -v ON_ERROR_STOP=1 -q -d rozia_test -f supabase/tests/rls_crm.sql
-psql -v ON_ERROR_STOP=1 -q -d rozia_test -f supabase/tests/rls_crm_2.sql
-psql -v ON_ERROR_STOP=1 -q -d rozia_test -f supabase/tests/rls_crm_3.sql
-psql -v ON_ERROR_STOP=1 -q -d rozia_test -f supabase/tests/rls_crm_4.sql
-psql -v ON_ERROR_STOP=1 -q -d rozia_test -f supabase/tests/rls_crm_5.sql
-psql -v ON_ERROR_STOP=1 -q -d rozia_test -f supabase/tests/rls_crm_6.sql
-psql -v ON_ERROR_STOP=1 -q -d rozia_test -f supabase/tests/rls_crm_7.sql
-psql -v ON_ERROR_STOP=1 -q -d rozia_test -f supabase/tests/rls_crm_8.sql
-psql -v ON_ERROR_STOP=1 -q -d rozia_test -f supabase/tests/rls_crm_9.sql
-psql -v ON_ERROR_STOP=1 -q -d rozia_test -f supabase/tests/rls_crm_10.sql
-psql -v ON_ERROR_STOP=1 -q -d rozia_test -f supabase/tests/rls_crm_11.sql
+for f in supabase/tests/rls_crm*.sql; do psql -v ON_ERROR_STOP=1 -q -d rozia_test -f "$f"; done
 ```
 
 Simulácia nenahrádza skúšku na skutočnom Supabase. Po nasadení na staging spusti oba testy v SQL Editore a ručne over, že
@@ -154,3 +144,28 @@ Testy: `tests/rls_crm_13.sql`, úspech = `VŠETKY TESTY 0015 PRESLI`.
 
 `mandates.closed_at`. `close_deal(mandát, doklady[])`: maklér náboru alebo admin, len aktívny nábor v 7. kroku a len ak sú všetky poslané doklady v `deal_checks` (zoznam posiela aplikácia, `ALL_CHECK_KEYS` v `lib/crm/deal.ts`). Nábor prejde do stavu `predany` s dátumom uzavretia, v zozname má zelenú fajku. `reopen_deal` vráti obchod do aktívnych, smie len admin. Obe akcie sú v audite.
 Testy: `tests/rls_crm_14.sql`, úspech = `VŠETKY TESTY 0016 PRESLI`.
+
+## Zámok uzavretého náboru (0017)
+
+Maklér mení údaje náboru priamym zápisom len kým je nábor aktívny (`guard_mandate_columns`); admin aj neskôr.
+Testy: `tests/rls_crm_15.sql`, úspech = `VŠETKY TESTY 0017 PRESLI`.
+
+## Provízie (0018)
+
+`deal_commissions`: admin zapíše províziu uzavretého obchodu (`record_commission`) a výplatu (`set_commission_paid`), maklér vidí len svoje. Podiel makléra 60 / 70 % počíta databáza.
+Testy: `tests/rls_crm_16.sql`, úspech = `VŠETKY TESTY 0018 PRESLI`.
+
+## Financovanie cez nás (0019)
+
+`mandates.financing_wanted`, mení sa len cez `set_financing_wanted` (maklér svoj aktívny nábor, admin ktorýkoľvek), zmeny idú do auditu.
+Testy: `tests/rls_crm_17.sql`, úspech = `VŠETKY TESTY 0019 PRESLI`.
+
+## Povolené polia LV a limit formulárov webu (0020)
+
+`save_mandate_lv` prijme len známe polia popisu nehnuteľnosti a odmietne text, ktorý vyzerá ako rodné číslo. `form_throttle_hit` (len server) obmedzuje odoslania formulárov z jednej IP adresy; ukladá sa len HMAC adresy.
+Testy: `tests/rls_crm_18.sql`, úspech = `VŠETKY TESTY 0020 PRESLI`.
+
+## Denník pohybov provízií (0021)
+
+`commission_ledger` zapisuje len trigger nad `deal_commissions`. Maklér vidí svoje riadky, admin všetky, Financie nič.
+Testy: `tests/rls_crm_19.sql`, úspech = `VŠETKY TESTY 0021 PRESLI`.

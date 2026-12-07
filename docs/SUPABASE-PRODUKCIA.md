@@ -22,26 +22,26 @@ kľúče rovno do Vercelu, API kľúč Resendu rovno do Supabase.
 ## 2. Migrácie (jeden zlúčený SQL)
 1. Lokálne v repe vygeneruj zlúčený súbor (mimo repa, nič sa nepripája k databáze):
    ```bash
-   node scripts/bundle-migrations.mjs --seed --bucket --out ../rozia-prod-0001-0018.sql
+   node scripts/bundle-migrations.mjs --seed --bucket --out ../rozia-prod-0001-0021.sql
    ```
-   Obsahuje migrácie `0001` až `0018` v poradí, pobočky a okresy (`supabase/seed/branches.sql`) a privátny bucket `crm-templates`.
+   Obsahuje migrácie `0001` až `0021` v poradí, pobočky a okresy (`supabase/seed/branches.sql`) a privátny bucket `crm-templates`.
    Celé beží v jednej transakcii: pri chybe sa nezapíše nič. Poistka zastaví spustenie, ak databáza už tabuľky Rozie má.
 2. Supabase → SQL Editor → New query → vlož **celý** obsah súboru → Run. Pri varovaní „destructive operations“ potvrď Run query
    (ide o `drop trigger/policy if exists`, v prázdnej databáze nič nemaže).
-3. Úspech = výsledok `MIGRÁCIE 0001–0018 OK`. Kontrola:
+3. Úspech = výsledok `MIGRÁCIE 0001–0021 OK`. Kontrola:
    ```sql
    select count(*) from branches;                                    -- 4
    select id, public from storage.buckets where id = 'crm-templates'; -- 1 riadok, public = false
    ```
 4. Ak editor odmietne taký dlhý text, vygeneruj dve časti a spusti ich po sebe:
-   `--od 0001 --do 0008 --out ../prod-a.sql` a `--od 0009 --do 0018 --seed --bucket --out ../prod-b.sql`.
-5. Budúce migrácie (`0018` a ďalej) sa spúšťajú po jednej, rovnako ako na stagingu (najprv staging, potom produkcia).
+   `--od 0001 --do 0008 --out ../prod-a.sql` a `--od 0009 --do 0021 --seed --bucket --out ../prod-b.sql`.
+5. Budúce migrácie (`0022` a ďalej) sa spúšťajú po jednej, rovnako ako na stagingu (najprv staging, potom produkcia).
 
 **Na produkcii nikdy nespúšťaj** `supabase/tests/bootstrap_local.sql` ani `supabase/seed/staging_staff.sql`.
 
 ## 3. Testy oprávnení
 Testy bežia v transakcii a na konci ROLLBACK, v databáze nič neostane. Spusti v SQL Editore po jednom `supabase/tests/rls_crm.sql`,
-`rls_crm_2.sql` až `rls_crm_15.sql`. Editor nezobrazí NOTICE, preto pred spustením nahraď posledný riadok `rollback;` za
+`rls_crm_2.sql` až `rls_crm_19.sql`. Editor nezobrazí NOTICE, preto pred spustením nahraď posledný riadok `rollback;` za
 `select 'PRESLI'; rollback;`. Výsledok `PRESLI` = test prešiel, červená chyba s číslom testu = neprešiel (vtedy ďalej nepokračuj a pošli chybu).
 
 ## 4. Pravidlá dokumentov a šablóny
@@ -122,7 +122,7 @@ Postup v `docs/OSTRY-START.md` bod 3 (premenovanie predvolenej vetvy v GitHube n
 Odporúčané poradie: najprv `main`, potom premenné z bodu 7 a jeden Redeploy pre obe zmeny.
 
 ## 10. Kontrolný zoznam po štarte
-- [ ] SQL Editor: `MIGRÁCIE 0001–0018 OK`, všetky testy `rls_crm*.sql` vrátili `PRESLI`.
+- [ ] SQL Editor: `MIGRÁCIE 0001–0021 OK`, všetky testy `rls_crm*.sql` vrátili `PRESLI`.
 - [ ] `branches` 4, `document_templates` 73, objekty v `crm-templates` 73, `document_rules` 26.
 - [ ] Bucket `crm-templates` je Private, Storage → Policies pre neho nemá žiadnu politiku.
 - [ ] Sign up vypnutý: na `/crm/login/` nie je registrácia a Authentication → Users obsahuje len pozvané účty.
