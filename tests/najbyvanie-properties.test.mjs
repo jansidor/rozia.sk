@@ -12,7 +12,7 @@ import {
 const FIX = join(import.meta.dirname, 'fixtures', 'crm2');
 const load = (f) => parseCsv(readFileSync(join(FIX, f), 'utf8'));
 const users = load('users.csv');
-const staffEmails = readFileSync(join(FIX, 'staff.txt'), 'utf8').split('\n').filter(Boolean);
+const staffEmails = readFileSync(join(FIX, 'staff.txt'), 'utf8').split(/\r?\n/).filter(Boolean);
 const clients = analyzeClients({ clients: load('clients.csv'), users, staffEmails }).records;
 const importedClients = new Map(clients.map((r) => [r.source_id, r.owner_email]));
 const props = (over = {}) => analyzeProperties({

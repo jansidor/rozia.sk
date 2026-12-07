@@ -21,9 +21,9 @@ Bez Supabase web beží s prázdnymi dátami (bloky s číslami sa skryjú). Na 
 
 ## Pred spustením do produkcie
 
-1. **`lib/site.ts`** – doplňte telefón, výšku provízie a zákonnú identifikáciu (obchodné meno, sídlo, IČO, register). Kým chýba, právne stránky sú označené ako návrh a neindexujú sa; údaj s hodnotou `null` sa na webe nezobrazí.
-2. **Supabase** (región Frankfurt) – spustite `supabase/migrations/0001_public_web.sql`, nastavte premenné z `.env.example` vo Verceli. `SUPABASE_SERVICE_ROLE_KEY` je len serverový (zápis leadov).
-3. **Právna kontrola** – obchodné podmienky, ochranu osobných údajov a texty o odstúpení od zmluvy musí schváliť advokát.
+1. **`lib/site.ts`** – doplňte telefón, výšku provízie, DIČ a IČ DPH (obchodné meno, sídlo, IČO a register sú vyplnené). Neschválený právny dokument (`approvedDocuments`) je označený ako návrh a neindexuje sa; údaj s hodnotou `null` sa na webe nezobrazí.
+2. **Supabase** (región Frankfurt) – postup pre ostrý projekt je v `docs/SUPABASE-PRODUKCIA.md`, premenné sú v `.env.example`. `SUPABASE_SERVICE_ROLE_KEY` je len serverový (zápis leadov).
+3. **Právna kontrola** – obchodné podmienky a texty o odstúpení od zmluvy musí schváliť advokát (zásady ochrany osobných údajov sú schválené 24. 11. 2026).
 4. **Koeficienty odhadu** v `lib/valuation.ts` sú východiskové odhady; kalibrujte ich na vlastných predajoch a zmeňte `VALUATION_VERSION`.
 
 ## Ako to drží pokope
