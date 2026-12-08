@@ -79,6 +79,15 @@ export const HELP_SECTIONS: HelpSection[] = [
     link: { href: '/crm/doklady/', label: 'Kontrola dokladov' },
   },
   {
+    id: 'klienti', title: 'Klienti', roles: ['broker', 'admin'],
+    steps: [
+      'Zoznam ukazuje vašich klientov (admin všetkých). Hľadáte podľa mena, telefónu alebo e-mailu.',
+      'V detaile klienta je kontakt, jeho nábory a poznámky z komunikácie. Do poznámok nepíšte rodné čísla ani čísla dokladov.',
+      'Klientov z importu bez makléra vidí admin v zobrazení Nepridelení a v detaile im pridelí makléra.',
+    ],
+    link: { href: '/crm/klienti/', label: 'Klienti' },
+  },
+  {
     id: 'aml', title: 'AML / KYC', roles: ['broker', 'admin'],
     steps: [
       'Pri každom nábore zapíšte predávajúceho (a kupujúceho, keď je známy): kto je označený (napr. „Predávajúci 1“), či máte AML dotazník a či ste overili totožnosť.',
