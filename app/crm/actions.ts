@@ -654,3 +654,43 @@ export async function markNotificationsRead(data: FormData): Promise<void> {
   revalidatePath('/crm', 'layout');
   redirect('/crm/notifikacie/');
 }
+
+const CLIENTS = '/crm/klienti/';
+
+/** Pridá poznámku ke klientovi (add_client_note, 0027). */
+export async function addClientNote(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(back(CLIENTS, { chyba: GENERIC }));
+  const page = `${CLIENTS}${id}/`;
+  const supa = await crmClient();
+  const { error } = await supa.rpc('add_client_note', { p_client: id, p_body: text(data, 'body') });
+  if (error) redirect(back(page, { chyba: friendlyError(error.message) }));
+  revalidatePath(page);
+  redirect(back(page, { ok: 'Poznámka je uložená.' }));
+}
+
+/** Zmaže poznámku (delete_client_note, 0027). */
+export async function deleteClientNote(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  const note = text(data, 'note');
+  if (!UUID.test(id) || !UUID.test(note)) redirect(back(CLIENTS, { chyba: GENERIC }));
+  const page = `${CLIENTS}${id}/`;
+  const supa = await crmClient();
+  const { error } = await supa.rpc('delete_client_note', { p_id: note });
+  if (error) redirect(back(page, { chyba: friendlyError(error.message) }));
+  revalidatePath(page);
+  redirect(back(page, { ok: 'Poznámka je zmazaná.' }));
+}
+
+/** Admin pridelí klienta maklérovi (assign_client, 0027). */
+export async function assignClient(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  const owner = text(data, 'owner');
+  if (!UUID.test(id) || !UUID.test(owner)) redirect(back(CLIENTS, { chyba: GENERIC }));
+  const page = `${CLIENTS}${id}/`;
+  const supa = await crmClient();
+  const { error } = await supa.rpc('assign_client', { p_client: id, p_owner: owner });
+  if (error) redirect(back(page, { chyba: friendlyError(error.message) }));
+  revalidatePath(CLIENTS);
+  redirect(back(page, { ok: 'Klient je pridelený.' }));
+}

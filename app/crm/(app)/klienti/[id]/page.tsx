@@ -1,0 +1,133 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { requireStaff } from '@/lib/crm/session';
+import { Flash, PageTitle, dateTime } from '@/components/crm-ui';
+import { Button } from '@/components/ui/button';
+import { inputStyles } from '@/components/ui/field';
+import { clientDisplayName, clientSource } from '@/lib/crm/clients';
+import { addClientNote, assignClient, deleteClientNote } from '@/app/crm/actions';
+
+export const metadata: Metadata = { title: 'Klient' };
+export const dynamic = 'force-dynamic';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+interface ClientRow {
+  id: string; full_name: string; phone: string | null; email: string | null; address: string | null; owner_id: string | null; source: string;
+  is_company: boolean | null; company_name: string | null; created_at: string; anonymized_at: string | null; gdpr_purpose_financing: boolean;
+}
+interface MandateRow { id: string; title: string; status: string; transaction: string; created_at: string }
+interface NoteRow { id: string; author_id: string | null; body: string; created_at: string }
+
+const STATUS: Record<string, string> = { aktivny: 'Aktívny', predany: 'Uzavretý', nedohodnuty: 'Nedohodnutý', archiv: 'Archív' };
+
+export default async function ClientDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; chyba?: string }> }) {
+  const { id } = await params;
+  const { ok, chyba } = await searchParams;
+  if (!UUID.test(id)) notFound();
+  const { supa, me } = await requireStaff('broker', 'admin');
+  const isAdmin = me.role === 'admin';
+  const { data: c } = await supa
+    .from('clients')
+    .select('id, full_name, phone, email, address, owner_id, source, is_company, company_name, created_at, anonymized_at, gdpr_purpose_financing')
+    .eq('id', id).maybeSingle();
+  if (!c) notFound();
+  const client = c as ClientRow;
+  const [{ data: mData }, { data: nData }, { data: staffData }] = await Promise.all([
+    supa.from('mandates').select('id, title, status, transaction, created_at').eq('client_id', id).order('created_at', { ascending: false }).limit(50),
+    supa.from('client_notes').select('id, author_id, body, created_at').eq('client_id', id).order('created_at', { ascending: false }).limit(100),
+    supa.from('staff').select('id, full_name, role, active').limit(500),
+  ]);
+  const mandates = (mData ?? []) as MandateRow[];
+  const notes = (nData ?? []) as NoteRow[];
+  const staff = ((staffData ?? []) as { id: string; full_name: string; role: string; active: boolean }[]);
+  const names = new Map(staff.map((s) => [s.id, s.full_name]));
+  const owners = staff.filter((s) => s.active && (s.role === 'broker' || s.role === 'admin'));
+  const anonymized = Boolean(client.anonymized_at);
+  const canNote = !anonymized && (isAdmin || client.owner_id === me.id);
+
+  return (
+    <>
+      <p className="mb-2"><Link href="/crm/klienti/" className="text-green-700 underline">← Klienti</Link></p>
+      <PageTitle lead={clientSource(client.source) + ', zapísaný ' + dateTime(client.created_at)}>{clientDisplayName(client)}</PageTitle>
+      <Flash ok={ok} error={chyba} />
+
+      <section className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="kontakt">
+        <h2 id="kontakt" className="mb-2 text-xl font-semibold">Kontakt</h2>
+        <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+          <div><dt className="text-muted">Telefón</dt><dd>{client.phone ? <a className="underline" href={`tel:${client.phone.replace(/[^+\d]/g, '')}`}>{client.phone}</a> : '–'}</dd></div>
+          <div><dt className="text-muted">E-mail</dt><dd>{client.email ? <a className="underline" href={`mailto:${client.email}`}>{client.email}</a> : '–'}</dd></div>
+          <div className="sm:col-span-2"><dt className="text-muted">Adresa</dt><dd>{client.address ?? '–'}</dd></div>
+          <div><dt className="text-muted">Majiteľ</dt><dd>{client.owner_id ? names.get(client.owner_id) ?? 'Maklér' : <span className="font-semibold text-warning">Nepridelený</span>}</dd></div>
+          <div><dt className="text-muted">Súhlas so sprostredkovaním financovania</dt><dd>{client.gdpr_purpose_financing ? 'Áno' : 'Nie'}</dd></div>
+        </dl>
+        {anonymized && <p className="mt-2 text-muted">Klient je anonymizovaný, údaje sa už nemenia.</p>}
+      </section>
+
+      {isAdmin && !anonymized && (
+        <section className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="pridelenie">
+          <h2 id="pridelenie" className="mb-2 text-xl font-semibold">Pridelenie makléra</h2>
+          <form action={assignClient} className="flex flex-wrap items-end gap-2">
+            <input type="hidden" name="id" value={client.id} />
+            <label htmlFor="owner" className="block">
+              <span className="mb-1 block font-medium">Maklér klienta</span>
+              <select id="owner" name="owner" defaultValue={client.owner_id ?? ''} className={inputStyles} required>
+                <option value="" disabled>Vyberte makléra</option>
+                {owners.map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}
+              </select>
+            </label>
+            <Button type="submit">Prideliť</Button>
+          </form>
+          <p className="mt-2 text-muted">Zmení sa len majiteľ klienta a jeho pobočka. Nábory a ocenenia sa odovzdávajú samostatne.</p>
+        </section>
+      )}
+
+      <section className="mb-6" aria-labelledby="nabory">
+        <h2 id="nabory" className="mb-2 text-xl font-semibold">Nábory</h2>
+        {mandates.length === 0 ? <p className="text-muted">Klient zatiaľ nemá nábor.</p> : (
+          <ul className="space-y-2">
+            {mandates.map((m) => (
+              <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-subtle bg-white p-3 shadow-card">
+                <Link href={`/crm/nabory/${m.id}/`} className="font-semibold underline-offset-4 hover:underline">{m.title}</Link>
+                <span className="text-muted">{STATUS[m.status] ?? m.status} · {m.transaction === 'prenajom' ? 'prenájom' : 'predaj'} · {dateTime(m.created_at)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="poznamky">
+        <h2 id="poznamky" className="mb-2 text-xl font-semibold">Poznámky</h2>
+        {canNote && (
+          <form action={addClientNote} className="mb-4 flex flex-col gap-2">
+            <input type="hidden" name="id" value={client.id} />
+            <label htmlFor="body" className="block">
+              <span className="mb-1 block font-medium">Nová poznámka <span className="font-normal text-muted">(nepíšte rodné čísla ani čísla dokladov)</span></span>
+              <textarea id="body" name="body" required maxLength={1000} rows={3} className={inputStyles} />
+            </label>
+            <div><Button type="submit">Pridať poznámku</Button></div>
+          </form>
+        )}
+        {notes.length === 0 ? <p className="text-muted">Zatiaľ bez poznámok.</p> : (
+          <ul className="space-y-2">
+            {notes.map((n) => (
+              <li key={n.id} className="rounded-2xl border border-subtle bg-white p-3 shadow-card">
+                <p className="whitespace-pre-wrap">{n.body}</p>
+                <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-muted">{n.author_id ? names.get(n.author_id) ?? 'Zamestnanec' : 'Zamestnanec'} · {dateTime(n.created_at)}</span>
+                  {(isAdmin || n.author_id === me.id) && (
+                    <form action={deleteClientNote}>
+                      <input type="hidden" name="id" value={client.id} /><input type="hidden" name="note" value={n.id} />
+                      <Button type="submit" variant="quiet" size="sm">Zmazať</Button>
+                    </form>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
+  );
+}

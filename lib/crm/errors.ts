@@ -123,6 +123,13 @@ export const KNOWN: readonly string[] = [
   'Schváliť sa dá len záznam s dotazníkom a overenou totožnosťou',
   'Pri vysokom riziku napíšte dôvod schválenia',
   'Napíšte, prečo záznam zamietate',
+  'Napíšte poznámku',
+  'Klient neexistuje',
+  'Klient je anonymizovaný',
+  'Klient nie je váš',
+  'Poznámka neexistuje',
+  'Poznámka nie je vaša',
+  'Vyberte makléra',
 ];
 
 /** Hlásenia, ktoré používateľ nikdy nemá vidieť (volá ich len server alebo ide o technickú chybu). */
