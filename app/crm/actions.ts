@@ -16,6 +16,7 @@ import { parseCommissionForm } from '@/lib/crm/commission';
 import { parseEntityForm } from '@/lib/crm/invoice';
 import { parseAmount } from '@/lib/crm/commission';
 import { isSettable } from '@/lib/crm/documents';
+import { isDecision, isMethod, isParty, isRisk } from '@/lib/crm/aml';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = (data: FormData, key: string) => String(data.get(key) ?? '').trim();
@@ -591,4 +592,54 @@ export async function checkMandateDocument(data: FormData): Promise<void> {
   if (error) redirect(`${page}?${new URLSearchParams({ chyba: friendlyError(error.message) }).toString()}#d-${code}`);
   revalidatePath(DOCUMENTS);
   redirect(`${page}?${new URLSearchParams({ ok: ok ? 'Doklad je skontrolovaný.' : 'Kontrola doklad zrušená.' }).toString()}#d-${code}`);
+}
+
+const AML = '/crm/aml/';
+
+/** Maklér alebo admin uloží AML / KYC záznam (save_aml_check, 0025). Pole „aid“ prázdne = nový záznam. */
+export async function saveAmlCheck(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  const aid = text(data, 'aid');
+  if (!UUID.test(id) || (aid && !UUID.test(aid))) redirect(back(AML, { chyba: GENERIC }));
+  const page = `${AML}${id}/`;
+  const party = text(data, 'party');
+  const method = text(data, 'method');
+  const risk = text(data, 'risk');
+  if (!isParty(party) || !isRisk(risk) || (method && !isMethod(method))) redirect(back(page, { chyba: GENERIC }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('save_aml_check', {
+    p_mandate: id, p_id: aid || null, p_party: party, p_label: text(data, 'label'),
+    p_questionnaire: data.get('questionnaire') === '1', p_verified: data.get('verified') === '1',
+    p_method: method || null, p_risk: risk, p_note: text(data, 'note') || null,
+  });
+  if (error) redirect(back(page, { chyba: friendlyError(error.message) }));
+  revalidatePath(AML);
+  redirect(back(page, { ok: 'Uložené.' }));
+}
+
+/** Zmazanie AML / KYC záznamu (delete_aml_check, 0025). */
+export async function deleteAmlCheck(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  const aid = text(data, 'aid');
+  if (!UUID.test(id) || !UUID.test(aid)) redirect(back(AML, { chyba: GENERIC }));
+  const page = `${AML}${id}/`;
+  const supa = await crmClient();
+  const { error } = await supa.rpc('delete_aml_check', { p_id: aid });
+  if (error) redirect(back(page, { chyba: friendlyError(error.message) }));
+  revalidatePath(AML);
+  redirect(back(page, { ok: 'Záznam je zmazaný.' }));
+}
+
+/** Admin schváli, zamietne alebo vráti AML / KYC záznam na kontrolu (review_aml_check, 0025). */
+export async function reviewAmlCheck(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  const aid = text(data, 'aid');
+  const decision = text(data, 'decision');
+  if (!UUID.test(id) || !UUID.test(aid) || !isDecision(decision)) redirect(back(AML, { chyba: GENERIC }));
+  const page = `${AML}${id}/`;
+  const supa = await crmClient();
+  const { error } = await supa.rpc('review_aml_check', { p_id: aid, p_decision: decision, p_note: text(data, 'note') || null });
+  if (error) redirect(back(page, { chyba: friendlyError(error.message) }));
+  revalidatePath(AML);
+  redirect(back(page, { ok: decision === 'schvaleny' ? 'Záznam je schválený.' : decision === 'zamietnuty' ? 'Záznam je zamietnutý.' : 'Záznam čaká na kontrolu.' }));
 }

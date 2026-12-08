@@ -111,6 +111,18 @@ export const KNOWN: readonly string[] = [
   'Neplatný stav dokladu',
   'Skontrolovať sa dá len prijatý doklad',
   'Tento doklad sa k náboru nevyžaduje',
+  'Neplatná strana obchodu',
+  'Označenie osoby musí mať 1 až 60 znakov',
+  'Neplatná úroveň rizika',
+  'Neplatný spôsob overenia',
+  'Pri overenej totožnosti uveďte spôsob overenia',
+  'Záznam neexistuje',
+  'Záznam už schválil admin',
+  'Záznam už kontroloval admin',
+  'Neplatné rozhodnutie',
+  'Schváliť sa dá len záznam s dotazníkom a overenou totožnosťou',
+  'Pri vysokom riziku napíšte dôvod schválenia',
+  'Napíšte, prečo záznam zamietate',
 ];
 
 /** Hlásenia, ktoré používateľ nikdy nemá vidieť (volá ich len server alebo ide o technickú chybu). */
