@@ -79,6 +79,16 @@ export const HELP_SECTIONS: HelpSection[] = [
     link: { href: '/crm/doklady/', label: 'Kontrola dokladov' },
   },
   {
+    id: 'aml', title: 'AML / KYC', roles: ['broker', 'admin'],
+    steps: [
+      'Pri každom nábore zapíšte predávajúceho (a kupujúceho, keď je známy): kto je označený (napr. „Predávajúci 1“), či máte AML dotazník a či ste overili totožnosť.',
+      'Uveďte spôsob overenia (osobne, videohovor, cez overovateľa) a riziko. Pri vysokom riziku admin pri schválení napíše dôvod.',
+      'Admin záznam schváli alebo zamietne. Schválený záznam už maklér nemení.',
+      'CRM neukladá rodné čísla, čísla dokladov ani kópie dokladov, do poznámky ich nepíšte.',
+    ],
+    link: { href: '/crm/aml/', label: 'AML / KYC' },
+  },
+  {
     id: 'provizie', title: 'Provízie, výpis a denník', roles: ['broker', 'admin'],
     body: [
       'Po uzavretí obchodu admin zaúčtuje províziu podľa faktúry. Váš podiel určuje hrubá provízia za predchádzajúcich 365 dní: pod 20 000 € je to 60 %, od 20 000 € je to 70 %. Viac ako 70 % nie je.',

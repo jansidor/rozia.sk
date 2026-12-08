@@ -191,7 +191,10 @@ export default async function MandateDetail({ params, searchParams }: { params: 
           </form>
         )}
         {documents.length > 0 && !m.anonymized_at && (
+          <>
           <p className="mt-3"><Link href={`/crm/doklady/${m.id}/`} className="font-semibold text-green-700 underline-offset-4 hover:underline">Kontrola dokladov: čo je prijaté a čo chýba →</Link></p>
+          <p className="mt-1"><Link href={`/crm/aml/${m.id}/`} className="font-semibold text-green-700 underline-offset-4 hover:underline">AML / KYC: dotazník a overenie totožnosti →</Link></p>
+          </>
         )}
         {documents.length === 0 ? <p className="mt-3 text-muted">Pre tento nábor zatiaľ nie sú pravidlá dokumentov.</p> : (
           <ul className="mt-3 space-y-1">

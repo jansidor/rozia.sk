@@ -18,6 +18,7 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/faktury/', label: 'Faktúry' },
         { href: '/crm/dobropisy/', label: 'Dobropisy' },
         { href: '/crm/dennik/', label: 'Denník pohybov' },
+        { href: '/crm/aml/', label: 'AML / KYC' },
         { href: '/crm/doklady/', label: 'Kontrola dokladov' },
         { href: '/crm/sablony/', label: 'Šablóny' },
         { href: '/crm/pomoc/', label: 'Pomoc' },
@@ -32,6 +33,7 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/faktury/', label: 'Faktúry' },
         { href: '/crm/dobropisy/', label: 'Dobropisy' },
         { href: '/crm/dennik/', label: 'Denník pohybov' },
+        { href: '/crm/aml/', label: 'AML / KYC' },
         { href: '/crm/doklady/', label: 'Kontrola dokladov' },
         { href: '/crm/sablony/', label: 'Šablóny' },
         { href: '/crm/tim/', label: 'Tím' },
@@ -99,7 +101,7 @@ export function sidebarFor(role: StaffRole): SidebarGroup[] {
     ...(real.has('/crm/dobropisy/') ? link('/crm/dobropisy/', 'credit') : [soon('Dobropisy', 'credit')]),
   ];
   const compliance: SidebarItem[] = [
-    soon('AML / KYC', 'aml'),
+    ...(real.has('/crm/aml/') ? link('/crm/aml/', 'aml') : [soon('AML / KYC', 'aml')]),
     ...(real.has('/crm/doklady/') ? link('/crm/doklady/', 'docs-check') : [soon('Kontrola dokladov', 'docs-check')]),
     soon('Notifikácie', 'bell'),
     ...link('/crm/nastavenia/', 'settings'),
