@@ -21,6 +21,7 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/aml/', label: 'AML / KYC' },
         { href: '/crm/doklady/', label: 'Kontrola dokladov' },
         { href: '/crm/sablony/', label: 'Šablóny' },
+        { href: '/crm/notifikacie/', label: 'Notifikácie' },
         { href: '/crm/pomoc/', label: 'Pomoc' },
       ];
     case 'admin':
@@ -38,6 +39,7 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/sablony/', label: 'Šablóny' },
         { href: '/crm/tim/', label: 'Tím' },
         { href: '/crm/nastavenia/', label: 'Nastavenia' },
+        { href: '/crm/notifikacie/', label: 'Notifikácie' },
         { href: '/crm/pomoc/', label: 'Pomoc' },
       ];
     case 'finance':
@@ -45,6 +47,7 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/financovanie/', label: 'Financovanie' },
         { href: '/crm/faktury/', label: 'Faktúry' },
         { href: '/crm/dobropisy/', label: 'Dobropisy' },
+        { href: '/crm/notifikacie/', label: 'Notifikácie' },
         { href: '/crm/pomoc/', label: 'Pomoc' },
       ];
   }
@@ -67,12 +70,12 @@ export type NavIcon =
   | 'team' | 'financing' | 'commission' | 'statement' | 'revenue' | 'ledger' | 'invoice' | 'credit'
   | 'aml' | 'docs-check' | 'bell' | 'settings' | 'help' | 'web-leads';
 
-export interface SidebarItem { label: string; icon: NavIcon; href?: string }
+export interface SidebarItem { label: string; icon: NavIcon; href?: string; badge?: number }
 export interface SidebarGroup { title: string | null; items: SidebarItem[] }
 
 const soon = (label: string, icon: NavIcon): SidebarItem => ({ label, icon });
 
-export function sidebarFor(role: StaffRole): SidebarGroup[] {
+export function sidebarFor(role: StaffRole, unread = 0): SidebarGroup[] {
   const real = new Map(navFor(role).map((i) => [i.href, i.label]));
   const link = (href: string, icon: NavIcon): SidebarItem[] => (real.has(href) ? [{ href, label: real.get(href)!, icon }] : []);
 
@@ -103,7 +106,7 @@ export function sidebarFor(role: StaffRole): SidebarGroup[] {
   const compliance: SidebarItem[] = [
     ...(real.has('/crm/aml/') ? link('/crm/aml/', 'aml') : [soon('AML / KYC', 'aml')]),
     ...(real.has('/crm/doklady/') ? link('/crm/doklady/', 'docs-check') : [soon('Kontrola dokladov', 'docs-check')]),
-    soon('Notifikácie', 'bell'),
+    ...(real.has('/crm/notifikacie/') ? [{ href: '/crm/notifikacie/', label: real.get('/crm/notifikacie/')!, icon: 'bell' as const, ...(unread > 0 ? { badge: unread } : {}) }] : [soon('Notifikácie', 'bell')]),
     ...link('/crm/nastavenia/', 'settings'),
     ...link('/crm/pomoc/', 'help'),
   ];

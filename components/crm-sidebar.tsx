@@ -65,7 +65,8 @@ function Groups({ groups, pathname }: { groups: SidebarGroup[]; pathname: string
                     }
                   >
                     <Icon aria-hidden className={'size-[18px] shrink-0 ' + (active ? 'text-green-400' : '')} />
-                    {i.label}
+                    <span className="flex-1">{i.label}</span>
+                    {i.badge ? <span className="rounded-full bg-green-400 px-2 py-0.5 text-xs font-bold text-green-950" aria-label={`${i.badge} neprečítaných`}>{i.badge > 99 ? '99+' : i.badge}</span> : null}
                   </Link>
                 </li>
               );

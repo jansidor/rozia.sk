@@ -89,6 +89,15 @@ export const HELP_SECTIONS: HelpSection[] = [
     link: { href: '/crm/aml/', label: 'AML / KYC' },
   },
   {
+    id: 'notifikacie', title: 'Notifikácie', roles: ['broker', 'admin', 'finance'],
+    steps: [
+      'V menu pri položke Notifikácie vidíte počet neprečítaných upozornení.',
+      'Upozornenie príde pri novom dopyte z webu (admin), zmene kroku obchodu, zaúčtovanej alebo vyplatenej provízii, žiadosti o dobropis a nahratej faktúre makléra.',
+      'Upozornenie nedostanete na zmenu, ktorú ste urobili sami. Prečítané upozornenia sa po 90 dňoch zmažú.',
+    ],
+    link: { href: '/crm/notifikacie/', label: 'Notifikácie' },
+  },
+  {
     id: 'provizie', title: 'Provízie, výpis a denník', roles: ['broker', 'admin'],
     body: [
       'Po uzavretí obchodu admin zaúčtuje províziu podľa faktúry. Váš podiel určuje hrubá provízia za predchádzajúcich 365 dní: pod 20 000 € je to 60 %, od 20 000 € je to 70 %. Viac ako 70 % nie je.',

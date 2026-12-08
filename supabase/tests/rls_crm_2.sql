@@ -91,7 +91,8 @@ begin
                            'save_billing_entity', 'issue_invoice', 'mark_invoice_paid', 'request_credit', 'decide_credit',
                            'register_broker_invoice', 'review_broker_invoice',
                            'mandate_documents_state', 'set_mandate_document', 'check_mandate_document', 'documents_overview',
-                           'save_aml_check', 'delete_aml_check', 'review_aml_check', 'aml_overview');
+                           'save_aml_check', 'delete_aml_check', 'review_aml_check', 'aml_overview',
+                           'unread_notifications', 'mark_notifications_read');
   assert txt is null, format('N9b prihlásený smie volať aj: %s (ak je to zámer, pridaj do zoznamu v teste)', txt);
   -- anon naozaj nezapíše do auditu
   perform pg_temp.login(null, 'anon');

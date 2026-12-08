@@ -25,6 +25,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     );
   }
 
+  const { data: unreadData } = await s.supa.rpc('unread_notifications');
+  const unread = typeof unreadData === 'number' ? unreadData : 0;
   const canMandate = s.me.role === 'broker' || s.me.role === 'admin';
   const account = (
     <div className="flex items-center gap-3">
@@ -46,7 +48,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh bg-surface print:bg-white">
       <CrmSidebar
-        groups={sidebarFor(s.me.role)}
+        groups={sidebarFor(s.me.role, unread)}
         account={account}
         action={canMandate ? <Link href="/crm/nabory/novy/" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-green-500 px-3 text-base font-semibold text-green-950 hover:bg-green-400"><Plus aria-hidden className="size-4" /> Nábor</Link> : undefined}
       />
