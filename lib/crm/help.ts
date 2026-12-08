@@ -1,0 +1,116 @@
+import type { StaffRole } from './nav';
+import { DEAL_STEPS } from './deal';
+
+/**
+ * Stránka Pomoc v CRM (/crm/pomoc/): postupy po rolách. Obsah je len text v kóde, nič sa nenačítava z databázy.
+ * `roles` obmedzuje, komu sa oddiel ukáže (bez nej všetkým). Pri novom module pridajte oddiel sem a test (tests/help.test.ts)
+ * skontroluje, že každý odkaz v texte vedie na existujúcu stránku menu.
+ */
+export interface HelpSection {
+  id: string;
+  title: string;
+  roles?: StaffRole[];
+  /** Odseky textu. */
+  body?: string[];
+  /** Číslovaný postup. */
+  steps?: string[];
+  /** Odkaz na stránku v CRM. */
+  link?: { href: string; label: string };
+}
+
+export const SUPPORT_EMAIL = 'info@rozia.sk';
+
+export const HELP_SECTIONS: HelpSection[] = [
+  {
+    id: 'zaciatok', title: 'Prihlásenie a môj účet',
+    body: [
+      'Prihlasujete sa e-mailom a heslom. Heslo si nastavíte z pozvánky, alebo cez „Zabudnuté heslo“ na prihlasovacej stránke.',
+      'Môj účet nájdete dole v bočnom paneli (vaše meno). Tam zmeníte heslo a ako maklér aj svoju dostupnosť: kým ste neprítomný, nové ocenenia z vašej pobočky idú kolegom.',
+      'Položky menu so štítkom „Čoskoro“ ešte nie sú hotové a nedá sa na ne kliknúť.',
+    ],
+    link: { href: '/crm/ucet/', label: 'Môj účet' },
+  },
+  {
+    id: 'ocenenia', title: 'Ocenenia a nepridelené', roles: ['broker'],
+    steps: [
+      'Ocenenia z nacenime.sk, ktoré vám pridelil admin, nájdete v Moje ocenenia. Ozvite sa klientovi.',
+      'Nepridelené ocenenia si môže vziať ten, kto klikne prvý. Limit je jedno prevzatie za 24 hodín, dohodnite sa s kolegami.',
+      'Z ocenenia vytvoríte nábor tlačidlom na jeho detaile.',
+    ],
+    link: { href: '/crm/ocenenia/', label: 'Moje ocenenia' },
+  },
+  {
+    id: 'pridelenie', title: 'Prideľovanie ocenení a dopyty z webu', roles: ['admin'],
+    steps: [
+      'Nové ocenenia čakajú v Na pridelenie. Systém navrhne pobočku podľa obce, vyberiete makléra a potvrdíte.',
+      'Správy z formulárov webu (kontakt, kariéra, dopyt k inzerátu) sú v Dopyty z webu. Mažú sa po lehote z Nastavení.',
+    ],
+    link: { href: '/crm/pridelenie/', label: 'Na pridelenie' },
+  },
+  {
+    id: 'nabor', title: 'Nový nábor nehnuteľnosti', roles: ['broker', 'admin'],
+    steps: [
+      'Kliknite na „Nový nábor nehnuteľnosti“ (zelené tlačidlo hore).',
+      'Z listu vlastníctva: nahrajte PDF, údaje sa načítajú priamo vo vašom prehliadači, súbor ani rodné čísla sa neukladajú. Údaje z LV sú návrh, porovnajte ich s výpisom.',
+      'Ručne: pre novostavbu alebo keď LV ešte nemáte.',
+      'Vyberte typ nehnuteľnosti a predaj alebo prenájom. CRM navrhne potrebné dokumenty a otvorí pracovný list.',
+    ],
+    link: { href: '/crm/nabory/', label: 'Nehnuteľnosti' },
+  },
+  {
+    id: 'kroky', title: `Postup obchodu v ${DEAL_STEPS.length} krokoch`, roles: ['broker', 'admin'],
+    body: ['Detail každého náboru ukazuje časovú os obchodu. Krok posúvate o jeden dopredu alebo späť, pri každom sú doklady na odškrtnutie. Admin môže nastaviť ľubovoľný krok.'],
+    steps: DEAL_STEPS.map((s) => `${s.title}.`),
+  },
+  {
+    id: 'uzavretie', title: 'Uzavretie obchodu', roles: ['broker', 'admin'],
+    body: [
+      'V poslednom kroku potvrdíte uzavretie, nábor sa potom zamkne (len na čítanie). Znovu otvoriť ho môže len admin a len keď provízia ešte nie je vyplatená.',
+    ],
+  },
+  {
+    id: 'provizie', title: 'Provízie, výpis a denník', roles: ['broker', 'admin'],
+    body: [
+      'Po uzavretí obchodu admin zaúčtuje províziu podľa faktúry. Váš podiel určuje hrubá provízia za predchádzajúcich 365 dní: pod 20 000 € je to 60 %, od 20 000 € je to 70 %. Viac ako 70 % nie je.',
+      'Výpis provízií je výpis za mesiac alebo rok, dá sa vytlačiť alebo uložiť ako PDF. Denník pohybov ukazuje každú zmenu provízie (zaúčtovanie, opravu, výplatu).',
+    ],
+    link: { href: '/crm/provizie/', label: 'Provízie' },
+  },
+  {
+    id: 'faktury', title: 'Faktúry a dobropisy', roles: ['broker', 'admin', 'finance'],
+    body: [
+      'Faktúry za provízie z uzavretých obchodov sa vystavujú z modulu Faktúry, PDF získate tlačou stránky faktúry.',
+      'O dobropis žiadate na detaile faktúry. Admin žiadosť schváli alebo zamietne, po schválení sa vystaví dobropis k pôvodnej faktúre.',
+    ],
+    link: { href: '/crm/faktury/', label: 'Faktúry' },
+  },
+  {
+    id: 'financovanie', title: 'Financovanie', roles: ['finance', 'admin'],
+    body: [
+      'V Financovaní sú všetky začaté nábory zo všetkých pobočiek. Zelené sú tie, kde klient chce financovanie cez nás. Na detaile uvidíte kontakt klienta (každé zobrazenie sa zapíše do auditu) a nastavíte stav financovania.',
+    ],
+    link: { href: '/crm/financovanie/', label: 'Financovanie' },
+  },
+  {
+    id: 'tim', title: 'Tím a nastavenia', roles: ['admin'],
+    body: [
+      'V Tíme pozývate ľudí, nastavujete roly, pobočky a dostupnosť. Každá zmena ide do auditu. Nastavenia riadia prideľovanie ocenení a lehoty uchovávania údajov.',
+    ],
+    link: { href: '/crm/tim/', label: 'Tím' },
+  },
+  {
+    id: 'udaje', title: 'Ochrana osobných údajov',
+    body: [
+      'Rodné čísla a čísla dokladov do CRM nezadávajte, CRM ich neukladá ani nepotrebuje. Dopíšte ich ručne do dokumentu.',
+      'Maklér vidí len svoje nábory a svoje provízie. Financie vidia len financovanie a faktúry. Archivované nábory sa po 24 mesiacoch anonymizujú.',
+    ],
+  },
+  {
+    id: 'podpora', title: 'Niečo nefunguje?',
+    body: [
+      `Napíšte na ${SUPPORT_EMAIL}. Uveďte, na ktorej stránke ste boli a čo ste klikli, pomôže aj snímka obrazovky. Heslá ani rodné čísla do správy nepíšte.`,
+    ],
+  },
+];
+
+export const helpFor = (role: StaffRole): HelpSection[] => HELP_SECTIONS.filter((s) => !s.roles || s.roles.includes(role));

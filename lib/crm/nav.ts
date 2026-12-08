@@ -19,6 +19,7 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/dobropisy/', label: 'Dobropisy' },
         { href: '/crm/dennik/', label: 'Denník pohybov' },
         { href: '/crm/sablony/', label: 'Šablóny' },
+        { href: '/crm/pomoc/', label: 'Pomoc' },
       ];
     case 'admin':
       return [
@@ -33,12 +34,14 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/sablony/', label: 'Šablóny' },
         { href: '/crm/tim/', label: 'Tím' },
         { href: '/crm/nastavenia/', label: 'Nastavenia' },
+        { href: '/crm/pomoc/', label: 'Pomoc' },
       ];
     case 'finance':
       return [
         { href: '/crm/financovanie/', label: 'Financovanie' },
         { href: '/crm/faktury/', label: 'Faktúry' },
         { href: '/crm/dobropisy/', label: 'Dobropisy' },
+        { href: '/crm/pomoc/', label: 'Pomoc' },
       ];
   }
 }
@@ -98,7 +101,7 @@ export function sidebarFor(role: StaffRole): SidebarGroup[] {
     soon('Kontrola dokladov', 'docs-check'),
     soon('Notifikácie', 'bell'),
     ...link('/crm/nastavenia/', 'settings'),
-    soon('Pomoc', 'help'),
+    ...link('/crm/pomoc/', 'help'),
   ];
   return [
     { title: null, items: main },
