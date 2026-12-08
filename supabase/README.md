@@ -169,3 +169,9 @@ Testy: `tests/rls_crm_18.sql`, úspech = `VŠETKY TESTY 0020 PRESLI`.
 
 `commission_ledger` zapisuje len trigger nad `deal_commissions`. Maklér vidí svoje riadky, admin všetky, Financie nič.
 Testy: `tests/rls_crm_19.sql`, úspech = `VŠETKY TESTY 0021 PRESLI`.
+
+## Faktúry a dobropisy (0022)
+
+Vystavovateľ faktúr (`billing_entities`) má platnosť od-do a jeho snímka ostáva na každej faktúre. Údaje vystavovateľa (IČO, DIČ, IBAN) sa zadávajú v CRM (Financie → Faktúry), nie v migrácii ani v kóde.
+Ostrú faktúru `issue_invoice` nevystaví, kým chýba DIČ alebo IBAN. DPH 23 % sa účtuje len s IČ DPH a od `vat_payer_from`. Vystavená faktúra je nemenná, oprava = dobropis (`request_credit`, `decide_credit`).
+Polia pre UBL/Peppol sú pripravené (fáza F2). Testy: `tests/rls_crm_20.sql`, úspech = `VŠETKY TESTY 0022 PRESLI`.
