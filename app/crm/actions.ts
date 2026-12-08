@@ -14,6 +14,7 @@ import { parseStoredLv } from '@/lib/crm/lv';
 import { mandateValues, type MandateFormState } from '@/lib/crm/mandate-form';
 import { parseCommissionForm } from '@/lib/crm/commission';
 import { parseEntityForm } from '@/lib/crm/invoice';
+import { parseAmount } from '@/lib/crm/commission';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = (data: FormData, key: string) => String(data.get(key) ?? '').trim();
@@ -513,4 +514,48 @@ export async function setInvoicePaid(data: FormData): Promise<void> {
   if (error) redirect(`${target}?${new URLSearchParams({ chyba: friendlyError(error.message) }).toString()}`);
   revalidatePath(INVOICES);
   redirect(`${target}?${new URLSearchParams({ ok: paid ? 'Faktúra je označená ako uhradená.' : 'Faktúra je vrátená medzi neuhradené.' }).toString()}`);
+}
+
+const CREDITS = '/crm/dobropisy/';
+
+/** Maklér (alebo admin) požiada o dobropis k faktúre. Pravidlá a zostatok kontroluje request_credit (0022). */
+export async function requestCredit(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(back(INVOICES, { chyba: GENERIC }));
+  const target = `${INVOICES}${id}/`;
+  const amount = parseAmount(text(data, 'amount'));
+  if (amount !== null && (Number.isNaN(amount) || amount <= 0)) redirect(`${target}?${new URLSearchParams({ chyba: 'Suma dobropisu je vyššia ako zostatok faktúry' }).toString()}#dobropis`);
+  const supa = await crmClient();
+  const { error } = await supa.rpc('request_credit', { p_invoice: id, p_reason: text(data, 'reason'), p_amount: amount });
+  if (error) redirect(`${target}?${new URLSearchParams({ chyba: friendlyError(error.message) }).toString()}#dobropis`);
+  revalidatePath(CREDITS);
+  redirect(`${CREDITS}?${new URLSearchParams({ ok: 'Žiadosť o dobropis je odoslaná, čaká na schválenie adminom.' }).toString()}`);
+}
+
+/** Admin schváli (vystaví sa dobropis) alebo zamietne žiadosť o dobropis (decide_credit, 0022). */
+export async function decideCredit(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(back(CREDITS, { chyba: GENERIC }));
+  const approve = text(data, 'approve') === '1';
+  const supa = await crmClient();
+  const { data: credit, error } = await supa.rpc('decide_credit', { p_request: id, p_approve: approve, p_note: text(data, 'note') || null });
+  if (error) redirect(`${CREDITS}?${new URLSearchParams({ chyba: friendlyError(error.message) }).toString()}`);
+  revalidatePath(CREDITS);
+  revalidatePath(INVOICES);
+  if (approve && credit) redirect(`${INVOICES}${String(credit)}/?${new URLSearchParams({ ok: 'Dobropis je vystavený. Stiahnite ho ako PDF a pošlite klientovi.' }).toString()}`);
+  redirect(`${CREDITS}?${new URLSearchParams({ ok: 'Žiadosť je zamietnutá.' }).toString()}`);
+}
+
+const BROKER_INVOICES = '/crm/faktury/makleri/';
+
+/** Admin prijme alebo vráti faktúru makléra (review_broker_invoice, 0023). Pri vrátení treba uviesť dôvod. */
+export async function reviewBrokerInvoice(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(back(BROKER_INVOICES, { chyba: GENERIC }));
+  const accept = text(data, 'accept') === '1';
+  const supa = await crmClient();
+  const { error } = await supa.rpc('review_broker_invoice', { p_id: id, p_accept: accept, p_note: text(data, 'note') || null });
+  if (error) redirect(`${BROKER_INVOICES}?${new URLSearchParams({ chyba: friendlyError(error.message) }).toString()}`);
+  revalidatePath(BROKER_INVOICES);
+  redirect(`${BROKER_INVOICES}?${new URLSearchParams({ ok: accept ? 'Faktúra makléra je prijatá.' : 'Faktúra makléra je vrátená.' }).toString()}`);
 }

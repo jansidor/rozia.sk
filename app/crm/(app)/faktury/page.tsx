@@ -95,6 +95,7 @@ export default async function Invoices({ searchParams }: { searchParams: Promise
     <>
       <PageTitle lead={isAdmin ? 'Faktúry za provízie z uzavretých obchodov. PDF získate tlačou stránky faktúry.' : 'Faktúry a dobropisy k vašim obchodom.'}>Faktúry</PageTitle>
       <Flash ok={sp.ok} error={sp.chyba ?? (inv.error ? 'Faktúry sa nepodarilo načítať.' : undefined)} />
+      <p className="mb-6"><Link href="/crm/faktury/makleri/" className="font-semibold text-green-700 underline-offset-4 hover:underline">{me.role === 'broker' ? 'Nahrať moju faktúru za výplatu provízie' : 'Faktúry makléra'}</Link></p>
 
       {isAdmin && (
         <section aria-labelledby="vystavovatel-nadpis" id="vystavovatel" className="mb-8 rounded-2xl border border-subtle bg-white p-4 shadow-card">

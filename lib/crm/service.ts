@@ -64,3 +64,23 @@ export async function webLeads(kind: WebLeadKind | null, limit = 200): Promise<W
   }
   return data as WebLead[];
 }
+
+function storageClient(): SupabaseClient | null {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return null;
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
+/** Nahrá súbor do privátneho bucketu (len po kontrole roly a vlastníka v kóde, ktorý to volá). Nikdy neprepíše existujúci. */
+export async function uploadPrivateFile(bucket: string, path: string, bytes: Uint8Array, contentType: string): Promise<boolean> {
+  const client = storageClient();
+  if (!client) return false;
+  const { error } = await client.storage.from(bucket).upload(path, bytes, { contentType, upsert: false });
+  return !error;
+}
+
+/** Zmaže súbor z privátneho bucketu (napr. keď sa zápis do databázy nepodaril). */
+export async function removePrivateFile(bucket: string, path: string): Promise<void> {
+  await storageClient()?.storage.from(bucket).remove([path]);
+}

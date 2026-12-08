@@ -88,7 +88,8 @@ begin
                            'admin_add_staff', 'admin_set_staff', 'create_mandate_manual', 'set_mandate_type', 'save_worksheet',
                            'set_deal_step', 'set_deal_check', 'save_mandate_lv', 'log_contract_generated',
                            'close_deal', 'reopen_deal', 'record_commission', 'set_commission_paid', 'set_financing_wanted',
-                           'save_billing_entity', 'issue_invoice', 'mark_invoice_paid', 'request_credit', 'decide_credit');
+                           'save_billing_entity', 'issue_invoice', 'mark_invoice_paid', 'request_credit', 'decide_credit',
+                           'register_broker_invoice', 'review_broker_invoice');
   assert txt is null, format('N9b prihlásený smie volať aj: %s (ak je to zámer, pridaj do zoznamu v teste)', txt);
   -- anon naozaj nezapíše do auditu
   perform pg_temp.login(null, 'anon');

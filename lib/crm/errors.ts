@@ -95,6 +95,15 @@ export const KNOWN: readonly string[] = [
   'Žiadosť neexistuje',
   'Žiadosť o dobropis už čaká',
   'Žiadosť už bola vybavená',
+  'Uveďte číslo faktúry',
+  'Skontrolujte dátum faktúry',
+  'Skontrolujte sumu faktúry',
+  'Neplatný súbor faktúry',
+  'K tomuto obchodu už faktúra je',
+  'Faktúra s týmto číslom už je nahratá',
+  'Faktúra makléra neexistuje',
+  'Faktúra makléra je už vybavená',
+  'Uveďte dôvod vrátenia',
 ];
 
 /** Hlásenia, ktoré používateľ nikdy nemá vidieť (volá ich len server alebo ide o technickú chybu). */

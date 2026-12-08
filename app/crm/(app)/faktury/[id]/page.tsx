@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import { requireStaff } from '@/lib/crm/session';
-import { setInvoicePaid } from '@/app/crm/actions';
+import { requestCredit, setInvoicePaid } from '@/app/crm/actions';
+import { inputStyles } from '@/components/ui/field';
 import { Flash } from '@/components/crm-ui';
 import { PrintButton } from '@/components/print-button';
 import { Button } from '@/components/ui/button';
@@ -39,10 +40,16 @@ export default async function InvoiceDetail({ params, searchParams }: { params: 
   const { data } = await supa.from('invoices').select('*').eq('id', id).maybeSingle();
   if (!data) notFound();
   const inv = data as unknown as InvoiceRow;
-  const [{ data: lineData }, { data: credited }] = await Promise.all([
+  const [{ data: lineData }, { data: credited }, { data: creditsData }, { data: pendingData }] = await Promise.all([
     supa.from('invoice_lines').select('pos, description, qty, unit_net, vat_rate, line_net').eq('invoice_id', id).order('pos'),
     inv.credited_invoice_id ? supa.from('invoices').select('number, issue_date').eq('id', inv.credited_invoice_id).maybeSingle() : Promise.resolve({ data: null }),
+    inv.kind === 'faktura' ? supa.from('invoices').select('id, number, net').eq('credited_invoice_id', id) : Promise.resolve({ data: null }),
+    inv.kind === 'faktura' ? supa.from('credit_requests').select('id').eq('invoice_id', id).eq('status', 'caka') : Promise.resolve({ data: null }),
   ]);
+  const creditNotes = (creditsData ?? []) as { id: string; number: string; net: number }[];
+  const creditLeft = Math.round((Number(inv.net) - creditNotes.reduce((sum, c) => sum + Number(c.net), 0)) * 100) / 100;
+  const hasPending = ((pendingData ?? []) as unknown[]).length > 0;
+  const canRequestCredit = inv.kind === 'faktura' && me.role !== 'finance' && creditLeft > 0 && !hasPending;
   const lines = (lineData ?? []) as unknown as Line[];
   const isAdmin = me.role === 'admin';
   const paid = inv.status === 'uhradena';
@@ -133,6 +140,29 @@ export default async function InvoiceDetail({ params, searchParams }: { params: 
         {!vatPayer && <p className="mt-3 text-muted">Dodávateľ nie je platiteľom DPH.</p>}
         {inv.note && <p className="mt-2 text-muted">Poznámka: {inv.note}</p>}
       </article>
+
+      <section aria-labelledby="dobropis-nadpis" id="dobropis" className="no-print mt-6 rounded-2xl border border-subtle bg-white p-4 shadow-card">
+        <h2 id="dobropis-nadpis" className="text-xl font-semibold">Dobropis</h2>
+        {creditNotes.length > 0 && (
+          <ul className="mt-2">
+            {creditNotes.map((c) => <li key={c.id}><Link href={`/crm/faktury/${c.id}/`} className="font-semibold text-green-700 underline-offset-4 hover:underline">{c.number}</Link> <span className="text-muted">({money(c.net)} bez DPH)</span></li>)}
+          </ul>
+        )}
+        {inv.kind === 'dobropis' ? (
+          <p className="mt-1 text-muted">Toto je dobropis. Opravu už vystaveného dokladu rieši ďalší dobropis k pôvodnej faktúre.</p>
+        ) : hasPending ? (
+          <p className="mt-1 text-muted">Žiadosť o dobropis čaká na schválenie. <Link href="/crm/dobropisy/" className="font-semibold text-green-700 underline-offset-4 hover:underline">Dobropisy</Link></p>
+        ) : canRequestCredit ? (
+          <form action={requestCredit} className="mt-3 grid gap-3 sm:grid-cols-[2fr_1fr_auto] sm:items-end">
+            <input type="hidden" name="id" value={inv.id} />
+            <label htmlFor="c-reason" className="block"><span className="mb-1 block font-medium">Dôvod</span><input id="c-reason" name="reason" required minLength={5} maxLength={500} className={inputStyles} /></label>
+            <label htmlFor="c-amount" className="block"><span className="mb-1 block font-medium">Suma bez DPH (€) <span className="font-normal text-muted">(prázdne = celý zostatok {money(creditLeft)})</span></span><input id="c-amount" name="amount" inputMode="decimal" className={inputStyles} /></label>
+            <Button type="submit">Požiadať o dobropis</Button>
+          </form>
+        ) : (
+          <p className="mt-1 text-muted">{me.role === 'finance' ? 'Žiadosť o dobropis podáva maklér alebo admin.' : 'K tejto faktúre sa už dobropis vystaviť nedá (zostatok je 0).'}</p>
+        )}
+      </section>
     </>
   );
 }

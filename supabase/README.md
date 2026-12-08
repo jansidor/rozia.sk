@@ -175,3 +175,9 @@ Testy: `tests/rls_crm_19.sql`, úspech = `VŠETKY TESTY 0021 PRESLI`.
 Vystavovateľ faktúr (`billing_entities`) má platnosť od-do a jeho snímka ostáva na každej faktúre. Údaje vystavovateľa (IČO, DIČ, IBAN) sa zadávajú v CRM (Financie → Faktúry), nie v migrácii ani v kóde.
 Ostrú faktúru `issue_invoice` nevystaví, kým chýba DIČ alebo IBAN. DPH 23 % sa účtuje len s IČ DPH a od `vat_payer_from`. Vystavená faktúra je nemenná, oprava = dobropis (`request_credit`, `decide_credit`).
 Polia pre UBL/Peppol sú pripravené (fáza F2). Testy: `tests/rls_crm_20.sql`, úspech = `VŠETKY TESTY 0022 PRESLI`.
+
+## Faktúry makléra (0023)
+
+Maklér nahrá PDF vlastnej faktúry k obchodu so zaúčtovanou províziou (`register_broker_invoice`), admin ju prijme alebo vráti s dôvodom (`review_broker_invoice`).
+Súbor je v súkromnom bucket-e `crm-broker-invoices` (bez politík, nahráva a podpisuje ho server), cesta začína ID makléra. Bucket vytvorí `bundle-migrations.mjs --bucket`; na existujúcom projekte ho treba vytvoriť ručne (Storage → New bucket, Private).
+Testy: `tests/rls_crm_21.sql`, úspech = `VŠETKY TESTY 0023 PRESLI`.

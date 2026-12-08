@@ -102,3 +102,32 @@ describe('migrácia 0022', () => {
     for (const t of tables) expect(sql).toContain(`'${t}'`);
   });
 });
+
+import { cleanFileName, isPdf, parseUploadForm, storagePath, MAX_PDF_BYTES } from '../lib/crm/broker-invoice';
+
+describe('faktúra makléra', () => {
+  const f = (o: Record<string, string>) => (k: string) => o[k] ?? '';
+  const good = { number: 'F-1', issue_date: '2026-12-01', amount: '3 600,50' };
+  it('PDF sa pozná podľa obsahu, nie podľa typu od prehliadača', () => {
+    expect(isPdf(new TextEncoder().encode('%PDF-1.7\n...'))).toBe(true);
+    expect(isPdf(new TextEncoder().encode('<html>%PDF-'))).toBe(false);
+    expect(isPdf(new Uint8Array([0x25, 0x50, 0x44, 0x46]))).toBe(false);
+    expect(MAX_PDF_BYTES).toBeLessThan(4.5 * 1024 * 1024);
+  });
+  it('cesta súboru začína ID makléra a súhlasí s tvarom v databáze', () => {
+    const p = storagePath('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000003');
+    expect(p).toMatch(/^00000000-0000-0000-0000-000000000001\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.pdf$/);
+  });
+  it('formulár: platné hodnoty a chyby', () => {
+    expect(parseUploadForm(f(good), '2026-12-08')).toEqual({ ok: true, number: 'F-1', issueDate: '2026-12-01', amount: 3600.5, note: null });
+    expect(parseUploadForm(f({ ...good, number: ' ' }), '2026-12-08')).toEqual({ ok: false, error: 'Uveďte číslo faktúry' });
+    expect(parseUploadForm(f({ ...good, issue_date: '2026-12-09' }), '2026-12-08')).toEqual({ ok: false, error: 'Skontrolujte dátum faktúry' });
+    expect(parseUploadForm(f({ ...good, amount: '0' }), '2026-12-08')).toEqual({ ok: false, error: 'Skontrolujte sumu faktúry' });
+    expect(parseUploadForm(f({ ...good, amount: 'abc' }), '2026-12-08')).toEqual({ ok: false, error: 'Skontrolujte sumu faktúry' });
+    expect(parseUploadForm(f({ ...good, note: 'x'.repeat(501) }), '2026-12-08')).toEqual({ ok: false, error: 'Poznámka je príliš dlhá' });
+  });
+  it('názov súboru sa očistí od cesty a riadiacich znakov', () => {
+    expect(cleanFileName('C:\\Users\\a\\faktura.pdf')).toBe('faktura.pdf');
+    expect(cleanFileName('../../x\u0000y.pdf')).toBe('xy.pdf');
+  });
+});
