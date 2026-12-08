@@ -37,13 +37,13 @@ describe('prístup do CRM (crmRedirect)', () => {
 describe('menu podľa roly', () => {
   it('maklér má svoje obrazovky, nie pridelenie ani financovanie', () => {
     const hrefs = navFor('broker').map((i) => i.href);
-    expect(hrefs).toEqual(['/crm/ocenenia/', '/crm/nepridelene/', '/crm/nabory/', '/crm/provizie/', '/crm/faktury/', '/crm/dobropisy/', '/crm/dennik/', '/crm/aml/', '/crm/doklady/', '/crm/sablony/', '/crm/pomoc/']);
+    expect(hrefs).toEqual(['/crm/ocenenia/', '/crm/nepridelene/', '/crm/nabory/', '/crm/provizie/', '/crm/faktury/', '/crm/dobropisy/', '/crm/dennik/', '/crm/aml/', '/crm/doklady/', '/crm/sablony/', '/crm/notifikacie/', '/crm/pomoc/']);
   });
   it('admin má pridelenie, dopyty z webu, nábory, financovanie, provízie, faktúry, denník, šablóny, tím a nastavenia', () => {
-    expect(navFor('admin').map((i) => i.href)).toEqual(['/crm/pridelenie/', '/crm/dopyty/', '/crm/nabory/', '/crm/financovanie/', '/crm/provizie/', '/crm/faktury/', '/crm/dobropisy/', '/crm/dennik/', '/crm/aml/', '/crm/doklady/', '/crm/sablony/', '/crm/tim/', '/crm/nastavenia/', '/crm/pomoc/']);
+    expect(navFor('admin').map((i) => i.href)).toEqual(['/crm/pridelenie/', '/crm/dopyty/', '/crm/nabory/', '/crm/financovanie/', '/crm/provizie/', '/crm/faktury/', '/crm/dobropisy/', '/crm/dennik/', '/crm/aml/', '/crm/doklady/', '/crm/sablony/', '/crm/tim/', '/crm/nastavenia/', '/crm/notifikacie/', '/crm/pomoc/']);
   });
   it('financie majú financovanie, faktúry a pomoc', () => {
-    expect(navFor('finance').map((i) => i.href)).toEqual(['/crm/financovanie/', '/crm/faktury/', '/crm/dobropisy/', '/crm/pomoc/']);
+    expect(navFor('finance').map((i) => i.href)).toEqual(['/crm/financovanie/', '/crm/faktury/', '/crm/dobropisy/', '/crm/notifikacie/', '/crm/pomoc/']);
   });
   it('každá rola má popis a neznáma hodnota nie je rola', () => {
     expect(Object.keys(ROLE_LABEL).sort()).toEqual(['admin', 'broker', 'finance']);

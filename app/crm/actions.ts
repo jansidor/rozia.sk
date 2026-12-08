@@ -643,3 +643,14 @@ export async function reviewAmlCheck(data: FormData): Promise<void> {
   revalidatePath(AML);
   redirect(back(page, { ok: decision === 'schvaleny' ? 'Záznam je schválený.' : decision === 'zamietnuty' ? 'Záznam je zamietnutý.' : 'Záznam čaká na kontrolu.' }));
 }
+
+/** Označí moje upozornenia ako prečítané (mark_notifications_read, 0026). Bez „id“ všetky. */
+export async function markNotificationsRead(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  if (id && !UUID.test(id)) redirect(back('/crm/notifikacie/', { chyba: GENERIC }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('mark_notifications_read', { p_id: id || null });
+  if (error) redirect(back('/crm/notifikacie/', { chyba: friendlyError(error.message) }));
+  revalidatePath('/crm', 'layout');
+  redirect('/crm/notifikacie/');
+}
