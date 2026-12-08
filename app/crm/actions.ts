@@ -15,6 +15,7 @@ import { mandateValues, type MandateFormState } from '@/lib/crm/mandate-form';
 import { parseCommissionForm } from '@/lib/crm/commission';
 import { parseEntityForm } from '@/lib/crm/invoice';
 import { parseAmount } from '@/lib/crm/commission';
+import { isSettable } from '@/lib/crm/documents';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = (data: FormData, key: string) => String(data.get(key) ?? '').trim();
@@ -558,4 +559,36 @@ export async function reviewBrokerInvoice(data: FormData): Promise<void> {
   if (error) redirect(`${BROKER_INVOICES}?${new URLSearchParams({ chyba: friendlyError(error.message) }).toString()}`);
   revalidatePath(BROKER_INVOICES);
   redirect(`${BROKER_INVOICES}?${new URLSearchParams({ ok: accept ? 'Faktúra makléra je prijatá.' : 'Faktúra makléra je vrátená.' }).toString()}`);
+}
+
+const DOCUMENTS = '/crm/doklady/';
+
+/** Maklér alebo admin označí doklad ako prijatý, nepotrebný (s dôvodom) alebo chýbajúci (set_mandate_document, 0024). */
+export async function setMandateDocument(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  const code = text(data, 'code');
+  const status = text(data, 'status');
+  if (!UUID.test(id)) redirect(back(DOCUMENTS, { chyba: GENERIC }));
+  const page = `${DOCUMENTS}${id}/`;
+  if (!isSettable(status) || !/^[a-z0-9_-]{1,80}$/.test(code)) redirect(back(page, { chyba: GENERIC }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('set_mandate_document', { p_mandate: id, p_code: code, p_status: status, p_note: text(data, 'note') || null });
+  if (error) redirect(`${page}?${new URLSearchParams({ chyba: friendlyError(error.message) }).toString()}#d-${code}`);
+  revalidatePath(DOCUMENTS);
+  redirect(`${page}?${new URLSearchParams({ ok: 'Uložené.' }).toString()}#d-${code}`);
+}
+
+/** Admin skontroluje doklad alebo kontrolu zruší (check_mandate_document, 0024). */
+export async function checkMandateDocument(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  const code = text(data, 'code');
+  if (!UUID.test(id)) redirect(back(DOCUMENTS, { chyba: GENERIC }));
+  const page = `${DOCUMENTS}${id}/`;
+  if (!/^[a-z0-9_-]{1,80}$/.test(code)) redirect(back(page, { chyba: GENERIC }));
+  const supa = await crmClient();
+  const ok = text(data, 'ok') === '1';
+  const { error } = await supa.rpc('check_mandate_document', { p_mandate: id, p_code: code, p_ok: ok });
+  if (error) redirect(`${page}?${new URLSearchParams({ chyba: friendlyError(error.message) }).toString()}#d-${code}`);
+  revalidatePath(DOCUMENTS);
+  redirect(`${page}?${new URLSearchParams({ ok: ok ? 'Doklad je skontrolovaný.' : 'Kontrola doklad zrušená.' }).toString()}#d-${code}`);
 }

@@ -190,6 +190,9 @@ export default async function MandateDetail({ params, searchParams }: { params: 
             <Button type="submit" variant="secondary">Zmeniť typ</Button>
           </form>
         )}
+        {documents.length > 0 && !m.anonymized_at && (
+          <p className="mt-3"><Link href={`/crm/doklady/${m.id}/`} className="font-semibold text-green-700 underline-offset-4 hover:underline">Kontrola dokladov: čo je prijaté a čo chýba →</Link></p>
+        )}
         {documents.length === 0 ? <p className="mt-3 text-muted">Pre tento nábor zatiaľ nie sú pravidlá dokumentov.</p> : (
           <ul className="mt-3 space-y-1">
             {documents.map((d) => (

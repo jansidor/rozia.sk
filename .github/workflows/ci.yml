@@ -85,7 +85,13 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_18.sql
       - name: Testy (0021 - denník pohybov provízií)
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_19.sql
-      - name: Migrácie sú opakovateľné (0003 až 0021 druhýkrát) a seed pobočiek
+      - name: Testy (0022 - faktúry a dobropisy)
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_20.sql
+      - name: Testy (0023 - faktúry makléra)
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_21.sql
+      - name: Testy (0024 - kontrola dokladov k náboru)
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_22.sql
+      - name: Migrácie sú opakovateľné (0003 až 0024 druhýkrát) a seed pobočiek
         run: |
           psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0003_hardening.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0004_hardening_handoff.sql
@@ -106,7 +112,11 @@ jobs:
           psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0019_financing_wanted.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0020_lv_allowlist_form_throttle.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0021_commission_ledger.sql
+          psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0022_invoices.sql
+          psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0023_broker_invoices.sql
+          psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0024_mandate_documents.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_19.sql
+          psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_22.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/seed/branches.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/seed/branches.sql
       - name: Testy návrhu dokumentov aj s predvolenými pravidlami (ako na stagingu)
