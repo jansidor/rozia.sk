@@ -104,6 +104,13 @@ export const KNOWN: readonly string[] = [
   'Faktúra makléra neexistuje',
   'Faktúra makléra je už vybavená',
   'Uveďte dôvod vrátenia',
+  'Do poznámky nezadávajte rodné číslo ani číslo dokladu',
+  'Doklad nie je označený ako prijatý',
+  'Doklad už skontroloval admin',
+  'Napíšte, prečo doklad nie je potrebný',
+  'Neplatný stav dokladu',
+  'Skontrolovať sa dá len prijatý doklad',
+  'Tento doklad sa k náboru nevyžaduje',
 ];
 
 /** Hlásenia, ktoré používateľ nikdy nemá vidieť (volá ich len server alebo ide o technickú chybu). */

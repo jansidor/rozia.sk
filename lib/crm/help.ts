@@ -69,6 +69,16 @@ export const HELP_SECTIONS: HelpSection[] = [
     ],
   },
   {
+    id: 'doklady', title: 'Kontrola dokladov', roles: ['broker', 'admin'],
+    steps: [
+      'Pri každom nábore CRM podľa typu nehnuteľnosti a transakcie vie, ktoré doklady sú povinné a ktoré odporúčané (pravidlá riadi admin).',
+      'Doklad, ktorý máte podpísaný, označíte ako Prijatý. Ak ho klient nepotrebuje, označíte ho ako Nepotrebný a napíšete prečo.',
+      'Admin prijatý doklad skontroluje. Skontrolovaný doklad už maklér nemení.',
+      'Prehľad ukazuje nábory s chýbajúcimi povinnými dokladmi. CRM eviduje len stav dokladu, nie jeho obsah.',
+    ],
+    link: { href: '/crm/doklady/', label: 'Kontrola dokladov' },
+  },
+  {
     id: 'provizie', title: 'Provízie, výpis a denník', roles: ['broker', 'admin'],
     body: [
       'Po uzavretí obchodu admin zaúčtuje províziu podľa faktúry. Váš podiel určuje hrubá provízia za predchádzajúcich 365 dní: pod 20 000 € je to 60 %, od 20 000 € je to 70 %. Viac ako 70 % nie je.',
