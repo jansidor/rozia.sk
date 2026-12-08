@@ -3,7 +3,7 @@
 // Nič sa nepripája k databáze, len číta súbory v repe a zapíše výsledok (súbor neobsahuje žiadne tajomstvá).
 //
 // Použitie:
-//   node scripts/bundle-migrations.mjs [--od 0001] [--do 0021] [--seed] [--bucket] [--out súbor.sql] [--force]
+//   node scripts/bundle-migrations.mjs [--od 0001] [--do 0023] [--seed] [--bucket] [--out súbor.sql] [--force]
 //     --od, --do  rozsah migrácií (predvolene všetky). Pri --od 0001 sa pridá poistka: skript sa zastaví, ak databáza nie je prázdna.
 //     --seed      na koniec pridá supabase/seed/branches.sql (pobočky a okresy, idempotentné, bezpečné na produkcii).
 //     --bucket    na koniec pridá privátny bucket crm-templates (len Supabase, na obyčajnom Postgrese schéma storage nie je).
@@ -65,8 +65,8 @@ if (flag('--seed')) {
   extras.push(`-- ═════ ${f} ═════\n${body.trimEnd()}\n`);
 }
 if (flag('--bucket')) {
-  list.push('--   bucket crm-templates (privátny, bez politík)');
-  extras.push("-- ═════ Storage: privátny bucket šablón ═════\ninsert into storage.buckets (id, name, public) values ('crm-templates', 'crm-templates', false) on conflict (id) do nothing;\n");
+  list.push('--   buckety crm-templates a crm-broker-invoices (privátne, bez politík)');
+  extras.push("-- ═════ Storage: privátne buckety (šablóny, faktúry makléra) ═════\ninsert into storage.buckets (id, name, public) values ('crm-templates', 'crm-templates', false), ('crm-broker-invoices', 'crm-broker-invoices', false) on conflict (id) do nothing;\n");
 }
 
 const label = `${pad(from)}–${pad(to)}`;
