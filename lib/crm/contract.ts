@@ -30,8 +30,31 @@ export function contractKind(propertyType: string | null): ContractKind | null {
   return null;
 }
 
+/** Sprostredkovateľ v hlavičke zmluvy. Údaje berie CRM z aktuálneho vystavovateľa (billing_entities), nie z kódu (repo je verejné). */
+export interface ContractBroker {
+  name: string;
+  tradeName: string | null;
+  legalForm: 'fo' | 'sro';
+  ico: string | null;
+  street: string | null;
+  zip: string | null;
+  city: string | null;
+  email: string | null;
+  iban: string | null;
+  phone: string | null;
+  /** Zápis v registri (napr. „zapísaný v živnostenskom registri …“), pripojí sa za meno. */
+  registerNote?: string | null;
+}
+
+/** Predvolený sprostredkovateľ, kým v Financie → Faktúry nie je zadaný vystavovateľ: Ján Sidor ako fyzická osoba, ostatné údaje ostanú bodkované. */
+export const DEFAULT_BROKER: ContractBroker = {
+  name: 'Ján Sidor', tradeName: null, legalForm: 'fo', ico: null, street: null, zip: null, city: null, email: null, iban: null, phone: null,
+};
+
 export interface ContractData {
   variant: ContractVariant;
+  /** Sprostredkovateľ v hlavičke. Ak chýba, tabuľka sprostredkovateľa sa nemení. */
+  broker?: ContractBroker;
   kind: ContractKind | null;
   client: { name: string; address: string | null; phone: string | null; email: string | null };
   lv: StoredLv | null;
@@ -203,6 +226,68 @@ function fillClientTables(xml: string, c: ContractData['client'], filled: string
   });
 }
 
+// ───────── tabuľka sprostredkovateľa ─────────
+
+const BROKER_LABELS: Record<string, string> = {
+  'názov spoločnosti:': 'name',
+  'sídlo/miesto podnikania:': 'seat',
+  'ičo:': 'ico',
+  'tel.:': 'phone',
+  'e-mail:': 'email',
+  'iban:': 'iban',
+  'spoločnosť zastupuje:': 'rep',
+};
+const DOTS = '......................................';
+const BROKER_FIELD_NAME: Record<string, string> = { name: 'meno', seat: 'sídlo', ico: 'IČO', phone: 'telefón', email: 'e-mail', iban: 'IBAN' };
+
+/** 57147507 → „57 147 507“. */
+export const formatIco = (v: string) => (/^\d{8}$/.test(v) ? `${v.slice(0, 2)} ${v.slice(2, 5)} ${v.slice(5)}` : v);
+/** SK1234567890123456789012 → po štvoriciach. */
+export const formatIban = (v: string) => v.replace(/\s+/g, '').replace(/(.{4})/g, '$1 ').trim();
+
+function brokerValues(b: ContractBroker): Record<string, string | null> {
+  const nm = [b.name, b.tradeName && b.tradeName !== b.name ? b.tradeName : null, b.registerNote?.trim() || null].filter(Boolean).join(', ');
+  const seat = [b.street, [b.zip, b.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  return {
+    name: nm || null,
+    seat: seat || null,
+    ico: b.ico ? formatIco(b.ico) : null,
+    phone: b.phone,
+    email: b.email,
+    iban: b.iban ? formatIban(b.iban) : null,
+    // Fyzická osoba koná sama; riadok „spoločnosť zastupuje“ sa jej netýka.
+    rep: b.legalForm === 'fo' ? '–' : null,
+  };
+}
+
+/** Vyplní tabuľku sprostredkovateľa (tá, ktorá má riadok „názov spoločnosti:“). Neprázdne bunky nechá, čo nevieme, doplní bodkami. */
+function fillBrokerTable(xml: string, b: ContractBroker, filled: string[], missing: string[]): string {
+  const vals = brokerValues(b);
+  return xml.replace(/<w:tbl>[\s\S]*?<\/w:tbl>/g, (tbl) => {
+    const found = [...tbl.matchAll(/<w:tc>[\s\S]*?<\/w:tc>/g)];
+    const cells = found.map((m) => m[0]);
+    const labels = cells.map((cx) => norm(paraText(cx)).toLowerCase());
+    if (!labels.includes('názov spoločnosti:')) return tbl;
+    const next = [...cells];
+    labels.forEach((label, i) => {
+      const key = BROKER_LABELS[label];
+      const valueCell = cells[i + 1];
+      if (!key || valueCell === undefined) return;
+      const existing = norm(paraText(valueCell)).replace(BLANK, '').trim();
+      if (existing) return;
+      const v = vals[key] ?? null;
+      const rPr = cells[i]!.match(/<w:rPr>[\s\S]*?<\/w:rPr>/)?.[0] ?? '';
+      next[i + 1] = fillCell(valueCell, v ?? DOTS, rPr);
+      if (v) filled.push(`sprostredkovateľ: ${BROKER_FIELD_NAME[key] ?? 'údaj'}`);
+      else if (key !== 'rep') missing.push(BROKER_FIELD_NAME[key] ?? key);
+    });
+    let out = '';
+    let last = 0;
+    found.forEach((m, i) => { out += tbl.slice(last, m.index!) + next[i]!; last = m.index! + m[0].length; });
+    return out + tbl.slice(last);
+  });
+}
+
 // ───────── článok I ─────────
 
 function bytValues(d: ContractData, warnings: string[]): (string | null)[] {
@@ -260,6 +345,11 @@ export function fillContractXml(xml: string, d: ContractData): FillResult {
   const filled: string[] = [];
   const warnings: string[] = [];
   let out = fillClientTables(xml, d.client, filled);
+  if (d.broker) {
+    const missing: string[] = [];
+    out = fillBrokerTable(out, d.broker, filled, missing);
+    if (missing.length) warnings.push(`V hlavičke chýbajú údaje sprostredkovateľa: ${missing.join(', ')}. Doplňte ich v Financie → Faktúry (vystavovateľ) alebo ručne.`);
+  }
 
   const paras: Para[] = [...out.matchAll(/<w:p[ >][\s\S]*?<\/w:p>/g)].map((m) => ({ xml: m[0], text: norm(paraText(m[0])) }));
   const variantIdx = (k: ContractKind) => paras.findIndex((p) => VARIANT_START[k].test(p.text));

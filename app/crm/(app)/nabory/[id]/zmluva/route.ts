@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireStaff } from '@/lib/crm/session';
 import { templateBytes } from '@/lib/crm/service';
 import { TEMPLATES_BUCKET, isTemplatePath } from '@/lib/crm/templates';
-import { TemplateError, contractKind, skDate, contractTemplateCode, fillContractDocx, type ContractPlace } from '@/lib/crm/contract';
+import { DEFAULT_BROKER, TemplateError, contractKind, skDate, contractTemplateCode, fillContractDocx, type ContractBroker, type ContractPlace } from '@/lib/crm/contract';
 import { parseStoredLv } from '@/lib/crm/lv';
 import { friendlyError } from '@/lib/crm/errors';
 
@@ -22,6 +22,21 @@ interface Row {
   id: string; title: string; status: string; transaction: string; property_type: string | null; lv_no: string | null; parcel_no: string | null;
   area_m2: number | null; asking_price: number | null; commission_pct: number | null; anonymized_at: string | null;
   client: { full_name: string; phone: string | null; email: string | null; address: string | null } | { full_name: string; phone: string | null; email: string | null; address: string | null }[] | null;
+}
+
+interface BrokerRow {
+  name: string; trade_name: string | null; legal_form: 'fo' | 'sro'; ico: string | null; street: string | null; zip: string | null;
+  city: string | null; email: string | null; iban: string | null; register_note: string | null;
+}
+
+async function currentBroker(supa: Awaited<ReturnType<typeof requireStaff>>['supa']): Promise<ContractBroker> {
+  const { data } = await supa.rpc('contract_broker');
+  const b = (Array.isArray(data) ? data[0] : data) as BrokerRow | null | undefined;
+  if (!b?.name) return DEFAULT_BROKER;
+  return {
+    name: b.name, tradeName: b.trade_name, legalForm: b.legal_form === 'sro' ? 'sro' : 'fo', ico: b.ico, street: b.street, zip: b.zip,
+    city: b.city, email: b.email, iban: b.iban, phone: null, registerNote: b.register_note,
+  };
 }
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response> {
@@ -56,10 +71,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const bytes = await templateBytes(tpl.storage_path, process.env.CRM_TEMPLATES_BUCKET || TEMPLATES_BUCKET);
   if (!bytes) return back('Súbor šablóny sa nepodarilo načítať. Šablóny ešte možno nie sú nahraté. Dajte vedieť správcovi.');
 
+  // Sprostredkovateľ = aktuálny vystavovateľ provízií (0028). Bez neho ostane Ján Sidor a ostatné údaje bodkované.
+  const broker = await currentBroker(supa);
+
   let out: ReturnType<typeof fillContractDocx>;
   try {
     out = fillContractDocx(bytes, {
       variant,
+      broker,
       kind: contractKind(m.property_type),
       client: { name: client.full_name, address: client.address, phone: client.phone, email: client.email },
       lv: parseStoredLv((lvRow as { data?: unknown } | null)?.data ?? null),
