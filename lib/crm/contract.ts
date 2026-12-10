@@ -42,6 +42,8 @@ export interface ContractBroker {
   email: string | null;
   iban: string | null;
   phone: string | null;
+  /** Zápis v registri (napr. „zapísaný v živnostenskom registri …“), pripojí sa za meno. */
+  registerNote?: string | null;
 }
 
 /** Predvolený sprostredkovateľ, kým v Financie → Faktúry nie je zadaný vystavovateľ: Ján Sidor ako fyzická osoba, ostatné údaje ostanú bodkované. */
@@ -244,7 +246,7 @@ export const formatIco = (v: string) => (/^\d{8}$/.test(v) ? `${v.slice(0, 2)} $
 export const formatIban = (v: string) => v.replace(/\s+/g, '').replace(/(.{4})/g, '$1 ').trim();
 
 function brokerValues(b: ContractBroker): Record<string, string | null> {
-  const nm = b.tradeName && b.tradeName !== b.name ? `${b.name}, ${b.tradeName}` : b.name;
+  const nm = [b.name, b.tradeName && b.tradeName !== b.name ? b.tradeName : null, b.registerNote?.trim() || null].filter(Boolean).join(', ');
   const seat = [b.street, [b.zip, b.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   return {
     name: nm || null,

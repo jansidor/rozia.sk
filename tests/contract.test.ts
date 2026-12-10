@@ -203,6 +203,11 @@ describe('hlavička: sprostredkovateľ', () => {
     expect(res.warnings.join(' ')).not.toMatch(/sprostredkovateľa/);
   });
 
+  it('zápis v registri sa pripojí k menu', () => {
+    const res = fillContractXml(xml, { ...base, broker: { ...DEFAULT_BROKER, registerNote: 'zapísaný v živnostenskom registri Okresného úradu Ružomberok, č. 570-14641' } });
+    expect(res.xml).toContain('Ján Sidor, zapísaný v živnostenskom registri Okresného úradu Ružomberok, č. 570-14641');
+  });
+
   it('bez broker sa tabuľka nemení', () => {
     expect(fillContractXml(xml, base).xml).not.toContain('Ján Sidor');
   });

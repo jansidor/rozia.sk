@@ -4,10 +4,15 @@
 -- aktuálneho vystavovateľa provízií. Nič nemení, bezpečné spustiť opakovane.
 -- Údaje Jána Sidora (IČO, adresa, IBAN) sa zadávajú v CRM (Financie → Faktúry → vystavovateľ), nie v kóde: repo je verejné.
 
-create or replace function contract_broker() returns table (
-  name text, trade_name text, legal_form text, ico text, street text, zip text, city text, email text, iban text
+-- Zápis v registri (živnostenský register u FO, obchodný register u s.r.o.) ako text do hlavičky zmluvy,
+-- napr. „zapísaný v živnostenskom registri Okresného úradu Ružomberok, č. 570-14641“. Formulár vystavovateľa ho zatiaľ nemení (zadáva sa SQL).
+alter table billing_entities add column if not exists register_note text;
+
+drop function if exists contract_broker();
+create function contract_broker() returns table (
+  name text, trade_name text, legal_form text, ico text, street text, zip text, city text, email text, iban text, register_note text
 ) language sql stable security definer set search_path = public as $$
-  select e.name, e.trade_name, e.legal_form, e.ico, e.street, e.zip, e.city, e.email, e.iban
+  select e.name, e.trade_name, e.legal_form, e.ico, e.street, e.zip, e.city, e.email, e.iban, e.register_note
   from billing_entities e
   where e.active and e.payouts_issuer
     and e.valid_from <= current_date and (e.valid_to is null or e.valid_to >= current_date)
