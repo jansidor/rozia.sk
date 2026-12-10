@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import {
-  TemplateError, contractKind, skDate, contractTemplateCode, fillContractDocx, fillContractXml, fillParagraphXml, formatNumber, numberToWordsSk,
+  DEFAULT_BROKER, TemplateError, contractKind, skDate, contractTemplateCode, fillContractDocx, fillContractXml, fillParagraphXml, formatNumber, numberToWordsSk,
   type ContractData,
 } from '../lib/crm/contract';
 import { parseStoredLv, toStoredLv, parseLvText } from '../lib/crm/lv';
@@ -182,5 +182,28 @@ describe('LV uložené k náboru', () => {
     expect(parseStoredLv({ ...stored, owners: [] })).toBeNull();
     expect(parseStoredLv('{zlý json')).toBeNull();
     expect(parseStoredLv('x'.repeat(20_000))).toBeNull();
+  });
+});
+
+describe('hlavička: sprostredkovateľ', () => {
+  const brokerTable = `<w:tbl>${row('názov spoločnosti:')}${row('sídlo/miesto podnikania:')}${row('adresa kancelárie:', p(r('ak je iná ako sídlo')))}${row('IČO:')}${row('tel.:')}${row('e-mail:')}${row('IBAN:')}${row('spoločnosť zastupuje:')}</w:tbl>`;
+  const xml = `<w:document><w:body>${p(r('Sprostredkovateľom:'))}${brokerTable}${p(r('Záujemcom:'))}${clientTable()}</w:body></w:document>`;
+  const base = { variant: { transaction: 'predaj', place: 'v-priestoroch', exclusive: true }, kind: null, client: { name: 'Jana Nováková', address: null, phone: null, email: null }, lv: null, mandate: { lvNo: null, parcelNo: null, areaM2: null }, askingPrice: null, commissionPct: null, validUntil: null, signPlace: null, signDate: null } as ContractData;
+
+  it('predvolene Ján Sidor, neznáme údaje bodkované a varovanie', () => {
+    const res = fillContractXml(xml, { ...base, broker: DEFAULT_BROKER });
+    expect(res.xml).toContain('Ján Sidor');
+    expect(res.xml).toContain('Jana Nováková');
+    expect(res.warnings.join(' ')).toMatch(/chýbajú údaje sprostredkovateľa: sídlo, IČO, telefón, e-mail, IBAN/);
+  });
+
+  it('vyplní údaje vystavovateľa a neprepíše záujemcu', () => {
+    const res = fillContractXml(xml, { ...base, broker: { ...DEFAULT_BROKER, ico: '12345678', street: 'Hlavná 1', zip: '03401', city: 'Ružomberok', email: 'js@example.sk', iban: 'SK3112000000198742637541', phone: '+421900111222' } });
+    for (const t of ['12 345 678', 'Hlavná 1, 03401 Ružomberok', 'js@example.sk', 'SK31 1200 0000 1987 4263 7541', '+421900111222']) expect(res.xml).toContain(t);
+    expect(res.warnings.join(' ')).not.toMatch(/sprostredkovateľa/);
+  });
+
+  it('bez broker sa tabuľka nemení', () => {
+    expect(fillContractXml(xml, base).xml).not.toContain('Ján Sidor');
   });
 });
