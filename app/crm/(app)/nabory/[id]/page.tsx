@@ -11,6 +11,7 @@ import { PROPERTY_TYPES, TRANSACTIONS, propertyTypeLabel, transactionLabel } fro
 import { DealTimeline } from '@/components/deal-timeline';
 import { ContractForm } from '@/components/contract-form';
 import { MandateDataForm } from '@/components/mandate-data-form';
+import { MandateDocumentation, type FileRow, type RequestRow } from '@/components/mandate-documentation';
 import { clampStep } from '@/lib/crm/deal';
 import { WORKSHEETS, isWorksheetKind, progress, type WorksheetData } from '@/lib/crm/worksheets';
 import { addMandateNote, closeMandate, handoffMandate, restoreMandate, setFinancingWanted, setMandateType } from '../../../actions';
@@ -49,8 +50,11 @@ export default async function MandateDetail({ params, searchParams }: { params: 
   const archived = m.status === 'nedohodnuty';
 
   const wsKind = m.property_type === 'chaty' ? 'domy' : m.property_type;
-  const [{ data: docs }, { data: notes }, { data: fnotes }, { data: colleagues }, { data: ws }, { data: checks, error: dealError }, { data: deal }, { data: closedRow }, { data: fwRow, error: fwError }] = await Promise.all([
+  const [{ data: docs }, { data: fileRows }, { data: legalRows }, { data: notes }, { data: fnotes }, { data: colleagues }, { data: ws }, { data: checks, error: dealError }, { data: deal }, { data: closedRow }, { data: fwRow, error: fwError }] = await Promise.all([
     supa.rpc('suggest_documents', { p_mandate: id }),
+    // Dokumentácia a žiadosti pre právnika (migrácia 0029); kým migrácia nebeží, sekcia sa neukáže.
+    supa.from('mandate_files').select('id, kind, original_name, size_bytes, note, uploaded_by, created_at').eq('mandate_id', id).order('created_at', { ascending: false }).limit(100),
+    supa.from('legal_requests').select('id, contract_kind, status, instructions, lawyer_note, created_at, updated_at').eq('mandate_id', id).order('created_at', { ascending: false }).limit(20),
     supa.from('mandate_notes').select('id, body, created_at').eq('mandate_id', id).order('created_at', { ascending: false }).limit(100),
     supa.from('financing_notes').select('id, body, created_at').eq('mandate_id', id).order('created_at', { ascending: false }).limit(50),
     active ? supa.rpc('list_colleagues') : Promise.resolve({ data: [] }),
@@ -211,6 +215,13 @@ export default async function MandateDetail({ params, searchParams }: { params: 
         )}
         <p className="mt-2 text-sm text-muted">Kliknutím stiahnete prázdnu šablónu. Celá knižnica je v menu Šablóny; vypĺňanie dokumentov pribudne neskôr.</p>
       </section>
+
+      {!m.anonymized_at && fileRows != null && (
+        <MandateDocumentation
+          mandateId={m.id} me={me.id} names={new Map()} files={(fileRows ?? []) as FileRow[]} requests={(legalRows ?? []) as RequestRow[]}
+          canEdit={active || (me.role === 'admin' && m.status === 'predany')}
+        />
+      )}
 
       <section className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="poznamky">
         <h2 id="poznamky" className="text-lg font-semibold">Poznámky</h2>

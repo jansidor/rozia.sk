@@ -21,7 +21,7 @@ describe('parseStaffCsv', () => {
   });
   it('odhalí duplicitu, neznámu rolu a chýbajúce stĺpce', () => {
     expect(parseStaffCsv('meno,email,pobocka,rola\nA,a@x.sk,R,makler\nB,A@x.sk,R,makler\nC,c@x.sk,R,sef').errors)
-      .toEqual(['Riadok 3: e-mail je v zozname dvakrát', 'Riadok 4: neznáma rola „sef“ (maklér, admin, financie)']);
+      .toEqual(['Riadok 3: e-mail je v zozname dvakrát', 'Riadok 4: neznáma rola „sef“ (maklér, admin, financie, právnik)']);
     expect(parseStaffCsv('meno,email\nA,a@x.sk').errors[0]).toMatch(/Chýbajú stĺpce: role/);
   });
 });
@@ -45,4 +45,12 @@ describe('planStaff', () => {
 it('odkaz na nastavenie hesla vedie na potvrdzovaciu stránku CRM', () => {
   expect(setPasswordLink('https://rozia-sk.vercel.app/', 'pkce_abc123', 'invite'))
     .toBe('https://rozia-sk.vercel.app/crm/auth/confirm/?token_hash=pkce_abc123&type=invite');
+});
+
+describe('rola právnik', () => {
+  it('právnik nepotrebuje pobočku a rozpozná sa po slovensky aj anglicky', () => {
+    const { rows, errors } = parseStaffCsv('meno,email,pobocka,rola\nP Právnik,p@x.sk,,právnik\nQ Právnik,q@x.sk,,lawyer\nR,r@x.sk,,pravnik');
+    expect(errors).toEqual([]);
+    expect(rows.map((r) => r.role)).toEqual(['lawyer', 'lawyer', 'lawyer']);
+  });
 });

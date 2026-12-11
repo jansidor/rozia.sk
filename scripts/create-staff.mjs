@@ -9,7 +9,7 @@
 //   node scripts/create-staff.mjs <zoznam.csv> --apply --yes-production <ref> [--links-out <súbor>]
 //   ... --relink                                                                  nový odkaz aj pre existujúce účty bez prihlásenia
 //
-// Rola v CSV: maklér | admin | financie. Riadok bez e-mailu sa preskočí (doplní sa neskôr a skript sa spustí znova).
+// Rola v CSV: maklér | admin | financie | právnik (právnik nemá pobočku a vidí len žiadosti o zmluvy, ktoré mu maklér odoslal). Riadok bez e-mailu sa preskočí (doplní sa neskôr a skript sa spustí znova).
 // Idempotentné: existujúci účet ani zamestnanca nemení, len nahlási rozdiel (rolu a pobočku mení admin v CRM → Tím).
 // E-maily sa NEPOSIELAJÚ (staging nemá SMTP). Pre nové účty sa vygeneruje jednorazový odkaz na nastavenie hesla
 // a zapíše sa len do súboru --links-out (práva 600, mimo repa). Do konzoly ani logov sa odkazy ani heslá nikdy nedostanú.

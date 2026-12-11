@@ -6,7 +6,9 @@ import { revalidatePath } from 'next/cache';
 import { crmClient, crmConfigured, requireStaff } from '@/lib/crm/session';
 import { CRM_ACCOUNT, CRM_FORGOT, CRM_HOME, CRM_LOGIN, isEmailLinkType, isTokenHash, passwordProblem } from '@/lib/crm/guard';
 import { friendlyError } from '@/lib/crm/errors';
-import { authAdmin } from '@/lib/crm/service';
+import { authAdmin, removePrivateFile } from '@/lib/crm/service';
+import { MANDATE_FILE_BUCKET, isContractKind } from '@/lib/crm/legal';
+import { safeBack } from '@/lib/crm/legal-paths';
 import { isRole } from '@/lib/crm/nav';
 import { isPropertyType, isTransaction, parseNewMandate } from '@/lib/crm/mandate';
 import { isWorksheetKind, parseWorksheet } from '@/lib/crm/worksheets';
@@ -119,7 +121,7 @@ export async function createMandate(data: FormData): Promise<void> {
 /** Nový nábor bez ocenenia: maklér vyberie typ (byt, dom, pozemok, komerčný priestor, stavba); dokumenty sa priradia podľa typu a otvorí sa pracovný list. */
 export async function createManualMandate(data: FormData): Promise<void> {
   const parsed = parseNewMandate((k) => text(data, k));
-  const keep = { typ: text(data, 'property_type'), transakcia: text(data, 'transaction'), rezim: text(data, 'source') === 'lv' ? 'lv' : 'rucne' };
+  const keep = { typ: text(data, 'property_type'), transakcia: text(data, 'transaction'), rezim: text(data, 'source') === 'lv' ? 'lv' : text(data, 'source') === 'hlas' ? 'hlas' : 'rucne' };
   if ('error' in parsed) redirect(back('/crm/nabory/novy/', { ...keep, chyba: parsed.error }));
   const { input } = parsed;
   const supa = await crmClient();
@@ -131,7 +133,7 @@ export async function createManualMandate(data: FormData): Promise<void> {
 
   // Nábor z listu vlastníctva: doplní kataster a zhrnutie z LV (maklér ho skontroloval vo formulári). Chyba tu nábor nezruší.
   let lvOk = true;
-  if (text(data, 'source') === 'lv') {
+  if (text(data, 'source') === 'lv' || text(data, 'source') === 'hlas') {
     const area = numberOrNull(text(data, 'area_m2'), 0.01, 999_999);
     const { error: e1 } = await supa.from('mandates').update({
       lv_no: text(data, 'lv_no').slice(0, 60) || null,
@@ -693,4 +695,43 @@ export async function assignClient(data: FormData): Promise<void> {
   if (error) redirect(back(page, { chyba: friendlyError(error.message) }));
   revalidatePath(CLIENTS);
   redirect(back(page, { ok: 'Klient je pridelený.' }));
+}
+
+/** Zmazanie dokumentu náboru: databáza overí, kto smie (nahrávateľ, admin), potom sa zmaže aj objekt z úložiska. */
+export async function deleteMandateFile(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  const target = safeBack(text(data, 'back'), '/crm/');
+  if (!UUID.test(id)) redirect(back(target, { chyba: GENERIC }));
+  const { supa } = await requireStaff('broker', 'admin', 'lawyer');
+  const { data: path, error } = await supa.rpc('delete_mandate_file', { p_id: id });
+  if (error) redirect(`${back(target, { chyba: friendlyError(error.message) })}#dokumentacia`);
+  if (typeof path === 'string') await removePrivateFile(MANDATE_FILE_BUCKET, path);
+  redirect(`${back(target, { ok: 'Dokument je zmazaný.' })}#dokumentacia`);
+}
+
+/** Maklér odošle nábor s podkladmi právnikovi na vypracovanie zmluvy. */
+export async function sendToLegal(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  const kind = text(data, 'kind');
+  const instructions = text(data, 'instructions');
+  const page = mandatePage(id);
+  if (!UUID.test(id) || !isContractKind(kind)) redirect(back('/crm/nabory/', { chyba: GENERIC }));
+  if (instructions.length > 2000) redirect(`${back(page, { chyba: 'Pokyny sú príliš dlhé.' })}#dokumentacia`);
+  const { supa } = await requireStaff('broker', 'admin');
+  const { error } = await supa.rpc('send_to_legal', { p_mandate: id, p_kind: kind, p_instructions: instructions || null });
+  if (error) redirect(`${back(page, { chyba: friendlyError(error.message) })}#dokumentacia`);
+  redirect(`${back(page, { ok: 'Žiadosť je odoslaná právnikovi.' })}#dokumentacia`);
+}
+
+/** Krok žiadosti o zmluvu: právnik prevezme, vráti alebo dokončí; maklér doplní a odošle znova alebo zruší. */
+export async function legalStep(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  const action = text(data, 'action');
+  const target = safeBack(text(data, 'back'), '/crm/');
+  if (!UUID.test(id) || !['take', 'return', 'complete', 'resubmit', 'cancel'].includes(action)) redirect(back(target, { chyba: GENERIC }));
+  const { supa } = await requireStaff('broker', 'admin', 'lawyer');
+  const { error } = await supa.rpc('legal_step', { p_id: id, p_action: action, p_note: text(data, 'note').slice(0, 2000) || null });
+  if (error) redirect(`${back(target, { chyba: friendlyError(error.message) })}#dokumentacia`);
+  const ok = { take: 'Žiadosť je prevzatá.', return: 'Žiadosť je vrátená makléravi.', complete: 'Zmluva je označená ako vypracovaná.', resubmit: 'Žiadosť je odoslaná znova.', cancel: 'Žiadosť je zrušená.' }[action];
+  redirect(`${back(target, { ok: ok ?? 'Hotovo.' })}#dokumentacia`);
 }

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { requireStaff } from '@/lib/crm/session';
 import { PageTitle } from '@/components/crm-ui';
 
@@ -11,6 +12,7 @@ async function count(q: PromiseLike<{ count: number | null }>): Promise<number> 
 
 export default async function CrmHome() {
   const { supa, me } = await requireStaff();
+  if (me.role === 'lawyer') redirect('/crm/pravnik/');
   const head = { count: 'exact' as const, head: true };
   const cards: { label: string; value: number; href: string }[] = [];
 

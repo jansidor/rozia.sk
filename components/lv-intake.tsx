@@ -60,13 +60,13 @@ export function LvIntake({ action, type, transaction }: { action: (fd: FormData)
           onDragLeave={() => setDrag(false)}
           onDrop={onDrop}
           className={
-            'flex cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed px-6 py-12 text-center transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-green-700 ' +
+            'flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-4 py-5 text-center sm:gap-3 sm:px-6 sm:py-12 transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-green-700 ' +
             (drag ? 'border-green-700 bg-green-50' : 'border-control bg-white hover:border-green-700')
           }
         >
           {state.step === 'reading'
             ? <Loader2 aria-hidden className="size-10 animate-spin text-green-700" />
-            : <span className="grid size-16 place-items-center rounded-2xl bg-green-50 text-green-700"><FileUp aria-hidden className="size-8" /></span>}
+            : <span className="grid size-12 place-items-center rounded-2xl bg-green-50 text-green-700 sm:size-16"><FileUp aria-hidden className="size-6 sm:size-8" /></span>}
           <span className="text-xl font-semibold">{state.step === 'reading' ? `Čítam ${state.name}…` : 'Pretiahnite sem list vlastníctva'}</span>
           <span className="max-w-lg text-muted">
             PDF alebo HTML výpis z katastra (ESKN, katasterportal.sk), najviac 10 MB. Načítame katastrálne územie, parcely, stavby, vlastníkov a ťarchy na kontrolu.

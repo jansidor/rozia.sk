@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isNavActive, navFor } from '../lib/crm/nav';
+import { isNavActive, navFor, sidebarFor } from '../lib/crm/nav';
 
 describe('menu CRM: aktívna položka', () => {
   it('zvýrazní stránku aj jej podstránky', () => {
@@ -12,7 +12,7 @@ describe('menu CRM: aktívna položka', () => {
     expect(isNavActive('/crm/financovanie/', '/crm/nabory/')).toBe(false);
   });
   it('na každej stránke menu je aktívna najviac jedna položka', () => {
-    for (const role of ['broker', 'admin', 'finance'] as const) {
+    for (const role of ['broker', 'admin', 'finance', 'lawyer'] as const) {
       const items = navFor(role);
       for (const { href } of items) expect(items.filter((i) => isNavActive(href, i.href))).toHaveLength(1);
     }
@@ -24,5 +24,20 @@ describe('menu CRM: Dopyty z webu', () => {
     expect(navFor('admin').some((i) => i.href === '/crm/dopyty/')).toBe(true);
     expect(navFor('broker').some((i) => i.href === '/crm/dopyty/')).toBe(false);
     expect(navFor('finance').some((i) => i.href === '/crm/dopyty/')).toBe(false);
+  });
+});
+
+describe('menu CRM: Právnik', () => {
+  it('právnik vidí len žiadosti o zmluvy, notifikácie a pomoc', () => {
+    expect(navFor('lawyer').map((i) => i.href)).toEqual(['/crm/pravnik/', '/crm/notifikacie/', '/crm/pomoc/']);
+  });
+  it('žiadosti o zmluvy nemá maklér ani financie', () => {
+    expect(navFor('broker').some((i) => i.href === '/crm/pravnik/')).toBe(false);
+    expect(navFor('finance').some((i) => i.href === '/crm/pravnik/')).toBe(false);
+    expect(navFor('admin').some((i) => i.href === '/crm/pravnik/')).toBe(true);
+  });
+  it('bočné menu právnika nemá žiadnu inú položku', () => {
+    const hrefs = sidebarFor('lawyer', 2).flatMap((g) => g.items.map((i) => i.href));
+    expect(hrefs).toEqual(['/crm/pravnik/', '/crm/notifikacie/', '/crm/pomoc/']);
   });
 });
