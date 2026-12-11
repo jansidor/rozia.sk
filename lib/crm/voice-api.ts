@@ -28,7 +28,12 @@ export async function transcribe(bytes: Uint8Array, ext: string, mime: string, k
   const res = await doFetch('https://api.openai.com/v1/audio/transcriptions', {
     method: 'POST', headers: { authorization: `Bearer ${key}` }, body: form, signal: AbortSignal.timeout(90_000),
   });
-  if (!res.ok) throw new Error(`transcribe ${res.status}`);
+  if (!res.ok) {
+    // Do logu ide len stavový kód a kód chyby poskytovateľa (napr. invalid_api_key, insufficient_quota, model_not_found), nikdy obsah nahrávky.
+    const detail = (await res.json().catch(() => null)) as { error?: { code?: unknown; type?: unknown } } | null;
+    const code = String(detail?.error?.code ?? detail?.error?.type ?? '').replace(/[^\w.-]/g, '').slice(0, 60);
+    throw new Error(`transcribe ${res.status}${code ? ` ${code}` : ''}`);
+  }
   const json = (await res.json()) as { text?: unknown };
   const text = typeof json.text === 'string' ? json.text.trim() : '';
   return redactPersonalNumbers(text).slice(0, MAX_TRANSCRIPT_CHARS);
@@ -93,7 +98,8 @@ export async function transcriptFromForm(form: FormData, quota: () => Promise<st
   try {
     const transcript = bytes && type ? await transcribe(bytes, type.ext, type.mime, process.env.OPENAI_API_KEY ?? '') : redactPersonalNumbers(pasted);
     return transcript ? { transcript } : { error: 'V zázname sa nepodarilo rozpoznať reč.', status: 422 };
-  } catch {
+  } catch (e) {
+    console.error('voice transcribe failed:', e instanceof Error ? e.message : 'unknown');
     return { error: 'Prepis sa nepodaril. Skúste to znova o chvíľu.', status: 502 };
   }
 }

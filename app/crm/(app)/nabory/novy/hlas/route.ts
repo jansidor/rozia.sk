@@ -22,7 +22,8 @@ export async function POST(request: Request): Promise<Response> {
   if ('error' in res) return json({ error: res.error }, res.status);
   try {
     return json({ transcript: res.transcript, values: await extractNewMandate(res.transcript, process.env.ANTHROPIC_API_KEY ?? '') });
-  } catch {
+  } catch (e) {
+    console.error('voice extract failed:', e instanceof Error ? e.message : 'unknown');
     return json({ error: 'Prepis sa nepodaril. Skúste to znova o chvíľu.' }, 502);
   }
 }
