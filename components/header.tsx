@@ -46,6 +46,9 @@ export function Header() {
           </ul>
         </nav>
         <div className="flex items-center gap-2">
+          <Link href="/crm/login/" className="hidden min-h-11 items-center rounded-lg px-3 text-[15px] font-medium text-green-950/80 hover:bg-green-50 hover:text-green-950 sm:inline-flex">
+            Prihlásenie
+          </Link>
           <ButtonLink href="/kontakt/" variant="quiet" className="hidden text-green-950 sm:inline-flex xl:inline-flex">
             Kontakt
           </ButtonLink>
@@ -73,6 +76,11 @@ export function Header() {
               </Link>
             </li>
           ))}
+          <li>
+            <Link href="/crm/login/" className="flex min-h-12 items-center rounded-lg px-2 text-lg font-medium text-green-950/80 hover:bg-green-50">
+              Prihlásenie (pre makléra)
+            </Link>
+          </li>
           <li className="pt-3 pb-2">
             <ButtonLink href="/predat-nehnutelnost/ocenenie/" full>
               Zistiť cenu nehnuteľnosti
