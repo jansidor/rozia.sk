@@ -39,6 +39,14 @@ export async function transcribe(bytes: Uint8Array, ext: string, mime: string, k
   return redactPersonalNumbers(text).slice(0, MAX_TRANSCRIPT_CHARS);
 }
 
+/** Hlavičky Anthropic; kľúč nepriradený k jednému workspace vyžaduje ANTHROPIC_WORKSPACE_ID (wrkspc_..., nie je tajný). */
+function anthropicHeaders(key: string): Record<string, string> {
+  const h: Record<string, string> = { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' };
+  const ws = process.env.ANTHROPIC_WORKSPACE_ID?.trim();
+  if (ws) h['anthropic-workspace-id'] = ws;
+  return h;
+}
+
 /** Chyba extrakcie do logu: stavový kód a typ chyby poskytovateľa, nikdy obsah nahrávky. */
 async function extractError(res: Response): Promise<string> {
   const detail = (await res.json().catch(() => null)) as { error?: { type?: unknown; message?: unknown } } | null;
@@ -51,7 +59,7 @@ async function extractError(res: Response): Promise<string> {
 export async function extractFields(kind: WorksheetKind, transcript: string, key: string, doFetch: Fetch = fetch): Promise<WorksheetData> {
   const res = await doFetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
-    headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+    headers: anthropicHeaders(key),
     body: JSON.stringify({
       model: EXTRACT_MODEL(), max_tokens: 3000, system: EXTRACTION_SYSTEM,
       tools: [EXTRACTION_TOOL], tool_choice: { type: 'auto' },
@@ -69,7 +77,7 @@ export async function extractFields(kind: WorksheetKind, transcript: string, key
 export async function extractNewMandate(transcript: string, key: string, doFetch: Fetch = fetch): Promise<NewMandateDraft> {
   const res = await doFetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
-    headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+    headers: anthropicHeaders(key),
     body: JSON.stringify({
       model: EXTRACT_MODEL(), max_tokens: 1500, system: NEW_MANDATE_SYSTEM,
       tools: [NEW_MANDATE_TOOL], tool_choice: { type: 'auto' },
