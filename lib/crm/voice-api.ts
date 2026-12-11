@@ -1,5 +1,8 @@
 import 'server-only';
-import { EXTRACTION_SYSTEM, EXTRACTION_TOOL, MAX_TRANSCRIPT_CHARS, extractionPrompt, redactPersonalNumbers, sanitizeExtraction } from './voice';
+import {
+  EXTRACTION_SYSTEM, EXTRACTION_TOOL, MAX_AUDIO_BYTES, MAX_TRANSCRIPT_CHARS, NEW_MANDATE_SYSTEM, NEW_MANDATE_TOOL, detectAudio, extractionPrompt, newMandatePrompt,
+  redactPersonalNumbers, sanitizeExtraction, sanitizeNewMandate, type NewMandateDraft,
+} from './voice';
 import type { WorksheetData, WorksheetKind } from './worksheets';
 
 /**
@@ -47,4 +50,50 @@ export async function extractFields(kind: WorksheetKind, transcript: string, key
   const json = (await res.json()) as { content?: { type: string; name?: string; input?: { values?: unknown } }[] };
   const block = (json.content ?? []).find((c) => c.type === 'tool_use' && c.name === EXTRACTION_TOOL.name);
   return sanitizeExtraction(kind, block?.input?.values);
+}
+
+/** Z prepisu vytiahne návrh formulára Nový nábor (typ, transakcia, klient, adresa, kataster). */
+export async function extractNewMandate(transcript: string, key: string, doFetch: Fetch = fetch): Promise<NewMandateDraft> {
+  const res = await doFetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+    body: JSON.stringify({
+      model: EXTRACT_MODEL(), max_tokens: 1500, temperature: 0, system: NEW_MANDATE_SYSTEM,
+      tools: [NEW_MANDATE_TOOL], tool_choice: { type: 'tool', name: NEW_MANDATE_TOOL.name },
+      messages: [{ role: 'user', content: newMandatePrompt(transcript.slice(0, MAX_TRANSCRIPT_CHARS)) }],
+    }),
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (!res.ok) throw new Error(`extract ${res.status}`);
+  const json = (await res.json()) as { content?: { type: string; name?: string; input?: { values?: unknown } }[] };
+  const block = (json.content ?? []).find((c) => c.type === 'tool_use' && c.name === NEW_MANDATE_TOOL.name);
+  return sanitizeNewMandate(block?.input?.values);
+}
+
+export type TranscriptResult = { transcript: string } | { error: string; status: number };
+
+/**
+ * Spoločný začiatok hlasových požiadaviek: kontrola vstupu (nahrávka so súhlasom alebo vložený text), nastavenia kľúčov,
+ * denného limitu (`quota` vráti text chyby alebo null) a prepis nahrávky. Nahrávka ani prepis sa nikam neukladajú.
+ */
+export async function transcriptFromForm(form: FormData, quota: () => Promise<string | null>): Promise<TranscriptResult> {
+  const audio = form.get('audio');
+  const pasted = String(form.get('transcript') ?? '').trim();
+  const hasAudio = audio instanceof File && audio.size > 0;
+  if (!hasAudio && !pasted) return { error: 'Nahrajte záznam alebo vložte text.', status: 400 };
+  if (hasAudio && form.get('consent') !== '1') return { error: 'Potvrďte, že klient so záznamom súhlasil.', status: 400 };
+  if (hasAudio && audio.size > MAX_AUDIO_BYTES) return { error: 'Záznam je väčší ako 4 MB (približne 15 minút). Nahrajte kratší.', status: 413 };
+  if (pasted.length > MAX_TRANSCRIPT_CHARS) return { error: 'Text je príliš dlhý.', status: 413 };
+  if (!voiceConfigured(hasAudio)) return { error: 'Hlasový prepis ešte nie je zapnutý (chýba nastavenie kľúčov na serveri).', status: 503 };
+  const bytes = hasAudio ? new Uint8Array(await audio.arrayBuffer()) : null;
+  const type = bytes ? detectAudio(bytes) : null;
+  if (bytes && !type) return { error: 'Nepodporovaný formát záznamu (webm, ogg, mp3, m4a, wav).', status: 415 };
+  const denied = await quota();
+  if (denied) return { error: denied, status: 429 };
+  try {
+    const transcript = bytes && type ? await transcribe(bytes, type.ext, type.mime, process.env.OPENAI_API_KEY ?? '') : redactPersonalNumbers(pasted);
+    return transcript ? { transcript } : { error: 'V zázname sa nepodarilo rozpoznať reč.', status: 422 };
+  } catch {
+    return { error: 'Prepis sa nepodaril. Skúste to znova o chvíľu.', status: 502 };
+  }
 }

@@ -42,7 +42,7 @@ export const HELP_SECTIONS: HelpSection[] = [
   {
     id: 'hlas', title: 'Hlasový záznam náboru', roles: ['broker', 'admin'],
     steps: [
-      'Na pracovnom liste potvrďte, že klient so záznamom súhlasil, a nahrajte hlas (alebo súbor, alebo vložte text).',
+      'Pri novom nábore zvoľte Z hlasu, na pracovnom liste je hlasový záznam hore. Potvrďte, že klient so záznamom súhlasil, a nahrajte hlas (alebo súbor, alebo vložte text).',
       'Rozia záznam prepíše a navrhne vyplnenie polí. Návrh vložíte do listu tlačidlom, polia sú označené zelene.',
       'Skontrolujte ich a list uložte. Nahrávka sa neukladá, rodné čísla sa z prepisu vymažú.',
     ],

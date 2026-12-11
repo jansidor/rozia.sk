@@ -31,3 +31,11 @@ describe('extractFields', () => {
     expect(await extractFields('byty', 'text', 'k', (async () => ok({ content: [{ type: 'text', text: 'ahoj' }] })) as unknown as typeof fetch)).toEqual({});
   });
 });
+
+describe('extractNewMandate', () => {
+  it('vráti len povolené polia formulára', async () => {
+    const { extractNewMandate } = await import('../lib/crm/voice-api');
+    const f = async () => ok({ content: [{ type: 'tool_use', name: 'fill_mandate', input: { values: { property_type: 'domy', full_name: 'Eva', evil: 1 } } }] });
+    expect(await extractNewMandate('text', 'k', f as unknown as typeof fetch)).toEqual({ property_type: 'domy', full_name: 'Eva' });
+  });
+});

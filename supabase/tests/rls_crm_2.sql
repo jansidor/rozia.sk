@@ -95,7 +95,7 @@ begin
                            'unread_notifications', 'mark_notifications_read',
                            'add_client_note', 'delete_client_note', 'assign_client',
                            'app_is_lawyer', 'legal_can_access', 'mandate_file_visible', 'register_mandate_file', 'delete_mandate_file', 'open_mandate_file',
-                           'send_to_legal', 'legal_step', 'legal_inbox', 'legal_detail', 'voice_quota');
+                           'send_to_legal', 'legal_step', 'legal_inbox', 'legal_detail', 'voice_quota', 'voice_quota_new');
   assert txt is null, format('N9b prihlásený smie volať aj: %s (ak je to zámer, pridaj do zoznamu v teste)', txt);
   -- anon naozaj nezapíše do auditu
   perform pg_temp.login(null, 'anon');

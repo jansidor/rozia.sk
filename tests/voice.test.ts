@@ -58,3 +58,19 @@ describe('zadanie pre model', () => {
     expect(describeFields('byty').split('\n').length).toBeGreaterThan(10);
   });
 });
+
+describe('sanitizeNewMandate', () => {
+  it('prepustí typ, transakciu, klienta a kataster, zahodí neznáme a zlé hodnoty', async () => {
+    const { sanitizeNewMandate } = await import('../lib/crm/voice');
+    expect(sanitizeNewMandate({
+      property_type: 'byty', transaction: 'prenajom', full_name: 'Ján Vzorový', phone: '+421 900 123 456', email: 'JAN@Example.sk',
+      address: 'Hlavná 5, Ružomberok', lv_no: '1234', parcel_no: '56/2', area_m2: '65,5', hack: 'x',
+    })).toEqual({
+      property_type: 'byty', transaction: 'prenajom', full_name: 'Ján Vzorový', phone: '+421 900 123 456', email: 'jan@example.sk',
+      address: 'Hlavná 5, Ružomberok', lv_no: '1234', parcel_no: '56/2', area_m2: '65.5',
+    });
+    expect(sanitizeNewMandate({ property_type: 'auto', transaction: 'kúpa', email: 'nie', phone: '12', area_m2: -5 })).toEqual({});
+    expect(sanitizeNewMandate({ full_name: 'RČ 800101/1234' }).full_name).not.toMatch(/800101/);
+    for (const bad of [null, 'x', 5, []]) expect(sanitizeNewMandate(bad)).toEqual({});
+  });
+});

@@ -121,7 +121,7 @@ export async function createMandate(data: FormData): Promise<void> {
 /** Nový nábor bez ocenenia: maklér vyberie typ (byt, dom, pozemok, komerčný priestor, stavba); dokumenty sa priradia podľa typu a otvorí sa pracovný list. */
 export async function createManualMandate(data: FormData): Promise<void> {
   const parsed = parseNewMandate((k) => text(data, k));
-  const keep = { typ: text(data, 'property_type'), transakcia: text(data, 'transaction'), rezim: text(data, 'source') === 'lv' ? 'lv' : 'rucne' };
+  const keep = { typ: text(data, 'property_type'), transakcia: text(data, 'transaction'), rezim: text(data, 'source') === 'lv' ? 'lv' : text(data, 'source') === 'hlas' ? 'hlas' : 'rucne' };
   if ('error' in parsed) redirect(back('/crm/nabory/novy/', { ...keep, chyba: parsed.error }));
   const { input } = parsed;
   const supa = await crmClient();
@@ -133,7 +133,7 @@ export async function createManualMandate(data: FormData): Promise<void> {
 
   // Nábor z listu vlastníctva: doplní kataster a zhrnutie z LV (maklér ho skontroloval vo formulári). Chyba tu nábor nezruší.
   let lvOk = true;
-  if (text(data, 'source') === 'lv') {
+  if (text(data, 'source') === 'lv' || text(data, 'source') === 'hlas') {
     const area = numberOrNull(text(data, 'area_m2'), 0.01, 999_999);
     const { error: e1 } = await supa.from('mandates').update({
       lv_no: text(data, 'lv_no').slice(0, 60) || null,

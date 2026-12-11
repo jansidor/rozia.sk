@@ -45,7 +45,11 @@ function applyValues(form: HTMLFormElement, values: Values, overwrite: boolean):
   return changed;
 }
 
-export function VoiceCapture({ mandateId, formId }: { mandateId: string; formId: string }) {
+export function VoiceCapture({ mandateId, formId, endpoint, onResult, title = 'Hlasový záznam náboru' }: {
+  mandateId?: string; formId?: string; endpoint?: string; title?: string;
+  /** Ak je zadané, návrh sa nevkladá do pracovného listu, ale odovzdá sa rodičovi (nový nábor). */
+  onResult?: (values: Values, transcript: string) => void;
+}) {
   const [consent, setConsent] = useState(false);
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
@@ -57,6 +61,7 @@ export function VoiceCapture({ mandateId, formId }: { mandateId: string; formId:
   const [values, setValues] = useState<Values | null>(null);
   const [overwrite, setOverwrite] = useState(false);
   const [applied, setApplied] = useState<number | null>(null);
+  const [done, setDone] = useState(false);
   const recorder = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -113,11 +118,11 @@ export function VoiceCapture({ mandateId, formId }: { mandateId: string; formId:
     if (pasted.trim()) body.set('transcript', pasted.trim());
     setBusy(true);
     try {
-      const res = await fetch(`/crm/nabory/${mandateId}/hlas/`, { method: 'POST', body });
+      const res = await fetch(endpoint ?? `/crm/nabory/${mandateId}/hlas/`, { method: 'POST', body });
       const data = (await res.json().catch(() => ({}))) as { error?: string; transcript?: string; values?: Values };
       if (!res.ok || !data.values) { setError(data.error ?? 'Prepis sa nepodaril.'); return; }
       setTranscript(data.transcript ?? '');
-      setValues(data.values);
+      if (onResult) { onResult(data.values, data.transcript ?? ''); setDone(true); } else setValues(data.values);
       setAudio(null);
       setPasted('');
     } catch {
@@ -128,7 +133,7 @@ export function VoiceCapture({ mandateId, formId }: { mandateId: string; formId:
   };
 
   const apply = () => {
-    const form = document.getElementById(formId);
+    const form = formId ? document.getElementById(formId) : null;
     if (!(form instanceof HTMLFormElement) || !values) return;
     const n = applyValues(form, values, overwrite);
     setApplied(n);
@@ -140,8 +145,8 @@ export function VoiceCapture({ mandateId, formId }: { mandateId: string; formId:
 
   return (
     <section className="no-print mb-6 rounded-2xl border-2 border-green-950 bg-white p-4 shadow-card sm:p-6" aria-labelledby="hlas-h">
-      <h2 id="hlas-h" className="text-lg font-semibold">Hlasový záznam náboru</h2>
-      <p className="mt-1 text-muted">Nahovorte, čo viete o nehnuteľnosti. Rozia záznam prepíše na text a navrhne vyplnenie listu. Nič sa neuloží, kým návrh neskontrolujete a nestlačíte Uložiť.</p>
+      <h2 id="hlas-h" className="text-lg font-semibold">{title}</h2>
+      <p className="mt-1 text-muted">{onResult ? 'Nahovorte typ nehnuteľnosti, klienta, adresu a kataster. Rozia záznam prepíše a navrhne vyplnenie formulára nižšie. Nábor sa založí až po vašej kontrole.' : 'Nahovorte, čo viete o nehnuteľnosti. Rozia záznam prepíše na text a navrhne vyplnenie listu. Nič sa neuloží, kým návrh neskontrolujete a nestlačíte Uložiť.'}</p>
 
       <label className="mt-4 flex items-start gap-3">
         <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1 size-5" />
@@ -168,7 +173,8 @@ export function VoiceCapture({ mandateId, formId }: { mandateId: string; formId:
       <div className="mt-4"><Button type="button" onClick={send} disabled={busy || recording || !hasInput}>{busy ? 'Spracúvam…' : 'Prepísať a navrhnúť vyplnenie'}</Button></div>
       <p role="status" aria-live="polite" className="mt-3 text-danger">{error}</p>
 
-      {values && (
+      {done && <p role="status" className="mt-3 rounded-xl bg-info-bg p-3">Návrh je vložený do formulára nižšie. Skontrolujte ho a doplňte, čo chýba.</p>}
+      {values && !onResult && mandateId && (
         <div className="mt-4 space-y-4">
           <div>
             <label htmlFor="hlas-prepis" className="mb-1.5 block text-sm font-medium">Prepis (môžete upraviť a uložiť do poznámok)</label>

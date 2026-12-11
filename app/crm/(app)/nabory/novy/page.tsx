@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { FileText, PencilLine } from 'lucide-react';
+import { FileText, Mic, PencilLine } from 'lucide-react';
 import { requireStaff } from '@/lib/crm/session';
 import { Flash, PageTitle } from '@/components/crm-ui';
 import { Button } from '@/components/ui/button';
 import { MandateFields } from '@/components/mandate-fields';
 import { LvIntake } from '@/components/lv-intake';
+import { VoiceIntake } from '@/components/voice-intake';
 import { isPropertyType, isTransaction } from '@/lib/crm/mandate';
 import { createManualMandate } from '../../../actions';
 
@@ -13,6 +14,7 @@ export const metadata: Metadata = { title: 'Nábor nehnuteľnosti' };
 
 const MODES = [
   { value: 'lv', label: 'Z listu vlastníctva', hint: 'Nahrajte LV, údaje sa načítajú na kontrolu.', Icon: FileText },
+  { value: 'hlas', label: 'Z hlasu', hint: 'Nahovorte údaje, Rozia ich prepíše a navrhne formulár.', Icon: Mic },
   { value: 'rucne', label: 'Ručne', hint: 'Novostavba alebo LV zatiaľ nemáte.', Icon: PencilLine },
 ] as const;
 
@@ -21,7 +23,7 @@ export default async function NewMandate({ searchParams }: { searchParams: Promi
   await requireStaff('broker', 'admin');
   const type = isPropertyType(typ) ? typ : undefined;
   const transaction = isTransaction(transakcia) ? transakcia : 'predaj';
-  const mode = rezim === 'rucne' ? 'rucne' : 'lv';
+  const mode = rezim === 'rucne' ? 'rucne' : rezim === 'hlas' ? 'hlas' : 'lv';
   const qs = (m: string) => `/crm/nabory/novy/?${new URLSearchParams({ rezim: m, ...(type ? { typ: type } : {}), transakcia: transaction }).toString()}`;
 
   return (
@@ -30,7 +32,7 @@ export default async function NewMandate({ searchParams }: { searchParams: Promi
       <PageTitle lead="Z listu vlastníctva sa načíta kataster aj vlastníci. Potom sa priradia dokumenty podľa typu a otvorí sa pracovný list.">Nábor nehnuteľnosti</PageTitle>
       <Flash error={chyba} />
 
-      <nav aria-label="Spôsob náboru" className="mb-6 grid gap-2 rounded-2xl bg-white p-1.5 shadow-card ring-1 ring-subtle sm:inline-grid sm:grid-cols-2">
+      <nav aria-label="Spôsob náboru" className="mb-6 grid gap-2 rounded-2xl bg-white p-1.5 shadow-card ring-1 ring-subtle sm:inline-grid sm:grid-cols-3">
         {MODES.map(({ value, label, hint, Icon }) => {
           const active = mode === value;
           return (
@@ -52,6 +54,8 @@ export default async function NewMandate({ searchParams }: { searchParams: Promi
 
       {mode === 'lv' ? (
         <LvIntake action={createManualMandate} type={type} transaction={transaction} />
+      ) : mode === 'hlas' ? (
+        <VoiceIntake action={createManualMandate} type={type} transaction={transaction} />
       ) : (
         <form action={createManualMandate} className="space-y-6">
           <MandateFields d={{ type, transaction }} />

@@ -193,6 +193,15 @@ begin
   failed := false; begin perform voice_quota(m2); exception when others then failed := true; end;
   assert failed, 'I3 právnik hlas nepoužije';
 
+  perform pg_temp.login(b1);
+  perform voice_quota_new();
+  perform pg_temp.login(l1);
+  failed := false; begin perform voice_quota_new(); exception when others then failed := true; end;
+  assert failed, 'I4 právnik nepoužije hlas pri novom nábore';
+  perform pg_temp.login(b2);
+  failed := false; begin perform voice_quota_new(); exception when others then failed := true; end;
+  assert failed, 'I5 limit je spoločný (b2 už vyčerpal 30)';
+
   -- H. admin pridá právnika a rola sa dá zmeniť
   perform pg_temp.login(a);
   perform pg_temp.logout();
