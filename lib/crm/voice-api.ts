@@ -39,19 +39,27 @@ export async function transcribe(bytes: Uint8Array, ext: string, mime: string, k
   return redactPersonalNumbers(text).slice(0, MAX_TRANSCRIPT_CHARS);
 }
 
+/** Chyba extrakcie do logu: stavový kód a typ chyby poskytovateľa, nikdy obsah nahrávky. */
+async function extractError(res: Response): Promise<string> {
+  const detail = (await res.json().catch(() => null)) as { error?: { type?: unknown; message?: unknown } } | null;
+  const type = String(detail?.error?.type ?? '').replace(/[^\w.-]/g, '').slice(0, 40);
+  const msg = String(detail?.error?.message ?? '').replace(/[^\w .,:'"()\-/]/g, '').slice(0, 120);
+  return `extract ${res.status}${type ? ` ${type}` : ''}${msg ? ` ${msg}` : ''}`;
+}
+
 /** Z prepisu vytiahne hodnoty polí pracovného listu (Claude, nástroj fill_worksheet) a prepustí ich cez prísnú kontrolu. */
 export async function extractFields(kind: WorksheetKind, transcript: string, key: string, doFetch: Fetch = fetch): Promise<WorksheetData> {
   const res = await doFetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
     body: JSON.stringify({
-      model: EXTRACT_MODEL(), max_tokens: 3000, temperature: 0, system: EXTRACTION_SYSTEM,
-      tools: [EXTRACTION_TOOL], tool_choice: { type: 'tool', name: EXTRACTION_TOOL.name },
+      model: EXTRACT_MODEL(), max_tokens: 3000, system: EXTRACTION_SYSTEM,
+      tools: [EXTRACTION_TOOL], tool_choice: { type: 'auto' },
       messages: [{ role: 'user', content: extractionPrompt(kind, transcript.slice(0, MAX_TRANSCRIPT_CHARS)) }],
     }),
     signal: AbortSignal.timeout(60_000),
   });
-  if (!res.ok) throw new Error(`extract ${res.status}`);
+  if (!res.ok) throw new Error(await extractError(res));
   const json = (await res.json()) as { content?: { type: string; name?: string; input?: { values?: unknown } }[] };
   const block = (json.content ?? []).find((c) => c.type === 'tool_use' && c.name === EXTRACTION_TOOL.name);
   return sanitizeExtraction(kind, block?.input?.values);
@@ -63,13 +71,13 @@ export async function extractNewMandate(transcript: string, key: string, doFetch
     method: 'POST',
     headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
     body: JSON.stringify({
-      model: EXTRACT_MODEL(), max_tokens: 1500, temperature: 0, system: NEW_MANDATE_SYSTEM,
-      tools: [NEW_MANDATE_TOOL], tool_choice: { type: 'tool', name: NEW_MANDATE_TOOL.name },
+      model: EXTRACT_MODEL(), max_tokens: 1500, system: NEW_MANDATE_SYSTEM,
+      tools: [NEW_MANDATE_TOOL], tool_choice: { type: 'auto' },
       messages: [{ role: 'user', content: newMandatePrompt(transcript.slice(0, MAX_TRANSCRIPT_CHARS)) }],
     }),
     signal: AbortSignal.timeout(60_000),
   });
-  if (!res.ok) throw new Error(`extract ${res.status}`);
+  if (!res.ok) throw new Error(await extractError(res));
   const json = (await res.json()) as { content?: { type: string; name?: string; input?: { values?: unknown } }[] };
   const block = (json.content ?? []).find((c) => c.type === 'tool_use' && c.name === NEW_MANDATE_TOOL.name);
   return sanitizeNewMandate(block?.input?.values);
