@@ -7,9 +7,10 @@ const ROLE_ALIASES = {
   makler: 'broker', 'maklér': 'broker', broker: 'broker',
   admin: 'admin',
   financie: 'finance', finance: 'finance', 'finančná': 'finance', financna: 'finance',
+  pravnik: 'lawyer', 'právnik': 'lawyer', lawyer: 'lawyer',
 };
 const COLUMN_ALIASES = { meno: 'name', name: 'name', email: 'email', 'e-mail': 'email', pobocka: 'branch', 'pobočka': 'branch', branch: 'branch', rola: 'role', role: 'role' };
-export const ROLE_SK = { broker: 'maklér', admin: 'admin', finance: 'financie' };
+export const ROLE_SK = { broker: 'maklér', admin: 'admin', finance: 'financie', lawyer: 'právnik' };
 
 export const normalizeEmail = (v) => String(v ?? '').trim().toLowerCase();
 const fold = (v) => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
@@ -36,7 +37,7 @@ export function parseStaffCsv(text) {
     if (!email) { skipped.push({ line, name, reason: 'chýba e-mail' }); return; }
     if (!EMAIL.test(email) || email.length > 254) { errors.push(`Riadok ${line}: neplatný e-mail`); return; }
     if (!name || name.length > 120) { errors.push(`Riadok ${line}: chýba meno alebo je dlhšie ako 120 znakov`); return; }
-    if (!role) { errors.push(`Riadok ${line}: neznáma rola „${r.role ?? ''}“ (maklér, admin, financie)`); return; }
+    if (!role) { errors.push(`Riadok ${line}: neznáma rola „${r.role ?? ''}“ (maklér, admin, financie, právnik)`); return; }
     if (role === 'broker' && !branch) { errors.push(`Riadok ${line}: maklér musí mať pobočku`); return; }
     if (seen.has(email)) { errors.push(`Riadok ${line}: e-mail je v zozname dvakrát`); return; }
     seen.add(email);

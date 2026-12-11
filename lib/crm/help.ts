@@ -31,6 +31,32 @@ export const HELP_SECTIONS: HelpSection[] = [
     link: { href: '/crm/ucet/', label: 'Môj účet' },
   },
   {
+    id: 'dokumentacia', title: 'Dokumentácia a zmluvy od právnika', roles: ['broker', 'admin'],
+    steps: [
+      'V detaile náboru nájdete sekciu Dokumentácia. Nahrajte dokumenty a podklady (LV, totožnosť, plnomocenstvo): PDF, Word, JPG alebo PNG do 4 MB.',
+      'Vyberte druh zmluvy, napíšte pokyny (strany, cena, podmienky) a kliknite na Odoslať právnikovi. Rodné čísla do pokynov nezadávajte.',
+      'Právnik žiadosť prevezme a nahrá návrh zmluvy, ktorý uvidíte v tej istej sekcii. Ak mu niečo chýba, vráti ju s dôvodom: doplňte podklady a odošlite znova.',
+      'Počas spracovania právnikom dokumenty zmazať nemôžete. Pri uzavretí náboru ako nedohodnutého sa dokumenty zmažú.',
+    ],
+  },
+  {
+    id: 'hlas', title: 'Hlasový záznam náboru', roles: ['broker', 'admin'],
+    steps: [
+      'Na pracovnom liste potvrďte, že klient so záznamom súhlasil, a nahrajte hlas (alebo súbor, alebo vložte text).',
+      'Rozia záznam prepíše a navrhne vyplnenie polí. Návrh vložíte do listu tlačidlom, polia sú označené zelene.',
+      'Skontrolujte ich a list uložte. Nahrávka sa neukladá, rodné čísla sa z prepisu vymažú.',
+    ],
+  },
+  {
+    id: 'pravnik', title: 'Žiadosti o zmluvy', roles: ['lawyer', 'admin'],
+    steps: [
+      'V zozname Žiadosti o zmluvy sú nábory, ktoré vám maklér odoslal. Otvorte žiadosť, pozrite údaje a dokumenty a kliknite na Prevziať.',
+      'Nahrajte návrh zmluvy a označte žiadosť ako vypracovanú. Ak niečo chýba, vráťte ju makléra s dôvodom.',
+      'Vidíte len žiadosti, ktoré vám boli odoslané, nič iné z CRM.',
+    ],
+    link: { href: '/crm/pravnik/', label: 'Žiadosti o zmluvy' },
+  },
+  {
     id: 'ocenenia', title: 'Ocenenia a nepridelené', roles: ['broker'],
     steps: [
       'Ocenenia z nacenime.sk, ktoré vám pridelil admin, nájdete v Moje ocenenia. Ozvite sa klientovi.',

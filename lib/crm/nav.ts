@@ -1,8 +1,8 @@
-export type StaffRole = 'broker' | 'admin' | 'finance';
+export type StaffRole = 'broker' | 'admin' | 'finance' | 'lawyer';
 
 export interface NavItem { href: string; label: string }
 
-export const ROLE_LABEL: Record<StaffRole, string> = { broker: 'Maklér', admin: 'Admin', finance: 'Financie' };
+export const ROLE_LABEL: Record<StaffRole, string> = { broker: 'Maklér', admin: 'Admin', finance: 'Financie', lawyer: 'Právnik' };
 
 export const AVAILABILITY_LABEL: Record<string, string> = { available: 'Dostupný', away: 'Neprítomný', inactive: 'Neaktívny' };
 
@@ -38,6 +38,7 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/dennik/', label: 'Denník pohybov' },
         { href: '/crm/aml/', label: 'AML / KYC' },
         { href: '/crm/doklady/', label: 'Kontrola dokladov' },
+        { href: '/crm/pravnik/', label: 'Žiadosti o zmluvy' },
         { href: '/crm/sablony/', label: 'Šablóny' },
         { href: '/crm/tim/', label: 'Tím' },
         { href: '/crm/nastavenia/', label: 'Nastavenia' },
@@ -52,11 +53,17 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/notifikacie/', label: 'Notifikácie' },
         { href: '/crm/pomoc/', label: 'Pomoc' },
       ];
+    case 'lawyer':
+      return [
+        { href: '/crm/pravnik/', label: 'Žiadosti o zmluvy' },
+        { href: '/crm/notifikacie/', label: 'Notifikácie' },
+        { href: '/crm/pomoc/', label: 'Pomoc' },
+      ];
   }
 }
 
 export function isRole(value: unknown): value is StaffRole {
-  return value === 'broker' || value === 'admin' || value === 'finance';
+  return value === 'broker' || value === 'admin' || value === 'finance' || value === 'lawyer';
 }
 
 /** Aktívna položka menu: presná zhoda alebo podstránka (/crm/nabory/123/ patrí pod Nábory). */
@@ -70,7 +77,7 @@ export const isNavActive = (pathname: string, href: string): boolean => pathname
 export type NavIcon =
   | 'academy' | 'overview' | 'pipeline' | 'valuation' | 'unassigned' | 'property' | 'listing' | 'clients' | 'contracts' | 'tasks'
   | 'team' | 'financing' | 'commission' | 'statement' | 'revenue' | 'ledger' | 'invoice' | 'credit'
-  | 'aml' | 'docs-check' | 'bell' | 'settings' | 'help' | 'web-leads';
+  | 'aml' | 'docs-check' | 'bell' | 'settings' | 'help' | 'web-leads' | 'legal';
 
 export interface SidebarItem { label: string; icon: NavIcon; href?: string; badge?: number }
 export interface SidebarGroup { title: string | null; items: SidebarItem[] }
@@ -105,9 +112,15 @@ export function sidebarFor(role: StaffRole, unread = 0): SidebarGroup[] {
     ...(real.has('/crm/faktury/') ? link('/crm/faktury/', 'invoice') : [soon('Faktúry', 'invoice')]),
     ...(real.has('/crm/dobropisy/') ? link('/crm/dobropisy/', 'credit') : [soon('Dobropisy', 'credit')]),
   ];
+  if (role === 'lawyer') {
+    return [
+      { title: null, items: [...link('/crm/pravnik/', 'legal'), ...link('/crm/notifikacie/', 'bell').map((i) => (unread > 0 ? { ...i, badge: unread } : i)), ...link('/crm/pomoc/', 'help')] },
+    ];
+  }
   const compliance: SidebarItem[] = [
     ...(real.has('/crm/aml/') ? link('/crm/aml/', 'aml') : [soon('AML / KYC', 'aml')]),
     ...(real.has('/crm/doklady/') ? link('/crm/doklady/', 'docs-check') : [soon('Kontrola dokladov', 'docs-check')]),
+    ...link('/crm/pravnik/', 'legal'),
     ...(real.has('/crm/notifikacie/') ? [{ href: '/crm/notifikacie/', label: real.get('/crm/notifikacie/')!, icon: 'bell' as const, ...(unread > 0 ? { badge: unread } : {}) }] : [soon('Notifikácie', 'bell')]),
     ...link('/crm/nastavenia/', 'settings'),
     ...link('/crm/pomoc/', 'help'),

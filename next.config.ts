@@ -30,6 +30,10 @@ const config: NextConfig = {
         { key: 'Referrer-Policy', value: 'no-referrer' },
         { key: 'Content-Security-Policy', value: "base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'" },
       ],
+    }, {
+      // Mikrofón len na pracovnom liste (hlasový záznam náboru); inde ostáva zakázaný.
+      source: '/crm/nabory/:id/pracovny-list/',
+      headers: [{ key: 'Permissions-Policy', value: 'camera=(), microphone=(self), geolocation=(), payment=(), usb=()' }],
     }];
   },
   images: {

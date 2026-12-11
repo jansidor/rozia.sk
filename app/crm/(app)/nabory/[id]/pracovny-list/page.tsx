@@ -5,6 +5,7 @@ import { requireStaff } from '@/lib/crm/session';
 import { Flash, PageTitle, dateTime } from '@/components/crm-ui';
 import { Button } from '@/components/ui/button';
 import { PrintButton } from '@/components/print-button';
+import { VoiceCapture } from '@/components/voice-capture';
 import { WorksheetFields } from '@/components/worksheet-form';
 import { WORKSHEETS, isWorksheetKind, progress, type WorksheetData } from '@/lib/crm/worksheets';
 import { saveWorksheet } from '../../../../actions';
@@ -60,7 +61,9 @@ export default async function WorksheetPage({ params, searchParams }: { params: 
       <Flash ok={ok} error={chyba} />
       {!editable && <p className="mb-4 text-muted">Nábor nie je aktívny, pracovný list sa dá len prezerať.</p>}
 
-      <form action={saveWorksheet} className="pb-28">
+      {editable && <VoiceCapture mandateId={id} formId="ws-form" />}
+
+      <form id="ws-form" action={saveWorksheet} className="pb-28">
         <input type="hidden" name="id" value={id} />
         <input type="hidden" name="kind" value={kind} />
         <fieldset disabled={!editable} className="contents">

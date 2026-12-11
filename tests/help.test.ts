@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { HELP_SECTIONS, helpFor } from '../lib/crm/help';
 import { navFor, type StaffRole } from '../lib/crm/nav';
 
-const ROLES: StaffRole[] = ['broker', 'admin', 'finance'];
+const ROLES: StaffRole[] = ['broker', 'admin', 'finance', 'lawyer'];
 const pageFile = (href: string) => `app/crm/(app)${href.replace('/crm', '')}page.tsx`;
 
 describe('Pomoc', () => {

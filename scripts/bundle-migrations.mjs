@@ -65,8 +65,8 @@ if (flag('--seed')) {
   extras.push(`-- ═════ ${f} ═════\n${body.trimEnd()}\n`);
 }
 if (flag('--bucket')) {
-  list.push('--   buckety crm-templates a crm-broker-invoices (privátne, bez politík)');
-  extras.push("-- ═════ Storage: privátne buckety (šablóny, faktúry makléra) ═════\ninsert into storage.buckets (id, name, public) values ('crm-templates', 'crm-templates', false), ('crm-broker-invoices', 'crm-broker-invoices', false) on conflict (id) do nothing;\n");
+  list.push('--   buckety crm-templates, crm-broker-invoices a crm-mandate-files (privátne, bez politík)');
+  extras.push("-- ═════ Storage: privátne buckety (šablóny, faktúry makléra, súbory náborov) ═════\ninsert into storage.buckets (id, name, public) values ('crm-templates', 'crm-templates', false), ('crm-broker-invoices', 'crm-broker-invoices', false) on conflict (id) do nothing;\ninsert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values ('crm-mandate-files', 'crm-mandate-files', false, 4194304, array['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/jpeg', 'image/png']) on conflict (id) do nothing;\n");
 }
 
 const label = `${pad(from)}–${pad(to)}`;

@@ -24,6 +24,8 @@ Stav k 4. 12. 2026: Vercel projekt `rozia-sk` existuje (produkčná vetva `claud
 | `NEXT_PUBLIC_SITE_URL` | adresa preview (bod 4) | `https://rozia.sk` (dovtedy `https://<projekt>.vercel.app`) | bez lomky na konci |
 | `NACENIME_WEBHOOK_SECRET` | vlastné (`openssl rand -hex 32`) | vlastné, iné ako Preview | Sensitive; rovnaké ako `NACENIME_LEAD_WEBHOOK_SECRET` v nacenime |
 | `CRON_SECRET` | nemusí byť | `openssl rand -hex 32` | Sensitive; Vercel Cron beží len na Production |
+| `OPENAI_API_KEY` | kľúč OpenAI (prepis reči) | kľúč OpenAI | **tajný**, Sensitive; bez neho hlasový záznam nefunguje (vložený text áno) |
+| `ANTHROPIC_API_KEY` | kľúč Anthropic (vyplnenie listu) | kľúč Anthropic | **tajný**, Sensitive; voliteľne `ANTHROPIC_MODEL` (predvolene `claude-haiku-5-5`) a `OPENAI_TRANSCRIBE_MODEL` (predvolene `gpt-4o-transcribe`) |
 | `ROZIA_DEMO_DATA` | `0` (alebo `1` na dizajnový náhľad) | `0` | v produkcii sa ukážkové dáta aj tak nenačítajú |
 
 **Kým neexistuje ostrý Supabase, Production premenné Supabase nenastavuj.** Produkcia potom beží ako verejný web bez CRM, čo je bezpečné.

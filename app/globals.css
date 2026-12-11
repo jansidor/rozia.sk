@@ -149,3 +149,7 @@
   header, footer, .no-print { display: none !important; }
   body { font-size: 12px; }
 }
+
+/* Pole vyplnené z hlasového záznamu: zvýraznené, kým ho maklér neskontroluje a neuloží list. */
+input[data-voice='1'], textarea[data-voice='1'] { box-shadow: 0 0 0 3px var(--color-green-500); }
+label[data-voice='1'] { outline: 3px dashed var(--color-green-500); outline-offset: 2px; }

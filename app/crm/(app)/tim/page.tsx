@@ -20,6 +20,7 @@ function RoleSelect({ id, value }: { id: string; value?: string }) {
       <option value="broker">Maklér</option>
       <option value="admin">Admin</option>
       <option value="finance">Financie</option>
+      <option value="lawyer">Právnik</option>
     </select>
   );
 }
@@ -27,7 +28,7 @@ function RoleSelect({ id, value }: { id: string; value?: string }) {
 function BranchSelect({ id, value, branches }: { id: string; value?: string | null; branches: Branch[] }) {
   return (
     <select id={id} name="branch" defaultValue={value ?? ''} className={inputStyles}>
-      <option value="">Bez pobočky (admin, financie)</option>
+      <option value="">Bez pobočky (admin, financie, právnik)</option>
       {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
     </select>
   );
