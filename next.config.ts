@@ -34,6 +34,10 @@ const config: NextConfig = {
       // Mikrofón len na pracovnom liste (hlasový záznam náboru); inde ostáva zakázaný.
       source: '/crm/nabory/:id/pracovny-list/',
       headers: [{ key: 'Permissions-Policy', value: 'camera=(), microphone=(self), geolocation=(), payment=(), usb=()' }],
+    }, {
+      // Nový nábor z hlasu.
+      source: '/crm/nabory/novy/',
+      headers: [{ key: 'Permissions-Policy', value: 'camera=(), microphone=(self), geolocation=(), payment=(), usb=()' }],
     }];
   },
   images: {
