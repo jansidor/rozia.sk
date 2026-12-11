@@ -65,6 +65,7 @@ export function Footer() {
                 <Link href={l.href} className={linkCls.replace('text-[15px]', 'text-sm')}>{l.label}</Link>
               </li>
             ))}
+            <li><Link href="/crm/login/" className={linkCls.replace('text-[15px]', 'text-sm')}>Prihlásenie pre makléra</Link></li>
             <li><CookieSettingsButton className={linkCls.replace('text-[15px]', 'text-sm')} /></li>
           </ul>
           {identity.length > 0 && <p className="mt-3">{identity.join(' · ')}</p>}
