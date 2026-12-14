@@ -8,16 +8,18 @@ export const site = {
   url: (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://rozia.sk').replace(/\/$/, ''),
   email: 'info@rozia.sk',
   /** Hlavný telefón v tvare „+421 9xx xxx xxx“. */
-  phone: null as string | null,
+  phone: '+421 951 161 561' as string | null,
   city: 'Ružomberok',
-  /** Provízia v % z predajnej ceny vrátane DPH (blok transparentnosti). */
+  /** Provízia v % z predajnej ceny vrátane DPH (blok transparentnosti). Provízia patrí výlučne NajBývaniu; Rozia je systém (značka), nie samostatný subjekt. */
   commissionPercent: null as number | null,
   /** Zákonná identifikácia (§ 4 zák. 22/2004 Z. z.). */
   legal: {
     companyName: 'NajBývanie Ružomberok, s. r. o.' as string | null,
     seat: 'K. Sidora 737/49, 034 01 Ružomberok' as string | null,
     ico: '57 147 507' as string | null,
+    /** DIČ zatiaľ nie je pridelené, doplní sa neskôr (kým je null, nezobrazuje sa). */
     dic: null as string | null,
+    /** Prevádzkovateľ nie je platiteľ DPH, IČ DPH sa neuvádza (nechať null). */
     icDph: null as string | null,
     register: 'Obchodný register Okresného súdu Žilina, oddiel Sro, vložka č. 88490/L' as string | null,
     supervisor:
