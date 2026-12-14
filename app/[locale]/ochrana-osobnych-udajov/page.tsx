@@ -7,7 +7,7 @@ export const metadata = pageMeta({ title: 'Ochrana osobných údajov', descripti
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Ochrana osobných údajov" path={path} updated="24. 11. 2026" draft={!(legalReady && approvedDocuments.privacy)}>
+    <LegalPage title="Ochrana osobných údajov" path={path} updated="14. 12. 2026" draft={!(legalReady && approvedDocuments.privacy)}>
       <h2>Kto je prevádzkovateľ</h2>
       <p><Operator />. So žiadosťami o údajoch sa obráťte na <a href={`mailto:${site.email}`}>{site.email}</a>.</p>
       <p>Rovnaký prevádzkovateľ prevádzkuje aj kalkulačku <a href="https://nacenime.sk">nacenime.sk</a>. Ak tam požiadate o kontakt makléra, vaše údaje spracúvame v našom systéme pre maklérov (CRM) na rozia.sk podľa týchto zásad.</p>
@@ -36,6 +36,15 @@ export default function PrivacyPage() {
       <h2>Komu údaje poskytujeme</h2>
       <p>Údaje vidia len oprávnené osoby spoločnosti NajBývanie Ružomberok, s. r. o.: maklér, ktorému je vaša požiadavka pridelená (podľa lokality nehnuteľnosti, pri jeho neprítomnosti iný maklér), administrátori systému a pri vybavovaní financovania pracovník finančného oddelenia. Prístup je obmedzený podľa roly a dôležité prístupy a zmeny sa zaznamenávajú.</p>
       <p>Technickú prevádzku zabezpečujú sprostredkovatelia: Supabase (databáza v EÚ, Frankfurt) a Vercel (hosting webu a aplikácie). Údaje nepredávame. Pri sprostredkovateľoch zo Spojených štátov môže dôjsť k prenosu na základe rozhodnutia Európskej komisie o primeranosti (EU-US Data Privacy Framework) alebo štandardných zmluvných doložiek.</p>
+      <h2>Hlasový záznam pri náborovom pracovnom liste (umelá inteligencia)</h2>
+      <p>Ak maklér s vaším súhlasom nadiktuje údaje do pracovného listu nehnuteľnosti, využívame dvoch ďalších sprostredkovateľov:</p>
+      <ul>
+        <li><strong>OpenAI Ireland Ltd. / OpenAI, L.L.C.</strong> – prepis hlasu na text (model gpt-4o-transcribe).</li>
+        <li><strong>Anthropic, PBC</strong> – vyplnenie polí pracovného listu z prepísaného textu (model Claude Haiku).</li>
+      </ul>
+      <p><strong>Účel:</strong> zrýchliť a spresniť vyplnenie pracovného listu pri nábore nehnuteľnosti. <strong>Kategórie údajov:</strong> hlas makléra a klienta (zvuk rozhovoru), prepísaný text, údaje o nehnuteľnosti a prípadne kontaktné a identifikačné údaje, ktoré v rozhovore odznejú. <strong>Právny základ:</strong> váš súhlas (čl. 6 ods. 1 písm. a GDPR), ktorý maklér pred záznamom vyžaduje a bez ktorého sa záznam nespustí. Súhlas môžete kedykoľvek odvolať; pracovný list sa potom vyplní ručne.</p>
+      <p><strong>Ochrana údajov:</strong> zvukovú nahrávku neukladáme, spracuje sa len na prepis. Rodné čísla sa z prepisu pred ďalším spracovaním a uložením automaticky mažú. Poskytovatelia spracúvajú údaje na základe zmluvy o spracúvaní osobných údajov (DPA) a nepoužívajú ich na vlastné účely: <a href="https://openai.com/policies/data-processing-addendum/" rel="noopener noreferrer">DPA OpenAI</a>, <a href="https://www.anthropic.com/legal/dpa" rel="noopener noreferrer">DPA Anthropic</a>.</p>
+      <p><strong>Prenos mimo EÚ:</strong> obaja poskytovatelia môžu údaje spracúvať v USA. Prenos je zabezpečený štandardnými zmluvnými doložkami Európskej komisie, ktoré sú súčasťou uvedených DPA.</p>
       <h2>Vaše práva</h2>
       <ul>
         <li>kedykoľvek odvolať súhlas – stačí e-mail na {site.email},</li>
