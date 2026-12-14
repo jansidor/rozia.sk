@@ -36,6 +36,10 @@ describe('sanitizeExtraction (byty)', () => {
     expect('neexistuje' in out).toBe(false);
     expect('plocha' in out).toBe(false);
   });
+  it('dispozícia bytu: izby, poschodie, z poschodí a číslo domu prejdú', () => {
+    const out = sanitizeExtraction('byty', { ulica: 'Skotaviatora', cislo: '12', izby: '3', poschodie: 4, poschodi: '8', vytah: 'áno' });
+    expect(out).toMatchObject({ ulica: 'Skotaviatora', cislo: '12', izby: '3', poschodie: '4', poschodi: '8', vytah: 'áno' });
+  });
   it('nepovolená možnosť, záporné alebo nečíselné číslo a nesprávny typ sa zahodia', () => {
     if (one.type !== 'one') throw new Error('očakávaná voľba');
     const out = sanitizeExtraction('byty', { [one.k]: 'hocičo', [num.k]: -4, mesto: { a: 1 }, ulica: ['x'] });
