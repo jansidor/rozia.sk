@@ -18,7 +18,8 @@ sa nikdy nepíšu do repa, PR ani chatu: zadávajú sa priamo do Vercelu, Supaba
    Potom `NEXT_PUBLIC_SITE_URL` vo Verceli, Site URL a Redirect URLs v Supabase prepnúť na `https://rozia.sk`, Redeploy bez cache, skúška „Zabudnuté heslo“.
    Do prepnutia platí `rozia.najbyvanie.sk`.
 2. **Zálohy**: Supabase Free ich nemá (ani PITR) a po nečinnosti sa pozastaví. Rozhodnutie z 14. 12.: zatiaľ Free a ručné zálohy
-   (`rozia/zalohy/` v projektových súboroch). Na ostrú prevádzku s klientskými údajmi odporúčame Pro.
+   (`rozia/zalohy/` v projektových súboroch). Denný export (databáza + súbory zo Storage, rotácia 30 dní, Plánovač úloh)
+   je pripravený v `docs/ZALOHY.md`; zapnúť ho má majiteľ na svojom PC. Na ostrú prevádzku s klientskými údajmi odporúčame Pro.
 3. **Vercel Hobby** je len na nekomerčné použitie, na ostro treba Pro (okrem toho Skew Protection proti chybe po novom nasadení).
 4. **E-faktúry** (povinnosť od 1. 1. 2027): Financie → Faktúry → Vystavovateľ: DIČ, IČ DPH, dátum platiteľa DPH.
 5. **Údaje na webe v `lib/site.ts`**: telefón, výška provízie, DIČ, IČ DPH (zatiaľ `null`).
@@ -42,5 +43,5 @@ Ráno po 3:17 UTC skontroluj Cron Jobs: posledný beh 200.
 ## 4. Pravidelná kontrola po štarte
 - Vercel → Deployments: produkčné nasadenie z `main` je READY, Cron Jobs beží.
 - Supabase → Advisors: bezpečnostné hlásenia bez nových položiek (zostávajú len zámerné: RLS bez politík pre fronty, funkcie pre prihlásených).
-- Ručná záloha (kým je Free): export kľúčových tabuliek do `rozia/zalohy/`.
+- Záloha (kým je Free): denný export podľa `docs/ZALOHY.md`; skontroluj, že najnovší priečinok nemá príponu `.CHYBA`.
 - Postup nasadenia a návratu: `docs/NASADENIE-VERCEL.md`, nový ostrý projekt od nuly: `docs/SUPABASE-PRODUKCIA.md`.
