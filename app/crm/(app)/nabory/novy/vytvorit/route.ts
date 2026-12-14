@@ -2,6 +2,7 @@ import { crmClient, requireStaff } from '@/lib/crm/session';
 import { friendlyError } from '@/lib/crm/errors';
 import { parseNewMandate } from '@/lib/crm/mandate';
 import { parseStoredLv } from '@/lib/crm/lv';
+import { isSameOrigin } from '@/lib/crm/same-origin';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,8 +33,7 @@ const okMessage = (lvOk: boolean) =>
  * Opakované odoslanie (dvojklik, späť v prehliadači) s rovnakým `token` nevytvorí druhý nábor: presmeruje na už vytvorený.
  */
 export async function POST(request: Request): Promise<Response> {
-  const origin = request.headers.get('origin');
-  if (!origin || new URL(origin).host !== new URL(request.url).host) return see(NEW, { chyba: GENERIC });
+  if (!isSameOrigin(request)) return see(NEW, { chyba: GENERIC });
   const data = await request.formData().catch(() => null);
   if (!data) return see(NEW, { chyba: 'Formulár sa nepodarilo prečítať. Skúste znova.' });
 
