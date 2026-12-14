@@ -204,6 +204,7 @@ export function fillReservationXml(xml: string, d: ReservationData): FillResult 
   const second = d.price != null && d.deposit != null && d.price > d.deposit ? d.price - d.deposit : null;
   if (!d.lv) warnings.push('K náboru nie je uložený LV. Opis nehnuteľnosti, LV, parcely a katastrálne územie doplňte ručne.');
   if (d.price == null) warnings.push('V nábore nie je cena. Kúpnu cenu doplňte ručne.');
+  if (d.lv && (d.kind === 'dom' || d.kind === 'stavba') && f.parcels.length === 0) warnings.push('Pozemok pod stavbou nie je na LV evidovaný: uvedie sa len číslo parcely, druh a výmeru doplňte ručne.');
   if (f.owners != null && f.owners > 1) warnings.push(`Na LV je ${f.owners} vlastníkov. Do dohody doplňte ostatných spoluvlastníkov a zaškrtnite ich vzťah.`);
   if (f.owners === 1 || f.owners == null) warnings.push('Ak je predávajúci jediný vlastník, v článku I prečiarknite text o podielovom spoluvlastníctve (v podiele ½).');
 

@@ -132,3 +132,22 @@ describe('LV: nový výpis ESKN (2026)', () => {
     expect(m.warnings.join(' ')).not.toMatch(/Nenašli sme vlastníkov|Nenašli sme parcely/);
   });
 });
+
+describe('LV: dom bez pozemku a vlastník zapísaný dvakrát', () => {
+  const lv = parseLvText(fx('lv-eskn-dom-bez-pozemku.txt'));
+  it('načíta LV, stavbu a parcelu pod ňou', () => {
+    expect(lv.lvNo).toBe('14335');
+    expect(lv.buildings).toEqual([{ supisne: '7202', parcel: '9133', description: 'Rodinný dom' }]);
+    expect(lv.parcels).toEqual([]);
+    expect(lv.encumbrances).toEqual([]);
+  });
+  it('rovnaký vlastník 1/2 + 1/2 sa spojí na 1/1', () => {
+    expect(lv.owners).toHaveLength(1);
+    expect(lv.owners[0]!.share).toBe('1/1');
+    expect(lv.warnings.join(' ')).not.toMatch(/Vlastníkov je/);
+  });
+  it('upozorní, že pozemok pod stavbou nie je na LV', () => {
+    expect(lv.warnings.join(' ')).toMatch(/Pozemok pod stavbou \(parc\. č\. 9133\) nie je na LV evidovaný/);
+    expect(lv.warnings.join(' ')).not.toMatch(/Nenašli sme parcely/);
+  });
+});
