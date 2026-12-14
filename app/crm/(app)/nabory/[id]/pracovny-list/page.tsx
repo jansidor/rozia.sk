@@ -21,7 +21,11 @@ export default async function WorksheetPage({ params, searchParams }: { params: 
   if (!UUID.test(id)) notFound();
   const { supa, me } = await requireStaff('broker', 'admin');
 
-  const { data } = await supa.from('mandates').select('id, title, status, property_type, address, parcel_no, lv_no, area_m2').eq('id', id).maybeSingle();
+  // Dotazy na nábor a uložený list sú nezávislé, bežia naraz (druhý potrebuje druh listu, ten sa dá určiť z typu náboru až po prvom, preto ho filtrujeme v pamäti).
+  const [{ data }, { data: savedRows }] = await Promise.all([
+    supa.from('mandates').select('id, title, status, property_type, address, parcel_no, lv_no, area_m2').eq('id', id).maybeSingle(),
+    supa.from('mandate_worksheets').select('kind, data, updated_at').eq('mandate_id', id),
+  ]);
   if (!data) notFound();
   const m = data as Mandate;
   const back = <p className="mb-2 no-print"><Link href={`/crm/nabory/${id}/`} className="text-green-700 underline">← {m.title}</Link></p>;
@@ -38,8 +42,7 @@ export default async function WorksheetPage({ params, searchParams }: { params: 
   }
 
   const sheet = WORKSHEETS[kind];
-  const { data: saved } = await supa.from('mandate_worksheets').select('data, updated_at').eq('mandate_id', id).eq('kind', kind).maybeSingle();
-  const row = saved as { data: WorksheetData; updated_at: string } | null;
+  const row = ((savedRows ?? []) as { kind: string; data: WorksheetData; updated_at: string }[]).find((r) => r.kind === kind) ?? null;
   // Prvé otvorenie: predvyplní sa z náboru, čo je známe (adresa, parcela, výmera, maklér, dnešný dátum).
   const values: WorksheetData = row?.data ?? Object.fromEntries(Object.entries({
     ulica: kind === 'pozemky' ? undefined : m.address ?? undefined,

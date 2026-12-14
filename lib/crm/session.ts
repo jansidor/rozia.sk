@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createServerClient } from '@supabase/ssr';
@@ -48,7 +49,8 @@ export interface Me {
 export type Session = { supa: SupabaseClient; me: Me } | { supa: SupabaseClient; me: null; reason: 'anonymous' | 'no-staff' };
 
 /** Prihlásený zamestnanec (alebo dôvod, prečo nie). Používa getUser(), ktoré relaciu overí na serveri Supabase. */
-export async function currentSession(): Promise<Session> {
+/** Jedna požiadavka = jedno overenie používateľa a jeden dotaz na zamestnanca, aj keď ho volá layout aj stránka (cache() platí na požiadavku). */
+export const currentSession = cache(async (): Promise<Session> => {
   const supa = await crmClient();
   const { data: auth } = await supa.auth.getUser();
   if (!auth.user) return { supa, me: null, reason: 'anonymous' };
@@ -62,7 +64,7 @@ export async function currentSession(): Promise<Session> {
     supa,
     me: { id: data.id, fullName: data.full_name, email: data.email, role: data.role, branchId: data.branch_id, availability: data.availability },
   };
-}
+});
 
 /** Vyžaduje prihlásenie a (voliteľne) jednu z rolí. Nesprávna rola ide späť na úvod. */
 export async function requireStaff(...roles: StaffRole[]): Promise<{ supa: SupabaseClient; me: Me }> {

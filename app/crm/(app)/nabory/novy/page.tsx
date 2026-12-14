@@ -8,7 +8,7 @@ import { MandateFields } from '@/components/mandate-fields';
 import { LvIntake } from '@/components/lv-intake';
 import { VoiceIntake } from '@/components/voice-intake';
 import { isPropertyType, isTransaction } from '@/lib/crm/mandate';
-import { createManualMandate } from '../../../actions';
+import { GuardedForm } from '@/components/guarded-form';
 
 export const metadata: Metadata = { title: 'Nábor nehnuteľnosti' };
 
@@ -53,14 +53,14 @@ export default async function NewMandate({ searchParams }: { searchParams: Promi
       </nav>
 
       {mode === 'lv' ? (
-        <LvIntake action={createManualMandate} type={type} transaction={transaction} />
+        <LvIntake type={type} transaction={transaction} />
       ) : mode === 'hlas' ? (
-        <VoiceIntake action={createManualMandate} type={type} transaction={transaction} />
+        <VoiceIntake type={type} transaction={transaction} />
       ) : (
-        <form action={createManualMandate} className="space-y-6">
+        <GuardedForm action="/crm/nabory/novy/vytvorit/" pendingLabel="Vytváram nábor a pripravujem pracovný list. Počkajte, nekliknite znova." className="space-y-6">
           <MandateFields d={{ type, transaction }} />
           <Button type="submit" size="lg">Vytvoriť nábor a otvoriť pracovný list</Button>
-        </form>
+        </GuardedForm>
       )}
     </>
   );
