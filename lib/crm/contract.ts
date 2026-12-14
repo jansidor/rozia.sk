@@ -398,7 +398,6 @@ function domValues(d: ContractData, warnings: string[]): (string | null)[] {
   const locative = locativeSk(titleCase(lv?.municipality ?? null));
   if (locative) warnings.push(`Obec v 6. páde („v ${locative}“) je automatický návrh, skontrolujte tvar.`);
   return [
-    // „v ....“ za číslom ulice chce obec v 6. páde (v Ružomberku), ten z LV neurobíme → ostane na ručné doplnenie.
     bld?.supisne ?? null, d.ws?.street ?? null, d.ws?.number ?? null, locative, under,
     others[0]?.number ?? null, area(others[0]?.areaM2), others[1]?.number ?? null, area(others[1]?.areaM2),
     lv?.cadastralArea ?? null, titleCase(lv?.municipality ?? null), null, lv?.district ?? null, lv?.lvNo ?? d.mandate.lvNo, officeOf(lv?.district ?? null),
