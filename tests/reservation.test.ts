@@ -115,6 +115,29 @@ describe('rezervačná dohoda', () => {
   });
 });
 
+describe('rezervácia: údaje vlastníkov z LV', () => {
+  it('rodné priezvisko a spoluvlastník dostanú vlastnú tabuľku', () => {
+    const d2 = doc.replace(`${tr(tc(p(r('Rodné priezvisko:'))), tc(), tc())}</w:tbl>`, `${tr(tc(p(r('Rodné priezvisko:'))), tc(), tc())}${tr(tc(p(r('Dátum nar.:'))), tc(), tc())}</w:tbl>`);
+    const o = fillReservationXml(d2, base({
+      seller: { name: 'Mária Vzorová', address: 'Hlavná 1, Ružomberok', birthDate: '2. 1. 1970', birthName: 'Rodná', phone: null, email: null },
+      coSellers: [{ name: 'Ján Vzorový', address: 'Hlavná 1, Ružomberok', birthDate: '3. 4. 1971', phone: null, email: null }],
+    }));
+    const t = text(o.xml);
+    expect(t).toContain('Rodná');
+    expect(t).toContain('2. 1. 1970');
+    expect(t).toContain('Ján Vzorový');
+    expect(t).toContain('3. 4. 1971');
+    expect(o.xml.match(/Budúci predávajúci/g)!.length).toBeGreaterThanOrEqual(1);
+  });
+  it('preberací protokol vypíše všetkých predávajúcich', () => {
+    const h = `<w:document xmlns:w="x"><w:body>${p(r('Predávajúci: '))}</w:body></w:document>`;
+    const o = fillHandoverXml(h, {
+      ...base({ model: 'trojdohoda' }), seller: { name: 'Mária Vzorová', address: 'Hlavná 1' }, coSellers: [{ name: 'Ján Vzorový' }],
+    } as never);
+    expect(text(o.xml)).toContain('Mária Vzorová a Ján Vzorový');
+  });
+});
+
 describe('trojdohoda: hodnota hneď za popisom', () => {
   it('vloží hodnotu do textu s popisom, tabulátory ostanú', () => {
     const x = p('<w:r><w:t>Meno a priezvisko:Rodné priezvisko:</w:t></w:r>');

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import {
-  DEFAULT_BROKER, TemplateError, contractKind, skDate, contractTemplateCode, fillContractDocx, fillContractXml, fillParagraphXml, formatNumber, numberToWordsSk,
+  DEFAULT_BROKER, TemplateError, contractKind, skDate, contractTemplateCode, fillContractDocx, fillContractXml, skBirthDate, fillParagraphXml, formatNumber, numberToWordsSk,
   type ContractData,
 } from '../lib/crm/contract';
 import { parseStoredLv, toStoredLv, parseLvText } from '../lib/crm/lv';
@@ -228,6 +228,22 @@ describe('hlavička: sprostredkovateľ', () => {
     expect(res.xml).toContain('Záujemca (spoluvlastník č. 2)');
     expect(res.warnings.join(' ')).toMatch(/2 vlastníkov/);
     expect(fillContractXml(x, { ...base, lv: { ...lv, ownerCount: 1 } }).xml).not.toContain('spoluvlastník');
+  });
+
+  it('dátum narodenia klienta a údaje spoluvlastníkov z LV sa doplnia', () => {
+    const cell3 = (t: string) => `<w:tc>${p(r(t))}</w:tc>`;
+    const sign = `<w:tbl><w:tr>${cell3('...')}${cell3('')}${cell3('...')}</w:tr><w:tr>${cell3('Sprostredkovateľ')}${cell3('')}${cell3('Záujemca')}</w:tr></w:tbl>`;
+    const x = `<w:document><w:body>${p(r('Záujemcom:'))}${clientTable()}${sign}</w:body></w:document>`;
+    const lv = { lvNo: '1', district: null, municipality: null, cadastralArea: null, parcels: [], buildings: [], units: [], ownerShare: '1/2', ownerCount: 2 };
+    const res = fillContractXml(x, {
+      ...base, lv, client: { name: 'Vzorová Eva', address: 'Hlavná 1, 034 01 Ružomberok', phone: null, email: null, birthDate: skBirthDate('1970-01-02') },
+      coOwners: [{ name: 'Vzorový Jozef', address: 'Hlavná 1, 034 01 Ružomberok', birthDate: '1968-12-31' }],
+    });
+    for (const t of ['2. 1. 1970', 'Vzorový Jozef', '31. 12. 1968', 'Záujemca (Vzorový Jozef)', 'Ďalší spoluvlastník č. 2:']) expect(res.xml).toContain(t);
+    expect(res.xml).not.toContain('údaje doplňte ručne');
+    expect(res.warnings.join(' ')).toMatch(/Údaje spoluvlastníkov sú z LV/);
+    expect(skBirthDate('1970-13-01')).toBe('1. 13. 1970');
+    expect(skBirthDate(null)).toBeNull();
   });
 
   it('bez broker sa tabuľka nemení', () => {

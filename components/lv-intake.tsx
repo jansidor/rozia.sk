@@ -5,7 +5,7 @@ import { AlertTriangle, CheckCircle2, FileUp, Loader2, RotateCcw } from 'lucide-
 import { MandateFields } from '@/components/mandate-fields';
 import { Button } from '@/components/ui/button';
 import { GuardedForm } from '@/components/guarded-form';
-import { MAX_LV_BYTES, htmlToText, mandateDraftFromLv, mergeLv, parseLvText, suggestPropertyType, toStoredLv, type LvData } from '@/lib/crm/lv';
+import { MAX_LV_BYTES, htmlToText, mandateDraftFromLv, mergeLv, parseLvText, suggestPropertyType, toStoredLv, toStoredOwners, type LvData } from '@/lib/crm/lv';
 
 type State =
   | { step: 'idle'; error?: string }
@@ -158,6 +158,21 @@ export function LvIntake({ type, transaction }: { type?: string | undefined; tra
           onTypeChange={setPtype}
           d={{ type: ptype, transaction, fullName: chosen?.name ?? '', address: draft.address, lvNo: draft.lvNo, parcelNo: draft.parcelNo, areaM2: draft.areaM2, lvNote: draft.note }}
         />
+        {lv.owners.length > 0 && (
+          <fieldset className="rounded-xl border-2 border-subtle p-3">
+            <input type="hidden" name="owners_data" value={JSON.stringify(toStoredOwners(lv, owner))} />
+            <label className="flex cursor-pointer items-start gap-3">
+              <input type="checkbox" name="owners_consent" value="1" className="mt-1 size-5 shrink-0" />
+              <span>
+                <span className="block font-semibold">Uložiť údaje vlastníkov na vyplnenie zmlúv</span>
+                <span className="block text-muted">
+                  Klient súhlasil, že meno, adresu trvalého pobytu, dátum narodenia a podiel {lv.owners.length > 1 ? `všetkých ${lv.owners.length} vlastníkov` : 'vlastníka'} z LV
+                  uložíme k náboru a doplníme do zmlúv. Vidí ich len zodpovedný maklér a správca, zmažú sa pri anonymizácii náboru. Rodné číslo sa neukladá nikdy.
+                </span>
+              </span>
+            </label>
+          </fieldset>
+        )}
         <p className="rounded-xl bg-info-bg p-3 text-info">Údaje z LV sú návrh. Pred vytvorením náboru ich porovnajte s výpisom.</p>
         <Button type="submit" size="lg">Vytvoriť nábor a otvoriť pracovný list</Button>
       </GuardedForm>

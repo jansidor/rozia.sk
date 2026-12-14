@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { htmlToText, mandateDraftFromLv, mergeLv, parseLvText, suggestPropertyType } from '../lib/crm/lv';
+import { htmlToText, mandateDraftFromLv, mergeLv, parseLvText, parseStoredOwners, suggestPropertyType, toStoredOwners, ownerAddress } from '../lib/crm/lv';
 
 const fx = (n: string) => readFileSync(new URL(`./fixtures/${n}`, import.meta.url), 'utf8');
 
@@ -258,5 +258,36 @@ describe('LV: predvolený typ nehnuteľnosti', () => {
     expect(suggestPropertyType(parseLvText(fx('lv-eskn-2026.txt')))).toBe('domy');
     expect(suggestPropertyType(parseLvText(fx('lv-pozemok.txt')))).toBe('pozemky');
     expect(suggestPropertyType({ units: [], parcels: [], buildings: [{ supisne: '1', parcel: '1', description: 'Bytový dom' }] })).toBe('byty');
+  });
+});
+
+describe('LV: vlastníci na uloženie k náboru', () => {
+  it('adresa bez titulov, štátu a zvyškov hlavičky; rodné číslo nikdy', () => {
+    expect(ownerAddress('Mgr., Ulica 1/1, Mesto, PSČ 000 00, SR , Dátum')).toBe('Ulica 1/1, Mesto, 000 00');
+    expect(ownerAddress('Hlavná 5, Ružomberok, PSČ 034 01, SR, rodné číslo: 700101/1234')).toBe('Hlavná 5, Ružomberok, 034 01');
+    expect(ownerAddress('SR')).toBeNull();
+  });
+  it('z reálneho tvaru výpisu: meno, adresa, ISO dátum narodenia, podiel, klient', () => {
+    const lv = parseLvText(fx('lv-cica-bez-rc.txt'));
+    const o = toStoredOwners(lv, 0);
+    expect(o).toEqual([{ name: expect.stringMatching(/^Vzorový Jozef/), address: 'Ulica 1/1, Mesto, 000 00', birthDate: '1970-01-01', share: '1/1', isClient: true }]);
+    expect(JSON.stringify(o)).not.toMatch(/\d{6}\s*\/\s*\d{3,4}/);
+  });
+  it('viac vlastníkov: iba jeden je klient', () => {
+    const lv = parseLvText(fx('lv-eskn-dom-pozemok-na-inom-lv.txt'));
+    const o = toStoredOwners(lv, 1);
+    expect(o.length).toBeGreaterThan(1);
+    expect(o.filter((x) => x.isClient)).toHaveLength(1);
+    expect(o[1]!.isClient).toBe(true);
+  });
+  it('parseStoredOwners odmietne rodné číslo, cudzie pole a dvoch klientov', () => {
+    const ok = [{ name: 'Vzorová Eva', address: 'Hlavná 1', birthDate: '1970-01-01', share: '1/2', isClient: true }];
+    expect(parseStoredOwners(JSON.stringify(ok))).toEqual(ok);
+    expect(parseStoredOwners([{ ...ok[0], name: 'Vzorová Eva 700101/1234' }])).toBeNull();
+    expect(parseStoredOwners([{ ...ok[0], address: 'Hlavná 1, 7001011234' }])).toBeNull();
+    expect(parseStoredOwners([{ ...ok[0], rodneCislo: '7001011234' }])).toBeNull();
+    expect(parseStoredOwners([ok[0], { ...ok[0], name: 'B' }])).toBeNull();
+    expect(parseStoredOwners('{zlý json')).toBeNull();
+    expect(parseStoredOwners([])).toBeNull();
   });
 });
