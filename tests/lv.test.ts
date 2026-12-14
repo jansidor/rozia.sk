@@ -151,3 +151,17 @@ describe('LV: dom bez pozemku a vlastník zapísaný dvakrát', () => {
     expect(lv.warnings.join(' ')).not.toMatch(/Nenašli sme parcely/);
   });
 });
+
+describe('LV: výpis z cica.vugk.sk, vlastník bez rodného čísla, meno nad poradovým číslom', () => {
+  const lv = parseLvText(fx('lv-cica-bez-rc.txt'));
+  it('nájde vlastníka, podiel a dátum narodenia', () => {
+    expect(lv.owners).toHaveLength(1);
+    expect(lv.owners[0]!.name).toMatch(/^Vzorový Jozef/);
+    expect(lv.owners[0]!.share).toBe('1/1');
+    expect(lv.owners[0]!.birthDate).toBe('01.01.1970');
+  });
+  it('parcely a ťarchy', () => {
+    expect(lv.parcels.map((p) => p.number)).toEqual(['6/5', '7/9']);
+    expect(lv.encumbrances).toEqual([]);
+  });
+});

@@ -143,7 +143,18 @@ function parseB(b: string): LvOwner[] {
     const share = body.match(SHARE_END);
     if (!share) continue;
     i = j;
-    const who = stripBirthNumbers(body.slice(0, share.index).trim());
+    let who = stripBirthNumbers(body.slice(0, share.index).trim());
+    // Výpis z cica.vugk.sk: na riadku je len poradové číslo a podiel, meno stojí na riadku nad ním.
+    if (!who) {
+      const parts: string[] = [];
+      for (let k = i - 1; k >= 0 && parts.length < 3; k--) {
+        const t = lines[k]!.trim();
+        if (!t) { if (parts.length) break; continue; }
+        if (/^(Por\.|Titul|pobytu|narodenia|Počet|ČASŤ)/i.test(t)) break;
+        parts.unshift(t);
+      }
+      who = stripBirthNumbers(parts.join(' ').replace(/[,\s]*Dátum\s*$/i, '').trim());
+    }
     const comma = who.indexOf(',');
     const name = clean(comma >= 0 ? who.slice(0, comma) : who) ?? '';
     const detail = clean(comma >= 0 ? who.slice(comma + 1) : '') ?? '';
@@ -151,7 +162,7 @@ function parseB(b: string): LvOwner[] {
     let birthDate: string | null = body.match(/Dátum\s+narodenia\s*:\s*(\d{1,2}\.\s?\d{1,2}\.\s?\d{4})/i)?.[1]?.replace(/\s/g, '') ?? null;
     for (let k = i + 1; birthDate == null && k < Math.min(lines.length, i + 6); k++) {
       if (/^\s*\d{1,3}\s+\S/.test(lines[k]!) && SHARE_END.test(lines[k]!)) break;
-      const d = lines[k]!.match(/Dátum\s+narodenia\s*:\s*(\d{1,2}\.\s?\d{1,2}\.\s?\d{4})/i);
+      const d = lines[k]!.match(/(?:Dátum\s+)?narodenia\s*:\s*(\d{1,2}\.\s?\d{1,2}\.\s?\d{4})/i);
       if (d) { birthDate = d[1]!.replace(/\s/g, ''); break; }
     }
     if (name && !/^(Priezvisko|Poradové)/i.test(name)) {
