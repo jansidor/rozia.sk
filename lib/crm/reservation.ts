@@ -274,6 +274,8 @@ export function fillReservationXml(xml: string, d: ReservationData): FillResult 
       if (bv.name) fill(i, [bv.name], 'sprostredkovateľ: meno', /XYZ,\s*s\.r\.o\./g);
       const rep = d.broker!.legalForm === 'fo' ? d.brokerRep ?? null : bv.rep;
       fill(i, [bv.seat, null, null, bv.ico, rep, bv.iban, bv.email, bv.phone], 'sprostredkovateľ: údaje');
+      // Šablóna je písaná pre s.r.o. („zastúpená“). Fyzickú osobu (Ján Sidor) zastupuje maklér: „zastúpený“.
+      if (d.broker!.legalForm === 'fo' && replace.has(i)) replace.set(i, replace.get(i)!.replace(/zastúpená/g, 'zastúpený'));
       if (!bv.seat || !bv.ico || !bv.iban) warnings.push('V hlavičke chýbajú údaje sprostredkovateľa (sídlo, IČO alebo IBAN). Doplňte ich v Financie → Faktúry (vystavovateľ) alebo ručne.');
     } else if (/^Budúci predávajúci je vlastníkom/.test(t)) {
       const lvPara = d.kind === 'byt'
@@ -282,6 +284,15 @@ export function fillReservationXml(xml: string, d: ReservationData): FillResult 
           ? [f.office, f.district, f.muni, null]
           : [f.lvNo, f.office, f.district, f.muni, null, f.ku];
       fill(i, lvPara, 'LV, okres, obec, k. ú.');
+    } else if (/^\d+\s+izieb.*pivnic/i.test(t)) {
+      // Vzorový text šablóny („2 izieb, kúpeľne, …“) nie je z LV a môže byť nesprávny: nahradí sa bodkami.
+      let first = true;
+      replace.set(i, paras[i]!.xml.replace(/(<w:t(?:\s[^>]*)?>)([^<]*)(<\/w:t>)/g, (_m, a: string, _b: string, c: string) => {
+        const v = first ? '................................................' : '';
+        first = false;
+        return `${a.replace(/>$/, ' xml:space="preserve">').replace(/ xml:space="preserve" xml:space="preserve"/, ' xml:space="preserve"')}${v}${c}`;
+      }));
+      warnings.push('Opis bytu („byt pozostáva z“) doplňte ručne, na LV nie je. Vzorový text šablóny sme odstránili.');
     } else if (/^spoluvlastníckeho podielu na pozemku.*LV č\./.test(t)) {
       fill(i, [f.lvNo, f.ku], 'LV a k. ú. pozemku');
     } else if (/^(rodinného domu – )?stavby so súpisným č\./.test(t)) {
@@ -357,6 +368,9 @@ export function describeProperty(d: Pick<HandoverData, 'lv' | 'kind' | 'mandate'
   if (d.kind === 'byt' && f.unit) {
     const fl = floorOf(f.unit.floor);
     core = [`byt č. ${f.unit.number}`, fl && `${/^\d+\.$/.test(fl) ? `${fl} poschodie` : fl}`, f.unit.entrance && `vchod ${f.unit.entrance}`, f.bld && `súp. č. ${f.bld.supisne}`, f.underNo && `parc. č. ${f.underNo}`].filter(Boolean).join(', ');
+  } else if (d.kind === 'byt' && f.bld) {
+    // Byt na LV nenájdený (číslo bytu je v inej časti výpisu alebo chýba): aspoň bytový dom.
+    core = ['byt v bytovom dome', `súp. č. ${f.bld.supisne}`, f.underNo && `parc. č. ${f.underNo}`].filter(Boolean).join(' ');
   } else if ((d.kind === 'dom' || d.kind === 'stavba') && f.bld) {
     core = [`${d.kind === 'dom' ? 'rodinný dom' : 'stavba'} súp. č. ${f.bld.supisne}`, f.underNo && `na parc. č. ${f.underNo}`, ...f.others.map((p) => `pozemok parc. č. ${p.number}`)].filter(Boolean).join(', ');
   } else if (d.kind === 'pozemok' && f.parcels.length) {
@@ -371,6 +385,7 @@ export function fillHandoverXml(xml: string, d: HandoverData): FillResult {
   const warnings: string[] = [];
   const desc = describeProperty(d);
   if (!desc) warnings.push('K náboru nie je LV ani adresa. Určenie nehnuteľnosti doplňte ručne.');
+  if (d.kind === 'byt' && !facts(d.lv, d.mandate).unit) warnings.push('Na LV sme nenašli číslo bytu. Doplňte ho ručne (číslo bytu, vchod, poschodie).');
   const paras = parasOf(xml);
   const replace = new Map<number, string>();
   paras.forEach((p, i) => {
