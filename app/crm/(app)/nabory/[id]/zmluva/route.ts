@@ -6,6 +6,7 @@ import { DEFAULT_BROKER, TemplateError, contractKind, skBirthDate, skDate, contr
 import { parseStoredLv } from '@/lib/crm/lv';
 import { friendlyError } from '@/lib/crm/errors';
 import { loadMandateOwners } from '@/lib/crm/owners';
+import { loadWorksheetFacts } from '@/lib/crm/worksheet-facts';
 
 /**
  * Zmluva o sprostredkovaní vyplnená z náboru (/crm/nabory/<id>/zmluva/?druh=&miesto=&platnost=&podpis_v=&podpis_dna=).
@@ -64,10 +65,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
   const variant = { transaction: m.transaction === 'prenajom' ? 'prenajom' as const : 'predaj' as const, place, exclusive };
   const code = contractTemplateCode(variant);
-  const [{ data: tpl }, { data: lvRow }, owners] = await Promise.all([
+  const [{ data: tpl }, { data: lvRow }, owners, ws] = await Promise.all([
     supa.from('document_templates').select('storage_path, format').eq('code', code).order('version', { ascending: false }).limit(1).maybeSingle(),
     supa.from('mandate_lv').select('data').eq('mandate_id', id).maybeSingle(),
     loadMandateOwners(supa, id),
+    loadWorksheetFacts(supa, id),
   ]);
   if (!tpl || tpl.format !== 'docx' || !isTemplatePath(tpl.storage_path)) return back('Šablóna tejto zmluvy v knižnici chýba. Dajte vedieť správcovi.');
   const bytes = await templateBytes(tpl.storage_path, process.env.CRM_TEMPLATES_BUCKET || TEMPLATES_BUCKET);
@@ -87,6 +89,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         birthDate: skBirthDate(client.birth_date ?? owners.client?.birthDate ?? null),
       },
       coOwners: owners.others,
+      ws,
       lv: parseStoredLv((lvRow as { data?: unknown } | null)?.data ?? null),
       mandate: { lvNo: m.lv_no, parcelNo: m.parcel_no, areaM2: m.area_m2 == null ? null : Number(m.area_m2) },
       askingPrice: m.asking_price == null ? null : Number(m.asking_price),

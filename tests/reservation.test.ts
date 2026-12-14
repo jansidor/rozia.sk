@@ -162,6 +162,12 @@ describe('rezervácia: vzorový opis bytu zo šablóny', () => {
     expect(text(o.xml)).toContain('byt pozostáva z:');
     expect(o.warnings.join(' ')).toMatch(/byt pozostáva z/);
   });
+  it('počet izieb z pracovného listu sa doplní, zvyšok ostane bodkovaný', () => {
+    const x = `<w:document xmlns:w="x"><w:body>${p(r('byt pozostáva z:'))}${p(r('2 izieb, kúpeľne, kuchyne, WC, pivnice,...'))}</w:body></w:document>`;
+    const o = fillReservationXml(x, base({ ws: { rooms: '3', floor: null } }));
+    expect(text(o.xml)).toContain('3 izieb, ....');
+    expect(text(o.xml)).not.toContain('kúpeľne');
+  });
 });
 
 describe('preberací protokol', () => {
