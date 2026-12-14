@@ -165,3 +165,89 @@ describe('LV: výpis z cica.vugk.sk, vlastník bez rodného čísla, meno nad po
     expect(lv.encumbrances).toEqual([]);
   });
 });
+
+describe('LV: ťarchy v ESKN formáte časti C a v Poznámkach', () => {
+  it('časť C bez poradového čísla („Vlastník poradové číslo 1 Záložné právo …“)', () => {
+    const lv = parseLvText(fx('lv-eskn-tarcha-c.txt'));
+    expect(lv.encumbrances).toHaveLength(1);
+    expect(lv.encumbrances[0]).toMatch(/^Vlastník č\. 1: Záložné právo v prospech Vzorovej banky/);
+    expect(lv.encumbrances[0]).toMatch(/V 1\/13/);
+    expect(lv.warnings.join(' ')).toMatch(/ťarchy \(1\)/);
+  });
+  it('záložné právo len v Poznámkach (časť C „Bez tiarch.“) sa nezahodí', () => {
+    const lv = parseLvText(fx('lv-eskn-tarcha-poznamky.txt'));
+    expect(lv.encumbrances.length).toBeGreaterThan(0);
+    expect(lv.encumbrances.join(' ')).toMatch(/Záložné právo/);
+    expect(lv.warnings.join(' ')).toMatch(/Poznámkach/);
+  });
+  it('čistý LV zostáva bez ťarchy', () => {
+    expect(parseLvText(fx('lv-eskn-2026.txt')).encumbrances).toEqual([]);
+  });
+  it('vecné bremeno v titule nadobudnutia je ťarcha', () => {
+    const t = fx('lv-eskn-2026.txt').replace('ČASŤ C: ŤARCHY', 'Tituly nadobudnutia\nRozsudok Okresného súdu 1C/1/2020 o zriadení vecného bremena; Z 1/2021;\nČASŤ C: ŤARCHY');
+    expect(parseLvText(t).encumbrances.join(' ')).toMatch(/vecného bremena/);
+  });
+});
+
+describe('LV: nový výpis (ESKN) – byt v bytovom dome s ťarchami v tabuľke časti C (anonymizovaná vzorka skutočného výpisu)', () => {
+  const lv = parseLvText(fx('lv-eskn-byt-tarchy.txt'));
+  it('byt je v časti B („Počet bytov“) vrátane podielu na spoločných častiach', () => {
+    expect(lv.units).toEqual([{ entrance: '1', floor: '1', number: '1', commonShare: '867/52034' }]);
+    expect(lv.buildings[0]).toMatchObject({ supisne: '1500', parcel: '2000' });
+  });
+  it('ťarchy bez poradových čísel („Vlastník poradové číslo 17“, „Pre všetkých vlastníkov“)', () => {
+    expect(lv.encumbrances).toHaveLength(6);
+    expect(lv.encumbrances[0]).toMatch(/^Všetci vlastníci: Záložné právo k bytu/);
+    expect(lv.encumbrances[1]).toMatch(/^Vlastník č\. 17: Záložné právo v prospech Banka/);
+    expect(lv.encumbrances.at(-1)).toMatch(/Exekučný príkaz/);
+    expect(lv.warnings.join(' ')).toMatch(/ťarchy \(6\)/);
+  });
+  it('vlastník a chýbajúci pozemok', () => {
+    expect(lv.lvNo).toBe('9999');
+    expect(lv.owners).toHaveLength(1);
+    expect(lv.owners[0]).toMatchObject({ share: '1/1', birthDate: '01.01.1970' });
+    expect(lv.warnings.join(' ')).toMatch(/Pozemok pod stavbou/);
+  });
+});
+
+describe('LV: nový výpis (ESKN) – pozemok, dvaja vlastníci po 1/2 s titulom, bez ťarchy (anonymizovaná vzorka)', () => {
+  const lv = parseLvText(fx('lv-eskn-pozemok-2-vlastnici.txt'));
+  it('parcela, vlastníci a bez ťarchy', () => {
+    expect(lv.parcels).toEqual([{ register: 'C', number: '2000/3', areaM2: 365, kind: 'Zastavaná plocha a nádvorie' }]);
+    expect(lv.owners.map((o) => [o.share, o.birthDate])).toEqual([['1/2', '01.01.1970'], ['1/2', '02.02.1980']]);
+    expect(lv.encumbrances).toEqual([]);
+  });
+});
+
+describe('LV: nový výpis (ESKN) – celý bytový dom s viac bytmi, BSM a s.r.o. (syntetická vzorka podľa skutočného výpisu)', () => {
+  const lv = parseLvText(fx('lv-eskn-bytovy-dom-viac-bytov.txt'));
+  it('všetky byty s podielmi (blok pre každý byt, medzi nimi vlastníci)', () => {
+    expect(lv.units).toEqual([
+      { entrance: '1500', floor: '1', number: '1', commonShare: '497/24959' },
+      { entrance: '1500', floor: '1', number: '2', commonShare: '367/24959' },
+      { entrance: '1500', floor: '2', number: '3', commonShare: '412/24959' },
+    ]);
+    expect(lv.warnings.join(' ')).toMatch(/LV obsahuje 3 bytov/);
+  });
+  it('dátum narodenia zalomený na ďalší riadok, BSM, právnická osoba bez dátumu', () => {
+    expect(lv.owners.map((o) => [o.share, o.birthDate])).toEqual([['1/1', '01.01.1970'], ['1/1', '02.02.1960'], ['1/1', null]]);
+    expect(lv.owners[0]!.detail).not.toMatch(/narodenia/i);
+    expect(lv.owners[2]!.name).toBe('Vzorový Obchod, s.r.o.');
+  });
+  it('ťarchy: číslo „1“ v „Vlastník poradové číslo“ ani riadok s číslami nerozbijú zápisy', () => {
+    expect(lv.encumbrances).toHaveLength(2);
+  });
+});
+
+describe('LV: rodinný dom, pozemok pod stavbou je na inom LV (anonymizovaná vzorka)', () => {
+  const lv = parseLvText(fx('lv-eskn-dom-pozemok-na-inom-lv.txt'));
+  it('upozorní na LV pozemku; vlastník v BSM', () => {
+    expect(lv.buildings).toEqual([{ supisne: '40', parcel: '2001', description: 'Rodinný dom' }]);
+    expect(lv.warnings.join(' ')).toMatch(/parc\. č\. 2001\) je na LV č\. 9996/);
+    expect(lv.owners.map((o) => [o.share, o.birthDate])).toEqual([['1/2', '01.01.1945'], ['1/2', '01.01.1945']]);
+    // Vecné bremeno je zapísané len v „Iných údajoch“ vlastníkov (časť C: „Bez tiarch.“), preto sa musí zachytiť.
+    expect(lv.encumbrances).toHaveLength(1);
+    expect(lv.encumbrances[0]).toMatch(/vecné bremeno/);
+    expect(lv.warnings.join(' ')).toMatch(/Poznámkach alebo v tituloch/);
+  });
+});
