@@ -218,3 +218,36 @@ describe('LV: nový výpis (ESKN) – pozemok, dvaja vlastníci po 1/2 s titulom
     expect(lv.encumbrances).toEqual([]);
   });
 });
+
+describe('LV: nový výpis (ESKN) – celý bytový dom s viac bytmi, BSM a s.r.o. (syntetická vzorka podľa skutočného výpisu)', () => {
+  const lv = parseLvText(fx('lv-eskn-bytovy-dom-viac-bytov.txt'));
+  it('všetky byty s podielmi (blok pre každý byt, medzi nimi vlastníci)', () => {
+    expect(lv.units).toEqual([
+      { entrance: '1500', floor: '1', number: '1', commonShare: '497/24959' },
+      { entrance: '1500', floor: '1', number: '2', commonShare: '367/24959' },
+      { entrance: '1500', floor: '2', number: '3', commonShare: '412/24959' },
+    ]);
+    expect(lv.warnings.join(' ')).toMatch(/LV obsahuje 3 bytov/);
+  });
+  it('dátum narodenia zalomený na ďalší riadok, BSM, právnická osoba bez dátumu', () => {
+    expect(lv.owners.map((o) => [o.share, o.birthDate])).toEqual([['1/1', '01.01.1970'], ['1/1', '02.02.1960'], ['1/1', null]]);
+    expect(lv.owners[0]!.detail).not.toMatch(/narodenia/i);
+    expect(lv.owners[2]!.name).toBe('Vzorový Obchod, s.r.o.');
+  });
+  it('ťarchy: číslo „1“ v „Vlastník poradové číslo“ ani riadok s číslami nerozbijú zápisy', () => {
+    expect(lv.encumbrances).toHaveLength(2);
+  });
+});
+
+describe('LV: rodinný dom, pozemok pod stavbou je na inom LV (anonymizovaná vzorka)', () => {
+  const lv = parseLvText(fx('lv-eskn-dom-pozemok-na-inom-lv.txt'));
+  it('upozorní na LV pozemku; vlastník v BSM', () => {
+    expect(lv.buildings).toEqual([{ supisne: '40', parcel: '2001', description: 'Rodinný dom' }]);
+    expect(lv.warnings.join(' ')).toMatch(/parc\. č\. 2001\) je na LV č\. 9996/);
+    expect(lv.owners.map((o) => [o.share, o.birthDate])).toEqual([['1/2', '01.01.1945'], ['1/2', '01.01.1945']]);
+    // Vecné bremeno je zapísané len v „Iných údajoch“ vlastníkov (časť C: „Bez tiarch.“), preto sa musí zachytiť.
+    expect(lv.encumbrances).toHaveLength(1);
+    expect(lv.encumbrances[0]).toMatch(/vecné bremeno/);
+    expect(lv.warnings.join(' ')).toMatch(/Poznámkach alebo v tituloch/);
+  });
+});
