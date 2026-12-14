@@ -195,6 +195,15 @@ export function fillCell(cellXml: string, value: string, rPr: string): string {
   return cellXml.replace(p, np);
 }
 
+/** Prepíše text prvého odseku bunky (zachová vlastnosti odseku aj písma), aj keď tam už nejaký text je. */
+export function replaceCellText(cellXml: string, value: string, rPr: string): string {
+  const pm = cellXml.match(/<w:p[ >][\s\S]*?<\/w:p>/);
+  if (!pm) return fillCell(cellXml, value, rPr);
+  const pPr = pm[0].match(/<w:pPr>[\s\S]*?<\/w:pPr>/)?.[0] ?? '';
+  const open = pm[0].match(/^<w:p[^>]*>/)![0];
+  return cellXml.replace(pm[0], `${open}${pPr}<w:r>${rPr}<w:t xml:space="preserve">${encode(value)}</w:t></w:r></w:p>`);
+}
+
 function fillClientTables(xml: string, c: ContractData['client'], filled: string[]): string {
   let seen = 0;
   return xml.replace(/<w:tbl>[\s\S]*?<\/w:tbl>/g, (tbl) => {
@@ -274,9 +283,18 @@ function fillBrokerTable(xml: string, b: ContractBroker, filled: string[], missi
       const valueCell = cells[i + 1];
       if (!key || valueCell === undefined) return;
       const existing = norm(paraText(valueCell)).replace(BLANK, '').trim();
-      if (existing) return;
       const v = vals[key] ?? null;
       const rPr = cells[i]!.match(/<w:rPr>[\s\S]*?<\/w:rPr>/)?.[0] ?? '';
+      if (existing) {
+        // Šablóna môže mať sprostredkovateľa predvyplneného (napr. staré s.r.o.). Platí vystavovateľ z CRM,
+        // inak by zmluva niesla cudzie IČO, IBAN a kontakt. Čo vystavovateľ nemá, ostane bodkami.
+        if (key === 'rep' && v == null) return;
+        const oldRPr = valueCell.match(/<w:rPr>[\s\S]*?<\/w:rPr>/)?.[0] ?? rPr;
+        next[i + 1] = replaceCellText(valueCell, v ?? DOTS, oldRPr);
+        if (v) filled.push(`sprostredkovateľ: ${BROKER_FIELD_NAME[key] ?? 'údaj'} (prepísané zo šablóny)`);
+        else if (key !== 'rep') missing.push(BROKER_FIELD_NAME[key] ?? key);
+        return;
+      }
       next[i + 1] = fillCell(valueCell, v ?? DOTS, rPr);
       if (v) filled.push(`sprostredkovateľ: ${BROKER_FIELD_NAME[key] ?? 'údaj'}`);
       else if (key !== 'rep') missing.push(BROKER_FIELD_NAME[key] ?? key);
@@ -286,6 +304,59 @@ function fillBrokerTable(xml: string, b: ContractBroker, filled: string[], missi
     found.forEach((m, i) => { out += tbl.slice(last, m.index!) + next[i]!; last = m.index! + m[0].length; });
     return out + tbl.slice(last);
   });
+}
+
+// ───────── viac vlastníkov ─────────
+
+const stripIds = (x: string) => x.replace(/ w14:(paraId|textId)="[^"]*"/g, '');
+const plainPara = (text: string) => `<w:p><w:r><w:t xml:space="preserve">${encode(text)}</w:t></w:r></w:p>`;
+const tablesOf = (xml: string) => [...xml.matchAll(/<w:tbl>[\s\S]*?<\/w:tbl>/g)];
+const tableText = (t: string) => norm(decode(t.replace(/<\/w:(p|tc)>/g, ' ').replace(/<[^>]+>/g, ''))).toLowerCase();
+
+/**
+ * Pri viacerých vlastníkoch (LV) pridá za tabuľku záujemcu prázdne kópie pre ďalších spoluvlastníkov a do podpisovej tabuľky
+ * riadok podpisu pre každého z nich. Mená ostatných vlastníkov sa neukladajú, preto ostávajú bodkované na ručné doplnenie.
+ */
+export function addCoOwners(filledXml: string, blankXml: string, owners: number): string {
+  const extra = Math.min(Math.max(owners - 1, 0), 10);
+  if (extra === 0) return filledXml;
+  const blank = tablesOf(blankXml).find((m) => tableText(m[0]).includes('meno a priezvisko:'))?.[0];
+  let out = filledXml;
+  if (blank) {
+    const filled = tablesOf(out).find((m) => tableText(m[0]).includes('meno a priezvisko:'));
+    if (filled) {
+      let ins = '';
+      for (let k = 2; k <= extra + 1; k++) ins += plainPara(`Ďalší spoluvlastník č. ${k} (údaje doplňte ručne):`) + stripIds(blank);
+      const at = filled.index! + filled[0].length;
+      out = out.slice(0, at) + ins + out.slice(at);
+    }
+  }
+  const sign = tablesOf(out).reverse().find((m) => {
+    const t = tableText(m[0]);
+    return t.includes('záujemca') && t.includes('sprostredkovateľ') && (m[0].match(/<w:tr[ >]/g) ?? []).length === 2 && t.length < 200;
+  });
+  if (sign) {
+    const rows = [...sign[0].matchAll(/<w:tr[ >][\s\S]*?<\/w:tr>/g)].map((m) => m[0]);
+    const cellsOf = (r: string) => [...r.matchAll(/<w:tc>[\s\S]*?<\/w:tc>/g)].map((m) => m[0]);
+    const [line, label] = rows;
+    const lc = cellsOf(line!), bc = cellsOf(label!);
+    if (lc.length === 3 && bc.length === 3) {
+      const blankCell = (c: string) => c.replace(/<w:p[ >][\s\S]*?<\/w:p>|<w:p\/>/g, '<w:p/>').replace(/(<w:p\/>)+/, '<w:p/>');
+      const setText = (c: string, text: string) => {
+        const rPr = c.match(/<w:rPr>[\s\S]*?<\/w:rPr>/)?.[0] ?? '';
+        return replaceCellText(c, text, rPr);
+      };
+      let add = '';
+      for (let k = 2; k <= extra + 1; k++) {
+        const r1 = line!.replace(lc[0]!, blankCell(lc[0]!)).replace(lc[2]!, lc[2]!);
+        const r2 = label!.replace(bc[0]!, blankCell(bc[0]!)).replace(bc[2]!, setText(bc[2]!, `Záujemca (spoluvlastník č. ${k})`));
+        add += stripIds(r1) + stripIds(r2);
+      }
+      const end = sign.index! + sign[0].length - '</w:tbl>'.length;
+      out = out.slice(0, end) + add + out.slice(end);
+    }
+  }
+  return out;
 }
 
 // ───────── článok I ─────────
@@ -345,6 +416,11 @@ export function fillContractXml(xml: string, d: ContractData): FillResult {
   const filled: string[] = [];
   const warnings: string[] = [];
   let out = fillClientTables(xml, d.client, filled);
+  const owners = d.lv?.ownerCount ?? 0;
+  if (owners > 1) {
+    out = addCoOwners(out, xml, owners);
+    warnings.push(`Na LV je ${owners} vlastníkov. Do zmluvy sme pridali prázdne tabuľky a riadky podpisu pre ďalších spoluvlastníkov. Ich údaje doplňte ručne a zmluvu musia podpísať všetci.`);
+  }
   if (d.broker) {
     const missing: string[] = [];
     out = fillBrokerTable(out, d.broker, filled, missing);

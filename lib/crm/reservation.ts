@@ -274,6 +274,8 @@ export function fillReservationXml(xml: string, d: ReservationData): FillResult 
       if (bv.name) fill(i, [bv.name], 'sprostredkovateľ: meno', /XYZ,\s*s\.r\.o\./g);
       const rep = d.broker!.legalForm === 'fo' ? d.brokerRep ?? null : bv.rep;
       fill(i, [bv.seat, null, null, bv.ico, rep, bv.iban, bv.email, bv.phone], 'sprostredkovateľ: údaje');
+      // Šablóna je písaná pre s.r.o. („zastúpená“). Fyzickú osobu (Ján Sidor) zastupuje maklér: „zastúpený“.
+      if (d.broker!.legalForm === 'fo' && replace.has(i)) replace.set(i, replace.get(i)!.replace(/zastúpená/g, 'zastúpený'));
       if (!bv.seat || !bv.ico || !bv.iban) warnings.push('V hlavičke chýbajú údaje sprostredkovateľa (sídlo, IČO alebo IBAN). Doplňte ich v Financie → Faktúry (vystavovateľ) alebo ručne.');
     } else if (/^Budúci predávajúci je vlastníkom/.test(t)) {
       const lvPara = d.kind === 'byt'

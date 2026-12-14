@@ -208,6 +208,28 @@ describe('hlavička: sprostredkovateľ', () => {
     expect(res.xml).toContain('Ján Sidor, zapísaný v živnostenskom registri Okresného úradu Ružomberok, č. 570-14641');
   });
 
+  it('predvyplnené staré s.r.o. v šablóne sa prepíše vystavovateľom', () => {
+    const pre = (label: string, v: string) => row(label, p(r(v)));
+    const table = `<w:tbl>${pre('názov spoločnosti:', 'NAjBývanie, s.r.o. ')}${pre('sídlo/miesto podnikania:', 'Družstevná 345, Likavka')}${pre('IČO:', '52027775')}${pre('tel.:', '0908920680')}${pre('e-mail:', 'stary@example.sk')}${pre('IBAN:', 'SK65 8330 0000 0026 0202 1692')}${pre('spoločnosť zastupuje:', 'Ján Černák')}</w:tbl>`;
+    const x = `<w:document><w:body>${p(r('Sprostredkovateľom:'))}${table}${p(r('Záujemcom:'))}${clientTable()}</w:body></w:document>`;
+    const res = fillContractXml(x, { ...base, broker: { ...DEFAULT_BROKER, ico: '50569104', street: 'K. Sidora 737/49', zip: '03401', city: 'Ružomberok', iban: 'SK3112000000198742637541' } });
+    for (const t of ['Ján Sidor', '50 569 104', 'K. Sidora 737/49, 03401 Ružomberok', 'SK31 1200 0000 1987 4263 7541']) expect(res.xml).toContain(t);
+    for (const t of ['NAjBývanie', '52027775', '0908920680', 'stary@example.sk', 'Ján Černák', 'Likavka']) expect(res.xml).not.toContain(t);
+  });
+
+  it('viac vlastníkov: prázdne tabuľky a podpisy pre spoluvlastníkov', () => {
+    const cell3 = (t: string) => `<w:tc>${p(r(t))}</w:tc>`;
+    const sign = `<w:tbl><w:tr>${cell3('...')}${cell3('')}${cell3('...')}</w:tr><w:tr>${cell3('Sprostredkovateľ')}${cell3('')}${cell3('Záujemca')}</w:tr></w:tbl>`;
+    const x = `<w:document><w:body>${p(r('Záujemcom:'))}${clientTable()}${sign}</w:body></w:document>`;
+    const lv = { lvNo: '1', district: null, municipality: null, cadastralArea: null, parcels: [], buildings: [], units: [], ownerShare: '1/2', ownerCount: 2 };
+    const res = fillContractXml(x, { ...base, lv });
+    expect(res.xml.match(/meno a.priezvisko:/gi)).toHaveLength(2);
+    expect(res.xml).toContain('Ďalší spoluvlastník č. 2');
+    expect(res.xml).toContain('Záujemca (spoluvlastník č. 2)');
+    expect(res.warnings.join(' ')).toMatch(/2 vlastníkov/);
+    expect(fillContractXml(x, { ...base, lv: { ...lv, ownerCount: 1 } }).xml).not.toContain('spoluvlastník');
+  });
+
   it('bez broker sa tabuľka nemení', () => {
     expect(fillContractXml(xml, base).xml).not.toContain('Ján Sidor');
   });

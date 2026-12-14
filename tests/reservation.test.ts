@@ -76,7 +76,7 @@ describe('rezervačná dohoda', () => {
     expect(t).toContain('Sprostredkovateľ:  Ján Sidor, so sídlom: K. Sidora 737/49, 034 01 Ružomberok');
     expect(t).not.toContain('XYZ');
     expect(t).toContain('IČO: 50 569 104');
-    expect(t).toContain('zastúpená: Peter Maklér');
+    expect(t).toContain('zastúpený: Peter Maklér');
     expect(t).toContain('IBAN: SK00 0000 0000 0000 0000 0000');
     expect(t).toContain('.....(ak je iná ako sídlo).....');
   });
