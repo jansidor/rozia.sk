@@ -11,7 +11,6 @@ import { MANDATE_FILE_BUCKET, isContractKind } from '@/lib/crm/legal';
 import { safeBack } from '@/lib/crm/legal-paths';
 import { isRole } from '@/lib/crm/nav';
 import { isPropertyType, isTransaction, parseNewMandate } from '@/lib/crm/mandate';
-import { isWorksheetKind, parseWorksheet } from '@/lib/crm/worksheets';
 import { parseStoredLv } from '@/lib/crm/lv';
 import { mandateValues, type MandateFormState } from '@/lib/crm/mandate-form';
 import { parseCommissionForm } from '@/lib/crm/commission';
@@ -387,21 +386,6 @@ export async function inviteStaff(data: FormData): Promise<void> {
     redirect(back(TEAM, { chyba: friendlyError(error.message) }));
   }
   redirect(back(TEAM, { ok: 'Pozvánka je odoslaná. Nový kolega si cez odkaz v e-maile nastaví heslo.' }));
-}
-
-/** Uloženie pracovného listu (rozpracovaný stav sa dá uložiť kedykoľvek). „hotovo“ = späť do detailu náboru. */
-export async function saveWorksheet(data: FormData): Promise<void> {
-  const id = text(data, 'id');
-  const kind = text(data, 'kind');
-  if (!UUID.test(id) || !isWorksheetKind(kind)) redirect(back('/crm/nabory/', { chyba: GENERIC }));
-  const page = `${mandatePage(id)}pracovny-list/`;
-  const parsed = parseWorksheet(kind, (k) => data.getAll(k).map((v) => String(v)));
-  if ('error' in parsed) redirect(back(page, { chyba: `${parsed.error}. Neuložené – opravte a uložte znova.` }));
-  const supa = await crmClient();
-  const { error } = await supa.rpc('save_worksheet', { p_mandate: id, p_kind: kind, p_data: parsed.data });
-  if (error) redirect(back(page, { chyba: friendlyError(error.message) }));
-  if (text(data, 'po') === 'detail') redirect(back(mandatePage(id), { ok: 'Pracovný list je uložený.' }));
-  redirect(back(page, { ok: 'Uložené.' }));
 }
 
 /** 7 krokov obchodu: posun na krok (Predchádzajúci / Ďalší krok). Oprávnenie a pravidlá stráži set_deal_step (0014). */
