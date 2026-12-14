@@ -1,4 +1,5 @@
 import { requireStaff } from '@/lib/crm/session';
+import { isSameOrigin } from '@/lib/crm/same-origin';
 import { friendlyError } from '@/lib/crm/errors';
 import { isWorksheetKind, parseWorksheet } from '@/lib/crm/worksheets';
 
@@ -19,8 +20,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const { id } = await params;
   const page = `/crm/nabory/${id}/pracovny-list/`;
   if (!UUID.test(id)) return see('/crm/nabory/', { chyba: GENERIC });
-  const origin = request.headers.get('origin');
-  if (!origin || new URL(origin).host !== new URL(request.url).host) return see(page, { chyba: GENERIC });
+  if (!isSameOrigin(request)) return see(page, { chyba: GENERIC });
 
   const data = await request.formData().catch(() => null);
   if (!data) return see(page, { chyba: 'Formulár sa nepodarilo prečítať. Neuložené, skúste znova.' });

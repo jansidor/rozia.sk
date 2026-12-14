@@ -5,10 +5,11 @@ vi.mock('@/lib/crm/session', () => ({ requireStaff: async () => ({ supa: { rpc }
 import { POST } from '../app/crm/(app)/nabory/[id]/pracovny-list/ulozit/route';
 
 const ID = '1e4c2be7-0b2a-4d5f-9e6f-dfe1fb978e31';
-const call = (fields: Record<string, string>, origin: string | null = 'https://rozia.najbyvanie.sk') => {
+const call = (fields: Record<string, string>, origin: string | null = 'https://rozia.najbyvanie.sk', extra: Record<string, string> = {}) => {
   const body = new URLSearchParams(fields);
   const headers: Record<string, string> = { 'content-type': 'application/x-www-form-urlencoded' };
   if (origin) headers.origin = origin;
+  Object.assign(headers, extra);
   return POST(new Request(`https://rozia.najbyvanie.sk/crm/nabory/${ID}/pracovny-list/ulozit/`, { method: 'POST', body, headers }), { params: Promise.resolve({ id: ID }) });
 };
 
@@ -36,6 +37,15 @@ describe('uloženie pracovného listu (POST route)', () => {
     const r = await call({ kind: 'byty', izby: 'abc' });
     expect(rpc).not.toHaveBeenCalled();
     expect(r.headers.get('location')).toContain('chyba=');
+  });
+  it('Safari posiela Origin: null – nevyhodí chybu a uloží (Sec-Fetch-Site / Referer)', async () => {
+    rpc.mockResolvedValue({ error: null });
+    const a = await call({ kind: 'byty', mesto: 'X', po: 'detail' }, 'null', { 'sec-fetch-site': 'same-origin' });
+    expect(a.headers.get('location')).toContain('ok=');
+    const b = await call({ kind: 'byty', mesto: 'X' }, 'null', { referer: 'https://rozia.najbyvanie.sk/crm/nabory/x/pracovny-list/' });
+    expect(b.headers.get('location')).toContain('ok=');
+    const c = await call({ kind: 'byty', mesto: 'X' }, 'null', { 'sec-fetch-site': 'cross-site' });
+    expect(c.headers.get('location')).toContain('chyba=');
   });
   it('cudzí pôvod požiadavky sa odmietne', async () => {
     const r = await call({ kind: 'byty', mesto: 'X' }, 'https://evil.example');
