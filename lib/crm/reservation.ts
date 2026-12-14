@@ -51,6 +51,8 @@ export interface ReservationData {
   /** Ostatní spoluvlastníci (predávajúci); každý dostane vlastnú tabuľku. */
   coSellers?: Party[];
   lv: StoredLv | null;
+  /** Počet izieb a poschodie z pracovného listu (doplnia sa, ak nie sú na LV). */
+  ws?: { rooms: string | null; floor: string | null } | null;
   mandate: { lvNo: string | null; parcelNo: string | null; areaM2: number | null };
   price: number | null;
   deposit: number | null;
@@ -264,7 +266,7 @@ export function fillReservationXml(xml: string, d: ReservationData): FillResult 
         return null;
       }
       if (l.startsWith('bytu číslo')) return f.unit?.number ?? null;
-      if (l.startsWith('nachádzajúci sa na')) { const fl = floorOf(f.unit?.floor ?? null); return fl && /^\d+\.$/.test(fl) ? `${fl} poschodí` : fl; }
+      if (l.startsWith('nachádzajúci sa na')) { const fl = floorOf(f.unit?.floor ?? null) ?? floorOf(d.ws?.floor ?? null); return fl && /^\d+\.$/.test(fl) ? `${fl} poschodí` : fl; }
       if (l.startsWith('v bytovom dome so súp')) return f.bld?.supisne ?? null;
       if (l.startsWith('postavený na pozemku') || l.startsWith('postavená na pozemku')) return f.underNo;
       if (l.startsWith('vo vchode číslo')) return f.unit?.entrance ?? null;
@@ -315,11 +317,11 @@ export function fillReservationXml(xml: string, d: ReservationData): FillResult 
       // Vzorový text šablóny („2 izieb, kúpeľne, …“) nie je z LV a môže byť nesprávny: nahradí sa bodkami.
       let first = true;
       replace.set(i, paras[i]!.xml.replace(/(<w:t(?:\s[^>]*)?>)([^<]*)(<\/w:t>)/g, (_m, a: string, _b: string, c: string) => {
-        const v = first ? '................................................' : '';
+        const v = first ? (d.ws?.rooms ? `${d.ws.rooms} izieb, ................................` : '................................................') : '';
         first = false;
         return `${a.replace(/>$/, ' xml:space="preserve">').replace(/ xml:space="preserve" xml:space="preserve"/, ' xml:space="preserve"')}${v}${c}`;
       }));
-      warnings.push('Opis bytu („byt pozostáva z“) doplňte ručne, na LV nie je. Vzorový text šablóny sme odstránili.');
+      warnings.push(d.ws?.rooms ? 'Opis bytu („byt pozostáva z“): doplnený počet izieb z pracovného listu, zvyšok (kúpeľňa, pivnica…) doplňte ručne. Vzorový text šablóny sme odstránili.' : 'Opis bytu („byt pozostáva z“) doplňte ručne, na LV nie je. Vzorový text šablóny sme odstránili.');
     } else if (/^spoluvlastníckeho podielu na pozemku.*LV č\./.test(t)) {
       fill(i, [f.lvNo, f.ku], 'LV a k. ú. pozemku');
     } else if (/^(rodinného domu – )?stavby so súpisným č\./.test(t)) {

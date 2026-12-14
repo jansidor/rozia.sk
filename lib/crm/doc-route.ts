@@ -3,6 +3,7 @@ import { requireStaff } from '@/lib/crm/session';
 import { templateBytes } from '@/lib/crm/service';
 import { TEMPLATES_BUCKET, isTemplatePath } from '@/lib/crm/templates';
 import { DEFAULT_BROKER, TemplateError, skBirthDate, skDate, type ContractBroker } from '@/lib/crm/contract';
+import { loadWorksheetFacts } from '@/lib/crm/worksheet-facts';
 import { loadMandateOwners } from '@/lib/crm/owners';
 import { HANDOVER_CODE, fillHandoverDocx, fillReservationDocx, propertyKind, reservationTemplateCode, type ReservationModel } from '@/lib/crm/reservation';
 import { parseStoredLv } from '@/lib/crm/lv';
@@ -72,10 +73,11 @@ export async function generate(request: Request, id: string, mode: 'rezervacia' 
   if (mode === 'rezervacia' && !kind) return back('Pre tento typ nehnuteľnosti nemáme šablónu rezervačnej dohody (len byt, dom, pozemok, stavba).');
   const code = mode === 'rezervacia' ? reservationTemplateCode(model, kind!) : HANDOVER_CODE;
 
-  const [{ data: tpl }, { data: lvRow }, owners] = await Promise.all([
+  const [{ data: tpl }, { data: lvRow }, owners, ws] = await Promise.all([
     supa.from('document_templates').select('storage_path, format').eq('code', code).order('version', { ascending: false }).limit(1).maybeSingle(),
     supa.from('mandate_lv').select('data').eq('mandate_id', id).maybeSingle(),
     loadMandateOwners(supa, id),
+    loadWorksheetFacts(supa, id),
   ]);
   if (!tpl || tpl.format !== 'docx' || !isTemplatePath(tpl.storage_path)) {
     return back(model === 'express' && kind === 'stavba' && mode === 'rezervacia' ? 'Expres dohoda pre stavbu neexistuje, použite trojdohodu.' : 'Šablóna tohto dokumentu v knižnici chýba. Dajte vedieť správcovi.');
@@ -98,12 +100,12 @@ export async function generate(request: Request, id: string, mode: 'rezervacia' 
     if (mode === 'rezervacia') {
       const [broker, { data: rep }] = await Promise.all([currentBroker(supa), supa.from('staff').select('full_name').eq('id', m.broker_id).maybeSingle()]);
       out = fillReservationDocx(bytes, {
-        model, kind: kind!, broker, brokerRep: (rep as { full_name?: string } | null)?.full_name ?? null, seller, coSellers, lv, mandate,
+        model, kind: kind!, broker, brokerRep: (rep as { full_name?: string } | null)?.full_name ?? null, seller, coSellers, lv, ws, mandate,
         price: m.asking_price == null ? null : Number(m.asking_price), deposit: parseEuro(q.get('zaloha')),
         deadline: skDate(q.get('termin')), signPlace, signDate,
       });
     } else {
-      out = fillHandoverDocx(bytes, { seller, coSellers, lv, kind, mandate, address: null, signPlace, signDate });
+      out = fillHandoverDocx(bytes, { seller, coSellers, lv, kind, mandate, address: [ws.street, ws.number].filter(Boolean).join(' ') || null, signPlace, signDate });
     }
   } catch (e) {
     return back(e instanceof TemplateError ? e.message : 'Dokument sa nepodarilo vyplniť. Dajte vedieť správcovi.');

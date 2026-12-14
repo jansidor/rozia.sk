@@ -60,6 +60,8 @@ export interface ContractData {
   /** Ostatní spoluvlastníci uložení k náboru (mandate_owners); bez nich sa pre nich pridajú prázdne tabuľky. */
   coOwners?: { name: string; address: string | null; birthDate: string | null }[];
   lv: StoredLv | null;
+  /** Ulica, číslo, poschodie z pracovného listu (doplnia sa, ak nie sú na LV). */
+  ws?: { street: string | null; number: string | null; floor: string | null } | null;
   /** Údaje z karty náboru, ak LV nie je uložený (staršie nábory). */
   mandate: { lvNo: string | null; parcelNo: string | null; areaM2: number | null };
   askingPrice: number | null;
@@ -379,7 +381,7 @@ function bytValues(d: ContractData, warnings: string[]): (string | null)[] {
   if (lv && lv.units.length > 1) warnings.push('Na LV je viac bytov. Číslo bytu skontrolujte.');
   const [shareA, shareB] = (unit?.commonShare ?? '').split('/').map((x) => x.trim() || null);
   return [
-    unit?.number ?? null, floorOf(unit?.floor ?? null), bld?.supisne ?? null, null, unit?.entrance ?? null,
+    unit?.number ?? null, floorOf(unit?.floor ?? null) ?? floorOf(d.ws?.floor ?? null), bld?.supisne ?? null, d.ws?.street ?? null, unit?.entrance ?? null,
     titleCase(lv?.municipality ?? null), null, lv?.district ?? null, lv?.cadastralArea ?? null,
     bld?.parcel ?? d.mandate.parcelNo, shareA ?? null, shareB ?? null, lv?.lvNo ?? d.mandate.lvNo, officeOf(lv?.district ?? null),
   ];
@@ -394,7 +396,7 @@ function domValues(d: ContractData, warnings: string[]): (string | null)[] {
   const area = (n: number | null | undefined) => (n == null ? null : formatNumber(n));
   return [
     // „v ....“ za číslom ulice chce obec v 6. páde (v Ružomberku), ten z LV neurobíme → ostane na ručné doplnenie.
-    bld?.supisne ?? null, null, null, null, under,
+    bld?.supisne ?? null, d.ws?.street ?? null, d.ws?.number ?? null, null, under,
     others[0]?.number ?? null, area(others[0]?.areaM2), others[1]?.number ?? null, area(others[1]?.areaM2),
     lv?.cadastralArea ?? null, titleCase(lv?.municipality ?? null), null, lv?.district ?? null, lv?.lvNo ?? d.mandate.lvNo, officeOf(lv?.district ?? null),
   ];
