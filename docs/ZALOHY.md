@@ -20,10 +20,10 @@ Skript `scripts/zaloha/zaloha-rozia.ps1` exportuje databázu (`pg_dump`, schémy
 
 ## 2. Plánovač úloh (denne)
 ```powershell
-schtasks /Create /TN "Rozia zaloha" /SC DAILY /ST 02:30 /RL LIMITED `
+schtasks /Create /TN "Rozia zaloha" /SC DAILY /ST 22:00 /RL LIMITED `
   /TR "powershell -NoProfile -ExecutionPolicy Bypass -File C:\Agent\rozia.sk\zaloha-rozia.ps1"
 ```
-V Plánovači úloh ešte zaškrtni „Spustiť úlohu čo najskôr po zmeškanom spustení“ (PC môže byť v noci vypnutý). Premenné sa berú z účtu, pod ktorým úloha beží.
+V Plánovači úloh ešte zaškrtni „Spustiť úlohu čo najskôr po zmeškanom spustení“ (PC môže byť večer vypnutý). Premenné sa berú z účtu, pod ktorým úloha beží.
 Rotácia: priečinky staršie ako 30 dní sa mažú (`ROZIA_KEEP_DAYS`). Skontroluj raz týždenne, že najnovší priečinok nemá príponu `.CHYBA`.
 
 ## 3. Obnova
