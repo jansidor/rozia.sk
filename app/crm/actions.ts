@@ -4,7 +4,7 @@ import { ALL_CHECK_KEYS, stepByKey } from '@/lib/crm/deal';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { crmClient, crmConfigured, requireStaff } from '@/lib/crm/session';
-import { CRM_ACCOUNT, CRM_FORGOT, CRM_HOME, CRM_LOGIN, isEmailLinkType, isTokenHash, passwordProblem } from '@/lib/crm/guard';
+import { CRM_ACCOUNT, CRM_FORGOT, CRM_HOME, CRM_LOGIN, isEmailLinkType, isTokenHash, needsNewPassword, passwordProblem } from '@/lib/crm/guard';
 import { friendlyError } from '@/lib/crm/errors';
 import { authAdmin, removePrivateFile } from '@/lib/crm/service';
 import { MANDATE_FILE_BUCKET, isContractKind } from '@/lib/crm/legal';
@@ -275,7 +275,7 @@ export async function confirmEmailLink(data: FormData): Promise<void> {
   const supa = await crmClient();
   const { error } = await supa.auth.verifyOtp({ type, token_hash: tokenHash });
   if (error) redirect(back(CRM_LOGIN, { odkaz: 'neplatny' }));
-  redirect(back(CRM_ACCOUNT, { heslo: '1' }));
+  redirect(needsNewPassword(type) ? back(CRM_ACCOUNT, { heslo: '1' }) : CRM_HOME);
 }
 
 // ───────── Admin: nastavenia a tím ─────────

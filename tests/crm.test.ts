@@ -99,8 +99,10 @@ describe('odkaz z e-mailu a nové heslo', () => {
   it('povolené sú len pozvánka a obnova hesla', () => {
     expect(isEmailLinkType('invite')).toBe(true);
     expect(isEmailLinkType('recovery')).toBe(true);
-    expect(isEmailLinkType('signup')).toBe(false);
-    expect(isEmailLinkType('magiclink')).toBe(false);
+    expect(isEmailLinkType('signup')).toBe(true);
+    expect(isEmailLinkType('magiclink')).toBe(true);
+    expect(isEmailLinkType('email_change')).toBe(true);
+    expect(isEmailLinkType('foo')).toBe(false);
     expect(isEmailLinkType(null)).toBe(false);
   });
   it('jednorazový kód z odkazu má bezpečný tvar (aj pkce_)', () => {
