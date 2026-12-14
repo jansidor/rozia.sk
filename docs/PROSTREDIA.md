@@ -57,7 +57,10 @@ Bez SMTP preto pozvánky ani obnova hesla nefungujú. Postup (SMTP cez Resend):
 4. Šablóny (obsah je v repe, skopíruj celý súbor):
    - **Invite user**: predmet „Pozvánka do Rozia CRM“, telo `docs/emaily/pozvanka.html`
    - **Reset password**: predmet „Nové heslo do Rozia CRM“, telo `docs/emaily/nove-heslo.html`
+   - **Confirm sign up**: predmet „Potvrďte e-mail do Rozia CRM“, telo `docs/emaily/potvrdenie-registracie.html`
+   - **Magic link**: predmet „Prihlásenie do Rozia CRM“, telo `docs/emaily/magicky-odkaz.html`
+   - **Change email address**: predmet „Potvrďte novú e-mailovú adresu“, telo `docs/emaily/zmena-emailu.html`
 5. Authentication → URL Configuration: Site URL = adresa nasadenia (napr. `https://<projekt>.vercel.app`, neskôr `https://rozia.sk`), bez lomky na konci.
 
 Odkaz v e-maile vedie na `/crm/auth/confirm/`. Kód sa overí až po kliknutí na „Pokračovať“ (POST), aby ho nespotreboval bezpečnostný skener e-mailov.
-Bez zmeny šablón odkaz z e-mailu skončí hláškou „Odkaz je neplatný“.
+Bez zmeny šablón (predvolený odkaz `{{ .ConfirmationURL }}`) Supabase pošle človeka na úvodnú stránku webu s tokenom v `#`, nie na nastavenie hesla.
