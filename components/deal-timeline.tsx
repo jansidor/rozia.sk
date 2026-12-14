@@ -24,10 +24,12 @@ const CIRCLE: Record<StepState, string> = {
  * Detail obchodu: horizontálny 7-krokový postup v troch fázach, karta zvoleného kroku (čo sa deje / čo treba doložiť)
  * a tlačidlá Predchádzajúci / Ďalší krok. Funguje bez JavaScriptu (formuláre a odkazy). `view` je krok, ktorý si maklér prezerá.
  */
-export function DealTimeline({ id, current, view, done, editable, mandatePath, firstStepExtra, closedAt = null, canReopen = false }: {
+export function DealTimeline({ id, current, view, done, editable, mandatePath, firstStepExtra, stepExtras, closedAt = null, canReopen = false }: {
   id: string; current: number; view: number; done: ReadonlySet<string>; editable: boolean; mandatePath: string;
   /** Doplnok do karty 1. kroku (zmluva o sprostredkovaní). */
   firstStepExtra?: ReactNode;
+  /** Doplnky do kariet ďalších krokov (2: rezervačná dohoda, 6: preberací protokol), kľúč je číslo kroku. */
+  stepExtras?: Partial<Record<number, ReactNode>>;
   /** Dátum potvrdenia uzavretia (0016); vtedy sú všetky kroky vyplnené. */
   closedAt?: string | null;
   /** Admin smie omylom uzavretý obchod vrátiť do aktívnych. */
@@ -165,6 +167,7 @@ export function DealTimeline({ id, current, view, done, editable, mandatePath, f
         </div>
 
         {view === 1 && firstStepExtra}
+        {stepExtras?.[view]}
 
         {view === STEP_COUNT && (closed ? (
           <div className="mt-5 flex flex-wrap items-center gap-4 rounded-2xl bg-green-50 p-4 ring-1 ring-success/30">

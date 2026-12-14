@@ -1,0 +1,404 @@
+/**
+ * Rezervačná dohoda (expres alebo trojdohoda) a preberací protokol vyplnené z náboru a listu vlastníctva.
+ *
+ * Rovnaký princíp ako zmluva o sprostredkovaní (contract.ts): vezme sa Word šablóna z knižnice, v nej sa bodkované medzery a prázdne
+ * bunky tabuliek nahradia známymi údajmi, text dokumentu sa nemení. Čo nevieme, ostane bodkované na ručné doplnenie.
+ *
+ * Z LV sa berie: číslo LV, okres a okresný úrad, obec, katastrálne územie, parcely (číslo, druh, výmera), stavba (súpisné číslo),
+ * byt (číslo, vchod, poschodie, podiel na spoločných častiach) a podiel klienta. Vlastníci a rodné čísla sa nikdy nedopĺňajú
+ * (z LV sa neukladajú); predávajúci je klient náboru (meno, adresa, kontakt). Kupujúci, dátum narodenia, rodné priezvisko a stav ostanú prázdne.
+ *
+ * Funkcie sú čisté (bez siete a databázy), aby sa dali testovať.
+ */
+
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import {
+  TemplateError, brokerValues, decode, encode, fillCell, fillParagraphXml, floorOf, formatNumber, norm, officeOf, paraText, titleCase,
+  type ContractBroker,
+} from './contract';
+import type { StoredLv } from './lv';
+
+export type ReservationModel = 'express' | 'trojdohoda';
+export type PropertyKind = 'byt' | 'dom' | 'pozemok' | 'stavba';
+
+/** Typ náboru → druh šablóny rezervácie (komerčný priestor šablónu nemá). */
+export function propertyKind(propertyType: string | null): PropertyKind | null {
+  if (propertyType === 'byty') return 'byt';
+  if (propertyType === 'domy' || propertyType === 'chaty') return 'dom';
+  if (propertyType === 'pozemky') return 'pozemok';
+  if (propertyType === 'stavby') return 'stavba';
+  return null;
+}
+
+/** Kód šablóny v knižnici: trojdohoda-byt, express-dohoda-dom, … (expres dohoda stavbu nemá). */
+export const reservationTemplateCode = (model: ReservationModel, kind: PropertyKind) => `${model === 'express' ? 'express-dohoda' : 'trojdohoda'}-${kind}`;
+export const RESERVATION_CODE = /^(trojdohoda|express-dohoda)-(byt|dom|pozemok|stavba)$/;
+export const HANDOVER_CODE = 'preberaci-protokol-predaj';
+
+export interface Party { name: string; address: string | null; phone: string | null; email: string | null }
+
+export interface ReservationData {
+  model: ReservationModel;
+  kind: PropertyKind;
+  broker?: ContractBroker;
+  /** Meno makléra, ktorý za sprostredkovateľa (fyzickú osobu) koná; ide do „zastúpená“. */
+  brokerRep?: string | null;
+  seller: Party;
+  lv: StoredLv | null;
+  mandate: { lvNo: string | null; parcelNo: string | null; areaM2: number | null };
+  price: number | null;
+  deposit: number | null;
+  /** Posledný deň na uzavretie kúpnej zmluvy, d. m. rrrr. */
+  deadline: string | null;
+  signPlace: string | null;
+  signDate: string | null;
+}
+
+export interface FillResult { xml: string; filled: string[]; warnings: string[] }
+
+// ───────── čísla slovom ─────────
+
+const ONES = ['nula', 'jeden', 'dva', 'tri', 'štyri', 'päť', 'šesť', 'sedem', 'osem', 'deväť', 'desať', 'jedenásť', 'dvanásť', 'trinásť', 'štrnásť', 'pätnásť', 'šestnásť', 'sedemnásť', 'osemnásť', 'devätnásť'];
+const TENS = ['', '', 'dvadsať', 'tridsať', 'štyridsať', 'päťdesiat', 'šesťdesiat', 'sedemdesiat', 'osemdesiat', 'deväťdesiat'];
+const HUNDREDS = ['', 'sto', 'dvesto', 'tristo', 'štyristo', 'päťsto', 'šesťsto', 'sedemsto', 'osemsto', 'deväťsto'];
+const w999 = (n: number): string => {
+  if (n < 20) return ONES[n]!;
+  const rest = n % 100;
+  const tail = rest === 0 ? '' : rest < 20 ? ONES[rest]! : TENS[Math.floor(rest / 10)]! + (rest % 10 ? ONES[rest % 10]! : '');
+  return HUNDREDS[Math.floor(n / 100)]! + tail;
+};
+
+/** Celé číslo 1 až 999 999 999 slovom, tak ako sa píše v zmluvách: sto päťdesiattisíc, dvadsaťdvetisíc, dva milióny stotisíc. Desatinné a väčšie → null. */
+export function eurWordsSk(n: number): string | null {
+  if (!Number.isInteger(n) || n < 1 || n > 999_999_999) return null;
+  const mil = Math.floor(n / 1_000_000), th = Math.floor((n % 1_000_000) / 1000), rest = n % 1000;
+  const parts: string[] = [];
+  if (mil) parts.push(mil === 1 ? 'milión' : `${w999(mil)} ${mil >= 2 && mil <= 4 ? 'milióny' : 'miliónov'}`);
+  if (th) {
+    let t = th === 1 ? 'tisíc' : `${w999(th)}tisíc`;
+    // 2, 22, 102 … → „dvetisíc“, ale 12 → „dvanásťtisíc“
+    if (th !== 1) t = t.replace(/(^|[^á])dvatisíc$/, '$1dvetisíc');
+    parts.push(t);
+  }
+  if (rest) parts.push(w999(rest));
+  return parts.join(' ');
+}
+
+// ───────── tabuľky ─────────
+
+const TC_RE = /<w:tc(?:\s[^>]*)?>[\s\S]*?<\/w:tc>/g;
+const TR_RE = /<w:tr(?:\s[^>]*)?>[\s\S]*?<\/w:tr>/g;
+const label = (s: string) => norm(s.replace(/[ ]/g, ' ')).toLowerCase().replace(/\s*:\s*$/, '');
+
+interface TCell { xml: string; start: number; end: number; text: string; col: number }
+
+function readTable(tbl: string): TCell[][] {
+  const rows: TCell[][] = [];
+  for (const tr of tbl.matchAll(TR_RE)) {
+    let col = 0;
+    const cells: TCell[] = [];
+    for (const tc of tr[0].matchAll(TC_RE)) {
+      const start = tr.index! + tc.index!;
+      cells.push({ xml: tc[0], start, end: start + tc[0].length, text: norm(paraText(tc[0])), col });
+      col += Number(tc[0].match(/<w:gridSpan\s+w:val="(\d+)"/)?.[1] ?? 1);
+    }
+    rows.push(cells);
+  }
+  return rows;
+}
+
+/** Do bunky, v ktorej je už popis, pripojí hodnotu za popis (prvý odsek bunky). */
+function appendToCell(cellXml: string, value: string): string {
+  const rPr = cellXml.match(/<w:rPr>[\s\S]*?<\/w:rPr>/)?.[0] ?? '';
+  const run = `<w:r>${rPr}<w:t xml:space="preserve"> ${encode(value)}</w:t></w:r>`;
+  return cellXml.replace(/<\/w:p>/, `${run}</w:p>`);
+}
+
+/**
+ * Vyplní tabuľku popis → hodnota. Hodnota je v bunke vpravo od popisu (ak je prázdna), inak v prázdnej bunke pod popisom
+ * (stĺpcové tabuľky), inak sa pripojí za popis do tej istej bunky. Neprázdne bunky sa nikdy neprepisujú.
+ */
+function fillLabelTable(tbl: string, resolve: (lbl: string) => string | null | undefined, filled: string[]): string {
+  const rows = readTable(tbl);
+  const edits: { start: number; end: number; xml: string }[] = [];
+  const used = new Set<TCell>();
+  rows.forEach((row, r) => row.forEach((c, i) => {
+    if (!c.text) return;
+    const value = resolve(label(c.text));
+    if (value == null || value.trim() === '') return;
+    const rPr = c.xml.match(/<w:rPr>[\s\S]*?<\/w:rPr>/)?.[0] ?? '';
+    const right = row[i + 1];
+    const below = rows[r + 1]?.find((x) => x.col === c.col);
+    const target = right && !right.text && !used.has(right) ? right : below && !below.text && !used.has(below) ? below : null;
+    if (target) {
+      used.add(target);
+      edits.push({ start: target.start, end: target.end, xml: fillCell(target.xml, value.trim(), rPr) });
+    } else if (!/:\s*\S/.test(c.text)) {
+      edits.push({ start: c.start, end: c.end, xml: appendToCell(c.xml, value.trim()) });
+    } else return;
+    filled.push(label(c.text));
+  }));
+  let out = tbl;
+  for (const e of edits.sort((a, b) => b.start - a.start)) out = out.slice(0, e.start) + e.xml + out.slice(e.end);
+  return out;
+}
+
+// ───────── odseky ─────────
+
+/** Za popis (napr. „Predávajúci:“) vloží hodnotu, priamo do textu, v ktorom popis stojí. Ak popis v odseku nie je, odsek ostane. */
+export function appendAfterLabel(pXml: string, labelRe: RegExp, value: string): { xml: string; done: boolean } {
+  let done = false;
+  const xml = pXml.replace(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g, (whole, raw: string) => {
+    if (done) return whole;
+    const text = decode(raw);
+    const m = text.match(labelRe);
+    if (!m) return whole;
+    done = true;
+    const at = m.index! + m[0].length;
+    return `<w:t xml:space="preserve">${encode(`${text.slice(0, at)} ${value} ${text.slice(at).trimStart()}`)}</w:t>`;
+  });
+  return { xml, done };
+}
+
+interface Para { xml: string; text: string }
+const parasOf = (xml: string): Para[] => [...xml.matchAll(/<w:p[ >][\s\S]*?<\/w:p>/g)].map((m) => ({ xml: m[0], text: norm(paraText(m[0])) }));
+
+function applyParas(xml: string, replace: Map<number, string>): string {
+  if (!replace.size) return xml;
+  let k = 0;
+  return xml.replace(/<w:p[ >][\s\S]*?<\/w:p>/g, (m) => { const r = replace.get(k++); return r === undefined ? m : r; });
+}
+
+const sharePart = (v: string | null | undefined) => v ?? null;
+
+/** Hlavný súpis z LV, ktorý sa používa vo všetkých dokumentoch. */
+function facts(lv: StoredLv | null, mandate: ReservationData['mandate']) {
+  const unit = lv?.units[0] ?? null;
+  const bld = lv?.buildings[0] ?? null;
+  const underNo = bld?.parcel ?? mandate.parcelNo ?? null;
+  const parcels = lv?.parcels ?? [];
+  const under = parcels.find((p) => p.number === underNo) ?? null;
+  const others = parcels.filter((p) => p.number !== underNo);
+  return {
+    lvNo: lv?.lvNo ?? mandate.lvNo ?? null,
+    ku: lv?.cadastralArea ?? null,
+    district: lv?.district ?? null,
+    office: officeOf(lv?.district ?? null),
+    muni: titleCase(lv?.municipality ?? null),
+    unit, bld, underNo, under, others, parcels,
+    share: lv?.ownerShare ?? null,
+    owners: lv?.ownerCount ?? null,
+  };
+}
+
+const area = (n: number | null | undefined) => (n == null ? null : formatNumber(n));
+
+// ───────── rezervačná dohoda ─────────
+
+export function fillReservationXml(xml: string, d: ReservationData): FillResult {
+  const filled: string[] = [];
+  const warnings: string[] = [];
+  const f = facts(d.lv, d.mandate);
+  const money = (n: number | null) => (n != null && n > 0 ? formatNumber(n) : null);
+  const words = (n: number | null) => (n != null && n > 0 ? eurWordsSk(n) : null);
+  const second = d.price != null && d.deposit != null && d.price > d.deposit ? d.price - d.deposit : null;
+  if (!d.lv) warnings.push('K náboru nie je uložený LV. Opis nehnuteľnosti, LV, parcely a katastrálne územie doplňte ručne.');
+  if (d.price == null) warnings.push('V nábore nie je cena. Kúpnu cenu doplňte ručne.');
+  if (f.owners != null && f.owners > 1) warnings.push(`Na LV je ${f.owners} vlastníkov. Do dohody doplňte ostatných spoluvlastníkov a zaškrtnite ich vzťah.`);
+  if (f.owners === 1 || f.owners == null) warnings.push('Ak je predávajúci jediný vlastník, v článku I prečiarknite text o podielovom spoluvlastníctve (v podiele ½).');
+
+  // 1. tabuľky: predávajúci, kupujúci, nehnuteľnosť
+  let party = null as 'seller' | 'buyer' | null;
+  let parcelTable = 0;
+  const parcelSlots = d.kind === 'pozemok' ? f.parcels : d.kind === 'byt' ? (f.under ? [f.under] : []) : f.others;
+  let out = xml.replace(/<w:tbl>[\s\S]*?<\/w:tbl>/g, (tbl) => {
+    const head = label(readTable(tbl)[0]?.[0]?.text ?? '');
+    if (head.startsWith('budúci predávajúci')) party = 'seller';
+    else if (head.startsWith('budúci kupujúci')) party = 'buyer';
+    const isParcel = head.startsWith('pozemku') || head.startsWith('spoluvlastníckeho podielu na p');
+    const pidx = isParcel ? parcelTable++ : -1;
+    const parcel = pidx >= 0 ? parcelSlots[pidx] ?? null : null;
+    const isParty = readTable(tbl).some((r) => r.some((c) => label(c.text) === 'meno a priezvisko'));
+    if (isParty) {
+      if (party !== 'seller') return tbl;
+      const contact = [d.seller.phone, d.seller.email].filter(Boolean).join(' / ');
+      return fillLabelTable(tbl, (l) => (l === 'meno a priezvisko' ? d.seller.name : l === 'trvalý pobyt' ? d.seller.address : l === 'mobil / mail' ? contact : null), filled);
+    }
+    return fillLabelTable(tbl, (l) => {
+      if (isParcel) {
+        if (!parcel) return null;
+        if (l === 'katastrálne územie') return f.ku;
+        if (l === 'lv číslo') return f.lvNo;
+        if (l.startsWith('s parcelným')) return parcel.number;
+        if (l === 'druh pozemku') return parcel.kind ? parcel.kind.toLowerCase() : null;
+        if (l === 'o výmere') return area(parcel.areaM2);
+        if (l === 'v podiele') return d.kind === 'byt' ? sharePart(f.unit?.commonShare) : f.share;
+        return null;
+      }
+      if (l.startsWith('bytu číslo')) return f.unit?.number ?? null;
+      if (l.startsWith('nachádzajúci sa na')) { const fl = floorOf(f.unit?.floor ?? null); return fl && /^\d+\.$/.test(fl) ? `${fl} poschodí` : fl; }
+      if (l.startsWith('v bytovom dome so súp')) return f.bld?.supisne ?? null;
+      if (l.startsWith('postavený na pozemku') || l.startsWith('postavená na pozemku')) return f.underNo;
+      if (l.startsWith('vo vchode číslo')) return f.unit?.entrance ?? null;
+      if (l === 'v meste/obci' || l === 'v obci') return f.muni;
+      if (l === 'v okrese') return f.district;
+      if (l === 'v katastrálnom území' || l === 'katastrálne územie') return f.ku;
+      if (l === 'lv číslo') return f.lvNo;
+      if (l.startsWith('veľkosť vlastníckeho podielu na byte')) return f.share;
+      if (l.startsWith('veľkosť spoluvlastníckeho podielu na spoločných')) return f.unit?.commonShare ?? null;
+      if (l.startsWith('so súpisným')) return f.bld?.supisne ?? null;
+      if (l === 'v podiele') return f.share;
+      return null;
+    }, filled);
+  });
+  if (d.kind !== 'byt' && parcelSlots.length > 2) warnings.push(`Na LV je ${parcelSlots.length} parciel okrem tej pod stavbou, šablóna má miesto na dve. Ostatné doplňte ručne.`);
+  if (d.kind === 'byt' && f.parcels.length > 1) warnings.push('Na LV je viac parciel. Skontrolujte parcelu pod bytovým domom.');
+
+  // 2. odseky
+  out = applyTrojdohodaParty(out, d, filled);
+  const paras = parasOf(out);
+  const replace = new Map<number, string>();
+  const fill = (i: number, values: (string | null | undefined)[], lbl: string, re?: RegExp) => {
+    const r = fillParagraphXml(replace.get(i) ?? paras[i]!.xml, values, re);
+    if (r.count) { replace.set(i, r.xml); filled.push(lbl); }
+  };
+  const bv = d.broker ? brokerValues(d.broker) : null;
+  const usedParcel = new Set<string>();
+  const pickParcel = (re: RegExp) => { const p = f.parcels.find((x) => !usedParcel.has(x.number) && x.number !== f.underNo && re.test(x.kind.toLowerCase())); if (p) usedParcel.add(p.number); return p ?? null; };
+
+  paras.forEach((p, i) => {
+    const t = p.text;
+    if (/^Sprostredkovateľ\s*:/.test(t)) {
+      if (!bv) return;
+      if (bv.name) fill(i, [bv.name], 'sprostredkovateľ: meno', /XYZ,\s*s\.r\.o\./g);
+      const rep = d.broker!.legalForm === 'fo' ? d.brokerRep ?? null : bv.rep;
+      fill(i, [bv.seat, null, null, bv.ico, rep, bv.iban, bv.email, bv.phone], 'sprostredkovateľ: údaje');
+      if (!bv.seat || !bv.ico || !bv.iban) warnings.push('V hlavičke chýbajú údaje sprostredkovateľa (sídlo, IČO alebo IBAN). Doplňte ich v Financie → Faktúry (vystavovateľ) alebo ručne.');
+    } else if (/^Budúci predávajúci je vlastníkom/.test(t)) {
+      const lvPara = d.kind === 'byt'
+        ? [f.lvNo, f.ku, f.office]
+        : d.model === 'express'
+          ? [f.office, f.district, f.muni, null]
+          : [f.lvNo, f.office, f.district, f.muni, null, f.ku];
+      fill(i, lvPara, 'LV, okres, obec, k. ú.');
+    } else if (/^spoluvlastníckeho podielu na pozemku.*LV č\./.test(t)) {
+      fill(i, [f.lvNo, f.ku], 'LV a k. ú. pozemku');
+    } else if (/^(rodinného domu – )?stavby so súpisným č\./.test(t)) {
+      fill(i, [f.bld?.supisne ?? null, null, null, f.underNo], 'stavba');
+    } else if (/^pozemku s par\. č\./.test(t)) {
+      const p = pickParcel(/záhrad/i.test(t) ? /záhrad/ : /zastavan/);
+      if (p) fill(i, [p.number, area(p.areaM2)], 'pozemok');
+    } else if (/najneskôr do \.{3,}/.test(t) && /kúpnu? zmluvu|zmluvu o prevode/.test(t)) {
+      if (d.deadline) fill(i, [d.deadline], 'lehota na kúpnu zmluvu');
+    } else if (/celková (a konečná )?kúpna cena za nehnuteľnosti je/i.test(t)) {
+      fill(i, [money(d.price), words(d.price)], 'kúpna cena');
+    } else if (/^prvú časť kúpnej ceny vo výške/i.test(t)) {
+      const iban = bv?.iban ?? null;
+      fill(i, d.model === 'express' ? [money(d.deposit), iban] : [money(d.deposit), words(d.deposit), iban], 'záloha');
+    } else if (/^druhú časť kúpnej ceny vo výške/i.test(t)) {
+      fill(i, [money(second)], 'druhá časť ceny');
+    } else if (/^V \.{3,}.*dňa/.test(t)) {
+      fill(i, [d.signPlace, d.signDate], 'miesto a dátum podpisu');
+    }
+  });
+  out = applyParas(out, replace);
+  if (d.model === 'trojdohoda' && d.kind !== 'byt') {
+    const left = f.parcels.filter((p) => p.number !== f.underNo && !usedParcel.has(p.number));
+    if (left.length && d.kind !== 'dom' && d.kind !== 'stavba' ? f.parcels.some((p) => !usedParcel.has(p.number)) : left.length) {
+      warnings.push('Niektoré parcely z LV sa do šablóny nezmestili (šablóna má riadok len pre zastavané plochy a záhrady). Doplňte ich ručne.');
+    }
+  }
+  return { xml: out, filled: [...new Set(filled)], warnings };
+}
+
+/** Trojdohoda nemá tabuľky: popisy predávajúceho sú odseky „Meno a priezvisko:  Rodné priezvisko:“. Hodnota ide hneď za popis. */
+function applyTrojdohodaParty(xml: string, d: ReservationData, filled: string[]): string {
+  if (d.model !== 'trojdohoda') return xml;
+  const paras = parasOf(xml);
+  const replace = new Map<number, string>();
+  let party = null as 'seller' | 'buyer' | null;
+  paras.forEach((p, i) => {
+    if (/^Budúci predávajúci$/.test(p.text)) party = 'seller';
+    else if (/^Budúci kupujúci$/.test(p.text)) party = 'buyer';
+    else if (/^Sprostredkovateľ\s*:/.test(p.text)) party = null;
+    if (party !== 'seller') return;
+    const put = (re: RegExp, v: string | null, lbl: string) => {
+      if (!v) return;
+      const r = appendAfterLabel(replace.get(i) ?? p.xml, re, v);
+      if (r.done) { replace.set(i, r.xml); filled.push(lbl); }
+    };
+    if (/^Meno a priezvisko:/.test(p.text)) put(/^Meno a priezvisko:/, d.seller.name, 'meno predávajúceho');
+    else if (/^Trvalý pobyt:/.test(p.text)) put(/^Trvalý pobyt:/, d.seller.address, 'adresa predávajúceho');
+    else if (/^E-mail:/.test(p.text)) put(/^E-mail:/, [d.seller.email, d.seller.phone && `tel. ${d.seller.phone}`].filter(Boolean).join(', '), 'kontakt predávajúceho');
+  });
+  return applyParas(xml, replace);
+}
+
+// ───────── preberací protokol ─────────
+
+export interface HandoverData {
+  seller: Party;
+  lv: StoredLv | null;
+  kind: PropertyKind | null;
+  mandate: { lvNo: string | null; parcelNo: string | null; areaM2: number | null };
+  /** Adresa z karty náboru, ak LV nemáme. */
+  address: string | null;
+  signPlace: string | null;
+  signDate: string | null;
+}
+
+/** Jednoriadkový popis preberanej nehnuteľnosti z LV (byt, dom, pozemok), bez vlastníkov. */
+export function describeProperty(d: Pick<HandoverData, 'lv' | 'kind' | 'mandate' | 'address'>): string | null {
+  const f = facts(d.lv, d.mandate);
+  const place = [f.muni, f.ku && `k. ú. ${f.ku}`, f.district && `okres ${f.district}`].filter(Boolean).join(', ');
+  const lvNo = f.lvNo ? `LV č. ${f.lvNo}` : null;
+  let core: string | null = null;
+  if (d.kind === 'byt' && f.unit) {
+    const fl = floorOf(f.unit.floor);
+    core = [`byt č. ${f.unit.number}`, fl && `${/^\d+\.$/.test(fl) ? `${fl} poschodie` : fl}`, f.unit.entrance && `vchod ${f.unit.entrance}`, f.bld && `súp. č. ${f.bld.supisne}`, f.underNo && `parc. č. ${f.underNo}`].filter(Boolean).join(', ');
+  } else if ((d.kind === 'dom' || d.kind === 'stavba') && f.bld) {
+    core = [`${d.kind === 'dom' ? 'rodinný dom' : 'stavba'} súp. č. ${f.bld.supisne}`, f.underNo && `na parc. č. ${f.underNo}`, ...f.others.map((p) => `pozemok parc. č. ${p.number}`)].filter(Boolean).join(', ');
+  } else if (d.kind === 'pozemok' && f.parcels.length) {
+    core = `pozemok parc. č. ${f.parcels.map((p) => p.number).join(', ')}`;
+  }
+  const parts = [d.address && !core ? d.address : null, core, place, lvNo].filter(Boolean);
+  return parts.length ? parts.join(', ') : null;
+}
+
+export function fillHandoverXml(xml: string, d: HandoverData): FillResult {
+  const filled: string[] = [];
+  const warnings: string[] = [];
+  const desc = describeProperty(d);
+  if (!desc) warnings.push('K náboru nie je LV ani adresa. Určenie nehnuteľnosti doplňte ručne.');
+  const paras = parasOf(xml);
+  const replace = new Map<number, string>();
+  paras.forEach((p, i) => {
+    const put = (re: RegExp, v: string | null, lbl: string) => {
+      if (!v) return;
+      const r = appendAfterLabel(p.xml, re, v);
+      if (r.done) { replace.set(i, r.xml); filled.push(lbl); }
+    };
+    if (/^Predávajúci:/.test(p.text)) put(/^Predávajúci:/, [d.seller.name, d.seller.address].filter(Boolean).join(', '), 'predávajúci');
+    else if (/^Určenie preberanej nehnuteľnosti:/.test(p.text)) put(/^Určenie preberanej nehnuteľnosti:/, desc, 'určenie nehnuteľnosti');
+    else if (/^V \.{3,}.*dňa/.test(p.text)) {
+      const r = fillParagraphXml(p.xml, [d.signPlace, d.signDate]);
+      if (r.count) { replace.set(i, r.xml); filled.push('miesto a dátum podpisu'); }
+    }
+  });
+  return { xml: applyParas(xml, replace), filled: [...new Set(filled)], warnings };
+}
+
+// ───────── .docx ─────────
+
+function withDocument<T extends FillResult>(docx: Uint8Array, run: (xml: string) => T): { bytes: Uint8Array; filled: string[]; warnings: string[] } {
+  let files: Record<string, Uint8Array>;
+  try { files = unzipSync(docx); } catch { throw new TemplateError('Šablóna nie je platný Word dokument.'); }
+  const doc = files['word/document.xml'];
+  if (!doc) throw new TemplateError('Šablóna nie je platný Word dokument.');
+  const r = run(strFromU8(doc));
+  files['word/document.xml'] = strToU8(r.xml);
+  return { bytes: zipSync(files, { level: 6 }), filled: r.filled, warnings: r.warnings };
+}
+
+export const fillReservationDocx = (docx: Uint8Array, d: ReservationData) => withDocument(docx, (xml) => fillReservationXml(xml, d));
+export const fillHandoverDocx = (docx: Uint8Array, d: HandoverData) => withDocument(docx, (xml) => fillHandoverXml(xml, d));

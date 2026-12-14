@@ -75,11 +75,11 @@ export class TemplateError extends Error {}
 // ───────── pomocné ─────────
 
 const BLANK = /\.{3,}|…+/g;
-const decode = (s: string) =>
+export const decode = (s: string) =>
   s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
-const encode = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const T_RE = /<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>|<w:t(?:\s[^>]*)?\/>/g;
-const norm = (s: string) => s.replace(/[\s ]+/g, ' ').trim();
+export const encode = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+export const T_RE = /<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>|<w:t(?:\s[^>]*)?\/>/g;
+export const norm = (s: string) => s.replace(/[\s ]+/g, ' ').trim();
 
 /** Číslo s medzerami po tisícoch, desatinná čiarka: 125 000 / 3,5. */
 export function formatNumber(n: number): string {
@@ -109,11 +109,11 @@ export function numberToWordsSk(n: number): string {
 }
 
 /** Názov obce z LV (VEĽKÉ PÍSMENÁ) → Liptovský Trnovec. */
-const titleCase = (s: string | null) =>
+export const titleCase = (s: string | null) =>
   s ? s.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase()) : null;
 /** Okresný úrad, katastrálny odbor sídli v okresnom meste: Bratislava II → Bratislava. */
-const officeOf = (district: string | null) => (district ? district.replace(/\s+[IVX]+$/, '').trim() || null : null);
-const floorOf = (f: string | null) => (f && /^\d+$/.test(f.trim()) ? `${f.trim()}.` : f);
+export const officeOf = (district: string | null) => (district ? district.replace(/\s+[IVX]+$/, '').trim() || null : null);
+export const floorOf = (f: string | null) => (f && /^\d+$/.test(f.trim()) ? `${f.trim()}.` : f);
 
 const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -132,13 +132,13 @@ export function skDate(v: string | null): string | null {
 interface Para { xml: string; text: string }
 
 /** Nahradí bodkované medzery v odseku hodnotami v poradí; null alebo chýbajúca hodnota medzeru nechá. Zachová formát behov. */
-export function fillParagraphXml(pXml: string, values: (string | null | undefined)[]): { xml: string; count: number } {
+export function fillParagraphXml(pXml: string, values: (string | null | undefined)[], pattern: RegExp = BLANK): { xml: string; count: number } {
   const runs: { start: number; end: number; text: string; selfClosing: boolean }[] = [];
   for (const m of pXml.matchAll(T_RE)) runs.push({ start: m.index!, end: m.index! + m[0].length, text: m[1] === undefined ? '' : decode(m[1]), selfClosing: m[1] === undefined });
   const full = runs.map((r) => r.text).join('');
   const reps: { s: number; e: number; v: string }[] = [];
   let k = 0;
-  for (const m of full.matchAll(BLANK)) {
+  for (const m of full.matchAll(pattern)) {
     const v = values[k++];
     if (v != null && v.trim() !== '') reps.push({ s: m.index!, e: m.index! + m[0].length, v: v.trim() });
   }
@@ -170,7 +170,7 @@ export function fillParagraphXml(pXml: string, values: (string | null | undefine
   return { xml: out, count: reps.length };
 }
 
-const paraText = (pXml: string) => [...pXml.matchAll(T_RE)].map((m) => (m[1] === undefined ? '' : decode(m[1]))).join('');
+export const paraText = (pXml: string) => [...pXml.matchAll(T_RE)].map((m) => (m[1] === undefined ? '' : decode(m[1]))).join('');
 
 // ───────── tabuľka záujemcu ─────────
 
@@ -183,7 +183,7 @@ const CLIENT_LABELS: Record<string, keyof ContractData['client'] | 'birth'> = {
 };
 
 /** Do bunky dá text (prvý odsek bunky, formát podľa bunky s popisom). Bunka musí byť prázdna alebo bodkovaná. */
-function fillCell(cellXml: string, value: string, rPr: string): string {
+export function fillCell(cellXml: string, value: string, rPr: string): string {
   const pm = cellXml.match(/<w:p[ >][\s\S]*?<\/w:p>|<w:p\/>/);
   if (!pm) return cellXml;
   const p = pm[0];
@@ -245,7 +245,7 @@ export const formatIco = (v: string) => (/^\d{8}$/.test(v) ? `${v.slice(0, 2)} $
 /** SK1234567890123456789012 → po štvoriciach. */
 export const formatIban = (v: string) => v.replace(/\s+/g, '').replace(/(.{4})/g, '$1 ').trim();
 
-function brokerValues(b: ContractBroker): Record<string, string | null> {
+export function brokerValues(b: ContractBroker): Record<string, string | null> {
   const nm = [b.name, b.tradeName && b.tradeName !== b.name ? b.tradeName : null, b.registerNote?.trim() || null].filter(Boolean).join(', ');
   const seat = [b.street, [b.zip, b.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   return {
