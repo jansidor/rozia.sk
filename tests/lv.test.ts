@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { htmlToText, mandateDraftFromLv, mergeLv, parseLvText } from '../lib/crm/lv';
+import { htmlToText, mandateDraftFromLv, mergeLv, parseLvText, suggestPropertyType } from '../lib/crm/lv';
 
 const fx = (n: string) => readFileSync(new URL(`./fixtures/${n}`, import.meta.url), 'utf8');
 
@@ -249,5 +249,14 @@ describe('LV: rodinný dom, pozemok pod stavbou je na inom LV (anonymizovaná vz
     expect(lv.encumbrances).toHaveLength(1);
     expect(lv.encumbrances[0]).toMatch(/vecné bremeno/);
     expect(lv.warnings.join(' ')).toMatch(/Poznámkach alebo v tituloch/);
+  });
+});
+
+describe('LV: predvolený typ nehnuteľnosti', () => {
+  it('byt v bytovom dome → byty, dom → domy, pozemok → pozemky', () => {
+    expect(suggestPropertyType(parseLvText(fx('lv-eskn-byt-tarchy.txt')))).toBe('byty');
+    expect(suggestPropertyType(parseLvText(fx('lv-eskn-2026.txt')))).toBe('domy');
+    expect(suggestPropertyType(parseLvText(fx('lv-pozemok.txt')))).toBe('pozemky');
+    expect(suggestPropertyType({ units: [], parcels: [], buildings: [{ supisne: '1', parcel: '1', description: 'Bytový dom' }] })).toBe('byty');
   });
 });

@@ -5,7 +5,7 @@ import { AlertTriangle, CheckCircle2, FileUp, Loader2, RotateCcw } from 'lucide-
 import { MandateFields } from '@/components/mandate-fields';
 import { Button } from '@/components/ui/button';
 import { GuardedForm } from '@/components/guarded-form';
-import { MAX_LV_BYTES, htmlToText, mandateDraftFromLv, mergeLv, parseLvText, toStoredLv, type LvData } from '@/lib/crm/lv';
+import { MAX_LV_BYTES, htmlToText, mandateDraftFromLv, mergeLv, parseLvText, suggestPropertyType, toStoredLv, type LvData } from '@/lib/crm/lv';
 
 type State =
   | { step: 'idle'; error?: string }
@@ -13,10 +13,6 @@ type State =
   | { step: 'done'; names: string[]; parts: LvData[]; lv: LvData };
 
 const MAX_FILES = 6;
-
-/** Typ podľa obsahu LV, ak ho maklér ešte nevybral: byt/NP → byt, stavba → dom, inak pozemok. */
-const guessType = (lv: LvData): string | undefined =>
-  lv.units.length ? 'byty' : lv.buildings.length ? 'domy' : lv.parcels.length ? 'pozemky' : undefined;
 
 const isPdf = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
 const isHtml = (f: File) => f.type === 'text/html' || /\.html?$/i.test(f.name);
@@ -52,7 +48,7 @@ export function LvIntake({ type, transaction }: { type?: string | undefined; tra
       }
       const lv = mergeLv(parts, names);
       setOwner(0);
-      setPtype((t) => t ?? guessType(lv));
+      setPtype((t) => t ?? suggestPropertyType(lv));
       setState({ step: 'done', names, parts, lv });
     } catch {
       setState({ step: 'idle', error: 'Súbor sa nepodarilo prečítať. Skúste iný výpis alebo prepnite na Ručne.' });

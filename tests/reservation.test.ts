@@ -131,6 +131,16 @@ describe('trojdohoda: hodnota hneď za popisom', () => {
   });
 });
 
+describe('rezervácia: vzorový opis bytu zo šablóny', () => {
+  it('„2 izieb, kúpeľne…“ sa nahradí bodkami a vypíše upozornenie', () => {
+    const x = `<w:document xmlns:w="x"><w:body>${p(r('byt pozostáva z:'))}${p(r('2 izieb, kúpeľne, kuchyne, WC, pivnice,...'))}</w:body></w:document>`;
+    const o = fillReservationXml(x, base());
+    expect(text(o.xml)).not.toContain('izieb');
+    expect(text(o.xml)).toContain('byt pozostáva z:');
+    expect(o.warnings.join(' ')).toMatch(/byt pozostáva z/);
+  });
+});
+
 describe('preberací protokol', () => {
   const d = `<w:document xmlns:w="x"><w:body>${p('<w:r><w:t xml:space="preserve">Predávajúci: </w:t><w:tab/></w:r>')}${p(r('Kupujúci: '))}${p(r('Určenie preberanej nehnuteľnosti: '))}${p(r('V ....................., dňa ......................'))}</w:body></w:document>`;
   it('predávajúci, určenie nehnuteľnosti a podpis; kupujúci ostane', () => {
@@ -146,6 +156,13 @@ describe('preberací protokol', () => {
     expect(describeProperty({ lv, kind: 'dom', mandate: m, address: null })).toContain('rodinný dom súp. č. 88, na parc. č. 501/4, pozemok parc. č. 501/5');
     expect(describeProperty({ lv, kind: 'pozemok', mandate: m, address: null })).toContain('pozemok parc. č. 501/4, 501/5');
     expect(describeProperty({ lv: null, kind: null, mandate: m, address: null })).toBeNull();
+  });
+  it('byt bez čísla bytu na LV: aspoň bytový dom a upozornenie', () => {
+    const m = { lvNo: null, parcelNo: null, areaM2: null };
+    const noUnit = { ...lv, units: [] };
+    expect(describeProperty({ lv: noUnit, kind: 'byt', mandate: m, address: null })).toContain('byt v bytovom dome súp. č. 88 parc. č. 501/4');
+    const o = fillHandoverXml(d, { seller: { name: 'Mária Vzorová', address: null, phone: null, email: null }, lv: noUnit, kind: 'byt', mandate: m, address: null, signPlace: null, signDate: null } as never);
+    expect(o.warnings.join(' ')).toMatch(/číslo bytu/);
   });
 });
 

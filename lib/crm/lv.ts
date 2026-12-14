@@ -451,3 +451,14 @@ export function parseStoredLv(input: unknown): StoredLv | null {
   const r = storedLvSchema.safeParse(v);
   return r.success ? r.data : null;
 }
+
+/**
+ * Typ podľa obsahu LV, ak ho maklér ešte nevybral: byt/NP → byt, stavba → dom, inak pozemok.
+ * Bytový dom na LV bez vypísaných bytov (napr. byt zapísaný len v časti B alebo v poznámke) sa berie ako byt.
+ */
+export const suggestPropertyType = (lv: Pick<LvData, 'units' | 'buildings' | 'parcels'>): string | undefined => {
+  if (lv.units.length) return 'byty';
+  if (lv.buildings.some((b) => /bytov/i.test(b.description))) return 'byty';
+  if (lv.buildings.length) return 'domy';
+  return lv.parcels.length ? 'pozemky' : undefined;
+};
