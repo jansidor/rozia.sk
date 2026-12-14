@@ -162,6 +162,23 @@ export function noteEntries(text: string): { encumbrances: string[]; notes: stri
   return { encumbrances: [...new Set(encumbrances)], notes: [...new Set(notes)] };
 }
 
+/** Byty v časti B nového výpisu: riadok „vchod  poschodie  číslo bytu“, podiel na spoločných častiach na samostatnom riadku. */
+function parseUnitsB(b: string): LvUnit[] {
+  const at = b.search(/Počet\s+bytov/i);
+  if (at < 0) return [];
+  const lines = b.slice(at).split('\n').map((l) => l.replace(/ /g, ' '));
+  const end = lines.findIndex((l, i) => i > 0 && /^\s*(Iné\s+údaje|Poznámky?|Správca|Nájomca)/i.test(l));
+  const rows: Omit<LvUnit, 'commonShare'>[] = [];
+  const shares: string[] = [];
+  for (const line of lines.slice(0, end < 0 ? undefined : end)) {
+    const r = line.match(/^\s*(\S+)\s+(\S+)\s+(\d+[A-Za-z]?)(?:\s+\D.*)?$/);
+    if (r && /^\d+[A-Za-z]?$/.test(r[1]!) && !/\//.test(line)) { rows.push({ entrance: r[1]!, floor: r[2]!, number: r[3]! }); continue; }
+    const sh = line.match(/^\s*(\d+\s*\/\s*\d+)\s*$/);
+    if (sh) shares.push(sh[1]!.replace(/\s/g, ''));
+  }
+  return rows.map((r, i) => ({ ...r, commonShare: shares[i] ?? null }));
+}
+
 const SHARE_END = /(\d+\s*\/\s*\d+)\s*$/;
 
 function parseB(b: string): LvOwner[] {
@@ -230,32 +247,36 @@ function mergeSameOwner(owners: LvOwner[]): LvOwner[] {
   return out.map((o, i) => ({ ...o, order: i + 1 }));
 }
 
+/**
+ * Nový výpis (ESKN) má časť C ako tabuľku „K nehnuteľnosti / K vlastníkovi – Obsah“ bez poradových čísel:
+ * riadok začína „Vlastník poradové číslo 17“ alebo „- Pre všetkých vlastníkov:“ a zápis sa končí „- V 460/06;“.
+ */
+const ESKN_C_START = /^\s*(?:-\s*Pre\s+všetkých\s+vlastníkov\s*:|Vlastník\s+poradové\s+číslo\s+\d+)/im;
+
+function parseCEskn(c: string): string[] {
+  const out: string[] = [];
+  let cur: string | null = null;
+  for (const raw of c.split('\n')) {
+    const line = raw.replace(/ /g, ' ').trim();
+    if (!line || /^K\s+nehnuteľnosti\s+Obsah\b/i.test(line) || /^K\s+vlastníkovi$/i.test(line)) continue;
+    if (/^(Iné\s+údaje|Poznámka|Ostatné\s+údaje|Ďalšie\s+údaje)/i.test(line)) break;
+    const owner = line.match(/^Vlastník\s+poradové\s+číslo\s+(\d+)\s*(.*)$/i);
+    if (owner || /^-\s*Pre\s+všetkých\s+vlastníkov\s*:/i.test(line)) {
+      if (cur) out.push(cur);
+      cur = owner ? `Vlastník č. ${owner[1]}: ${owner[2]}`.trim() : 'Všetci vlastníci:';
+    } else if (cur) {
+      cur += ` ${line}`;
+    }
+  }
+  if (cur) out.push(cur);
+  return out.map((t) => stripBirthNumbers(t).slice(0, 400));
+}
+
 function parseC(c: string): string[] {
   const body = c.split('\n').filter((l) => !PAGE_FOOTER.test(l)).join('\n');
   if (/Bez\s+(zápisu|t[ií]arch)/i.test(body) && !/^\s*\d{1,3}\s+\S/m.test(body)) return [];
-  // Výpis z ESKN: hlavička „K nehnuteľnosti  Obsah“, záznamy bez poradového čísla na začiatku riadku
-  // („Vlastník poradové číslo 1   Záložné právo …“), pokračovanie je odsadené.
-  const head = body.split('\n').findIndex((l) => /^\s*K\s+nehnuteľnosti\b.*\bObsah\b/i.test(l));
-  if (head >= 0) {
-    const rows = body.split('\n').slice(head + 1);
-    const entries: string[] = [];
-    let curE: string | null = null;
-    for (const raw of rows) {
-      const line = raw.replace(/ /g, ' ');
-      if (!line.trim()) continue;
-      if (/^\s*K\s+vlastníkovi\s*$/i.test(line) && curE == null && entries.length === 0) continue;
-      if (/^\s*(Iné\s+údaje|Poznámka)/i.test(line)) break;
-      if (/^\S/.test(line)) {
-        if (curE) entries.push(curE);
-        curE = line.trim().replace(/\s{2,}/g, ' ');
-      } else if (curE && /^\s{4,}\S/.test(line) && !/^\s{30,}\S+\s*$/.test(line)) {
-        curE += ` ${line.trim().replace(/\s{2,}/g, ' ')}`;
-      }
-    }
-    if (curE) entries.push(curE);
-    return entries.filter((e) => !/^Bez\s+(zápisu|t[ií]arch)/i.test(e)).map((t) => stripBirthNumbers(t).slice(0, 600));
-  }
   c = body;
+  if (!/^\s*\d{1,3}\s+\S/m.test(c) && ESKN_C_START.test(c)) return parseCEskn(c);
   const out: string[] = [];
   let cur: string | null = null;
   for (const raw of c.split('\n')) {
@@ -301,15 +322,19 @@ export function parseLvText(input: string): LvData {
   }
   const s = sections(text);
   const lvNo = text.match(/LIST(?:U)?\s+VLASTN[ÍI]CTVA\s*(?:č\.|číslo|c\.)?\s*:?\s*(\d+)/i)?.[1] ?? null;
-  const { parcels, buildings, units } = parseA(s.a);
+  const a = parseA(s.a);
+  const { parcels, buildings } = a;
+  const units = a.units.length ? a.units : parseUnitsB(s.b);
   const owners = mergeSameOwner(parseB(s.b));
-  const noteInfo = noteEntries(text);
-  const encumbrances = [...parseC(s.c), ...noteInfo.encumbrances];
+  const noteInfo = noteEntries(s.a || s.b ? `${s.head}\n${s.a}\n${s.b}` : text);
+  const cEnc = parseC(s.c);
+  // Poznámky často len opakujú ťarchy z časti C; do zoznamu idú, len ak časť C nič nenašla.
+  const encumbrances = cEnc.length ? cEnc : noteInfo.encumbrances;
   const hasPlomba = /\bplomb/i.test(text);
 
   const data = { lvNo, parcels, buildings, units, owners, encumbrances, hasPlomba };
   warnings.push(...dataWarnings(data, !s.a && !s.b));
-  if (noteInfo.encumbrances.length) warnings.push('Ťarcha je zapísaná aj v Poznámkach alebo v tituloch nadobudnutia mimo časti C. Prečítajte si ju pred zmluvou.');
+  if (!cEnc.length && noteInfo.encumbrances.length) warnings.push('Ťarcha je zapísaná aj v Poznámkach alebo v tituloch nadobudnutia mimo časti C. Prečítajte si ju pred zmluvou.');
   else if (noteInfo.notes.length) warnings.push(`V Poznámkach alebo Iných údajoch LV je zápis: „${noteInfo.notes[0]}“${noteInfo.notes.length > 1 ? ` (a ďalšie ${noteInfo.notes.length - 1})` : ''}. Skontrolujte, či nejde o ťarchu.`);
   if (!encumbrances.length && /záložn\S*\s+prav|vecn\S*\s+bremen|exekúc/i.test(text.split(/\n\s*Legenda/i)[0]!)) {
     warnings.push('V texte LV sa spomína záložné právo, vecné bremeno alebo exekúcia, no nevieme ju zaradiť. Skontrolujte ťarchy priamo na LV.');
