@@ -165,3 +165,26 @@ describe('LV: výpis z cica.vugk.sk, vlastník bez rodného čísla, meno nad po
     expect(lv.encumbrances).toEqual([]);
   });
 });
+
+describe('LV: ťarchy v ESKN formáte časti C a v Poznámkach', () => {
+  it('časť C bez poradového čísla („Vlastník poradové číslo 1 Záložné právo …“)', () => {
+    const lv = parseLvText(fx('lv-eskn-tarcha-c.txt'));
+    expect(lv.encumbrances).toHaveLength(1);
+    expect(lv.encumbrances[0]).toMatch(/^Vlastník poradové číslo 1 Záložné právo v prospech Vzorovej banky/);
+    expect(lv.encumbrances[0]).toMatch(/V 1\/13/);
+    expect(lv.warnings.join(' ')).toMatch(/ťarchy \(1\)/);
+  });
+  it('záložné právo len v Poznámkach (časť C „Bez tiarch.“) sa nezahodí', () => {
+    const lv = parseLvText(fx('lv-eskn-tarcha-poznamky.txt'));
+    expect(lv.encumbrances.length).toBeGreaterThan(0);
+    expect(lv.encumbrances.join(' ')).toMatch(/Záložné právo/);
+    expect(lv.warnings.join(' ')).toMatch(/Poznámkach/);
+  });
+  it('čistý LV zostáva bez ťarchy', () => {
+    expect(parseLvText(fx('lv-eskn-2026.txt')).encumbrances).toEqual([]);
+  });
+  it('vecné bremeno v titule nadobudnutia je ťarcha', () => {
+    const t = fx('lv-eskn-2026.txt').replace('ČASŤ C: ŤARCHY', 'Tituly nadobudnutia\nRozsudok Okresného súdu 1C/1/2020 o zriadení vecného bremena; Z 1/2021;\nČASŤ C: ŤARCHY');
+    expect(parseLvText(t).encumbrances.join(' ')).toMatch(/vecného bremena/);
+  });
+});
