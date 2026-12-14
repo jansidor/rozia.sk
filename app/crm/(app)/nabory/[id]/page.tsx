@@ -10,6 +10,7 @@ import { inputStyles } from '@/components/ui/field';
 import { PROPERTY_TYPES, TRANSACTIONS, propertyTypeLabel, transactionLabel } from '@/lib/crm/mandate';
 import { DealTimeline } from '@/components/deal-timeline';
 import { ContractForm } from '@/components/contract-form';
+import { HandoverForm, ReservationForm } from '@/components/document-forms';
 import { MandateDataForm } from '@/components/mandate-data-form';
 import { MandateDocumentation, type FileRow, type RequestRow } from '@/components/mandate-documentation';
 import { clampStep } from '@/lib/crm/deal';
@@ -95,6 +96,7 @@ export default async function MandateDetail({ params, searchParams }: { params: 
         <DealTimeline
           id={m.id} current={current} view={view} done={doneChecks} editable={active} mandatePath={`/crm/nabory/${m.id}/`}
           firstStepExtra={active ? <ContractForm id={m.id} transaction={m.transaction} today={todayIso()} /> : undefined}
+          stepExtras={active && m.transaction === 'predaj' ? { 2: <ReservationForm id={m.id} today={todayIso()} />, 6: <HandoverForm id={m.id} today={todayIso()} /> } : undefined}
           closedAt={closedAt} canReopen={me.role === 'admin'}
         />
       )}

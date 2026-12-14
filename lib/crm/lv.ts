@@ -174,6 +174,21 @@ function parseC(c: string): string[] {
   return out.map((t) => stripBirthNumbers(t).slice(0, 400));
 }
 
+type LvCore = Pick<LvData, 'lvNo' | 'parcels' | 'buildings' | 'units' | 'owners' | 'encumbrances' | 'hasPlomba'>;
+
+/** Upozornenia podľa toho, čo sa v LV našlo (rovnaké pre jeden súbor aj pre zlúčené súbory). */
+function dataWarnings(d: LvCore, notLv: boolean): string[] {
+  const w: string[] = [];
+  if (!d.lvNo) w.push('Nenašli sme číslo listu vlastníctva.');
+  if (notLv) w.push('Nenašli sme časti A a B. Je to výpis z listu vlastníctva?');
+  if (d.owners.length === 0) w.push('Nenašli sme vlastníkov (časť B). Doplňte klienta ručne.');
+  if (d.parcels.length === 0 && d.buildings.length === 0 && d.units.length === 0) w.push('Nenašli sme parcely ani stavby (časť A).');
+  if (d.hasPlomba) w.push('Na LV je plomba: prebieha konanie (napr. vklad). Pred zmluvou overte stav na katastri.');
+  if (d.encumbrances.length > 0) w.push(`Na LV sú ťarchy (${d.encumbrances.length}). Skontrolujte ich v časti C.`);
+  if (d.owners.length > 1) w.push(`Vlastníkov je ${d.owners.length}: zmluvu musia podpísať všetci alebo splnomocnenec.`);
+  return w;
+}
+
 export function parseLvText(input: string): LvData {
   const text = input.replace(/\r\n?/g, '\n').normalize('NFC');
   const warnings: string[] = [];
@@ -192,13 +207,8 @@ export function parseLvText(input: string): LvData {
   const encumbrances = parseC(s.c);
   const hasPlomba = /\bplomb/i.test(text);
 
-  if (!lvNo) warnings.push('Nenašli sme číslo listu vlastníctva.');
-  if (!s.a && !s.b) warnings.push('Nenašli sme časti A a B. Je to výpis z listu vlastníctva?');
-  if (owners.length === 0) warnings.push('Nenašli sme vlastníkov (časť B). Doplňte klienta ručne.');
-  if (parcels.length === 0 && buildings.length === 0 && units.length === 0) warnings.push('Nenašli sme parcely ani stavby (časť A).');
-  if (hasPlomba) warnings.push('Na LV je plomba: prebieha konanie (napr. vklad). Pred zmluvou overte stav na katastri.');
-  if (encumbrances.length > 0) warnings.push(`Na LV sú ťarchy (${encumbrances.length}). Skontrolujte ich v časti C.`);
-  if (owners.length > 1) warnings.push(`Vlastníkov je ${owners.length}: zmluvu musia podpísať všetci alebo splnomocnenec.`);
+  const data = { lvNo, parcels, buildings, units, owners, encumbrances, hasPlomba };
+  warnings.push(...dataWarnings(data, !s.a && !s.b));
 
   return {
     lvNo,
@@ -207,6 +217,37 @@ export function parseLvText(input: string): LvData {
     cadastralArea: header(s.head || text, /Katastr[áa]lne\s+územie/),
     parcels, buildings, units, owners, encumbrances, hasPlomba, warnings,
   };
+}
+
+const uniqBy = <T,>(items: T[], key: (t: T) => string): T[] => {
+  const seen = new Set<string>();
+  return items.filter((t) => { const k = key(t); if (seen.has(k)) return false; seen.add(k); return true; });
+};
+
+/**
+ * Zlúčenie výpisov LV, ktorý je rozdelený do viacerých súborov (napr. časť A a B zvlášť, alebo viac strán po stiahnutí zvlášť).
+ * Hlavička sa berie z prvého súboru, ktorý ju má; parcely, stavby, byty, vlastníci a ťarchy sa spoja bez duplicít.
+ * Upozornenia sa prepočítajú nad zlúčenými údajmi (chýbajúci vlastník v jednom súbore nevadí, ak je v druhom).
+ */
+export function mergeLv(parts: LvData[], names: string[] = []): LvData {
+  if (parts.length === 1) return parts[0]!;
+  const first = <K extends 'lvNo' | 'district' | 'municipality' | 'cadastralArea'>(k: K) => parts.map((p) => p[k]).find((v) => v != null) ?? null;
+  const lvNos = [...new Set(parts.map((p) => p.lvNo).filter((v): v is string => !!v))];
+  const merged = {
+    lvNo: first('lvNo'), district: first('district'), municipality: first('municipality'), cadastralArea: first('cadastralArea'),
+    parcels: uniqBy(parts.flatMap((p) => p.parcels), (x) => `${x.register}|${x.number}`),
+    buildings: uniqBy(parts.flatMap((p) => p.buildings), (x) => `${x.supisne}|${x.parcel}`),
+    units: uniqBy(parts.flatMap((p) => p.units), (x) => `${x.entrance ?? ''}|${x.number}`),
+    owners: uniqBy(parts.flatMap((p) => p.owners), (x) => `${x.name.toLowerCase()}|${x.share}`).map((o, i) => ({ ...o, order: i + 1 })),
+    encumbrances: uniqBy(parts.flatMap((p) => p.encumbrances), (x) => x),
+    hasPlomba: parts.some((p) => p.hasPlomba),
+  };
+  const warnings: string[] = [];
+  parts.forEach((p, i) => p.warnings.filter((w) => w.startsWith('Súbor neobsahuje')).forEach((w) => warnings.push(`${names[i] ?? `Súbor ${i + 1}`}: ${w}`)));
+  if (lvNos.length > 1) warnings.push(`Súbory sú z rôznych listov vlastníctva (č. ${lvNos.join(', ')}). Zmluva použije č. ${lvNos[0]}, ostatné skontrolujte.`);
+  const empty = (p: LvData) => !p.lvNo && !p.owners.length && !p.parcels.length && !p.buildings.length && !p.units.length;
+  warnings.push(...dataWarnings(merged, parts.every(empty)));
+  return { ...merged, warnings };
 }
 
 /** Návrh údajov náboru z LV: číslo LV, parcela, výmera (len pri pozemkoch súčet parciel), adresa a poznámka pre kartu. */
@@ -236,7 +277,11 @@ export function mandateDraftFromLv(lv: LvData, propertyType: string | null): {
  * Časť LV, ktorá sa ukladá k náboru (migrácia 0015) a slúži na vyplnenie zmluvy o sprostredkovaní.
  * Len popis nehnuteľnosti: vlastníci, rodné čísla ani ťarchy sa neukladajú.
  */
-export type StoredLv = Pick<LvData, 'lvNo' | 'district' | 'municipality' | 'cadastralArea' | 'parcels' | 'buildings' | 'units'>;
+export type StoredLv = Pick<LvData, 'lvNo' | 'district' | 'municipality' | 'cadastralArea' | 'parcels' | 'buildings' | 'units'> & {
+  /** Podiel klienta (vybraného vlastníka) na nehnuteľnosti, napr. „1/2“, a počet vlastníkov na LV (bez mien). Migrácia 0031. */
+  ownerShare?: string | null;
+  ownerCount?: number | null;
+};
 
 const s60 = z.string().max(120).nullable();
 const storedLvSchema = z.object({
@@ -244,11 +289,14 @@ const storedLvSchema = z.object({
   parcels: z.array(z.object({ register: z.enum(['C', 'E', '?']), number: z.string().max(40), areaM2: z.number().nonnegative().max(1e8).nullable(), kind: z.string().max(120) })).max(40),
   buildings: z.array(z.object({ supisne: z.string().max(40), parcel: z.string().max(40), description: z.string().max(200) })).max(20),
   units: z.array(z.object({ entrance: z.string().max(40).nullable(), floor: z.string().max(40).nullable(), number: z.string().max(40), commonShare: z.string().max(60).nullable() })).max(40),
+  ownerShare: z.string().regex(/^\d{1,9}\/\d{1,9}$/).nullable().optional(),
+  ownerCount: z.number().int().min(0).max(99).nullable().optional(),
 }).strict();
 
-export const toStoredLv = (lv: LvData): StoredLv => ({
+export const toStoredLv = (lv: LvData, ownerIndex?: number): StoredLv => ({
   lvNo: lv.lvNo, district: lv.district, municipality: lv.municipality, cadastralArea: lv.cadastralArea,
   parcels: lv.parcels.slice(0, 40), buildings: lv.buildings.slice(0, 20), units: lv.units.slice(0, 40),
+  ...(ownerIndex === undefined ? {} : { ownerShare: lv.owners[ownerIndex]?.share ?? null, ownerCount: lv.owners.length }),
 });
 
 /** Overí JSON z formulára alebo z databázy. Neplatné alebo cudzie polia (napr. vlastníci) → null. */

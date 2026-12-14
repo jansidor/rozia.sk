@@ -5,12 +5,14 @@ import { AlertTriangle, CheckCircle2, FileUp, Loader2, RotateCcw } from 'lucide-
 import { MandateFields } from '@/components/mandate-fields';
 import { Button } from '@/components/ui/button';
 import { GuardedForm } from '@/components/guarded-form';
-import { MAX_LV_BYTES, htmlToText, mandateDraftFromLv, parseLvText, toStoredLv, type LvData } from '@/lib/crm/lv';
+import { MAX_LV_BYTES, htmlToText, mandateDraftFromLv, mergeLv, parseLvText, toStoredLv, type LvData } from '@/lib/crm/lv';
 
 type State =
   | { step: 'idle'; error?: string }
   | { step: 'reading'; name: string }
-  | { step: 'done'; name: string; lv: LvData };
+  | { step: 'done'; names: string[]; parts: LvData[]; lv: LvData };
+
+const MAX_FILES = 6;
 
 /** Typ podľa obsahu LV, ak ho maklér ešte nevybral: byt/NP → byt, stavba → dom, inak pozemok. */
 const guessType = (lv: LvData): string | undefined =>
@@ -31,17 +33,27 @@ export function LvIntake({ type, transaction }: { type?: string | undefined; tra
   const [drag, setDrag] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
-  async function read(file: File | undefined) {
-    if (!file) return;
-    if (!isPdf(file) && !isHtml(file)) return setState({ step: 'idle', error: 'Nahrajte PDF alebo HTML výpis listu vlastníctva.' });
-    if (file.size > MAX_LV_BYTES) return setState({ step: 'idle', error: 'Súbor je väčší ako 10 MB.' });
-    setState({ step: 'reading', name: file.name });
+  /** Prečíta jeden alebo viac súborov (LV môže byť rozdelený do viacerých) a zlúči ich s už načítanými. */
+  async function read(list: FileList | File[] | null | undefined, prev?: { names: string[]; parts: LvData[] }) {
+    const files = Array.from(list ?? []);
+    if (!files.length) return;
+    const names = [...(prev?.names ?? [])];
+    const parts = [...(prev?.parts ?? [])];
+    if (names.length + files.length > MAX_FILES) return setState(prev ? { step: 'done', names, parts, lv: mergeLv(parts, names) } : { step: 'idle', error: `Najviac ${MAX_FILES} súborov.` });
+    const bad = files.find((f) => !isPdf(f) && !isHtml(f));
+    if (bad) return setState({ step: 'idle', error: 'Nahrajte PDF alebo HTML výpis listu vlastníctva.' });
+    if (files.some((f) => f.size > MAX_LV_BYTES)) return setState({ step: 'idle', error: 'Súbor je väčší ako 10 MB.' });
+    setState({ step: 'reading', name: files.map((f) => f.name).join(', ') });
     try {
-      const text = isPdf(file) ? await (await import('@/lib/crm/pdf-text')).pdfToText(await file.arrayBuffer()) : htmlToText(await file.text());
-      const lv = parseLvText(text);
+      for (const file of files) {
+        const text = isPdf(file) ? await (await import('@/lib/crm/pdf-text')).pdfToText(await file.arrayBuffer()) : htmlToText(await file.text());
+        parts.push(parseLvText(text));
+        names.push(file.name);
+      }
+      const lv = mergeLv(parts, names);
       setOwner(0);
       setPtype((t) => t ?? guessType(lv));
-      setState({ step: 'done', name: file.name, lv });
+      setState({ step: 'done', names, parts, lv });
     } catch {
       setState({ step: 'idle', error: 'Súbor sa nepodarilo prečítať. Skúste iný výpis alebo prepnite na Ručne.' });
     }
@@ -50,7 +62,7 @@ export function LvIntake({ type, transaction }: { type?: string | undefined; tra
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
     setDrag(false);
-    void read(e.dataTransfer.files[0]);
+    void read(e.dataTransfer.files);
   };
 
   if (state.step !== 'done') {
@@ -68,12 +80,12 @@ export function LvIntake({ type, transaction }: { type?: string | undefined; tra
           {state.step === 'reading'
             ? <Loader2 aria-hidden className="size-10 animate-spin text-green-700" />
             : <span className="grid size-12 place-items-center rounded-2xl bg-green-50 text-green-700 sm:size-16"><FileUp aria-hidden className="size-6 sm:size-8" /></span>}
-          <span className="text-xl font-semibold">{state.step === 'reading' ? `Čítam ${state.name}…` : 'Pretiahnite sem list vlastníctva'}</span>
+          <span className="text-xl font-semibold">{state.step === 'reading' ? `Čítam ${state.name}…` : 'Pretiahnite sem list vlastníctva (aj viac súborov)'}</span>
           <span className="max-w-lg text-muted">
-            PDF alebo HTML výpis z katastra (ESKN, katasterportal.sk), najviac 10 MB. Načítame katastrálne územie, parcely, stavby, vlastníkov a ťarchy na kontrolu.
+            PDF alebo HTML výpis z katastra (ESKN, katasterportal.sk), najviac 10 MB. Ak je LV rozdelený do viacerých súborov, vyberte ich naraz, údaje sa spoja. Načítame katastrálne územie, parcely, stavby, vlastníkov a ťarchy na kontrolu.
           </span>
           <span className="inline-flex min-h-11 items-center rounded-xl border-2 border-green-950 bg-white px-5 font-semibold">Vybrať súbor</span>
-          <input ref={input} type="file" accept="application/pdf,.pdf,text/html,.html,.htm" className="sr-only" onChange={(e) => void read(e.target.files?.[0])} disabled={state.step === 'reading'} />
+          <input ref={input} type="file" accept="application/pdf,.pdf,text/html,.html,.htm" className="sr-only" onChange={(e) => void read(e.target.files)} multiple disabled={state.step === 'reading'} />
         </label>
         {state.step === 'idle' && state.error && <p role="alert" className="rounded-xl border border-danger bg-danger-bg px-4 py-3 font-medium text-danger">{state.error}</p>}
         <p className="text-muted">Súbor sa spracuje len vo vašom prehliadači a nikam sa neposiela. K náboru sa uložia len údaje o nehnuteľnosti (parcely, stavby, byty), nie vlastníci ani rodné čísla. Skenované LV (fotka, obrázok) zatiaľ nevieme prečítať, vtedy prepnite na Ručne.</p>
@@ -81,7 +93,8 @@ export function LvIntake({ type, transaction }: { type?: string | undefined; tra
     );
   }
 
-  const { lv, name } = state;
+  const { lv, names, parts } = state;
+  const name = names.join(', ');
   const chosen = lv.owners[owner];
   const draft = mandateDraftFromLv(lv, ptype ?? null);
   const found = [
@@ -98,10 +111,19 @@ export function LvIntake({ type, transaction }: { type?: string | undefined; tra
       <section className="rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="lv-vysledok">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 id="lv-vysledok" className="flex items-center gap-2 text-lg font-semibold"><CheckCircle2 aria-hidden className="size-5 text-success" /> Načítané z {name}</h2>
+            <h2 id="lv-vysledok" className="flex items-center gap-2 text-lg font-semibold"><CheckCircle2 aria-hidden className="size-5 text-success" /> Načítané z {names.length > 1 ? `${names.length} súborov` : name}</h2>
             <p className="text-muted">{found}</p>
+            {names.length > 1 && <p className="text-muted">{name}</p>}
           </div>
-          <button type="button" onClick={() => setState({ step: 'idle' })} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 font-medium text-green-700 hover:bg-green-50"><RotateCcw aria-hidden className="size-4" /> Iný súbor</button>
+          <div className="flex flex-wrap gap-1">
+            {names.length < MAX_FILES && (
+              <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-3 font-medium text-green-700 hover:bg-green-50 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-green-700">
+                <FileUp aria-hidden className="size-4" /> Pridať ďalší súbor LV
+                <input type="file" multiple accept="application/pdf,.pdf,text/html,.html,.htm" className="sr-only" onChange={(e) => { void read(e.target.files, { names, parts }); e.target.value = ''; }} />
+              </label>
+            )}
+            <button type="button" onClick={() => setState({ step: 'idle' })} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 font-medium text-green-700 hover:bg-green-50"><RotateCcw aria-hidden className="size-4" /> Začať odznova</button>
+          </div>
         </div>
         {lv.warnings.length > 0 && (
           <ul className="mt-3 space-y-1.5 rounded-xl bg-warning-bg p-3 text-warning">
@@ -134,7 +156,7 @@ export function LvIntake({ type, transaction }: { type?: string | undefined; tra
 
       <GuardedForm action="/crm/nabory/novy/vytvorit/" pendingLabel="Vytváram nábor a pripravujem pracovný list. Počkajte, nekliknite znova." className="space-y-6" key={`${name}-${owner}`}>
         <input type="hidden" name="source" value="lv" />
-        <input type="hidden" name="lv_data" value={JSON.stringify(toStoredLv(lv))} />
+        <input type="hidden" name="lv_data" value={JSON.stringify(toStoredLv(lv, owner))} />
         <MandateFields
           withLv
           onTypeChange={setPtype}
