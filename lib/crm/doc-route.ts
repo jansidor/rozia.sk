@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { requireStaff } from '@/lib/crm/session';
 import { templateBytes } from '@/lib/crm/service';
 import { TEMPLATES_BUCKET, isTemplatePath } from '@/lib/crm/templates';
-import { DEFAULT_BROKER, TemplateError, skDate, type ContractBroker } from '@/lib/crm/contract';
+import { DEFAULT_BROKER, TemplateError, skBirthDate, skDate, type ContractBroker } from '@/lib/crm/contract';
+import { loadMandateOwners } from '@/lib/crm/owners';
 import { HANDOVER_CODE, fillHandoverDocx, fillReservationDocx, propertyKind, reservationTemplateCode, type ReservationModel } from '@/lib/crm/reservation';
 import { parseStoredLv } from '@/lib/crm/lv';
 import { friendlyError } from '@/lib/crm/errors';
@@ -16,6 +17,11 @@ import { friendlyError } from '@/lib/crm/errors';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const asciiSlug = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'nabor';
 const cleanText = (v: string | null) => (v ?? '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 60) || null;
+/** „Vzorová Eva r. Rodná“ (zápis z LV) → meno a rodné priezvisko zvlášť. */
+export function splitBirthName(full: string): { name: string; birthName: string | null } {
+  const m = full.match(/^(.*?)\s+r\.\s+(.+)$/);
+  return m ? { name: m[1]!.trim(), birthName: m[2]!.trim() } : { name: full, birthName: null };
+}
 /** „3000“, „3 000,50“ → číslo; neplatné alebo záporné → null. */
 export function parseEuro(v: string | null): number | null {
   const n = Number((v ?? '').replace(/[\s ]/g, '').replace(',', '.'));
@@ -25,7 +31,7 @@ export function parseEuro(v: string | null): number | null {
 interface Row {
   id: string; title: string; status: string; transaction: string; property_type: string | null; lv_no: string | null; parcel_no: string | null;
   area_m2: number | null; asking_price: number | null; anonymized_at: string | null; broker_id: string;
-  client: { full_name: string; phone: string | null; email: string | null; address: string | null } | { full_name: string; phone: string | null; email: string | null; address: string | null }[] | null;
+  client: { full_name: string; phone: string | null; email: string | null; address: string | null; birth_date: string | null } | { full_name: string; phone: string | null; email: string | null; address: string | null; birth_date: string | null }[] | null;
 }
 interface BrokerRow {
   name: string; trade_name: string | null; legal_form: 'fo' | 'sro'; ico: string | null; street: string | null; zip: string | null;
@@ -51,7 +57,7 @@ export async function generate(request: Request, id: string, mode: 'rezervacia' 
 
   const { data } = await supa
     .from('mandates')
-    .select('id, title, status, transaction, property_type, lv_no, parcel_no, area_m2, asking_price, anonymized_at, broker_id, client:clients(full_name, phone, email, address)')
+    .select('id, title, status, transaction, property_type, lv_no, parcel_no, area_m2, asking_price, anonymized_at, broker_id, client:clients(full_name, phone, email, address, birth_date)')
     .eq('id', id)
     .maybeSingle();
   if (!data) return back('Nábor neexistuje');
@@ -66,9 +72,10 @@ export async function generate(request: Request, id: string, mode: 'rezervacia' 
   if (mode === 'rezervacia' && !kind) return back('Pre tento typ nehnuteľnosti nemáme šablónu rezervačnej dohody (len byt, dom, pozemok, stavba).');
   const code = mode === 'rezervacia' ? reservationTemplateCode(model, kind!) : HANDOVER_CODE;
 
-  const [{ data: tpl }, { data: lvRow }] = await Promise.all([
+  const [{ data: tpl }, { data: lvRow }, owners] = await Promise.all([
     supa.from('document_templates').select('storage_path, format').eq('code', code).order('version', { ascending: false }).limit(1).maybeSingle(),
     supa.from('mandate_lv').select('data').eq('mandate_id', id).maybeSingle(),
+    loadMandateOwners(supa, id),
   ]);
   if (!tpl || tpl.format !== 'docx' || !isTemplatePath(tpl.storage_path)) {
     return back(model === 'express' && kind === 'stavba' && mode === 'rezervacia' ? 'Expres dohoda pre stavbu neexistuje, použite trojdohodu.' : 'Šablóna tohto dokumentu v knižnici chýba. Dajte vedieť správcovi.');
@@ -78,7 +85,11 @@ export async function generate(request: Request, id: string, mode: 'rezervacia' 
 
   const lv = parseStoredLv((lvRow as { data?: unknown } | null)?.data ?? null);
   const mandate = { lvNo: m.lv_no, parcelNo: m.parcel_no, areaM2: m.area_m2 == null ? null : Number(m.area_m2) };
-  const seller = { name: client.full_name, address: client.address, phone: client.phone, email: client.email };
+  const seller = {
+    ...splitBirthName(client.full_name), address: client.address ?? owners.client?.address ?? null, phone: client.phone, email: client.email,
+    birthDate: skBirthDate(client.birth_date ?? owners.client?.birthDate ?? null),
+  };
+  const coSellers = owners.others.map((o) => ({ ...splitBirthName(o.name), address: o.address, phone: null, email: null, birthDate: skBirthDate(o.birthDate) }));
   const signPlace = cleanText(q.get('podpis_v'));
   const signDate = skDate(q.get('podpis_dna'));
 
@@ -87,12 +98,12 @@ export async function generate(request: Request, id: string, mode: 'rezervacia' 
     if (mode === 'rezervacia') {
       const [broker, { data: rep }] = await Promise.all([currentBroker(supa), supa.from('staff').select('full_name').eq('id', m.broker_id).maybeSingle()]);
       out = fillReservationDocx(bytes, {
-        model, kind: kind!, broker, brokerRep: (rep as { full_name?: string } | null)?.full_name ?? null, seller, lv, mandate,
+        model, kind: kind!, broker, brokerRep: (rep as { full_name?: string } | null)?.full_name ?? null, seller, coSellers, lv, mandate,
         price: m.asking_price == null ? null : Number(m.asking_price), deposit: parseEuro(q.get('zaloha')),
         deadline: skDate(q.get('termin')), signPlace, signDate,
       });
     } else {
-      out = fillHandoverDocx(bytes, { seller, lv, kind, mandate, address: null, signPlace, signDate });
+      out = fillHandoverDocx(bytes, { seller, coSellers, lv, kind, mandate, address: null, signPlace, signDate });
     }
   } catch (e) {
     return back(e instanceof TemplateError ? e.message : 'Dokument sa nepodarilo vyplniť. Dajte vedieť správcovi.');

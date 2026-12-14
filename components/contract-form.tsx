@@ -44,7 +44,7 @@ export function ContractForm({ id, transaction, today }: { id: string; transacti
         </div>
         <p className="text-muted">
           Doplní sa záujemca (meno, adresa, telefón, e-mail), opis nehnuteľnosti z LV, {rent ? 'nájomné' : 'cena a provízia v %'}, platnosť a podpis.
-          Dátum narodenia a čo v nábore chýba, ostane bodkované. Pred podpisom zmluvu prečítajte.
+          Dátum narodenia a spoluvlastníci sa doplnia, ak sú uložené v nábore (rodné číslo nikdy); čo chýba, ostane bodkované. Pred podpisom zmluvu prečítajte.
         </p>
         <button type="submit" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-green-950 px-5 font-semibold text-white hover:bg-green-900">
           <FileDown aria-hidden className="size-5" /> Stiahnuť zmluvu

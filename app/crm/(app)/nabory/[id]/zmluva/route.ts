@@ -2,9 +2,10 @@ import { NextResponse } from 'next/server';
 import { requireStaff } from '@/lib/crm/session';
 import { templateBytes } from '@/lib/crm/service';
 import { TEMPLATES_BUCKET, isTemplatePath } from '@/lib/crm/templates';
-import { DEFAULT_BROKER, TemplateError, contractKind, skDate, contractTemplateCode, fillContractDocx, type ContractBroker, type ContractPlace } from '@/lib/crm/contract';
+import { DEFAULT_BROKER, TemplateError, contractKind, skBirthDate, skDate, contractTemplateCode, fillContractDocx, type ContractBroker, type ContractPlace } from '@/lib/crm/contract';
 import { parseStoredLv } from '@/lib/crm/lv';
 import { friendlyError } from '@/lib/crm/errors';
+import { loadMandateOwners } from '@/lib/crm/owners';
 
 /**
  * Zmluva o sprostredkovaní vyplnená z náboru (/crm/nabory/<id>/zmluva/?druh=&miesto=&platnost=&podpis_v=&podpis_dna=).
@@ -21,7 +22,7 @@ const asciiSlug = (s: string) =>
 interface Row {
   id: string; title: string; status: string; transaction: string; property_type: string | null; lv_no: string | null; parcel_no: string | null;
   area_m2: number | null; asking_price: number | null; commission_pct: number | null; anonymized_at: string | null;
-  client: { full_name: string; phone: string | null; email: string | null; address: string | null } | { full_name: string; phone: string | null; email: string | null; address: string | null }[] | null;
+  client: { full_name: string; phone: string | null; email: string | null; address: string | null; birth_date: string | null } | { full_name: string; phone: string | null; email: string | null; address: string | null; birth_date: string | null }[] | null;
 }
 
 interface BrokerRow {
@@ -52,7 +53,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
   const { data } = await supa
     .from('mandates')
-    .select('id, title, status, transaction, property_type, lv_no, parcel_no, area_m2, asking_price, commission_pct, anonymized_at, client:clients(full_name, phone, email, address)')
+    .select('id, title, status, transaction, property_type, lv_no, parcel_no, area_m2, asking_price, commission_pct, anonymized_at, client:clients(full_name, phone, email, address, birth_date)')
     .eq('id', id)
     .maybeSingle();
   if (!data) return back('Nábor neexistuje');
@@ -63,9 +64,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
   const variant = { transaction: m.transaction === 'prenajom' ? 'prenajom' as const : 'predaj' as const, place, exclusive };
   const code = contractTemplateCode(variant);
-  const [{ data: tpl }, { data: lvRow }] = await Promise.all([
+  const [{ data: tpl }, { data: lvRow }, owners] = await Promise.all([
     supa.from('document_templates').select('storage_path, format').eq('code', code).order('version', { ascending: false }).limit(1).maybeSingle(),
     supa.from('mandate_lv').select('data').eq('mandate_id', id).maybeSingle(),
+    loadMandateOwners(supa, id),
   ]);
   if (!tpl || tpl.format !== 'docx' || !isTemplatePath(tpl.storage_path)) return back('Šablóna tejto zmluvy v knižnici chýba. Dajte vedieť správcovi.');
   const bytes = await templateBytes(tpl.storage_path, process.env.CRM_TEMPLATES_BUCKET || TEMPLATES_BUCKET);
@@ -80,7 +82,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       variant,
       broker,
       kind: contractKind(m.property_type),
-      client: { name: client.full_name, address: client.address, phone: client.phone, email: client.email },
+      client: {
+        name: client.full_name, address: client.address ?? owners.client?.address ?? null, phone: client.phone, email: client.email,
+        birthDate: skBirthDate(client.birth_date ?? owners.client?.birthDate ?? null),
+      },
+      coOwners: owners.others,
       lv: parseStoredLv((lvRow as { data?: unknown } | null)?.data ?? null),
       mandate: { lvNo: m.lv_no, parcelNo: m.parcel_no, areaM2: m.area_m2 == null ? null : Number(m.area_m2) },
       askingPrice: m.asking_price == null ? null : Number(m.asking_price),

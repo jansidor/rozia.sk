@@ -462,3 +462,72 @@ export const suggestPropertyType = (lv: Pick<LvData, 'units' | 'buildings' | 'pa
   if (lv.buildings.length) return 'domy';
   return lv.parcels.length ? 'pozemky' : undefined;
 };
+
+// ───────── vlastníci uložení k náboru (migrácia 0033) ─────────
+
+/** Vlastník z LV tak, ako sa ukladá k náboru: bez rodného čísla (to sa nikdy neukladá ani nezobrazuje). */
+export interface StoredOwner {
+  name: string;
+  address: string | null;
+  /** ISO rrrr-mm-dd. */
+  birthDate: string | null;
+  share: string | null;
+  isClient: boolean;
+}
+
+const TITLE_TOKEN = /^(?:ing|mgr|bc|judr|mudr|phdr|rndr|paeddr|mvdr|mddr|doc|prof|dr|phd|csc|drsc|mba|mga|artd|arch|akad)\.?$/i;
+
+/** Adresa trvalého pobytu z textu za menom vlastníka („Mgr., Hlavná 1, Ružomberok, PSČ 034 01, SR“). Tituly, štát a zvyšky hlavičky preč. */
+export function ownerAddress(detail: string): string | null {
+  const parts = stripBirthNumbers(detail)
+    .split(',')
+    .map((t) => t.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .filter((t) => !TITLE_TOKEN.test(t) && !/^(SR|Slovenská\s+republika|BSM)$/i.test(t) && !/^(Dátum|narodenia)/i.test(t))
+    .map((t) => t.replace(/^PSČ\s*/i, ''));
+  const a = parts.join(', ');
+  return a ? a.slice(0, 300) : null;
+}
+
+const isoBirth = (v: string | null): string | null => {
+  const m = (v ?? '').match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+  if (!m) return null;
+  const [d, mo, y] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d || y < 1900 || dt.getTime() > Date.now()) return null;
+  return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+};
+
+/** Všetci vlastníci z LV na uloženie k náboru. `clientIndex` je vybraný klient (zmluvná strana). Najviac 12 vlastníkov. */
+export function toStoredOwners(lv: Pick<LvData, 'owners'>, clientIndex: number): StoredOwner[] {
+  return lv.owners.slice(0, 12).map((o, i) => ({
+    name: o.name.slice(0, 160),
+    address: ownerAddress(o.detail),
+    birthDate: isoBirth(o.birthDate),
+    share: /^\d{1,9}\/\d{1,9}$/.test(o.share) ? o.share : null,
+    isClient: i === clientIndex,
+  }));
+}
+
+const storedOwnerSchema = z.array(z.object({
+  name: z.string().min(1).max(160),
+  address: z.string().max(300).nullable(),
+  birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+  share: z.string().regex(/^\d{1,9}\/\d{1,9}$/).nullable(),
+  isClient: z.boolean(),
+}).strict()).min(1).max(12);
+
+/** Overí JSON vlastníkov z formulára. Neplatný tvar, cudzie polia alebo text podobný rodnému číslu → null. */
+export function parseStoredOwners(input: unknown): StoredOwner[] | null {
+  let v = input;
+  if (typeof v === 'string') {
+    if (v.length > 20_000) return null;
+    try { v = JSON.parse(v); } catch { return null; }
+  }
+  const r = storedOwnerSchema.safeParse(v);
+  if (!r.success) return null;
+  if (r.data.filter((o) => o.isClient).length > 1) return null;
+  const birthNo = /\d{6}\s*\/\s*\d{3,4}|(^|\D)\d{9,10}(\D|$)/;
+  if (r.data.some((o) => birthNo.test(o.name) || birthNo.test(o.address ?? ''))) return null;
+  return r.data;
+}

@@ -47,7 +47,7 @@ export function ReservationForm({ id, today }: { id: string; today: string }) {
         </div>
         <p className="text-muted">
           Z náboru a LV sa doplní predávajúci (meno, adresa, kontakt), sprostredkovateľ, nehnuteľnosť (LV, katastrálne územie, parcely, súpisné číslo, byt, podiel),
-          cena, záloha a podpis. Kupujúci, dátumy narodenia, rodné čísla a stav ostanú prázdne. Pred podpisom dohodu prečítajte.
+          cena, záloha a podpis. Kupujúci, rodné čísla a stav ostanú prázdne; dátum narodenia a spoluvlastníci sa doplnia, ak sú uložené v nábore. Pred podpisom dohodu prečítajte.
         </p>
         <button type="submit" className={submit}><FileDown aria-hidden className="size-5" /> Stiahnuť dohodu</button>
       </form>

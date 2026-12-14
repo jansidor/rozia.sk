@@ -4,7 +4,7 @@
  * Vstupom je Word šablóna z knižnice (document_templates, bucket crm-templates), výstupom ten istý dokument,
  * v ktorom sú bodkované medzery nahradené údajmi z náboru. Text zmluvy sa nemení, len sa doplnia známe údaje:
  * záujemca (meno, adresa, telefón, e-mail), opis nehnuteľnosti z LV, cena, provízia v %, doba a miesto podpisu.
- * Čo nevieme, ostane bodkované na ručné doplnenie. Dátum narodenia sa nikdy nedopĺňa sám.
+ * Čo nevieme, ostane bodkované na ručné doplnenie. Dátum narodenia a spoluvlastníci sa dopĺňajú len z uložených údajov vlastníkov (0033).
  *
  * Funkcie sú čisté (bez siete a databázy), aby sa dali testovať.
  */
@@ -56,7 +56,9 @@ export interface ContractData {
   /** Sprostredkovateľ v hlavičke. Ak chýba, tabuľka sprostredkovateľa sa nemení. */
   broker?: ContractBroker;
   kind: ContractKind | null;
-  client: { name: string; address: string | null; phone: string | null; email: string | null };
+  client: { name: string; address: string | null; phone: string | null; email: string | null; birthDate?: string | null };
+  /** Ostatní spoluvlastníci uložení k náboru (mandate_owners); bez nich sa pre nich pridajú prázdne tabuľky. */
+  coOwners?: { name: string; address: string | null; birthDate: string | null }[];
   lv: StoredLv | null;
   /** Údaje z karty náboru, ak LV nie je uložený (staršie nábory). */
   mandate: { lvNo: string | null; parcelNo: string | null; areaM2: number | null };
@@ -118,6 +120,12 @@ export const floorOf = (f: string | null) => (f && /^\d+$/.test(f.trim()) ? `${f
 const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /** 2027-05-31 → „31. 5. 2027“; neplatný alebo prázdny vstup → null. */
+/** ISO dátum narodenia (rrrr-mm-dd) → „d. m. rrrr“. Bez obmedzenia rokov. */
+export function skBirthDate(v: string | null | undefined): string | null {
+  const m = (v ?? '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? `${Number(m[3])}. ${Number(m[2])}. ${m[1]}` : null;
+}
+
 export function skDate(v: string | null): string | null {
   const m = (v ?? '').match(ISO);
   if (!m) return null;
@@ -221,12 +229,11 @@ function fillClientTables(xml: string, c: ContractData['client'], filled: string
       if (!key || valueCell === undefined) return;
       const existing = norm(paraText(valueCell)).replace(BLANK, '').trim();
       if (existing) throw new TemplateError('Šablóna už obsahuje údaje iného záujemcu. Použite čistú šablónu.');
-      if (key === 'birth') return;
-      const value = c[key];
+      const value = key === 'birth' ? c.birthDate ?? null : c[key];
       if (!value) return;
       const rPr = cells[i]!.match(/<w:rPr>[\s\S]*?<\/w:rPr>/)?.[0] ?? '';
       next[i + 1] = fillCell(valueCell, value, rPr);
-      filled.push(key === 'name' ? 'meno záujemcu' : key === 'address' ? 'adresa' : key === 'phone' ? 'telefón' : 'e-mail');
+      filled.push(key === 'name' ? 'meno záujemcu' : key === 'address' ? 'adresa' : key === 'birth' ? 'dátum narodenia' : key === 'phone' ? 'telefón' : 'e-mail');
     });
     let out = '';
     let last = 0;
@@ -317,7 +324,7 @@ const tableText = (t: string) => norm(decode(t.replace(/<\/w:(p|tc)>/g, ' ').rep
  * Pri viacerých vlastníkoch (LV) pridá za tabuľku záujemcu prázdne kópie pre ďalších spoluvlastníkov a do podpisovej tabuľky
  * riadok podpisu pre každého z nich. Mená ostatných vlastníkov sa neukladajú, preto ostávajú bodkované na ručné doplnenie.
  */
-export function addCoOwners(filledXml: string, blankXml: string, owners: number): string {
+export function addCoOwners(filledXml: string, blankXml: string, owners: number, co: NonNullable<ContractData['coOwners']> = []): string {
   const extra = Math.min(Math.max(owners - 1, 0), 10);
   if (extra === 0) return filledXml;
   const blank = tablesOf(blankXml).find((m) => tableText(m[0]).includes('meno a priezvisko:'))?.[0];
@@ -326,7 +333,11 @@ export function addCoOwners(filledXml: string, blankXml: string, owners: number)
     const filled = tablesOf(out).find((m) => tableText(m[0]).includes('meno a priezvisko:'));
     if (filled) {
       let ins = '';
-      for (let k = 2; k <= extra + 1; k++) ins += plainPara(`Ďalší spoluvlastník č. ${k} (údaje doplňte ručne):`) + stripIds(blank);
+      for (let k = 2; k <= extra + 1; k++) {
+        const o = co[k - 2];
+        ins += plainPara(o ? `Ďalší spoluvlastník č. ${k}:` : `Ďalší spoluvlastník č. ${k} (údaje doplňte ručne):`)
+          + (o ? fillClientTables(stripIds(blank), { name: o.name, address: o.address, phone: null, email: null, birthDate: skBirthDate(o.birthDate) }, []) : stripIds(blank));
+      }
       const at = filled.index! + filled[0].length;
       out = out.slice(0, at) + ins + out.slice(at);
     }
@@ -349,7 +360,7 @@ export function addCoOwners(filledXml: string, blankXml: string, owners: number)
       let add = '';
       for (let k = 2; k <= extra + 1; k++) {
         const r1 = line!.replace(lc[0]!, blankCell(lc[0]!)).replace(lc[2]!, lc[2]!);
-        const r2 = label!.replace(bc[0]!, blankCell(bc[0]!)).replace(bc[2]!, setText(bc[2]!, `Záujemca (spoluvlastník č. ${k})`));
+        const r2 = label!.replace(bc[0]!, blankCell(bc[0]!)).replace(bc[2]!, setText(bc[2]!, co[k - 2] ? `Záujemca (${co[k - 2]!.name})` : `Záujemca (spoluvlastník č. ${k})`));
         add += stripIds(r1) + stripIds(r2);
       }
       const end = sign.index! + sign[0].length - '</w:tbl>'.length;
@@ -416,10 +427,13 @@ export function fillContractXml(xml: string, d: ContractData): FillResult {
   const filled: string[] = [];
   const warnings: string[] = [];
   let out = fillClientTables(xml, d.client, filled);
-  const owners = d.lv?.ownerCount ?? 0;
+  const owners = Math.max(d.lv?.ownerCount ?? 0, d.coOwners ? d.coOwners.length + 1 : 0);
   if (owners > 1) {
-    out = addCoOwners(out, xml, owners);
-    warnings.push(`Na LV je ${owners} vlastníkov. Do zmluvy sme pridali prázdne tabuľky a riadky podpisu pre ďalších spoluvlastníkov. Ich údaje doplňte ručne a zmluvu musia podpísať všetci.`);
+    const known = d.coOwners?.length ?? 0;
+    out = addCoOwners(out, xml, owners, d.coOwners ?? []);
+    warnings.push(known >= owners - 1
+      ? `Na LV je ${owners} vlastníkov. Zmluvu musia podpísať všetci. Údaje spoluvlastníkov sú z LV, skontrolujte ich.`
+      : `Na LV je ${owners} vlastníkov. Do zmluvy sme pridali tabuľky a riadky podpisu pre ďalších spoluvlastníkov${known ? ' (časť údajov chýba)' : ', ich údaje doplňte ručne'} a zmluvu musia podpísať všetci.`);
   }
   if (d.broker) {
     const missing: string[] = [];

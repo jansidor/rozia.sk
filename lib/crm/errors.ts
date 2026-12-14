@@ -156,6 +156,15 @@ export const KNOWN: readonly string[] = [
   'Poznámka neexistuje',
   'Poznámka nie je vaša',
   'Vyberte makléra',
+  'Chýba súhlas klienta so spracovaním údajov z LV',
+  'Neplatný zoznam vlastníkov',
+  'Neplatný vlastník',
+  'Neplatné pole vlastníka',
+  'Neplatné meno alebo adresa vlastníka',
+  'Údaje obsahujú rodné číslo',
+  'Neplatný dátum narodenia',
+  'Neplatný podiel',
+  'Klientom môže byť len jeden vlastník',
 ];
 
 /** Hlásenia, ktoré používateľ nikdy nemá vidieť (volá ich len server alebo ide o technickú chybu). */
