@@ -43,4 +43,4 @@ export const legalReady = Boolean(site.legal.companyName && site.legal.ico && si
  * Ktoré právne dokumenty schválil majiteľ (advokát). Neschválený dokument sa ukazuje ako návrh, nie je v sitemape a neindexuje sa,
  * aj keď je identifikácia prevádzkovateľa vyplnená. Zásady ochrany osobných údajov boli schválené 24. 11. 2026.
  */
-export const approvedDocuments = { privacy: true, terms: false } as const;
+export const approvedDocuments = { privacy: true, terms: true } as const;
