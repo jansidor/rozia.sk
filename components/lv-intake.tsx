@@ -4,6 +4,7 @@ import { useRef, useState, type DragEvent } from 'react';
 import { AlertTriangle, CheckCircle2, FileUp, Loader2, RotateCcw } from 'lucide-react';
 import { MandateFields } from '@/components/mandate-fields';
 import { Button } from '@/components/ui/button';
+import { GuardedForm } from '@/components/guarded-form';
 import { MAX_LV_BYTES, htmlToText, mandateDraftFromLv, parseLvText, toStoredLv, type LvData } from '@/lib/crm/lv';
 
 type State =
@@ -23,7 +24,7 @@ const isHtml = (f: File) => f.type === 'text/html' || /\.html?$/i.test(f.name);
  * na server ide až formulár, ktorý maklér skontroloval (rovnaký ako pri ručnom nábore + LV, parcela, výmera, poznámka)
  * a údaje o nehnuteľnosti z LV bez vlastníkov (toStoredLv, mandate_lv z migrácie 0015).
  */
-export function LvIntake({ action, type, transaction }: { action: (fd: FormData) => Promise<void>; type?: string | undefined; transaction?: string | undefined }) {
+export function LvIntake({ type, transaction }: { type?: string | undefined; transaction?: string | undefined }) {
   const [state, setState] = useState<State>({ step: 'idle' });
   const [owner, setOwner] = useState(0);
   const [ptype, setPtype] = useState<string | undefined>(type);
@@ -131,7 +132,7 @@ export function LvIntake({ action, type, transaction }: { action: (fd: FormData)
         )}
       </section>
 
-      <form action={action} className="space-y-6" key={`${name}-${owner}`}>
+      <GuardedForm action="/crm/nabory/novy/vytvorit/" pendingLabel="Vytváram nábor a pripravujem pracovný list. Počkajte, nekliknite znova." className="space-y-6" key={`${name}-${owner}`}>
         <input type="hidden" name="source" value="lv" />
         <input type="hidden" name="lv_data" value={JSON.stringify(toStoredLv(lv))} />
         <MandateFields
@@ -141,7 +142,7 @@ export function LvIntake({ action, type, transaction }: { action: (fd: FormData)
         />
         <p className="rounded-xl bg-info-bg p-3 text-info">Údaje z LV sú návrh. Pred vytvorením náboru ich porovnajte s výpisom.</p>
         <Button type="submit" size="lg">Vytvoriť nábor a otvoriť pracovný list</Button>
-      </form>
+      </GuardedForm>
     </div>
   );
 }

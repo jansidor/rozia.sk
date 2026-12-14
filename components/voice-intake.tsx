@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { GuardedForm } from '@/components/guarded-form';
 import { MandateFields } from '@/components/mandate-fields';
 import { VoiceCapture } from '@/components/voice-capture';
 
@@ -12,14 +13,14 @@ const str = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] ?? ''
  * Nový nábor z hlasu: maklér nahovorí údaje, server ich prepíše a navrhne formulár Nový nábor. Formulár ostáva úplne pod kontrolou makléra,
  * nábor sa založí až jeho tlačidlom. Prepis sa uloží ako poznámka k náboru (rovnako ako zhrnutie z LV).
  */
-export function VoiceIntake({ action, type, transaction }: { action: (fd: FormData) => Promise<void>; type?: string | undefined; transaction?: string | undefined }) {
+export function VoiceIntake({ type, transaction }: { type?: string | undefined; transaction?: string | undefined }) {
   const [draft, setDraft] = useState<{ values: Draft; transcript: string; seq: number } | null>(null);
   const v = draft?.values ?? {};
   return (
     <div className="space-y-6">
       <VoiceCapture title="Nový nábor z hlasu" endpoint="/crm/nabory/novy/hlas/" onResult={(values, transcript) => setDraft((d) => ({ values, transcript, seq: (d?.seq ?? 0) + 1 }))} />
       {draft && (
-        <form action={action} className="space-y-6" key={draft.seq}>
+        <GuardedForm action="/crm/nabory/novy/vytvorit/" pendingLabel="Vytváram nábor a pripravujem pracovný list. Počkajte, nekliknite znova." className="space-y-6" key={draft.seq}>
           <input type="hidden" name="source" value="hlas" />
           <MandateFields
             withLv
@@ -31,7 +32,7 @@ export function VoiceIntake({ action, type, transaction }: { action: (fd: FormDa
             }}
           />
           <Button type="submit" size="lg">Vytvoriť nábor a otvoriť pracovný list</Button>
-        </form>
+        </GuardedForm>
       )}
     </div>
   );

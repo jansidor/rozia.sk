@@ -10,8 +10,7 @@ import { authAdmin, removePrivateFile } from '@/lib/crm/service';
 import { MANDATE_FILE_BUCKET, isContractKind } from '@/lib/crm/legal';
 import { safeBack } from '@/lib/crm/legal-paths';
 import { isRole } from '@/lib/crm/nav';
-import { isPropertyType, isTransaction, parseNewMandate } from '@/lib/crm/mandate';
-import { parseStoredLv } from '@/lib/crm/lv';
+import { isPropertyType, isTransaction } from '@/lib/crm/mandate';
 import { mandateValues, type MandateFormState } from '@/lib/crm/mandate-form';
 import { parseCommissionForm } from '@/lib/crm/commission';
 import { parseEntityForm } from '@/lib/crm/invoice';
@@ -115,46 +114,6 @@ export async function createMandate(data: FormData): Promise<void> {
   const { data: mandateId, error } = await supa.rpc('create_mandate_from_valuation', { p_valuation: id });
   if (error || typeof mandateId !== 'string') redirect(back(valuationPage(id), { chyba: friendlyError(error?.message) }));
   redirect(back(mandatePage(mandateId), { ok: 'Nábor je vytvorený. Doplňte údaje.' }));
-}
-
-/** Nový nábor bez ocenenia: maklér vyberie typ (byt, dom, pozemok, komerčný priestor, stavba); dokumenty sa priradia podľa typu a otvorí sa pracovný list. */
-export async function createManualMandate(data: FormData): Promise<void> {
-  const parsed = parseNewMandate((k) => text(data, k));
-  const keep = { typ: text(data, 'property_type'), transakcia: text(data, 'transaction'), rezim: text(data, 'source') === 'lv' ? 'lv' : text(data, 'source') === 'hlas' ? 'hlas' : 'rucne' };
-  if ('error' in parsed) redirect(back('/crm/nabory/novy/', { ...keep, chyba: parsed.error }));
-  const { input } = parsed;
-  const supa = await crmClient();
-  const { data: mandateId, error } = await supa.rpc('create_mandate_manual', {
-    p_property_type: input.propertyType, p_transaction: input.transaction, p_full_name: input.fullName,
-    p_phone: input.phone || null, p_email: input.email || null, p_address: input.address || null,
-  });
-  if (error || typeof mandateId !== 'string') redirect(back('/crm/nabory/novy/', { ...keep, chyba: friendlyError(error?.message) }));
-
-  // Nábor z listu vlastníctva: doplní kataster a zhrnutie z LV (maklér ho skontroloval vo formulári). Chyba tu nábor nezruší.
-  let lvOk = true;
-  if (text(data, 'source') === 'lv' || text(data, 'source') === 'hlas') {
-    const area = numberOrNull(text(data, 'area_m2'), 0.01, 999_999);
-    const { error: e1 } = await supa.from('mandates').update({
-      lv_no: text(data, 'lv_no').slice(0, 60) || null,
-      parcel_no: text(data, 'parcel_no').slice(0, 60) || null,
-      area_m2: area === 'bad' ? null : area,
-      updated_at: new Date().toISOString(),
-    }).eq('id', mandateId);
-    const note = text(data, 'lv_note').slice(0, 2000);
-    const { data: auth } = await supa.auth.getUser();
-    const { error: e2 } = note && auth.user
-      ? await supa.from('mandate_notes').insert({ mandate_id: mandateId, author: auth.user.id, body: note })
-      : { error: null };
-    // Popis nehnuteľnosti z LV pre zmluvu o sprostredkovaní (migrácia 0015). Vlastníci a ťarchy sa neukladajú.
-    const stored = parseStoredLv(text(data, 'lv_data'));
-    const { error: e3 } = stored ? await supa.rpc('save_mandate_lv', { p_mandate: mandateId, p_data: stored }) : { error: null };
-    lvOk = !e1 && !e2 && !e3 && area !== 'bad';
-  }
-  redirect(back(`${mandatePage(mandateId)}pracovny-list/`, {
-    ok: lvOk
-      ? 'Nábor je vytvorený a dokumenty sú priradené podľa typu. Vyplňte pracovný list.'
-      : 'Nábor je vytvorený, ale údaje z LV sa neuložili celé. Doplňte ich v detaile náboru.',
-  }));
 }
 
 /** Zmena typu nehnuteľnosti alebo transakcie v nábore (zmenia sa aj navrhnuté dokumenty). */
