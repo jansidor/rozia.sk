@@ -8,7 +8,6 @@ import { PrintButton } from '@/components/print-button';
 import { VoiceCapture } from '@/components/voice-capture';
 import { WorksheetFields } from '@/components/worksheet-form';
 import { WORKSHEETS, isWorksheetKind, progress, type WorksheetData } from '@/lib/crm/worksheets';
-import { saveWorksheet } from '../../../../actions';
 
 export const metadata: Metadata = { title: 'Pracovný list' };
 
@@ -63,7 +62,7 @@ export default async function WorksheetPage({ params, searchParams }: { params: 
 
       {editable && <VoiceCapture mandateId={id} formId="ws-form" />}
 
-      <form id="ws-form" action={saveWorksheet} className="pb-28">
+      <form id="ws-form" method="post" action={`/crm/nabory/${id}/pracovny-list/ulozit/`} className="pb-28">
         <input type="hidden" name="id" value={id} />
         <input type="hidden" name="kind" value={kind} />
         <fieldset disabled={!editable} className="contents">
