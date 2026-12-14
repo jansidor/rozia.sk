@@ -164,6 +164,24 @@ function parseB(b: string): LvOwner[] {
 /** Pätička strany („1 z 2“) a opakovaná poznámka výpisu; nie sú to údaje. */
 const PAGE_FOOTER = /^\s*(\d{1,3}\s+z\s+\d{1,3}|Výpis\s+je\s+nepoužiteľný.*)\s*$/i;
 
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+
+/** Ten istý vlastník zapísaný viackrát (každý zápis má iný titul nadobudnutia): podiely sa sčítajú, 1/2 + 1/2 → 1/1. */
+function mergeSameOwner(owners: LvOwner[]): LvOwner[] {
+  const out: LvOwner[] = [];
+  for (const o of owners) {
+    const key = (x: LvOwner) => `${x.name.toLowerCase().replace(/\s+/g, ' ')}|${x.birthDate ?? ''}`;
+    const prev = out.find((x) => key(x) === key(o) && x.birthDate != null);
+    if (!prev) { out.push({ ...o }); continue; }
+    const [a, b] = prev.share.split('/').map(Number) as [number, number];
+    const [c, d] = o.share.split('/').map(Number) as [number, number];
+    if (!b || !d) { out.push({ ...o }); continue; }
+    const num = a * d + c * b, den = b * d, g = gcd(num, den);
+    prev.share = `${num / g}/${den / g}`;
+  }
+  return out.map((o, i) => ({ ...o, order: i + 1 }));
+}
+
 function parseC(c: string): string[] {
   const body = c.split('\n').filter((l) => !PAGE_FOOTER.test(l)).join('\n');
   if (/Bez\s+(zápisu|t[ií]arch)/i.test(body) && !/^\s*\d{1,3}\s+\S/m.test(body)) return [];
@@ -214,12 +232,14 @@ export function parseLvText(input: string): LvData {
   const s = sections(text);
   const lvNo = text.match(/LIST(?:U)?\s+VLASTN[ÍI]CTVA\s*(?:č\.|číslo|c\.)?\s*:?\s*(\d+)/i)?.[1] ?? null;
   const { parcels, buildings, units } = parseA(s.a);
-  const owners = parseB(s.b);
+  const owners = mergeSameOwner(parseB(s.b));
   const encumbrances = parseC(s.c);
   const hasPlomba = /\bplomb/i.test(text);
 
   const data = { lvNo, parcels, buildings, units, owners, encumbrances, hasPlomba };
   warnings.push(...dataWarnings(data, !s.a && !s.b));
+  const noLand = text.match(/Právny\s+vzťah\s+k\s+pozemku\s+parcelné\s+číslo\s+(\S+)[\s\S]{0,80}?nie\s+je\s+evidovaný/i);
+  if (noLand) warnings.push(`Pozemok pod stavbou (parc. č. ${noLand[1]}) nie je na LV evidovaný. Jeho druh a výmeru doplňte ručne.`);
 
   return {
     lvNo,
