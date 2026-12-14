@@ -11,6 +11,7 @@
  * Funkcie sú čisté (bez siete a databázy), aby sa dali testovať.
  */
 
+import { locativeSk } from './sk-locative';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import {
   TemplateError, brokerValues, decode, encode, fillCell, fillParagraphXml, floorOf, formatNumber, norm, officeOf, paraText, titleCase,
@@ -52,7 +53,7 @@ export interface ReservationData {
   coSellers?: Party[];
   lv: StoredLv | null;
   /** Počet izieb a poschodie z pracovného listu (doplnia sa, ak nie sú na LV). */
-  ws?: { rooms: string | null; floor: string | null } | null;
+  ws?: { rooms: string | null; floor: string | null; street?: string | null; number?: string | null } | null;
   mandate: { lvNo: string | null; parcelNo: string | null; areaM2: number | null };
   price: number | null;
   deposit: number | null;
@@ -268,6 +269,7 @@ export function fillReservationXml(xml: string, d: ReservationData): FillResult 
       if (l.startsWith('bytu číslo')) return f.unit?.number ?? null;
       if (l.startsWith('nachádzajúci sa na')) { const fl = floorOf(f.unit?.floor ?? null) ?? floorOf(d.ws?.floor ?? null); return fl && /^\d+\.$/.test(fl) ? `${fl} poschodí` : fl; }
       if (l.startsWith('v bytovom dome so súp')) return f.bld?.supisne ?? null;
+      if (l === 'na ulici') return [d.ws?.street, d.ws?.number].filter(Boolean).join(' ') || null;
       if (l.startsWith('postavený na pozemku') || l.startsWith('postavená na pozemku')) return f.underNo;
       if (l.startsWith('vo vchode číslo')) return f.unit?.entrance ?? null;
       if (l === 'v meste/obci' || l === 'v obci') return f.muni;
@@ -294,7 +296,12 @@ export function fillReservationXml(xml: string, d: ReservationData): FillResult 
   };
   const bv = d.broker ? brokerValues(d.broker) : null;
   const usedParcel = new Set<string>();
-  const pickParcel = (re: RegExp) => { const p = f.parcels.find((x) => !usedParcel.has(x.number) && x.number !== f.underNo && re.test(x.kind.toLowerCase())); if (p) usedParcel.add(p.number); return p ?? null; };
+  // Pozemok pod stavbou patrí do odseku „Zastavané plochy“ (len pri dome a stavbe); ostatné odseky berú ostatné parcely.
+  const pickParcel = (re: RegExp, underBuilding = false) => {
+    const p = f.parcels.find((x) => !usedParcel.has(x.number) && (underBuilding ? x.number === f.underNo : x.number !== f.underNo) && re.test(x.kind.toLowerCase()));
+    if (p) usedParcel.add(p.number);
+    return p ?? null;
+  };
 
   paras.forEach((p, i) => {
     const t = p.text;
@@ -325,10 +332,24 @@ export function fillReservationXml(xml: string, d: ReservationData): FillResult 
     } else if (/^spoluvlastníckeho podielu na pozemku.*LV č\./.test(t)) {
       fill(i, [f.lvNo, f.ku], 'LV a k. ú. pozemku');
     } else if (/^(rodinného domu – )?stavby so súpisným č\./.test(t)) {
-      fill(i, [f.bld?.supisne ?? null, null, null, f.underNo], 'stavba');
+      const street = [d.ws?.street, d.ws?.number].filter(Boolean).join(' ') || null;
+      const loc = locativeSk(f.muni);
+      if (loc) warnings.push(`Obec v 6. páde („v ${loc}“) je automatický návrh, skontrolujte tvar.`);
+      fill(i, [f.bld?.supisne ?? null, street, loc, f.underNo], 'stavba');
     } else if (/^pozemku s par\. č\./.test(t)) {
-      const p = pickParcel(/záhrad/i.test(t) ? /záhrad/ : /zastavan/);
-      if (p) fill(i, [p.number, area(p.areaM2)], 'pozemok');
+      const zast = !/záhrad/i.test(t);
+      const p = d.kind === 'pozemok' ? pickParcel(/./) : pickParcel(zast ? /zastavan/ : /záhrad/, zast && (d.kind === 'dom' || d.kind === 'stavba'));
+      if (p) {
+        fill(i, [p.number, area(p.areaM2)], 'pozemok');
+        // Pri samotnom pozemku sa parcely berú podľa poradia, preto sa druh v šablóne („Zastavané plochy…“, „Záhrady“) prepíše skutočným.
+        if (d.kind === 'pozemok' && p.kind) {
+          const r = fillParagraphXml(replace.get(i) ?? paras[i]!.xml, [p.kind], /(?<=druh pozemku – )[^,]+/g);
+          if (r.count) replace.set(i, r.xml);
+        }
+        // Register parcely je na LV známy: „C“ / „E“ → len ten správny.
+        const cur = replace.get(i) ?? paras[i]!.xml;
+        if (p.register !== '?') replace.set(i, cur.replace(/„C“(\s*)\/(\s*)„E“/, `„${p.register}“`));
+      }
     } else if (/najneskôr do \.{3,}/.test(t) && /kúpnu? zmluvu|zmluvu o prevode/.test(t)) {
       if (d.deadline) fill(i, [d.deadline], 'lehota na kúpnu zmluvu');
     } else if (/celková (a konečná )?kúpna cena za nehnuteľnosti je/i.test(t)) {

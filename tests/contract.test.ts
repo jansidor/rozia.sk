@@ -121,7 +121,7 @@ describe('vyplnenie zmluvy', () => {
 
   it('ulica, číslo a poschodie z pracovného listu sa doplnia', () => {
     const d = base({ kind: 'dom', ws: { street: 'Vzorová', number: '12', floor: null } });
-    expect(text(fillContractXml(doc(), d).xml)).toContain('na ul. Vzorová č. 12, v ......');
+    expect(text(fillContractXml(doc(), d).xml)).toContain('na ul. Vzorová č. 12, v Liptovskej Teplej');
     const b = base({ kind: 'byt', lv: { ...lv, units: [{ entrance: '1', floor: null as never, number: '7', commonShare: '5512/100000' }] }, ws: { street: 'Vzorová', number: '12', floor: '3' } });
     const t = text(fillContractXml(doc(), b).xml);
     expect(t).toContain('na 3. poschodí');
@@ -129,7 +129,7 @@ describe('vyplnenie zmluvy', () => {
   });
   it('dom: parcely okrem zastavanej, obec v 6. páde nechá na ručné doplnenie', () => {
     const t = text(fillContractXml(doc(), base({ kind: 'dom' })).xml);
-    expect(t).toContain('rodinného domu – stavby so súpisným č. 88, na ul. ...... č. ..., v ......, ktorý je postavený na pozemku s parc. č. 501/4 a zároveň pozemku s parc. č. 501/5 o výmere 1 200,5 m2 a pozemku s parc. č. ...... o výmere ...... m2');
+    expect(t).toContain('rodinného domu – stavby so súpisným č. 88, na ul. ...... č. ..., v Liptovskej Teplej, ktorý je postavený na pozemku s parc. č. 501/4 a zároveň pozemku s parc. č. 501/5 o výmere 1 200,5 m2 a pozemku s parc. č. ...... o výmere ...... m2');
     expect(t).not.toContain('bytu č.');
   });
 

@@ -138,6 +138,26 @@ describe('rezervácia: údaje vlastníkov z LV', () => {
   });
 });
 
+describe('trojdohoda: stavba, zastavaná plocha, register parcely', () => {
+  const para = (t: string) => p(r(t));
+  const d = `<w:document xmlns:w="x"><w:body>${para('rodinného domu – stavby so súpisným č. .........., na ul. ................., v ................, ktorý je postavený na pozemku s parc. číslom .........., v podiele 1/1')}${para('pozemku s par. č. .........., druh pozemku – Zastavané plochy a nádvoria, s výmerou .......... m2, parcela registra „C“ / „E“, v podiele 1/1,')}${para('pozemku s par. č. .........., druh pozemku – Záhrady, s výmerou .......... m2, parcela registra „C“ / „E“, v podiele 1/1.')}</w:body></w:document>`;
+  it('dom: ulica, obec v 6. páde, pozemok pod stavbou aj záhrada, register', () => {
+    const o = fillReservationXml(d, base({ model: 'trojdohoda', kind: 'dom', ws: { rooms: null, floor: null, street: 'Vzorová', number: '12' } }));
+    const t = text(o.xml);
+    expect(t).toContain('súpisným č. 88, na ul. Vzorová 12, v Liptovskej Teplej, ktorý je postavený na pozemku s parc. číslom 501/4');
+    expect(t).toContain('par. č. 501/4, druh pozemku – Zastavané plochy a nádvoria, s výmerou 612 m2, parcela registra „C“');
+    expect(t).toContain('par. č. 501/5, druh pozemku – Záhrady, s výmerou 1 200,5 m2, parcela registra „C“');
+    expect(o.warnings.join(' ')).toMatch(/v Liptovskej Teplej/);
+  });
+  it('pozemok: parcely podľa poradia, druh sa prepíše skutočným', () => {
+    const lv2 = { ...lv, buildings: [], units: [], parcels: [{ register: 'C' as const, number: '10/1', areaM2: 500, kind: 'Orná pôda' }, { register: 'E' as const, number: '20', areaM2: 1000, kind: 'Záhrada' }] };
+    const o = fillReservationXml(d, base({ model: 'trojdohoda', kind: 'pozemok', lv: lv2 }));
+    const t = text(o.xml);
+    expect(t).toContain('par. č. 10/1, druh pozemku – Orná pôda, s výmerou 500 m2, parcela registra „C“');
+    expect(t).toContain('par. č. 20, druh pozemku – Záhrada, s výmerou 1 000 m2, parcela registra „E“');
+  });
+});
+
 describe('trojdohoda: hodnota hneď za popisom', () => {
   it('vloží hodnotu do textu s popisom, tabulátory ostanú', () => {
     const x = p('<w:r><w:t>Meno a priezvisko:Rodné priezvisko:</w:t></w:r>');
