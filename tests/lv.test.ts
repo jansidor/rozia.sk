@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { htmlToText, mandateDraftFromLv, parseLvText } from '../lib/crm/lv';
+import { htmlToText, mandateDraftFromLv, mergeLv, parseLvText } from '../lib/crm/lv';
 
 const fx = (n: string) => readFileSync(new URL(`./fixtures/${n}`, import.meta.url), 'utf8');
 
@@ -97,5 +97,38 @@ describe('LV: hlavička bez širokých medzier (text z PDF)', () => {
     expect(lv.district).toBe('Ružomberok');
     expect(lv.municipality).toBe('RUŽOMBEROK');
     expect(lv.owners).toHaveLength(2);
+  });
+});
+
+describe('LV: nový výpis ESKN (2026)', () => {
+  const lv = parseLvText(fx('lv-eskn-2026.txt'));
+  it('číslo LV, okres, obec a k. ú. bez kódov a dátumu platnosti', () => {
+    expect(lv.lvNo).toBe('218');
+    expect(lv.district).toBe('Ružomberok');
+    expect(lv.municipality).toBe('Lisková');
+    expect(lv.cadastralArea).toBe('Lisková');
+  });
+  it('parcely s druhom zalomeným na ďalší riadok, stavba, vlastníci', () => {
+    expect(lv.parcels).toEqual([
+      { register: 'C', number: '1226/12', areaM2: 406, kind: 'Zastavaná plocha a nádvorie' },
+      { register: 'C', number: '1226/122', areaM2: 494, kind: 'Záhrada' },
+    ]);
+    expect(lv.buildings).toEqual([{ supisne: '99', parcel: '1226/12', description: 'rodinný dom' }]);
+    expect(lv.owners.map((o) => o.share)).toEqual(['3/4', '1/4']);
+    expect(lv.owners[0]!.birthDate).toBe('01.01.1950');
+  });
+  it('„Bez tiarch.“ a pätička strany nie sú ťarchy', () => {
+    expect(lv.encumbrances).toEqual([]);
+    expect(lv.warnings.join(' ')).not.toMatch(/ťarchy/);
+  });
+  it('LV rozdelený na dva súbory (A a B zvlášť) sa zlúči na rovnaký výsledok', () => {
+    const t = fx('lv-eskn-2026.txt');
+    const cut = t.indexOf('ČASŤ B');
+    const head = t.slice(0, t.indexOf('ČASŤ A'));
+    const m = mergeLv([parseLvText(t.slice(0, cut)), parseLvText(`${head}${t.slice(cut)}`)], ['a.pdf', 'b.pdf']);
+    expect(m.lvNo).toBe('218');
+    expect(m.parcels).toHaveLength(2);
+    expect(m.owners).toHaveLength(2);
+    expect(m.warnings.join(' ')).not.toMatch(/Nenašli sme vlastníkov|Nenašli sme parcely/);
   });
 });

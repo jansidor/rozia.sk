@@ -61,8 +61,9 @@ const num = (s: string) => {
 
 /** Hodnota za „Kľúč:“ do konca riadku alebo do ďalšieho stĺpca (2+ medzery). */
 function header(text: string, key: RegExp): string | null {
-  const m = text.match(new RegExp(`${key.source}\\s*:\\s*([^\\n]+?)(?=\\s{2,}|\\s+(?:Dátum|Čas|Obec|Okres|Katastr[áa]lne)\\b|\\n|$)`, 'i'));
-  return clean(m?.[1]);
+  const m = text.match(new RegExp(`${key.source}\\s*:\\s*([^\\n]+?)(?=\\s{2,}|\\s+(?:Dátum|Čas|Údaje|Obec|Okres|Katastr[áa]lne)\\b|\\n|$)`, 'i'));
+  // Nový výpis (ESKN) má pred názvom kód: „508 Ružomberok“, „832871 Lisková“.
+  return clean(m?.[1]?.replace(/^\d{3,6}\s+(?=\D)/, ''));
 }
 
 /** Text rozdelený na časti A, B, C (ostatné = hlavička). Povolí aj „Č A S Ť  B“ s medzerami. */
@@ -88,8 +89,8 @@ function parseA(a: string): { parcels: LvParcel[]; buildings: LvBuilding[]; unit
 
   for (const raw of a.split('\n')) {
     const line = raw.replace(/ /g, ' ');
-    if (/PARCELY\s+registra\s+"?C"?/i.test(line)) { block = 'C'; continue; }
-    if (/PARCELY\s+registra\s+"?E"?/i.test(line)) { block = 'E'; continue; }
+    if (/PARCELY\s+registra\s+[„"“”]?C[„"“”]?/i.test(line)) { block = 'C'; continue; }
+    if (/PARCELY\s+registra\s+[„"“”]?E[„"“”]?/i.test(line)) { block = 'E'; continue; }
     if (/^\s*STAVBY\b/i.test(line)) { block = 'stavby'; continue; }
     if (/BYTY\s+A\s+NEBYTOV/i.test(line)) { block = 'byty'; continue; }
     if (/^\s*Legenda/i.test(line)) { block = block === 'byty' ? 'byty' : null; continue; }
@@ -97,6 +98,11 @@ function parseA(a: string): { parcels: LvParcel[]; buildings: LvBuilding[]; unit
     if (block === 'C' || block === 'E') {
       const m = line.match(/^\s*(\d+(?:\/\d+)?)\s+(\d{1,3}(?:[  ]?\d{3})*)\s+([A-Za-zÁ-žÀ-ÿ][^\d\n]*?)(?:\s{2,}|\s+\d|$)/);
       if (m) parcels.push({ register: block, number: m[1]!, areaM2: num(m[2]!), kind: clean(m[3]) ?? '' });
+      // Druh pozemku sa v novom výpise zalomí na ďalší riadok („Zastavaná plocha“ / „a nádvorie“).
+      else if (parcels.length && /^\s*[a-záäčďéíĺľňóôŕšťúýž][^\d:]*$/.test(line)) {
+        const last = parcels[parcels.length - 1]!;
+        last.kind = clean(`${last.kind} ${line}`) ?? last.kind;
+      }
     } else if (block === 'stavby') {
       const m = line.match(/^\s*(\d+)\s+(\d+(?:\/\d+)?)\s+\d+\s+([^\n]*?)(?:\s{2,}\d+)*\s*$/);
       if (m) buildings.push({ supisne: m[1]!, parcel: m[2]!, description: clean(m[3]?.replace(/\s+\d+\s*$/, '')) ?? '' });
@@ -142,8 +148,8 @@ function parseB(b: string): LvOwner[] {
     const name = clean(comma >= 0 ? who.slice(0, comma) : who) ?? '';
     const detail = clean(comma >= 0 ? who.slice(comma + 1) : '') ?? '';
     // Dátum narodenia je v nasledujúcich riadkoch pred ďalším vlastníkom.
-    let birthDate: string | null = null;
-    for (let k = i + 1; k < Math.min(lines.length, i + 6); k++) {
+    let birthDate: string | null = body.match(/Dátum\s+narodenia\s*:\s*(\d{1,2}\.\s?\d{1,2}\.\s?\d{4})/i)?.[1]?.replace(/\s/g, '') ?? null;
+    for (let k = i + 1; birthDate == null && k < Math.min(lines.length, i + 6); k++) {
       if (/^\s*\d{1,3}\s+\S/.test(lines[k]!) && SHARE_END.test(lines[k]!)) break;
       const d = lines[k]!.match(/Dátum\s+narodenia\s*:\s*(\d{1,2}\.\s?\d{1,2}\.\s?\d{4})/i);
       if (d) { birthDate = d[1]!.replace(/\s/g, ''); break; }
@@ -155,8 +161,13 @@ function parseB(b: string): LvOwner[] {
   return owners;
 }
 
+/** Pätička strany („1 z 2“) a opakovaná poznámka výpisu; nie sú to údaje. */
+const PAGE_FOOTER = /^\s*(\d{1,3}\s+z\s+\d{1,3}|Výpis\s+je\s+nepoužiteľný.*)\s*$/i;
+
 function parseC(c: string): string[] {
-  if (/Bez\s+zápisu/i.test(c) && !/^\s*\d{1,3}\s+\S/m.test(c)) return [];
+  const body = c.split('\n').filter((l) => !PAGE_FOOTER.test(l)).join('\n');
+  if (/Bez\s+(zápisu|t[ií]arch)/i.test(body) && !/^\s*\d{1,3}\s+\S/m.test(body)) return [];
+  c = body;
   const out: string[] = [];
   let cur: string | null = null;
   for (const raw of c.split('\n')) {
@@ -201,7 +212,7 @@ export function parseLvText(input: string): LvData {
     return empty;
   }
   const s = sections(text);
-  const lvNo = text.match(/LIST\s+VLASTN[ÍI]CTVA\s*(?:č\.|číslo|c\.)?\s*:?\s*(\d+)/i)?.[1] ?? null;
+  const lvNo = text.match(/LIST(?:U)?\s+VLASTN[ÍI]CTVA\s*(?:č\.|číslo|c\.)?\s*:?\s*(\d+)/i)?.[1] ?? null;
   const { parcels, buildings, units } = parseA(s.a);
   const owners = parseB(s.b);
   const encumbrances = parseC(s.c);
