@@ -1,4 +1,4 @@
-<#
+﻿<#
   Denný export zálohy Rozie (Supabase rozia-prod): databáza + súbory zo Storage.
   Kľúče sa čítajú len z premenných prostredia (nikdy z repa, nikdy do výstupu):
     ROZIA_DB_URL        pripojovací reťazec Postgres (Supabase -> Connect -> Session pooler)
