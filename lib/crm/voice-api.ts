@@ -62,14 +62,17 @@ export async function extractFields(kind: WorksheetKind, transcript: string, key
     headers: anthropicHeaders(key),
     body: JSON.stringify({
       model: EXTRACT_MODEL(), max_tokens: 3000, system: EXTRACTION_SYSTEM,
-      tools: [EXTRACTION_TOOL], tool_choice: { type: 'auto' },
+      tools: [EXTRACTION_TOOL], tool_choice: { type: 'tool', name: EXTRACTION_TOOL.name },
       messages: [{ role: 'user', content: extractionPrompt(kind, transcript.slice(0, MAX_TRANSCRIPT_CHARS)) }],
     }),
     signal: AbortSignal.timeout(60_000),
   });
   if (!res.ok) throw new Error(await extractError(res));
-  const json = (await res.json()) as { content?: { type: string; name?: string; input?: { values?: unknown } }[] };
+  const json = (await res.json()) as { stop_reason?: string; content?: { type: string; name?: string; input?: { values?: unknown } }[] };
   const block = (json.content ?? []).find((c) => c.type === 'tool_use' && c.name === EXTRACTION_TOOL.name);
+  // Diagnostika bez obsahu nahrávky: tvar odpovede a počet kľúčov.
+  const raw = block?.input?.values;
+  console.info('voice extract:', json.stop_reason ?? '?', 'tool' + (block ? '' : ' MISSING'), raw && typeof raw === 'object' ? Object.keys(raw).length : 0, 'keys');
   return sanitizeExtraction(kind, block?.input?.values);
 }
 
@@ -80,7 +83,7 @@ export async function extractNewMandate(transcript: string, key: string, doFetch
     headers: anthropicHeaders(key),
     body: JSON.stringify({
       model: EXTRACT_MODEL(), max_tokens: 1500, system: NEW_MANDATE_SYSTEM,
-      tools: [NEW_MANDATE_TOOL], tool_choice: { type: 'auto' },
+      tools: [NEW_MANDATE_TOOL], tool_choice: { type: 'tool', name: NEW_MANDATE_TOOL.name },
       messages: [{ role: 'user', content: newMandatePrompt(transcript.slice(0, MAX_TRANSCRIPT_CHARS)) }],
     }),
     signal: AbortSignal.timeout(60_000),
