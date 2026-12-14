@@ -114,7 +114,7 @@ export function VoiceCapture({ mandateId, formId, endpoint, onResult, title = 'H
     if (audio && audio.size > MAX_BYTES) { setError('Záznam je väčší ako 4 MB. Nahrajte kratší.'); return; }
     if (audio && !consent) { setError('Potvrďte, že klient so záznamom súhlasil.'); return; }
     const body = new FormData();
-    if (audio) { body.set('audio', audio, 'zaznam'); body.set('consent', '1'); }
+    if (audio) { body.set('audio', audio, audio instanceof File && audio.name ? audio.name : 'zaznam'); body.set('consent', '1'); }
     if (pasted.trim()) body.set('transcript', pasted.trim());
     setBusy(true);
     try {
@@ -159,7 +159,7 @@ export function VoiceCapture({ mandateId, formId, endpoint, onResult, title = 'H
           : <Button type="button" onClick={stop}><Square aria-hidden className="size-4" /> Zastaviť ({mmss(seconds)})</Button>}
         <label className="inline-flex min-h-11 cursor-pointer items-center rounded-lg border-2 border-control px-4 text-base font-medium hover:border-green-700">
           Alebo nahrať súbor
-          <input type="file" accept="audio/*" className="sr-only" disabled={!consent || busy || recording}
+          <input type="file" accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg,.mp4" className="sr-only" disabled={!consent || busy || recording}
             onChange={(e) => { const f = e.target.files?.[0]; if (f) { setAudio(f); setError(f.size > MAX_BYTES ? 'Súbor je väčší ako 4 MB.' : ''); } e.target.value = ''; }} />
         </label>
         {audio && !recording && <span className="text-muted">Pripravené: {mmss(seconds || 0)} · {(audio.size / 1024).toFixed(0)} kB</span>}
