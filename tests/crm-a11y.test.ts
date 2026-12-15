@@ -23,3 +23,19 @@ describe('prístupnosť CRM', () => {
     expect(read('components/crm-ui.tsx')).toContain("role={error ? 'alert' : 'status'}");
   });
 });
+
+describe('prístupnosť CRM, druhá časť', () => {
+  const sidebar = readFileSync('components/crm-sidebar.tsx', 'utf8');
+  it('mobilné menu drží fokus v paneli', () => {
+    expect(sidebar).toContain("e.key === 'Tab'");
+    expect(sidebar).toContain('ref={panel}');
+  });
+  it('po navigácii ide fokus na hlavný obsah', () => {
+    expect(sidebar).toContain("getElementById('crm-obsah')?.focus");
+  });
+  it('popisky, hlášky a tlačidlá nemajú písmo pod 16 px', () => {
+    for (const f of ['components/ui/field.tsx', 'components/crm-ui.tsx', 'components/ui/button.tsx', 'components/crm-sidebar.tsx', 'app/crm/login/page.tsx', 'app/crm/zabudnute-heslo/page.tsx']) {
+      expect(readFileSync(f, 'utf8'), f).not.toMatch(/\btext-(sm|xs)\b|text-\[1[0-5]px\]/);
+    }
+  });
+});

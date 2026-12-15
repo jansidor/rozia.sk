@@ -24,11 +24,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       {odkaz && <Flash error="Odkaz z e-mailu je neplatný alebo už vypršal. Požiadajte o nový cez Zabudnuté heslo." />}
       <form action={signIn} className="space-y-4">
         <div>
-          <label htmlFor="email" className="mb-1.5 block text-sm font-medium">E-mail</label>
+          <label htmlFor="email" className="mb-1.5 block text-base font-medium">E-mail</label>
           <input id="email" name="email" type="email" autoComplete="username" required maxLength={254} className={inputStyles} />
         </div>
         <div>
-          <label htmlFor="password" className="mb-1.5 block text-sm font-medium">Heslo</label>
+          <label htmlFor="password" className="mb-1.5 block text-base font-medium">Heslo</label>
           <input id="password" name="password" type="password" autoComplete="current-password" required maxLength={200} className={inputStyles} />
         </div>
         <SubmitButton full pendingLabel="Prihlasujem…">Prihlásiť</SubmitButton>

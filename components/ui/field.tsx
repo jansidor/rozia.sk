@@ -17,11 +17,11 @@ interface FieldProps {
 export function FieldShell({ label, name, error, hint, optional, className, children }: FieldProps & { children: ReactNode }) {
   return (
     <div className={className}>
-      <label htmlFor={name} className="mb-1.5 block text-sm font-medium">
+      <label htmlFor={name} className="mb-1.5 block text-base font-medium">
         {label} {optional && <span className="font-normal text-muted">(nepovinné)</span>}
       </label>
       {children}
-      {hint && !error && <p id={`${name}-hint`} className="mt-1.5 text-sm text-muted">{hint}</p>}
+      {hint && !error && <p id={`${name}-hint`} className="mt-1.5 text-base text-muted">{hint}</p>}
       <FieldError id={`${name}-error`} error={error} />
     </div>
   );
@@ -30,7 +30,7 @@ export function FieldShell({ label, name, error, hint, optional, className, chil
 export function FieldError({ id, error }: { id: string; error?: string }) {
   if (!error) return null;
   return (
-    <p id={id} className="mt-1.5 flex items-start gap-1.5 text-sm font-medium text-danger">
+    <p id={id} className="mt-1.5 flex items-start gap-1.5 text-base font-medium text-danger">
       <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
       <span>{error}</span>
     </p>
@@ -72,7 +72,7 @@ export function Checkbox({ name, error, children, className, ...input }: { name:
     <div className={className}>
       <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2.5">
         <input type="checkbox" id={name} name={name} aria-invalid={Boolean(error)} aria-describedby={error ? `${name}-error` : undefined} className="mt-0.5 size-5 shrink-0 rounded border-control" {...input} />
-        <span className="text-sm leading-snug">{children}</span>
+        <span className="text-base leading-snug">{children}</span>
       </label>
       <FieldError id={`${name}-error`} error={error} />
     </div>
@@ -88,7 +88,7 @@ export function Notice({ tone, title, children, className }: { tone: 'info' | 'w
   } as const;
   const Icon = { info: Info, warning: TriangleAlert, danger: CircleAlert, success: CircleCheck }[tone];
   return (
-    <div role={tone === 'danger' ? 'alert' : 'status'} className={cn('flex gap-3 rounded-xl border p-4 text-sm', tones[tone], className)}>
+    <div role={tone === 'danger' ? 'alert' : 'status'} className={cn('flex gap-3 rounded-xl border p-4 text-base', tones[tone], className)}>
       <Icon aria-hidden className="mt-0.5 size-5 shrink-0" />
       <div>
         {title && <p className="font-semibold">{title}</p>}
