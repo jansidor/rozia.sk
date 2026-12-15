@@ -14,7 +14,7 @@
 import { locativeSk } from './sk-locative';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import {
-  OFFICE_ADDRESS, TemplateError, brokerValues, commonFixes, countSk, decode, encode, fillCell, fillParagraphXml, floorOf, formatNumber, norm, officeOf, paraText,
+  OFFICE_ADDRESS, TemplateError, brokerValues, clearFilledHighlights, commonFixes, countSk, decode, encode, fillCell, fillParagraphXml, floorOf, formatNumber, norm, officeOf, paraText,
   polishParagraphs, replaceCellText, replaceInParagraph, titleCase,
   type ContractBroker,
 } from './contract';
@@ -630,8 +630,9 @@ function withDocument<T extends FillResult>(docx: Uint8Array, run: (xml: string)
   try { files = unzipSync(docx); } catch { throw new TemplateError('Šablóna nie je platný Word dokument.'); }
   const doc = files['word/document.xml'];
   if (!doc) throw new TemplateError('Šablóna nie je platný Word dokument.');
-  const r = run(strFromU8(doc));
-  files['word/document.xml'] = strToU8(r.xml);
+  const src = strFromU8(doc);
+  const r = run(src);
+  files['word/document.xml'] = strToU8(clearFilledHighlights(src, r.xml));
   return { bytes: zipSync(files, { level: 6 }), filled: r.filled, warnings: r.warnings };
 }
 
