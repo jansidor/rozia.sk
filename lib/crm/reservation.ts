@@ -251,7 +251,11 @@ export function fillReservationXml(xml: string, d: ReservationData): FillResult 
   let party = null as 'seller' | 'buyer' | null;
   let sellerDone = false;
   let parcelTable = 0;
-  const parcelSlots = d.kind === 'pozemok' ? f.parcels : d.kind === 'byt' ? (f.under ? [f.under] : []) : f.others;
+  // Byt: parcela pod domom; ak nie je na LV evidovaná, aspoň jej číslo zo stavby (druh a výmeru doplní maklér).
+  const underSlot = f.under ?? (f.underNo ? { register: '?' as const, number: f.underNo, areaM2: null, kind: '' } : null);
+  const parcelSlots = d.kind === 'pozemok' ? f.parcels : d.kind === 'byt' ? (underSlot ? [underSlot] : []) : f.others;
+  const DROP = '\u0000DROP\u0000';
+  let dropped = 0;
   let out = xml.replace(/<w:tbl>[\s\S]*?<\/w:tbl>/g, (tbl) => {
     const head = label(readTable(tbl)[0]?.[0]?.text ?? '');
     if (head.startsWith('budúci predávajúci')) party = 'seller';
@@ -259,6 +263,8 @@ export function fillReservationXml(xml: string, d: ReservationData): FillResult 
     const isParcel = head.startsWith('pozemku') || head.startsWith('spoluvlastníckeho podielu na p');
     const pidx = isParcel ? parcelTable++ : -1;
     const parcel = pidx >= 0 ? parcelSlots[pidx] ?? null : null;
+    // Blok pozemku, na ktorý LV nemá parcelu (dom, pozemok), by ostal prázdny: vynechá sa aj s úvodným „ako aj“. Bez LV ostane na ručné doplnenie.
+    if (isParcel && !parcel && d.lv && d.kind !== 'byt') { dropped++; return DROP; }
     const isParty = readTable(tbl).some((r) => r.some((c) => label(c.text) === 'meno a priezvisko'));
     if (isParty) {
       if (party !== 'seller') return tbl;
@@ -307,6 +313,27 @@ export function fillReservationXml(xml: string, d: ReservationData): FillResult 
       return null;
     }, filled);
   });
+  if (out.includes(DROP)) {
+    // Spolu s prázdnym blokom odíde aj odsek „ako aj“ tesne pred ním (inak by ostal visieť).
+    for (let at = out.indexOf(DROP); at >= 0; at = out.indexOf(DROP)) {
+      let head = out.slice(0, at);
+      let cut = at;
+      // Medzi „ako aj“ a blokom môžu byť prázdne odseky: preskočia sa.
+      for (let n = 0; n < 4; n++) {
+        const ps = Math.max(head.lastIndexOf('<w:p>'), head.lastIndexOf('<w:p '), head.lastIndexOf('<w:p/>'));
+        const prev = ps >= 0 ? head.slice(ps) : '';
+        if (!/^<w:p(?:[ >\/])/.test(prev) || !/(<\/w:p>|<w:p\/>)\s*$/.test(prev)) break;
+        const t = norm(paraText(prev)).toLowerCase();
+        if (t === 'ako aj') { cut = ps; break; }
+        if (t !== '') break;
+        head = head.slice(0, ps);
+      }
+      out = out.slice(0, cut) + out.slice(at + DROP.length);
+    }
+    warnings.push(d.kind === 'dom' || d.kind === 'stavba'
+      ? `Na LV nie je evidovaný pozemok pod stavbou ani ďalšie parcely, preto sme prázdne bloky „Pozemku“ z dohody vynechali. Ak ich dohoda má obsahovať, doplňte ich ručne z LV pozemku (${dropped} ${dropped === 1 ? 'blok' : 'bloky'}).`
+      : `Na LV je menej parciel, než má šablóna miesta, preto sme ${dropped === 1 ? 'nevyužitý blok „Pozemku“ vynechali' : 'nevyužité bloky „Pozemku“ vynechali'}.`);
+  }
   if (d.kind !== 'byt' && parcelSlots.length > 2) warnings.push(`Na LV je ${parcelSlots.length} parciel okrem tej pod stavbou, šablóna má miesto na dve. Ostatné doplňte ručne.`);
   if (d.kind === 'byt' && f.parcels.length > 1) warnings.push('Na LV je viac parciel. Skontrolujte parcelu pod bytovým domom.');
 
