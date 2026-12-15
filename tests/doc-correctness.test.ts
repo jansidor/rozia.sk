@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { strFromU8, unzipSync } from 'fflate';
-import { commonFixes, fillContractDocx, fillContractXml, percentWordsSk, fillParagraphXml, floorOf, polishParagraphs, titleCase, type ContractBroker, type ContractData } from '../lib/crm/contract';
+import { clearFilledHighlights, commonFixes, fillContractDocx, fillContractXml, percentWordsSk, fillParagraphXml, floorOf, polishParagraphs, titleCase, type ContractBroker, type ContractData } from '../lib/crm/contract';
 import { describeProperty, fillHandoverXml, fillReservationDocx, fillReservationXml, type Party, type ReservationData } from '../lib/crm/reservation';
 import { isTown, signPlaceSk } from '../lib/crm/sk-locative';
 import type { StoredLv } from '../lib/crm/lv';
@@ -182,5 +182,37 @@ describe('hlavička zmluvy: adresa kancelárie', () => {
     const t = text(fillContractXml(x, { variant: { transaction: 'predaj', place: 'v-priestoroch', exclusive: false }, broker, kind: 'byt' } as unknown as ContractData).xml);
     expect(t).toContain('Podhora 55, 034 01 Ružomberok');
     expect(t).not.toContain('ak je iná ako sídlo');
+  });
+});
+
+describe('žlté zvýraznenie', () => {
+  const hr = (t: string) => `<w:r><w:rPr><w:highlight w:val="yellow"/></w:rPr><w:t xml:space="preserve">${t}</w:t></w:r>`;
+  const para = (...runs: string[]) => `<w:p>${runs.join('')}</w:p>`;
+  it('z vyplneného textu zmizne, na bodkách a v nezmenenom odseku ostane', () => {
+    const tpl = `<w:body>${para(hr('cena ...... EUR'))}${para(hr('meno ......, tel. ......'))}${para(hr('iné'))}</w:body>`;
+    const out = `<w:body>${para(hr('cena 125 000 EUR'))}${para(hr('meno Eva, '), hr('tel. ......'))}${para(hr('iné'))}</w:body>`;
+    const x = clearFilledHighlights(tpl, out);
+    const ps = x.match(/<w:p>[\s\S]*?<\/w:p>/g)!;
+    expect(ps[0]).not.toContain('w:highlight');
+    expect(ps[1]).toContain('<w:highlight w:val="yellow"/></w:rPr><w:t xml:space="preserve">......</w:t>');
+    expect(ps[1]!.match(/w:highlight/g)).toHaveLength(1);
+    expect(ps[2]).toContain('w:highlight');
+  });
+  it.skipIf(!existsSync(S))('skutočná zmluva: vyplnená cena a provízia nie sú žlté', () => {
+    const d: ContractData = { variant: { transaction: 'predaj', place: 'mimo-priestorov', exclusive: true }, broker: { ...broker, vatPayer: false }, kind: 'byt',
+      client: { name: 'Eva Skúšobná', address: 'Krátka 5', phone: null, email: null }, lv: lv({ units: [{ entrance: '2', floor: '0', number: '1', commonShare: '1/40' }], municipality: 'RUŽOMBEROK', cadastralArea: 'Ružomberok' } as never),
+      ws: { street: 'Námestie SNP', number: '5', floor: null }, mandate: { lvNo: null, parcelNo: null, areaM2: null }, askingPrice: 125000, commissionPct: 3, validUntil: '31. 5. 2027', signPlace: 'Ružomberok', signDate: '15. 12. 2026' };
+    const out = strFromU8(unzipSync(fillContractDocx(new Uint8Array(readFileSync(S + 'zmluvy o sprostredkovaní/Dohoda o sprostredkovani predaja - spotrebitel_mimo priestorov_exkluzivna 1.3.docx')), d).bytes)['word/document.xml']!);
+    const lit = [...out.matchAll(/<w:r[ >][\s\S]*?<\/w:r>/g)].filter((m) => m[0].includes('<w:highlight')).map((m) => m[0].replace(/<[^>]+>/g, '')).join('|');
+    expect(lit).not.toMatch(/125 000|tri percentá|31\. 5\. 2027|Námestie SNP/);
+  });
+});
+
+describe('žlté zvýraznenie v jednom behu', () => {
+  it('beh s vyplneným textom aj bodkami: žlté ostanú len bodky', () => {
+    const r = '<w:r><w:rPr><w:b/><w:highlight w:val="yellow"/></w:rPr><w:t xml:space="preserve">e-mail: a@b.sk, tel.: .......</w:t></w:r>';
+    const x = clearFilledHighlights('<w:p><w:r><w:t>x</w:t></w:r></w:p>', `<w:p>${r}</w:p>`);
+    expect(x).toContain('<w:rPr><w:b/></w:rPr><w:t xml:space="preserve">e-mail: a@b.sk, tel.: </w:t>');
+    expect(x).toContain('<w:rPr><w:b/><w:highlight w:val="yellow"/></w:rPr><w:t xml:space="preserve">.......</w:t>');
   });
 });

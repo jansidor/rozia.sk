@@ -671,12 +671,38 @@ export function fillContractXml(xml: string, d: ContractData): FillResult {
 }
 
 /** Celý .docx: rozbalí, vyplní document.xml, zabalí späť. Ostatné časti dokumentu ostanú bajt po bajte rovnaké. */
+/**
+ * Šablóny majú miesta na doplnenie zvýraznené (žltou). Vo vyplnenom odseku zvýraznenie z behov bez bodiek zmizne,
+ * na bodkách, ktoré treba doplniť ručne, ostane. Odsek, ktorý sa oproti šablóne nezmenil (napr. voliteľná odrážka), sa nemení.
+ */
+export function clearFilledHighlights(templateXml: string, outXml: string): string {
+  const PARA = /<w:p[ >][\s\S]*?<\/w:p>/g;
+  const untouched = new Set([...templateXml.matchAll(PARA)].map((m) => norm(paraText(m[0]))));
+  return outXml.replace(PARA, (pXml) => {
+    if (!pXml.includes('<w:highlight') || untouched.has(norm(paraText(pXml)))) return pXml;
+    return pXml.replace(/<w:r[ >][\s\S]*?<\/w:r>/g, (rXml) => {
+      if (!rXml.includes('<w:highlight')) return rXml;
+      const plain = rXml.replace(/<w:highlight\b[^>]*\/>/g, '');
+      const text = paraText(rXml);
+      if (!/\.{3,}|…/.test(text)) return plain;
+      // Beh s vyplneným textom aj bodkami (napr. „…, e-mail: a@b.sk, tel.: .......“): žlté ostanú len bodky.
+      const parts = rXml.match(/^(<w:r\b[^>]*>)(?:(<w:rPr>[\s\S]*?<\/w:rPr>))?<w:t(?: [^>]*)?>[^<]*<\/w:t><\/w:r>$/);
+      if (!parts || !/[^\s.…]/.test(text)) return rXml;
+      const [, open, rPr = ''] = parts;
+      const plainRPr = rPr.replace(/<w:highlight\b[^>]*\/>/g, '');
+      return text.split(/(\.{3,}|…+)/).filter((seg) => seg !== '')
+        .map((seg) => `${open}${/^(\.{3,}|…+)$/.test(seg) ? rPr : plainRPr}<w:t xml:space="preserve">${encode(seg)}</w:t></w:r>`).join('');
+    });
+  });
+}
+
 export function fillContractDocx(docx: Uint8Array, d: ContractData): { bytes: Uint8Array; filled: string[]; warnings: string[] } {
   let files: Record<string, Uint8Array>;
   try { files = unzipSync(docx); } catch { throw new TemplateError('Šablóna nie je platný Word dokument.'); }
   const doc = files['word/document.xml'];
   if (!doc) throw new TemplateError('Šablóna nie je platný Word dokument.');
-  const r = fillContractXml(strFromU8(doc), d);
-  files['word/document.xml'] = strToU8(r.xml);
+  const src = strFromU8(doc);
+  const r = fillContractXml(src, d);
+  files['word/document.xml'] = strToU8(clearFilledHighlights(src, r.xml));
   return { bytes: zipSync(files, { level: 6 }), filled: r.filled, warnings: r.warnings };
 }
