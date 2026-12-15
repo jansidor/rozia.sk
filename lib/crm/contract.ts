@@ -671,27 +671,43 @@ export function fillContractXml(xml: string, d: ContractData): FillResult {
 }
 
 /** Celý .docx: rozbalí, vyplní document.xml, zabalí späť. Ostatné časti dokumentu ostanú bajt po bajte rovnaké. */
+/** Červená farba písma (FF0000, C00000 …), ktorou šablóny značia miesta na doplnenie. */
+const RED_COLOR = /<w:color\b[^>]*w:val="([0-9A-Fa-f]{6})"[^>]*\/>/g;
+const isRed = (hex: string) => { const n = parseInt(hex, 16); return (n >> 16) >= 0xc0 && ((n >> 8) & 0xff) <= 0x40 && (n & 0xff) <= 0x40; };
+const unmark = (rPr: string) => rPr.replace(/<w:highlight\b[^>]*\/>/g, '').replace(RED_COLOR, (m, hex: string) => (isRed(hex) ? '' : m));
+const BLANK_RUN = /(\.{3,}|…+)/;
+/** Voľba v lomkách, ktorú vyberá maklér (napr. „/podielového spoluvlastníctva, každý v podiele ½/“); zlomky a čísla parciel nie. */
+const SLASH_CHOICE = /\/[^/\d]{4,}[^/]*\//g;
+
 /**
- * Šablóny majú miesta na doplnenie zvýraznené (žltou). Vo vyplnenom odseku zvýraznenie z behov bez bodiek zmizne,
- * na bodkách, ktoré treba doplniť ručne, ostane. Odsek, ktorý sa oproti šablóne nezmenil (napr. voliteľná odrážka), sa nemení.
+ * Šablóny značia miesta na doplnenie žltým zvýraznením a červeným písmom. Vo vygenerovanom dokumente je doplnený
+ * aj predvolený text čierny a bez zvýraznenia; označené ostanú len bodky na ručné doplnenie a voľby v lomkách.
+ * (Prvý parameter, šablóna, ostáva kvôli volaniam; dnes sa nepoužíva.)
  */
-export function clearFilledHighlights(templateXml: string, outXml: string): string {
-  const PARA = /<w:p[ >][\s\S]*?<\/w:p>/g;
-  const untouched = new Set([...templateXml.matchAll(PARA)].map((m) => norm(paraText(m[0]))));
-  return outXml.replace(PARA, (pXml) => {
-    if (!pXml.includes('<w:highlight') || untouched.has(norm(paraText(pXml)))) return pXml;
+export function clearFilledHighlights(_templateXml: string, outXml: string): string {
+  return outXml.replace(/<w:p[ >][\s\S]*?<\/w:p>/g, (pXml) => {
+    if (!pXml.includes('<w:highlight') && !/<w:color\b[^>]*w:val="[0-9A-Fa-f]{6}"/.test(pXml)) return pXml;
+    // Rozsahy volieb v lomkách v texte odseku: behy, ktoré do nich zasahujú, ostanú označené.
+    const full = paraText(pXml);
+    const keep: [number, number][] = [...full.matchAll(SLASH_CHOICE)].map((m) => [m.index!, m.index! + m[0].length]);
+    let pos = 0;
     return pXml.replace(/<w:r[ >][\s\S]*?<\/w:r>/g, (rXml) => {
-      if (!rXml.includes('<w:highlight')) return rXml;
-      const plain = rXml.replace(/<w:highlight\b[^>]*\/>/g, '');
       const text = paraText(rXml);
-      if (!/\.{3,}|…/.test(text)) return plain;
-      // Beh s vyplneným textom aj bodkami (napr. „…, e-mail: a@b.sk, tel.: .......“): žlté ostanú len bodky.
-      const parts = rXml.match(/^(<w:r\b[^>]*>)(?:(<w:rPr>[\s\S]*?<\/w:rPr>))?<w:t(?: [^>]*)?>[^<]*<\/w:t><\/w:r>$/);
+      const start = pos;
+      pos += text.length;
+      if (!text || keep.some(([a, b]) => start < b && pos > a)) return rXml;
+      const rPrM = rXml.match(/<w:rPr>[\s\S]*?<\/w:rPr>/);
+      if (!rPrM) return rXml;
+      const rPr = rPrM[0];
+      const plainRPr = unmark(rPr);
+      if (plainRPr === rPr) return rXml;
+      if (!BLANK_RUN.test(text)) return rXml.replace(rPr, plainRPr);
+      // Beh s doplneným textom aj bodkami (napr. „…, e-mail: a@b.sk, tel.: .......“): označené ostanú len bodky.
+      const parts = rXml.match(/^(<w:r\b[^>]*>)<w:rPr>[\s\S]*?<\/w:rPr><w:t(?: [^>]*)?>[^<]*<\/w:t><\/w:r>$/);
       if (!parts || !/[^\s.…]/.test(text)) return rXml;
-      const [, open, rPr = ''] = parts;
-      const plainRPr = rPr.replace(/<w:highlight\b[^>]*\/>/g, '');
-      return text.split(/(\.{3,}|…+)/).filter((seg) => seg !== '')
-        .map((seg) => `${open}${/^(\.{3,}|…+)$/.test(seg) ? rPr : plainRPr}<w:t xml:space="preserve">${encode(seg)}</w:t></w:r>`).join('');
+      const open = parts[1]!;
+      return text.split(BLANK_RUN).filter((seg) => seg !== '')
+        .map((seg) => `${open}${BLANK_RUN.test(seg) ? rPr : plainRPr}<w:t xml:space="preserve">${encode(seg)}</w:t></w:r>`).join('');
     });
   });
 }

@@ -188,7 +188,7 @@ describe('hlavička zmluvy: adresa kancelárie', () => {
 describe('žlté zvýraznenie', () => {
   const hr = (t: string) => `<w:r><w:rPr><w:highlight w:val="yellow"/></w:rPr><w:t xml:space="preserve">${t}</w:t></w:r>`;
   const para = (...runs: string[]) => `<w:p>${runs.join('')}</w:p>`;
-  it('z vyplneného textu zmizne, na bodkách a v nezmenenom odseku ostane', () => {
+  it('z doplneného textu zmizne, na bodkách ostane', () => {
     const tpl = `<w:body>${para(hr('cena ...... EUR'))}${para(hr('meno ......, tel. ......'))}${para(hr('iné'))}</w:body>`;
     const out = `<w:body>${para(hr('cena 125 000 EUR'))}${para(hr('meno Eva, '), hr('tel. ......'))}${para(hr('iné'))}</w:body>`;
     const x = clearFilledHighlights(tpl, out);
@@ -196,7 +196,7 @@ describe('žlté zvýraznenie', () => {
     expect(ps[0]).not.toContain('w:highlight');
     expect(ps[1]).toContain('<w:highlight w:val="yellow"/></w:rPr><w:t xml:space="preserve">......</w:t>');
     expect(ps[1]!.match(/w:highlight/g)).toHaveLength(1);
-    expect(ps[2]).toContain('w:highlight');
+    expect(ps[2]).not.toContain('w:highlight');
   });
   it.skipIf(!existsSync(S))('skutočná zmluva: vyplnená cena a provízia nie sú žlté', () => {
     const d: ContractData = { variant: { transaction: 'predaj', place: 'mimo-priestorov', exclusive: true }, broker: { ...broker, vatPayer: false }, kind: 'byt',
@@ -214,5 +214,19 @@ describe('žlté zvýraznenie v jednom behu', () => {
     const x = clearFilledHighlights('<w:p><w:r><w:t>x</w:t></w:r></w:p>', `<w:p>${r}</w:p>`);
     expect(x).toContain('<w:rPr><w:b/></w:rPr><w:t xml:space="preserve">e-mail: a@b.sk, tel.: </w:t>');
     expect(x).toContain('<w:rPr><w:b/><w:highlight w:val="yellow"/></w:rPr><w:t xml:space="preserve">.......</w:t>');
+  });
+});
+
+describe('červené písmo a voľby v lomkách', () => {
+  it('doplnený text je čierny a bez zvýraznenia, voľba v lomkách ostane označená', () => {
+    const rr = (t: string) => `<w:r><w:rPr><w:color w:val="FF0000"/><w:highlight w:val="yellow"/></w:rPr><w:t xml:space="preserve">${t}</w:t></w:r>`;
+    const blue = '<w:r><w:rPr><w:color w:val="0000FF"/></w:rPr><w:t>modrá</w:t></w:r>';
+    const x = clearFilledHighlights('', `<w:p>${rr('do 31. 1. 2027 ')}${rr('/podielového spoluvlastníctva, každý v podiele ½')}${rr('/')}${rr(' LV č. 501/4')}${blue}</w:p>`);
+    const runs = x.match(/<w:r>[\s\S]*?<\/w:r>/g)!;
+    expect(runs[0]).not.toMatch(/w:color|w:highlight/);
+    expect(runs[1]).toContain('FF0000');
+    expect(runs[2]).toContain('w:highlight');
+    expect(runs[3]).not.toMatch(/w:color|w:highlight/);
+    expect(runs[4]).toContain('0000FF');
   });
 });
