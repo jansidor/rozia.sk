@@ -534,6 +534,9 @@ export function ownerAddress(detail: string): string | null {
     .filter(Boolean)
     .filter((t) => !TITLE_TOKEN.test(t) && !/^(SR|Slovenská\s+republika|BSM)$/i.test(t) && !/^(Dátum|narodenia)/i.test(t))
     .map((t) => t.replace(/^PSČ\s*/i, ''));
+  // „Ružomberok, 034 01“ → „034 01 Ružomberok“ (slovenský zápis adresy).
+  const zipAt = parts.findIndex((t, i) => i > 0 && /^\d{3} ?\d{2}$/.test(t));
+  if (zipAt > 0 && !/\d/.test(parts[zipAt - 1]!)) parts.splice(zipAt - 1, 2, `${parts[zipAt]!.replace(/^(\d{3}) ?(\d{2})$/, '$1 $2')} ${parts[zipAt - 1]}`);
   const a = parts.join(', ');
   return a ? a.slice(0, 300) : null;
 }

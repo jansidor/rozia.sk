@@ -263,14 +263,14 @@ describe('LV: predvolený typ nehnuteľnosti', () => {
 
 describe('LV: vlastníci na uloženie k náboru', () => {
   it('adresa bez titulov, štátu a zvyškov hlavičky; rodné číslo nikdy', () => {
-    expect(ownerAddress('Mgr., Ulica 1/1, Mesto, PSČ 000 00, SR , Dátum')).toBe('Ulica 1/1, Mesto, 000 00');
-    expect(ownerAddress('Hlavná 5, Ružomberok, PSČ 034 01, SR, rodné číslo: 700101/1234')).toBe('Hlavná 5, Ružomberok, 034 01');
+    expect(ownerAddress('Mgr., Ulica 1/1, Mesto, PSČ 000 00, SR , Dátum')).toBe('Ulica 1/1, 000 00 Mesto');
+    expect(ownerAddress('Hlavná 5, Ružomberok, PSČ 034 01, SR, rodné číslo: 700101/1234')).toBe('Hlavná 5, 034 01 Ružomberok');
     expect(ownerAddress('SR')).toBeNull();
   });
   it('z reálneho tvaru výpisu: meno, adresa, ISO dátum narodenia, podiel, klient', () => {
     const lv = parseLvText(fx('lv-cica-bez-rc.txt'));
     const o = toStoredOwners(lv, 0);
-    expect(o).toEqual([{ name: expect.stringMatching(/^Vzorový Jozef/), address: 'Ulica 1/1, Mesto, 000 00', birthDate: '1970-01-01', share: '1/1', isClient: true }]);
+    expect(o).toEqual([{ name: expect.stringMatching(/^Vzorový Jozef/), address: 'Ulica 1/1, 000 00 Mesto', birthDate: '1970-01-01', share: '1/1', isClient: true }]);
     expect(JSON.stringify(o)).not.toMatch(/\d{6}\s*\/\s*\d{3,4}/);
   });
   it('viac vlastníkov: iba jeden je klient', () => {
