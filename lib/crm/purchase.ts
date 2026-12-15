@@ -19,7 +19,9 @@ export const PURCHASE_CODE = /^kupna-zmluva-(byt|dom|pozemok|stavba)$/;
 export const purchaseTemplateCode = (kind: PropertyKind) => `kupna-zmluva-${kind}`;
 
 /** Spôsob úhrady zvyšku kúpnej ceny. */
-export type PaymentMode = 'ucet' | 'uschova';
+export type PaymentMode = 'ucet' | 'uschova' | 'uver';
+/** Kto platí správny poplatok za návrh na vklad. */
+export type FeePayer = 'kupujuci' | 'predavajuci' | 'polovica';
 
 export interface PurchaseData {
   kind: PropertyKind;
@@ -34,6 +36,8 @@ export interface PurchaseData {
   /** Záloha zaplatená podľa rezervačnej dohody v EUR. */
   deposit: number | null;
   payment: PaymentMode;
+  /** Správny poplatok za vklad; predvolene kupujúci. */
+  fee?: FeePayer;
   signPlace: string | null;
   signDate: string | null;
 }
@@ -142,23 +146,31 @@ export function purchaseBlocks(d: PurchaseData): PurchaseResult {
   if (d.payment === 'uschova') {
     add('p', `3. Zvyšok kúpnej ceny kupujúci najneskôr do ${SHORT} uloží do úschovy u ${DOTS} (advokát / notár / banka) (ďalej len „úschovník“) na základe samostatnej zmluvy o úschove, ktorú zmluvné strany uzavrú súčasne s touto zmluvou. Úschovník vyplatí zvyšok kúpnej ceny predávajúcemu na jeho účet IBAN ${DOTS} po splnení podmienok dohodnutých v zmluve o úschove, najmä po podaní návrhu na vklad vlastníckeho práva do katastra nehnuteľností a po predložení dokladu o jeho povolení.`);
     manual.push('úschovník, lehota uloženia do úschovy, IBAN predávajúceho');
+  } else if (d.payment === 'uver') {
+    add('p', `3. Zvyšok kúpnej ceny, resp. jeho časť vo výške ${DOTS} EUR, zaplatí kupujúci z úveru poskytnutého bankou ${DOTS} (ďalej len „banka“) na základe zmluvy o úvere. Zvyšok kúpnej ceny vo výške ${DOTS} EUR zaplatí kupujúci z vlastných zdrojov najneskôr do ${SHORT}. Banka vyplatí úver ${DOTS} (na účet predávajúceho IBAN ${DOTS} / do úschovy u ${DOTS}) po splnení podmienok banky, najmä po podaní návrhu na vklad záložného práva v jej prospech.`);
+    add('p', `4. Kupujúci sa zaväzuje najneskôr do ${SHORT} doložiť predávajúcemu písomné potvrdenie banky o schválení úveru (úverový prísľub). Predávajúci súhlasí so zriadením záložného práva v prospech banky na predmete kúpy na zabezpečenie úveru kupujúceho, ktoré sa do katastra nehnuteľností navrhne spolu s vkladom vlastníckeho práva kupujúceho, a poskytne banke potrebnú súčinnosť (najmä umožní obhliadku a ocenenie predmetu kúpy).`);
+    add('p', `5. Ak banka úver neschváli alebo ho nevyplatí z dôvodu, ktorý nezavinil predávajúci, najneskôr do ${SHORT} dní od podpisu zmluvy, je predávajúci aj kupujúci oprávnený od zmluvy odstúpiť písomným oznámením druhej strane. V takom prípade predávajúci vráti kupujúcemu zaplatenú zálohu do 7 dní od odstúpenia a žiadna zo zmluvných strán nemá voči druhej nárok na náhradu škody ani zmluvnú pokutu.`);
+    manual.push('banka, výška úveru a vlastných zdrojov, lehoty hypotéky, spôsob výplaty úveru');
   } else {
     add('p', `3. Zvyšok kúpnej ceny zaplatí kupujúci bezhotovostným prevodom na účet predávajúceho vedený v ${DOTS}, IBAN ${DOTS}, najneskôr do ${SHORT}. Zvyšok kúpnej ceny sa považuje za zaplatený dňom jeho pripísania na účet predávajúceho.`);
     manual.push('IBAN predávajúceho, lehota úhrady');
   }
-  add('p', '4. Daň z príjmu z predaja predmetu kúpy a ďalšie povinnosti voči daňovému úradu si vysporiada predávajúci vo vlastnej zodpovednosti.');
+  add('p', `${d.payment === 'uver' ? '6' : '4'}. Daň z príjmu z predaja predmetu kúpy a ďalšie povinnosti voči daňovému úradu si vysporiada predávajúci vo vlastnej zodpovednosti.`);
 
   // ───── V. Vklad ─────
   add('h', 'Článok V – Vklad do katastra a prechod vlastníckeho práva');
   add('p', '1. Vlastnícke právo k predmetu kúpy nadobudne kupujúci vkladom do katastra nehnuteľností. Právne účinky vkladu nastanú podľa § 133 Občianskeho zákonníka a zákona č. 162/1995 Z. z. (katastrálny zákon) k okamihu podania návrhu na vklad.');
-  add('p', `2. Návrh na vklad vlastníckeho práva do katastra nehnuteľností podá ${DOTS} (kupujúci / predávajúci) najneskôr do ${SHORT} dní odo dňa ${d.payment === 'uschova' ? 'uloženia zvyšku kúpnej ceny do úschovy' : 'úhrady kúpnej ceny'}. Správny poplatok za návrh na vklad hradí ${DOTS} (kupujúci / predávajúci).`);
-  manual.push('kto podá návrh na vklad a kto hradí poplatok');
+  const fee = d.fee ?? 'kupujuci';
+  const feeText = fee === 'predavajuci' ? 'predávajúci' : fee === 'polovica' ? 'obaja predávajúci a kupujúci rovným dielom' : 'kupujúci';
+  const after = d.payment === 'uschova' ? 'uloženia zvyšku kúpnej ceny do úschovy' : d.payment === 'uver' ? 'schválenia úveru bankou' : 'úhrady kúpnej ceny';
+  add('p', `2. Návrh na vklad vlastníckeho práva do katastra nehnuteľností podajú zmluvné strany spoločne, resp. ${DOTS} (kupujúci / predávajúci) v ich mene, najneskôr do ${SHORT} dní odo dňa ${after}. Správny poplatok za návrh na vklad hradí ${feeText}.`);
+  manual.push('kto podá návrh na vklad');
   add('p', '3. Zmluvné strany sa zaväzujú poskytnúť si súčinnosť potrebnú na vkladové konanie, najmä odstrániť prípadné nedostatky návrhu v lehote určenej okresným úradom. Ak katastrálny odbor návrh na vklad zamietne alebo konanie zastaví z dôvodu, ktorý nezavinil kupujúci, predávajúci vráti kupujúcemu už zaplatenú kúpnu cenu do 7 dní od doručenia rozhodnutia.');
   add('p', '4. Podpisy zmluvných strán na tejto zmluve musia byť úradne osvedčené.');
 
   // ───── VI. Odovzdanie ─────
   add('h', 'Článok VI – Odovzdanie predmetu kúpy');
-  add('p', `1. Predávajúci odovzdá predmet kúpy kupujúcemu najneskôr do ${SHORT} ${d.payment === 'uschova' ? 'odo dňa vyplatenia kúpnej ceny z úschovy' : 'odo dňa úhrady kúpnej ceny'}, a to spolu s kľúčmi, dokladmi k predmetu kúpy a v stave podľa čl. III bodu 3. O odovzdaní sa spíše preberací protokol so stavmi meračov energií a vody.`);
+  add('p', `1. Predávajúci odovzdá predmet kúpy kupujúcemu najneskôr do ${SHORT} ${d.payment === 'uschova' ? 'odo dňa vyplatenia kúpnej ceny z úschovy' : d.payment === 'uver' ? 'odo dňa vyplatenia úveru bankou' : 'odo dňa úhrady kúpnej ceny'}, a to spolu s kľúčmi, dokladmi k predmetu kúpy a v stave podľa čl. III bodu 3. O odovzdaní sa spíše preberací protokol so stavmi meračov energií a vody.`);
   manual.push('lehota odovzdania');
   add('p', '2. Náklady spojené s užívaním predmetu kúpy znáša do dňa odovzdania predávajúci a odo dňa odovzdania kupujúci. Zmluvné strany si súčinnosť pri odhlásení a prihlásení odberu energií a služieb poskytnú v preberacom protokole.');
   add('p', '3. Nebezpečenstvo škody na predmete kúpy prechádza na kupujúceho dňom jeho odovzdania.');

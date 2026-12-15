@@ -65,6 +65,19 @@ describe('kúpna zmluva', () => {
     expect(all(base({ payment: 'ucet' }))).toContain('bezhotovostným prevodom');
     expect(all(base({ payment: 'uschova' }))).toContain('úschovník');
   });
+  it('hypotéka: záložné právo banky, úverový prísľub, odstúpenie', () => {
+    const t = all(base({ payment: 'uver' }));
+    expect(t).toContain('záložného práva v prospech banky');
+    expect(t).toContain('úverový prísľub');
+    expect(t).toContain('odstúpiť');
+    expect(t).toContain('odo dňa schválenia úveru bankou');
+    expect(purchaseBlocks(base({ payment: 'uver' })).manual.join()).toContain('banka');
+  });
+  it('poplatok za vklad: predvolene kupujúci, voliteľne predávajúci alebo rovným dielom', () => {
+    expect(all(base())).toContain('Správny poplatok za návrh na vklad hradí kupujúci.');
+    expect(all(base({ fee: 'predavajuci' }))).toContain('hradí predávajúci.');
+    expect(all(base({ fee: 'polovica' }))).toContain('rovným dielom');
+  });
   it('desatinná cena nemá slovný tvar, nepadá', () => {
     expect(all(base({ price: 100000.5 }))).toContain('100 000,5 EUR (slovom: ..');
   });

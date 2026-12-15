@@ -7,7 +7,7 @@ import { loadWorksheetFacts } from '@/lib/crm/worksheet-facts';
 import { loadMandateOwners } from '@/lib/crm/owners';
 import { HANDOVER_CODE, fillHandoverDocx, fillReservationDocx, propertyKind, reservationTemplateCode, type ReservationModel } from '@/lib/crm/reservation';
 import { parseStoredLv } from '@/lib/crm/lv';
-import { purchaseBlocks, purchaseDocx, purchaseTemplateCode, type PaymentMode } from '@/lib/crm/purchase';
+import { purchaseBlocks, purchaseDocx, purchaseTemplateCode, type FeePayer, type PaymentMode } from '@/lib/crm/purchase';
 import { friendlyError } from '@/lib/crm/errors';
 
 /**
@@ -110,10 +110,13 @@ export async function generate(request: Request, id: string, mode: 'rezervacia' 
       });
     } else if (mode === 'kupna') {
       const broker = await currentBroker(supa);
-      const payment: PaymentMode = q.get('uhrada') === 'ucet' ? 'ucet' : 'uschova';
+      const u = q.get('uhrada');
+      const payment: PaymentMode = u === 'ucet' || u === 'uver' ? u : 'uschova';
+      const pf = q.get('poplatok');
+      const fee: FeePayer = pf === 'predavajuci' || pf === 'polovica' ? pf : 'kupujuci';
       const { blocks } = purchaseBlocks({
         kind: kind!, broker, sellers: [seller, ...coSellers], lv, ws, mandate,
-        price: parseEuro(q.get('cena')) ?? (m.asking_price == null ? null : Number(m.asking_price)), deposit: parseEuro(q.get('zaloha')), payment, signPlace, signDate,
+        price: parseEuro(q.get('cena')) ?? (m.asking_price == null ? null : Number(m.asking_price)), deposit: parseEuro(q.get('zaloha')), payment, fee, signPlace, signDate,
       });
       out = { bytes: purchaseDocx(blocks), filled: [], warnings: [] };
     } else {

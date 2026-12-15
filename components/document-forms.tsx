@@ -81,9 +81,18 @@ export function PurchaseForm({ id, today, price }: { id: string; today: string; 
       <form method="get" action={`/crm/nabory/${id}/kupna-zmluva/`} className="mt-3 space-y-4">
         <fieldset>
           <legend className="mb-1.5 text-sm font-medium">Úhrada zvyšku kúpnej ceny</legend>
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid gap-2 sm:grid-cols-3">
             <label className={radio}><input type="radio" name="uhrada" value="uschova" defaultChecked className="size-5 accent-green-950" /> Do úschovy (advokát, notár, banka)</label>
             <label className={radio}><input type="radio" name="uhrada" value="ucet" className="size-5 accent-green-950" /> Priamo na účet predávajúceho</label>
+            <label className={radio}><input type="radio" name="uhrada" value="uver" className="size-5 accent-green-950" /> Z úveru (hypotéka, záložné právo banky)</label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend className="mb-1.5 text-sm font-medium">Správny poplatok za návrh na vklad</legend>
+          <div className="grid gap-2 sm:grid-cols-3">
+            <label className={radio}><input type="radio" name="poplatok" value="kupujuci" defaultChecked className="size-5 accent-green-950" /> Kupujúci</label>
+            <label className={radio}><input type="radio" name="poplatok" value="predavajuci" className="size-5 accent-green-950" /> Predávajúci</label>
+            <label className={radio}><input type="radio" name="poplatok" value="polovica" className="size-5 accent-green-950" /> Rovným dielom</label>
           </div>
         </fieldset>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
