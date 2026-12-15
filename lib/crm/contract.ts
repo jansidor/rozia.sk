@@ -201,8 +201,15 @@ export function fillCell(cellXml: string, value: string, rPr: string): string {
   const run = `<w:r>${rPr}<w:t xml:space="preserve">${encode(value)}</w:t></w:r>`;
   let np: string;
   if (p === '<w:p/>') np = `<w:p>${run}</w:p>`;
-  else if (/<w:t[\s>]/.test(p)) np = fillParagraphXml(p, [value]).xml;
-  else np = p.replace(/<\/w:p>$/, `${run}</w:p>`);
+  else if (/<w:t[\s>]/.test(p)) {
+    const r = fillParagraphXml(p, [value]);
+    // Bunka s prázdnymi znakmi („         “) nemá bodky, takže sa nič nenahradilo: hodnotu zapíšeme do odseku namiesto prázdnych znakov.
+    if (r.count === 0 && norm(paraText(p)) === '') {
+      const open = p.match(/^<w:p[^>]*>/)![0];
+      const pPr = p.match(/<w:pPr>[\s\S]*?<\/w:pPr>/)?.[0] ?? '';
+      np = `${open}${pPr}${run}</w:p>`;
+    } else np = r.xml;
+  } else np = p.replace(/<\/w:p>$/, `${run}</w:p>`);
   return cellXml.replace(p, np);
 }
 
