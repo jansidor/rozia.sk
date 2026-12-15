@@ -20,7 +20,7 @@ export default async function ForgotPassword({ searchParams }: { searchParams: P
       {odoslane && <Flash ok="Ak je e-mail zaregistrovaný, odkaz na nové heslo sme práve poslali. Platí krátko, použite ho čím skôr." />}
       <form action={requestPasswordReset} className="space-y-4">
         <div>
-          <label htmlFor="email" className="mb-1.5 block text-sm font-medium">E-mail</label>
+          <label htmlFor="email" className="mb-1.5 block text-base font-medium">E-mail</label>
           <input id="email" name="email" type="email" autoComplete="username" required maxLength={254} className={inputStyles} />
         </div>
         <SubmitButton full pendingLabel="Posielam…">Poslať odkaz</SubmitButton>

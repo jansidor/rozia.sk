@@ -16,7 +16,7 @@ export const buttonStyles = cva(
         quiet: 'text-green-700 underline-offset-4 hover:text-green-950 hover:underline px-2',
         onDark: 'border-2 border-white/70 text-white hover:bg-white hover:text-green-950',
       },
-      size: { md: '', lg: 'min-h-13 px-7 text-lg', sm: 'px-4 text-sm' },
+      size: { md: '', lg: 'min-h-13 px-7 text-lg', sm: 'px-4 text-base' },
       full: { true: 'w-full' },
     },
     defaultVariants: { variant: 'primary', size: 'md' },
