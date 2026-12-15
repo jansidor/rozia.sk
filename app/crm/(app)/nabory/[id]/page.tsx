@@ -11,7 +11,7 @@ import { PROPERTY_TYPES, TRANSACTIONS, propertyTypeLabel, transactionLabel } fro
 import { DealTimeline } from '@/components/deal-timeline';
 import { ContractForm } from '@/components/contract-form';
 import { OwnersFromLv } from '@/components/owners-from-lv';
-import { HandoverForm, ReservationForm } from '@/components/document-forms';
+import { HandoverForm, PurchaseForm, ReservationForm } from '@/components/document-forms';
 import { MandateDataForm } from '@/components/mandate-data-form';
 import { MandateDocumentation, type FileRow, type RequestRow } from '@/components/mandate-documentation';
 import { clampStep } from '@/lib/crm/deal';
@@ -97,7 +97,7 @@ export default async function MandateDetail({ params, searchParams }: { params: 
         <DealTimeline
           id={m.id} current={current} view={view} done={doneChecks} editable={active} mandatePath={`/crm/nabory/${m.id}/`}
           firstStepExtra={active ? <><ContractForm id={m.id} transaction={m.transaction} today={todayIso()} /><OwnersFromLv id={m.id} /></> : undefined}
-          stepExtras={active && m.transaction === 'predaj' ? { 2: <ReservationForm id={m.id} today={todayIso()} />, 6: <HandoverForm id={m.id} today={todayIso()} /> } : undefined}
+          stepExtras={active && m.transaction === 'predaj' ? { 2: <ReservationForm id={m.id} today={todayIso()} />, 4: <PurchaseForm id={m.id} today={todayIso()} price={m.asking_price == null ? null : Number(m.asking_price)} />, 6: <HandoverForm id={m.id} today={todayIso()} /> } : undefined}
           closedAt={closedAt} canReopen={me.role === 'admin'}
         />
       )}

@@ -1,0 +1,237 @@
+/**
+ * Kúpna zmluva (byt, dom/stavba, pozemok) vyplnená z náboru a listu vlastníctva.
+ *
+ * Na rozdiel od zmlúv o sprostredkovaní a rezervácie nemáme Word šablónu v knižnici, preto je text zmluvy v kóde (`purchaseBlocks`)
+ * a z toho istého zdroja sa vyrába Word (`purchaseDocx`) aj text na kontrolu právnikom (`purchaseMarkdown`).
+ * Údaje, ktoré Rozia nepozná, ostávajú bodkované na ručné doplnenie; rodné čísla sa nikdy nedopĺňajú.
+ * Text je NÁVRH na kontrolu právnikom, nie hotový právny dokument.
+ *
+ * Funkcie sú čisté (bez siete a databázy), aby sa dali testovať.
+ */
+
+import { strToU8, zipSync } from 'fflate';
+import { DEFAULT_BROKER, encode, floorOf, formatNumber, type ContractBroker } from './contract';
+import { eurWordsSk, facts, type Party, type PropertyKind } from './reservation';
+import { locativeSk } from './sk-locative';
+import type { StoredLv } from './lv';
+
+export const PURCHASE_CODE = /^kupna-zmluva-(byt|dom|pozemok|stavba)$/;
+export const purchaseTemplateCode = (kind: PropertyKind) => `kupna-zmluva-${kind}`;
+
+/** Spôsob úhrady zvyšku kúpnej ceny. */
+export type PaymentMode = 'ucet' | 'uschova';
+
+export interface PurchaseData {
+  kind: PropertyKind;
+  broker?: ContractBroker;
+  /** Predávajúci: prvý je klient náboru, ďalší sú spoluvlastníci z LV (mandate_owners). */
+  sellers: Party[];
+  lv: StoredLv | null;
+  ws?: { street: string | null; number: string | null; rooms: string | null; floor: string | null } | null;
+  mandate: { lvNo: string | null; parcelNo: string | null; areaM2: number | null };
+  /** Kúpna cena v EUR (z formulára, inak z ceny náboru). */
+  price: number | null;
+  /** Záloha zaplatená podľa rezervačnej dohody v EUR. */
+  deposit: number | null;
+  payment: PaymentMode;
+  signPlace: string | null;
+  signDate: string | null;
+}
+
+export type Block = { t: 'title' | 'sub' | 'h' | 'p' | 'li' | 'sign'; text: string };
+export interface PurchaseResult { blocks: Block[]; filled: string[]; manual: string[] }
+
+const DOTS = '..........................';
+const SHORT = '..............';
+
+export function purchaseBlocks(d: PurchaseData): PurchaseResult {
+  const filled: string[] = [];
+  const manual: string[] = [];
+  /** Hodnota alebo bodky; eviduje, čo sa vyplnilo a čo ostalo ručne. */
+  const v = (label: string, value: string | null | undefined, dots = DOTS): string => {
+    const s = (value ?? '').trim();
+    if (s) { if (!filled.includes(label)) filled.push(label); return s; }
+    if (!manual.includes(label)) manual.push(label);
+    return dots;
+  };
+  const f = facts(d.lv, d.mandate);
+  const b: Block[] = [];
+  const add = (t: Block['t'], text: string) => b.push({ t, text });
+  const sellers = d.sellers;
+
+  add('title', 'KÚPNA ZMLUVA');
+  add('sub', d.kind === 'byt'
+    ? 'uzatvorená podľa § 588 a nasl. zákona č. 40/1964 Zb. Občiansky zákonník a podľa zákona č. 182/1993 Z. z. o vlastníctve bytov a nebytových priestorov (ďalej len „zmluva“)'
+    : 'uzatvorená podľa § 588 a nasl. zákona č. 40/1964 Zb. Občiansky zákonník (ďalej len „zmluva“)');
+
+  // ───── I. Zmluvné strany ─────
+  add('h', 'Článok I – Zmluvné strany');
+  sellers.forEach((s, i) => {
+    const head = sellers.length > 1 ? `Predávajúci ${i + 1}` : 'Predávajúci';
+    add('p', `${head}: ${v('meno predávajúceho', s.name)}${s.birthName ? `, rodený/á ${s.birthName}` : ''}, dátum narodenia: ${v('dátum narodenia predávajúceho', s.birthDate, SHORT)}, rodné číslo: ${DOTS}, štátna príslušnosť: ${SHORT}, rodinný stav: ${SHORT}, trvalý pobyt: ${v('adresa predávajúceho', s.address)}${s.email ? `, e-mail: ${s.email}` : ''}${s.phone ? `, tel. č.: ${s.phone}` : ''}`);
+  });
+  manual.push('rodné čísla', 'štátna príslušnosť a rodinný stav predávajúcich');
+  add('p', sellers.length > 1 ? '(ďalej spoločne len „predávajúci“)' : '(ďalej len „predávajúci“)');
+  add('p', `Kupujúci: meno a priezvisko: ${DOTS}, dátum narodenia: ${SHORT}, rodné číslo: ${DOTS}, štátna príslušnosť: ${SHORT}, rodinný stav: ${SHORT}, trvalý pobyt: ${DOTS}, e-mail: ${DOTS}, tel. č.: ${SHORT}`);
+  manual.push('kupujúci (všetky údaje)');
+  add('p', '(ďalej len „kupujúci“)');
+  add('p', '(predávajúci a kupujúci ďalej spoločne aj ako „zmluvné strany“)');
+
+  // ───── II. Predmet zmluvy ─────
+  add('h', 'Článok II – Predmet zmluvy');
+  const lvNo = v('číslo LV', f.lvNo, SHORT);
+  const place = `okres ${v('okres', f.district, SHORT)}, obec ${v('obec', f.muni, SHORT)}, katastrálne územie ${v('katastrálne územie', f.ku, SHORT)}`;
+  const office = v('okresný úrad', f.office, SHORT);
+  const owners = f.owners;
+  const own = owners != null && owners > 1 && f.share
+    ? `podielovým spoluvlastníkom v podiele ${f.share}`
+    : sellers.length > 1 ? 'podielovými spoluvlastníkmi v podieloch ...../.....' : 'výlučným vlastníkom';
+  if (sellers.length > 1 && !(owners != null && owners > 1 && f.share)) manual.push('podiely spoluvlastníkov');
+  add('p', `1. Predávajúci ${sellers.length > 1 ? 'sú' : 'je'} ${own} nehnuteľností zapísaných v katastri nehnuteľností vedenom Okresným úradom ${office}, katastrálnym odborom, ${place}, na liste vlastníctva č. ${lvNo}, a to:`);
+
+  const parcelLine = (p: StoredLv['parcels'][number]) => `parcela č. ${p.number}${p.register === 'E' ? ' (register E)' : p.register === 'C' ? ' (register C)' : ''}, ${p.kind || 'druh pozemku ......'}${p.areaM2 != null ? `, o výmere ${formatNumber(p.areaM2)} m²` : ''}`;
+  const addr = [d.ws?.street, d.ws?.number].filter(Boolean).join(' ');
+  if (d.kind === 'byt') {
+    const u = f.unit;
+    const fl = floorOf(u?.floor ?? d.ws?.floor ?? null);
+    const flText = fl ? (/^\d+\.$/.test(fl) ? `na ${fl} poschodí` : fl) : null;
+    add('li', `a) byt č. ${v('číslo bytu', u?.number, SHORT)}${flText ? ` ${flText}` : ''}${u?.entrance ? `, vo vchode č. ${u.entrance}` : ''}, v bytovom dome so súpisným číslom ${v('súpisné číslo', f.bld?.supisne, SHORT)}${addr ? ` (${addr}${f.muni ? `, ${f.muni}` : ''})` : ''}, postavenom na pozemku parcela č. ${v('parcela pod domom', f.underNo, SHORT)}${f.under?.areaM2 != null ? ` o výmere ${formatNumber(f.under.areaM2)} m²` : ''}, o celkovej výmere bytu ${DOTS} m²${d.ws?.rooms ? `, počet izieb: ${d.ws.rooms}` : ''},`);
+    if (!d.ws?.rooms) manual.push('počet izieb a opis bytu');
+    manual.push('výmera bytu');
+    add('li', `b) spoluvlastnícky podiel ${v('podiel na spoločných častiach', u?.commonShare, SHORT)} na spoločných častiach a spoločných zariadeniach domu a na pozemku, na ktorom je dom postavený,`);
+    add('li', `(ďalej len „byt“; byt spolu s podielom podľa písm. b) ďalej len „predmet kúpy“).`);
+  } else if (d.kind === 'dom' || d.kind === 'stavba') {
+    const what = d.kind === 'dom' ? 'rodinný dom' : 'stavba';
+    add('li', `a) ${what} so súpisným číslom ${v('súpisné číslo', f.bld?.supisne, SHORT)}${addr ? ` (${addr}${f.muni ? `, ${f.muni}` : ''})` : ''}, postavený na pozemku parcela č. ${v('parcela pod domom', f.underNo, SHORT)}${f.under?.areaM2 != null ? ` o výmere ${formatNumber(f.under.areaM2)} m²` : ''},`);
+    f.others.forEach((p, i) => add('li', `${String.fromCharCode(98 + i)}) pozemok – ${parcelLine(p)},`));
+    if (!f.others.length) add('li', `b) pozemky ${DOTS}`);
+    add('li', '(ďalej spoločne len „predmet kúpy“).');
+  } else {
+    if (f.parcels.length) f.parcels.forEach((p, i) => add('li', `${String.fromCharCode(97 + i)}) pozemok – ${parcelLine(p)}${i === f.parcels.length - 1 ? ' (ďalej len „predmet kúpy“).' : ','}`));
+    else { manual.push('parcely'); add('li', `a) pozemok – parcela č. ${SHORT}, ${DOTS} (ďalej len „predmet kúpy“).`); }
+    v('parcely', f.parcels.length ? 'áno' : null);
+  }
+  add('p', `2. Predávajúci predáva predmet kúpy${owners != null && owners > 1 && f.share ? ` v rozsahu svojho spoluvlastníckeho podielu ${f.share}` : ''} kupujúcemu do výlučného vlastníctva a kupujúci predmet kúpy${owners != null && owners > 1 && f.share ? ' v tomto rozsahu' : ''} od predávajúceho kupuje a zaväzuje sa zaplatiť kúpnu cenu podľa článku IV tejto zmluvy.`);
+
+  // ───── III. Vyhlásenia ─────
+  add('h', 'Článok III – Vyhlásenia zmluvných strán');
+  add('p', '1. Predávajúci vyhlasuje, že je výlučným, resp. podielovým vlastníkom predmetu kúpy v rozsahu podľa článku II, že je oprávnený s ním nakladať a že mu nie je známe nič, čo by prevodu bránilo.');
+  add('p', `2. Predávajúci vyhlasuje, že na predmete kúpy neviaznu záložné práva, vecné bremená, predkupné práva, nájomné práva ani iné ťarchy a obmedzenia, a že nie je vedené exekučné ani iné konanie, ktoré by mohlo mať vplyv na prevod, okrem týchto: ${DOTS}. (Doplniť podľa časti C listu vlastníctva a skutočného stavu; ak žiadne nie sú, vety za slovom „okrem“ vyškrtnúť.)`);
+  manual.push('ťarchy z časti C LV');
+  add('p', '3. Kupujúci vyhlasuje, že sa s predmetom kúpy oboznámil obhliadkou, pozná jeho stav a s ohľadom na stav a na kúpnu cenu ho kupuje tak, ako stojí a leží, a že voči jeho stavu nemá výhrady.');
+  add('p', d.kind === 'byt'
+    ? '4. Predávajúci vyhlasuje, že ku dňu odovzdania nemá voči správcovi ani spoločenstvu vlastníkov bytov nedoplatky na zálohách za plnenia spojené s užívaním bytu ani na príspevkoch do fondu prevádzky, údržby a opráv. Ak také nedoplatky ku dňu odovzdania existujú, uhradí ich predávajúci.'
+    : '4. Predávajúci vyhlasuje, že ku dňu odovzdania nemá nedoplatky na daniach, poplatkoch ani na platbách za energie a služby spojené s predmetom kúpy. Ak také nedoplatky ku dňu odovzdania existujú, uhradí ich predávajúci.');
+
+  // ───── IV. Kúpna cena ─────
+  add('h', 'Článok IV – Kúpna cena a platobné podmienky');
+  const price = d.price;
+  const priceWords = price != null ? eurWordsSk(price) : null;
+  add('p', `1. Zmluvné strany sa dohodli na kúpnej cene za predmet kúpy vo výške ${price != null ? `${formatNumber(price)} EUR` : `${DOTS} EUR`} (slovom: ${priceWords ? `${priceWords} eur` : `${DOTS} eur`}) (ďalej len „kúpna cena“).`);
+  v('kúpna cena', price != null ? String(price) : null);
+  const rest = price != null && d.deposit != null && d.deposit < price ? Math.round((price - d.deposit) * 100) / 100 : null;
+  if (d.deposit != null) {
+    const depWords = eurWordsSk(d.deposit);
+    add('p', `2. Časť kúpnej ceny vo výške ${formatNumber(d.deposit)} EUR (slovom: ${depWords ? `${depWords} eur` : `${DOTS} eur`}) kupujúci zaplatil ako zálohu podľa dohody o rezervácii nehnuteľnosti zo dňa ${SHORT}. Predávajúci potvrdzuje jej prijatie a záloha sa započítava na kúpnu cenu. Zvyšok kúpnej ceny vo výške ${rest != null ? `${formatNumber(rest)} EUR` : `${DOTS} EUR`}${rest != null && eurWordsSk(rest) ? ` (slovom: ${eurWordsSk(rest)} eur)` : ''} (ďalej len „zvyšok kúpnej ceny“) zaplatí kupujúci spôsobom podľa bodu 3.`);
+    v('záloha', String(d.deposit));
+    manual.push('dátum rezervačnej dohody');
+  } else {
+    add('p', `2. Kupujúci zaplatí kúpnu cenu spôsobom podľa bodu 3 (ak bola zaplatená záloha, uviesť ju a dátum rezervačnej dohody: ${DOTS}).`);
+    manual.push('záloha a dátum rezervačnej dohody');
+  }
+  if (d.payment === 'uschova') {
+    add('p', `3. Zvyšok kúpnej ceny kupujúci najneskôr do ${SHORT} uloží do úschovy u ${DOTS} (advokát / notár / banka) (ďalej len „úschovník“) na základe samostatnej zmluvy o úschove, ktorú zmluvné strany uzavrú súčasne s touto zmluvou. Úschovník vyplatí zvyšok kúpnej ceny predávajúcemu na jeho účet IBAN ${DOTS} po splnení podmienok dohodnutých v zmluve o úschove, najmä po podaní návrhu na vklad vlastníckeho práva do katastra nehnuteľností a po predložení dokladu o jeho povolení.`);
+    manual.push('úschovník, lehota uloženia do úschovy, IBAN predávajúceho');
+  } else {
+    add('p', `3. Zvyšok kúpnej ceny zaplatí kupujúci bezhotovostným prevodom na účet predávajúceho vedený v ${DOTS}, IBAN ${DOTS}, najneskôr do ${SHORT}. Zvyšok kúpnej ceny sa považuje za zaplatený dňom jeho pripísania na účet predávajúceho.`);
+    manual.push('IBAN predávajúceho, lehota úhrady');
+  }
+  add('p', '4. Daň z príjmu z predaja predmetu kúpy a ďalšie povinnosti voči daňovému úradu si vysporiada predávajúci vo vlastnej zodpovednosti.');
+
+  // ───── V. Vklad ─────
+  add('h', 'Článok V – Vklad do katastra a prechod vlastníckeho práva');
+  add('p', '1. Vlastnícke právo k predmetu kúpy nadobudne kupujúci vkladom do katastra nehnuteľností. Právne účinky vkladu nastanú podľa § 133 Občianskeho zákonníka a zákona č. 162/1995 Z. z. (katastrálny zákon) k okamihu podania návrhu na vklad.');
+  add('p', `2. Návrh na vklad vlastníckeho práva do katastra nehnuteľností podá ${DOTS} (kupujúci / predávajúci) najneskôr do ${SHORT} dní odo dňa ${d.payment === 'uschova' ? 'uloženia zvyšku kúpnej ceny do úschovy' : 'úhrady kúpnej ceny'}. Správny poplatok za návrh na vklad hradí ${DOTS} (kupujúci / predávajúci).`);
+  manual.push('kto podá návrh na vklad a kto hradí poplatok');
+  add('p', '3. Zmluvné strany sa zaväzujú poskytnúť si súčinnosť potrebnú na vkladové konanie, najmä odstrániť prípadné nedostatky návrhu v lehote určenej okresným úradom. Ak katastrálny odbor návrh na vklad zamietne alebo konanie zastaví z dôvodu, ktorý nezavinil kupujúci, predávajúci vráti kupujúcemu už zaplatenú kúpnu cenu do 7 dní od doručenia rozhodnutia.');
+  add('p', '4. Podpisy zmluvných strán na tejto zmluve musia byť úradne osvedčené.');
+
+  // ───── VI. Odovzdanie ─────
+  add('h', 'Článok VI – Odovzdanie predmetu kúpy');
+  add('p', `1. Predávajúci odovzdá predmet kúpy kupujúcemu najneskôr do ${SHORT} ${d.payment === 'uschova' ? 'odo dňa vyplatenia kúpnej ceny z úschovy' : 'odo dňa úhrady kúpnej ceny'}, a to spolu s kľúčmi, dokladmi k predmetu kúpy a v stave podľa čl. III bodu 3. O odovzdaní sa spíše preberací protokol so stavmi meračov energií a vody.`);
+  manual.push('lehota odovzdania');
+  add('p', '2. Náklady spojené s užívaním predmetu kúpy znáša do dňa odovzdania predávajúci a odo dňa odovzdania kupujúci. Zmluvné strany si súčinnosť pri odhlásení a prihlásení odberu energií a služieb poskytnú v preberacom protokole.');
+  add('p', '3. Nebezpečenstvo škody na predmete kúpy prechádza na kupujúceho dňom jeho odovzdania.');
+
+  // ───── VII. Sprostredkovanie ─────
+  const br = d.broker ?? DEFAULT_BROKER;
+  add('h', 'Článok VII – Sprostredkovanie');
+  add('p', `Zmluvné strany vyhlasujú, že kúpu predmetu kúpy sprostredkoval ${v('sprostredkovateľ', br.tradeName ?? br.name)}. Odmenu sprostredkovateľovi hradí ten, kto si sprostredkovanie objednal, podľa samostatnej zmluvy o sprostredkovaní; odmena nemá vplyv na práva a povinnosti zmluvných strán podľa tejto zmluvy.`);
+
+  // ───── VIII. Záverečné ─────
+  add('h', 'Článok VIII – Záverečné ustanovenia');
+  add('p', '1. Zmluvu možno meniť len písomnými dodatkami podpísanými všetkými zmluvnými stranami. Právne vzťahy touto zmluvou neupravené sa spravujú Občianskym zákonníkom a súvisiacimi právnymi predpismi.');
+  add('p', '2. Ak sa niektoré ustanovenie zmluvy ukáže ako neplatné alebo nevykonateľné, nemá to vplyv na platnosť ostatných ustanovení.');
+  add('p', '3. Zmluva je vyhotovená v ........ rovnopisoch, z ktorých každá zmluvná strana dostane jeden a dva sú určené pre vkladové konanie na okresnom úrade, katastrálnom odbore.');
+  add('p', '4. Zmluva nadobúda platnosť dňom podpisu všetkými zmluvnými stranami a účinnosť dňom nasledujúcim po dni podania návrhu na vklad.');
+  add('p', '5. Zmluvné strany vyhlasujú, že zmluvu uzatvárajú slobodne, vážne a určite, nie v tiesni ani za nápadne nevýhodných podmienok, že si ju prečítali, jej obsahu rozumejú a na znak súhlasu ju podpisujú.');
+  add('p', '6. Zmluvné strany berú na vedomie, že ich osobné údaje v rozsahu nevyhnutnom na uzavretie a splnenie tejto zmluvy a na vkladové konanie sa spracúvajú podľa nariadenia (EÚ) 2016/679 (GDPR) a zákona č. 18/2018 Z. z.');
+
+  // ───── Podpisy ─────
+  const loc = d.signPlace ?? locativeSk(f.muni);
+  add('p', `V ${v('miesto podpisu', loc, SHORT)} dňa ${v('dátum podpisu', d.signDate, SHORT)}`);
+  const signs = [...sellers.map((s, i) => `${sellers.length > 1 ? `Predávajúci ${i + 1}` : 'Predávajúci'}\n${s.name}`), 'Kupujúci'];
+  add('sign', signs.join('\n\n'));
+  return { blocks: b, filled, manual: [...new Set(manual.filter((m) => !filled.includes(m)))] };
+}
+
+/** Rovnaký text ako Markdown (na kontrolu právnikom pred nasadením). */
+export function purchaseMarkdown(blocks: Block[]): string {
+  return blocks.map((x) => {
+    if (x.t === 'title') return `# ${x.text}`;
+    if (x.t === 'sub') return `*${x.text}*`;
+    if (x.t === 'h') return `## ${x.text}`;
+    if (x.t === 'li') return `- ${x.text}`;
+    if (x.t === 'sign') return x.text.replace(/\n/g, '  \n');
+    return x.text;
+  }).join('\n\n') + '\n';
+}
+
+// ───────── Word ─────────
+
+const run = (text: string, bold = false, size?: number) =>
+  `<w:r><w:rPr>${bold ? '<w:b/>' : ''}${size ? `<w:sz w:val="${size}"/>` : ''}</w:rPr><w:t xml:space="preserve">${encode(text)}</w:t></w:r>`;
+const para = (inner: string, ppr = '') => `<w:p><w:pPr>${ppr}</w:pPr>${inner}</w:p>`;
+
+function blockXml(x: Block): string {
+  switch (x.t) {
+    case 'title': return para(run(x.text, true, 32), '<w:spacing w:before="0" w:after="120"/><w:jc w:val="center"/>');
+    case 'sub': return para(run(x.text, false, 20), '<w:spacing w:after="240"/><w:jc w:val="center"/>');
+    case 'h': return para(run(x.text, true, 24), '<w:keepNext/><w:spacing w:before="280" w:after="120"/><w:jc w:val="center"/>');
+    case 'li': return para(run(x.text), '<w:spacing w:after="80"/><w:ind w:left="567"/><w:jc w:val="both"/>');
+    case 'sign': {
+      const parts = x.text.split('\n\n').map((p) => p.split('\n'));
+      const cell = (lines: string[]) => `<w:tc><w:tcPr><w:tcW w:w="4500" w:type="dxa"/></w:tcPr>${para(run('______________________________'), '<w:spacing w:before="720" w:after="0"/>')}${lines.map((l) => para(run(l), '<w:spacing w:after="0"/>')).join('')}</w:tc>`;
+      const rows: string[] = [];
+      for (let i = 0; i < parts.length; i += 2) rows.push(`<w:tr>${cell(parts[i]!)}${parts[i + 1] ? cell(parts[i + 1]!) : '<w:tc><w:tcPr><w:tcW w:w="4500" w:type="dxa"/></w:tcPr><w:p/></w:tc>'}</w:tr>`);
+      return `<w:tbl><w:tblPr><w:tblW w:w="9000" w:type="dxa"/></w:tblPr><w:tblGrid><w:gridCol w:w="4500"/><w:gridCol w:w="4500"/></w:tblGrid>${rows.join('')}</w:tbl>`;
+    }
+    default: return para(run(x.text), '<w:spacing w:after="120"/><w:jc w:val="both"/>');
+  }
+}
+
+const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+
+/** Minimálny platný .docx (A4, Arial 11 pt) zo zoznamu blokov. */
+export function purchaseDocx(blocks: Block[]): Uint8Array {
+  const body = blocks.map(blockXml).join('');
+  const document = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NS}><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="709" w:footer="709" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:sz w:val="22"/><w:lang w:val="sk-SK"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`;
+  const types = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`;
+  const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
+  const docRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+  return zipSync({
+    '[Content_Types].xml': strToU8(types), '_rels/.rels': strToU8(rels),
+    'word/document.xml': strToU8(document), 'word/styles.xml': strToU8(styles), 'word/_rels/document.xml.rels': strToU8(docRels),
+  });
+}

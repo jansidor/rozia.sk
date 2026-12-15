@@ -7,6 +7,7 @@ import { loadWorksheetFacts } from '@/lib/crm/worksheet-facts';
 import { loadMandateOwners } from '@/lib/crm/owners';
 import { HANDOVER_CODE, fillHandoverDocx, fillReservationDocx, propertyKind, reservationTemplateCode, type ReservationModel } from '@/lib/crm/reservation';
 import { parseStoredLv } from '@/lib/crm/lv';
+import { purchaseBlocks, purchaseDocx, purchaseTemplateCode, type PaymentMode } from '@/lib/crm/purchase';
 import { friendlyError } from '@/lib/crm/errors';
 
 /**
@@ -49,10 +50,10 @@ async function currentBroker(supa: Awaited<ReturnType<typeof requireStaff>>['sup
   };
 }
 
-export async function generate(request: Request, id: string, mode: 'rezervacia' | 'protokol'): Promise<Response> {
+export async function generate(request: Request, id: string, mode: 'rezervacia' | 'protokol' | 'kupna'): Promise<Response> {
   const { supa } = await requireStaff('broker', 'admin');
   if (!UUID.test(id)) return NextResponse.redirect(new URL('/crm/nabory/', request.url), 303);
-  const step = mode === 'rezervacia' ? 2 : 6;
+  const step = mode === 'rezervacia' ? 2 : mode === 'kupna' ? 4 : 6;
   const back = (msg: string) => NextResponse.redirect(new URL(`/crm/nabory/${id}/?krok=${step}&chyba=${encodeURIComponent(msg)}#obchod`, request.url), 303);
   const q = new URL(request.url).searchParams;
 
@@ -66,23 +67,26 @@ export async function generate(request: Request, id: string, mode: 'rezervacia' 
   const client = Array.isArray(m.client) ? m.client[0] : m.client;
   if (m.anonymized_at || !client) return back('Nábor je anonymizovaný');
   if (m.status !== 'aktivny') return back('Nábor nie je aktívny');
-  if (m.transaction !== 'predaj') return back('Rezervačná dohoda a preberací protokol sú len pre predaj.');
+  if (m.transaction !== 'predaj') return back('Rezervačná dohoda, kúpna zmluva a preberací protokol sú len pre predaj.');
 
   const kind = propertyKind(m.property_type);
   const model: ReservationModel = q.get('druh') === 'trojdohoda' ? 'trojdohoda' : 'express';
   if (mode === 'rezervacia' && !kind) return back('Pre tento typ nehnuteľnosti nemáme šablónu rezervačnej dohody (len byt, dom, pozemok, stavba).');
-  const code = mode === 'rezervacia' ? reservationTemplateCode(model, kind!) : HANDOVER_CODE;
+  if (mode === 'kupna' && !kind) return back('Pre tento typ nehnuteľnosti nemáme kúpnu zmluvu (len byt, dom, pozemok, stavba).');
+  const code = mode === 'kupna' ? purchaseTemplateCode(kind!) : mode === 'rezervacia' ? reservationTemplateCode(model, kind!) : HANDOVER_CODE;
 
   const [{ data: tpl }, { data: lvRow }, owners, ws] = await Promise.all([
-    supa.from('document_templates').select('storage_path, format').eq('code', code).order('version', { ascending: false }).limit(1).maybeSingle(),
+    mode === 'kupna'
+      ? Promise.resolve({ data: null })
+      : supa.from('document_templates').select('storage_path, format').eq('code', code).order('version', { ascending: false }).limit(1).maybeSingle(),
     supa.from('mandate_lv').select('data').eq('mandate_id', id).maybeSingle(),
     loadMandateOwners(supa, id),
     loadWorksheetFacts(supa, id),
   ]);
-  if (!tpl || tpl.format !== 'docx' || !isTemplatePath(tpl.storage_path)) {
+  if (mode !== 'kupna' && (!tpl || tpl.format !== 'docx' || !isTemplatePath(tpl.storage_path))) {
     return back(model === 'express' && kind === 'stavba' && mode === 'rezervacia' ? 'Expres dohoda pre stavbu neexistuje, použite trojdohodu.' : 'Šablóna tohto dokumentu v knižnici chýba. Dajte vedieť správcovi.');
   }
-  const bytes = await templateBytes(tpl.storage_path, process.env.CRM_TEMPLATES_BUCKET || TEMPLATES_BUCKET);
+  const bytes = mode === 'kupna' ? new Uint8Array() : await templateBytes(tpl!.storage_path, process.env.CRM_TEMPLATES_BUCKET || TEMPLATES_BUCKET);
   if (!bytes) return back('Súbor šablóny sa nepodarilo načítať. Dajte vedieť správcovi.');
 
   const lv = parseStoredLv((lvRow as { data?: unknown } | null)?.data ?? null);
@@ -104,6 +108,14 @@ export async function generate(request: Request, id: string, mode: 'rezervacia' 
         price: m.asking_price == null ? null : Number(m.asking_price), deposit: parseEuro(q.get('zaloha')),
         deadline: skDate(q.get('termin')), signPlace, signDate,
       });
+    } else if (mode === 'kupna') {
+      const broker = await currentBroker(supa);
+      const payment: PaymentMode = q.get('uhrada') === 'ucet' ? 'ucet' : 'uschova';
+      const { blocks } = purchaseBlocks({
+        kind: kind!, broker, sellers: [seller, ...coSellers], lv, ws, mandate,
+        price: parseEuro(q.get('cena')) ?? (m.asking_price == null ? null : Number(m.asking_price)), deposit: parseEuro(q.get('zaloha')), payment, signPlace, signDate,
+      });
+      out = { bytes: purchaseDocx(blocks), filled: [], warnings: [] };
     } else {
       out = fillHandoverDocx(bytes, { seller, coSellers, lv, kind, mandate, address: [ws.street, ws.number].filter(Boolean).join(' ') || null, signPlace, signDate });
     }
@@ -114,7 +126,7 @@ export async function generate(request: Request, id: string, mode: 'rezervacia' 
   const { error } = await supa.rpc('log_document_generated', { p_mandate: id, p_code: code });
   if (error) return back(friendlyError(error.message));
 
-  const name = `${mode === 'rezervacia' ? `Rezervacia-${model}` : 'Preberaci-protokol'}-${asciiSlug(m.title)}.docx`;
+  const name = `${mode === 'rezervacia' ? `Rezervacia-${model}` : mode === 'kupna' ? 'Kupna-zmluva' : 'Preberaci-protokol'}-${asciiSlug(m.title)}.docx`;
   return new NextResponse(Buffer.from(out.bytes), {
     headers: {
       'content-type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',

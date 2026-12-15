@@ -70,3 +70,39 @@ export function HandoverForm({ id, today }: { id: string; today: string }) {
     </details>
   );
 }
+
+/** 4. krok obchodu: kúpna zmluva (Word) vyplnená z náboru, LV, vlastníkov a pracovného listu. Text je návrh na kontrolu právnikom. */
+export function PurchaseForm({ id, today, price }: { id: string; today: string; price: number | null }) {
+  return (
+    <details className="mt-5 rounded-2xl bg-white p-4 ring-1 ring-subtle" open>
+      <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-semibold">
+        <FileDown aria-hidden className="size-5 text-green-700" /> Kúpna zmluva (Word)
+      </summary>
+      <form method="get" action={`/crm/nabory/${id}/kupna-zmluva/`} className="mt-3 space-y-4">
+        <fieldset>
+          <legend className="mb-1.5 text-sm font-medium">Úhrada zvyšku kúpnej ceny</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className={radio}><input type="radio" name="uhrada" value="uschova" defaultChecked className="size-5 accent-green-950" /> Do úschovy (advokát, notár, banka)</label>
+            <label className={radio}><input type="radio" name="uhrada" value="ucet" className="size-5 accent-green-950" /> Priamo na účet predávajúceho</label>
+          </div>
+        </fieldset>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <label htmlFor={`kz-cena-${id}`} className="mb-1.5 block text-sm font-medium">Kúpna cena (EUR)</label>
+            <input id={`kz-cena-${id}`} name="cena" inputMode="decimal" defaultValue={price == null ? '' : String(price)} className={inputStyles} />
+          </div>
+          <div>
+            <label htmlFor={`kz-zal-${id}`} className="mb-1.5 block text-sm font-medium">Záloha z rezervácie (EUR) <span className="font-normal text-muted">(nepovinné)</span></label>
+            <input id={`kz-zal-${id}`} name="zaloha" inputMode="decimal" placeholder="3000" className={inputStyles} />
+          </div>
+          <SignFields id={`kz-${id}`} today={today} />
+        </div>
+        <p className="text-muted">
+          Z náboru a LV sa doplní predávajúci (meno, adresa, kontakt, dátum narodenia), spoluvlastníci a podiely, nehnuteľnosť (LV, katastrálne územie, parcely, súpisné číslo, byt, podiel na spoločných častiach),
+          cena slovom, záloha, zvyšok ceny, sprostredkovateľ a podpis. Kupujúci, rodné čísla, ťarchy, výmera bytu, IBAN, úschovník, lehoty a notár ostanú bodkované. Text je návrh, pred podpisom ho musí skontrolovať právnik.
+        </p>
+        <button type="submit" className={submit}><FileDown aria-hidden className="size-5" /> Stiahnuť zmluvu</button>
+      </form>
+    </details>
+  );
+}
