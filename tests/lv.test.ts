@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { htmlToText, mandateDraftFromLv, mergeLv, parseLvText, parseStoredOwners, suggestPropertyType, toStoredOwners, ownerAddress } from '../lib/crm/lv';
+import { htmlToText, mandateDraftFromLv, mergeLv, parseLvText, parseStoredOwners, scopeLv, suggestPropertyType, toStoredLv, toStoredOwners, ownerAddress } from '../lib/crm/lv';
 
 const fx = (n: string) => readFileSync(new URL(`./fixtures/${n}`, import.meta.url), 'utf8');
 
@@ -289,5 +289,49 @@ describe('LV: vlastníci na uloženie k náboru', () => {
     expect(parseStoredOwners([ok[0], { ...ok[0], name: 'B' }])).toBeNull();
     expect(parseStoredOwners('{zlý json')).toBeNull();
     expect(parseStoredOwners([])).toBeNull();
+  });
+});
+
+describe('LV celého bytového domu: zúženie na byt vybraného klienta', () => {
+  const lv = parseLvText(fx('lv-eskn-bytovy-dom-viac-bytov.txt'));
+  it('vlastník patrí k bytu, v ktorého bloku je zapísaný', () => {
+    expect(lv.owners.map((o) => o.unit)).toEqual(['1500|1', '1500|2', '1500|3']);
+    expect(lv.warnings.join(' ')).toMatch(/LV obsahuje 3 bytov. Zmluva sa vyplní pre byt vybraného klienta/);
+    expect(lv.warnings.join(' ')).not.toMatch(/Vlastníkov je/);
+  });
+  it('uložený LV a vlastníci sú len z bytu klienta, ťarchy len jeho a spoločné', () => {
+    const stored = toStoredLv(lv, 1);
+    expect(stored.units).toEqual([{ entrance: '1500', floor: '1', number: '2', commonShare: '367/24959' }]);
+    expect(stored.ownerCount).toBe(1);
+    expect(toStoredOwners(lv, 1).map((o) => [o.isClient, o.share])).toEqual([[true, '1/1']]);
+    const { lv: s, ownerIndex } = scopeLv(lv, 2);
+    expect(ownerIndex).toBe(0);
+    expect(s.units.map((u) => u.number)).toEqual(['3']);
+    expect(s.encumbrances).toEqual([]);
+    expect(scopeLv(lv, 1).lv.encumbrances).toHaveLength(1);
+    expect(scopeLv(lv, 0).lv.encumbrances.join(' ')).toMatch(/Vlastník č\. 1:/);
+  });
+  it('adresa v návrhu náboru je podľa bytu klienta, nie prvého bytu', () => {
+    expect(mandateDraftFromLv(lv, 'byty', 2).address).toMatch(/byt č\. 3/);
+    expect(mandateDraftFromLv(lv, 'byty', 0).address).toMatch(/byt č\. 1/);
+  });
+  it('ten istý vlastník v dvoch bytoch sa nezlúči', () => {
+    const t = fx('lv-eskn-bytovy-dom-viac-bytov.txt').replace('3 Vzorový Obchod, s.r.o., Hlavná 1500/3, Ružomberok, PSČ 034 01, SR, IČO: 00000003   1/1', '3 Vzorový Jozef r. Vzorový, Hlavná 1500/1, Ružomberok, PSČ 034 01, SR, Dátum narodenia:   1/1\n01.01.1970');
+    const two = parseLvText(t);
+    expect(two.owners.map((o) => [o.name.slice(0, 13), o.unit])).toEqual([['Vzorový Jozef', '1500|1'], ['Vzorový Peter', '1500|2'], ['Vzorový Jozef', '1500|3']]);
+  });
+  it('LV jedného bytu zostane bezo zmeny', () => {
+    const one = parseLvText(fx('lv-byt.txt'));
+    expect(scopeLv(one, 1).lv).toBe(one);
+    expect(one.owners.every((o) => !o.unit)).toBe(true);
+  });
+});
+
+describe('LV z cica.vugk.sk: hlavička s kódmi', () => {
+  it('okres, obec a k. ú. bez číselných kódov (kód a názov oddelené viacerými medzerami)', () => {
+    const lv = parseLvText(fx('lv-cica-bez-rc.txt'));
+    expect(lv.district).toBe('Ružomberok');
+    expect(lv.municipality).toBe('KALAMENY');
+    expect(lv.cadastralArea).toBe('Kalameny');
   });
 });

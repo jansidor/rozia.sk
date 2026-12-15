@@ -13,7 +13,14 @@ import { z } from 'zod';
 export interface LvParcel { register: 'C' | 'E' | '?'; number: string; areaM2: number | null; kind: string }
 export interface LvBuilding { supisne: string; parcel: string; description: string }
 export interface LvUnit { entrance: string | null; floor: string | null; number: string; commonShare: string | null }
-export interface LvOwner { order: number; name: string; detail: string; share: string; birthDate: string | null }
+export interface LvOwner {
+  order: number; name: string; detail: string; share: string; birthDate: string | null;
+  /** Kľúč bytu (`vchod|číslo`), ak je vlastník na LV celého bytového domu zapísaný v bloku konkrétneho bytu. */
+  unit?: string | null;
+  /** Poradové číslo na LV (`order` sa po zlúčení zápisov prečísluje); podľa neho sa k vlastníkovi priraďujú ťarchy. */
+  lvOrder?: number;
+}
+export const unitKey = (u: Pick<LvUnit, 'entrance' | 'number'>) => `${u.entrance ?? ''}|${u.number}`;
 
 export interface LvData {
   lvNo: string | null;
@@ -61,9 +68,9 @@ const num = (s: string) => {
 
 /** Hodnota za „Kľúč:“ do konca riadku alebo do ďalšieho stĺpca (2+ medzery). */
 function header(text: string, key: RegExp): string | null {
-  const m = text.match(new RegExp(`${key.source}\\s*:\\s*([^\\n]+?)(?=\\s{2,}|\\s+(?:Dátum|Čas|Údaje|Obec|Okres|Katastr[áa]lne)\\b|\\n|$)`, 'i'));
-  // Nový výpis (ESKN) má pred názvom kód: „508 Ružomberok“, „832871 Lisková“.
-  return clean(m?.[1]?.replace(/^\d{3,6}\s+(?=\D)/, ''));
+  const m = text.match(new RegExp(`${key.source}\\s*:\\s*(?:\\d{3,6}\\s+(?=\\D))?([^\\n]+?)(?=\\s{2,}|\\s+(?:Dátum|Čas|Údaje|Obec|Okres|Katastr[áa]lne)\\b|\\n|$)`, 'i'));
+  // Nový výpis (ESKN) a cica.vugk.sk majú pred názvom kód („508 Ružomberok“, „832871 Lisková“), pri cica s viacerými medzerami.
+  return clean(m?.[1]);
 }
 
 /** Text rozdelený na časti A, B, C (ostatné = hlavička). Povolí aj „Č A S Ť  B“ s medzerami. */
@@ -162,31 +169,37 @@ export function noteEntries(text: string): { encumbrances: string[]; notes: stri
   return { encumbrances: [...new Set(encumbrances)], notes: [...new Set(notes)] };
 }
 
-/** Byty v časti B nového výpisu: riadok „vchod  poschodie  číslo bytu“, podiel na spoločných častiach na samostatnom riadku. */
-function parseUnitsB(b: string): LvUnit[] {
-  const at = b.search(/Počet\s+bytov/i);
-  if (at < 0) return [];
-  const lines = b.slice(at).split('\n').map((l) => l.replace(/ /g, ' '));
+/** Hlavička bytu v časti B nového výpisu: „vchod  poschodie  číslo bytu  Podiel priestoru na spoločných …“. */
+const UNIT_HEADER = /^\s*(\d+[A-Za-z]?)\s+(\S+)\s+(\d+[A-Za-z]?)\s+\D.*$/;
+
+/** Byty v časti B nového výpisu: riadok „vchod  poschodie  číslo bytu“, podiel na spoločných častiach na samostatnom riadku. `lines` = čísla riadkov hlavičiek v `b`. */
+function parseUnitsB(b: string): { units: LvUnit[]; lines: number[] } {
+  const all = b.split('\n').map((l) => l.replace(/ /g, ' '));
+  const at = all.findIndex((l) => /Počet\s+bytov/i.test(l));
+  if (at < 0) return { units: [], lines: [] };
   // LV celého bytového domu má blok „vchod poschodie číslo“ + podiel pre každý byt, medzi nimi vlastníci.
   const units: LvUnit[] = [];
-  for (const line of lines) {
-    const r = line.match(/^\s*(\d+[A-Za-z]?)\s+(\S+)\s+(\d+[A-Za-z]?)\s+\D.*$/);
-    if (r && !/\//.test(line)) { units.push({ entrance: r[1]!, floor: r[2]!, number: r[3]!, commonShare: null }); continue; }
+  const lines: number[] = [];
+  for (let i = at; i < all.length; i++) {
+    const line = all[i]!;
+    const r = line.match(UNIT_HEADER);
+    if (r && !/\//.test(line)) { units.push({ entrance: r[1]!, floor: r[2]!, number: r[3]!, commonShare: null }); lines.push(i); continue; }
     const sh = line.match(/^\s*(\d+\s*\/\s*\d+)\s*$/);
     const last = units[units.length - 1];
     if (sh && last && last.commonShare == null) last.commonShare = sh[1]!.replace(/\s/g, '');
   }
-  return units;
+  return { units, lines };
 }
 
 const SHARE_END = /(\d+\s*\/\s*\d+)\s*$/;
 
-function parseB(b: string): LvOwner[] {
+function parseB(b: string): (LvOwner & { line: number })[] {
   const lines = b.split('\n').map((l) => l.replace(/ /g, ' '));
-  const owners: LvOwner[] = [];
+  const owners: (LvOwner & { line: number })[] = [];
   for (let i = 0; i < lines.length; i++) {
     const start = lines[i]!.match(/^\s*(\d{1,3})\s+(\S.*)$/);
     if (!start) continue;
+    const i0 = i;
     // Riadok vlastníka môže pokračovať na ďalšom riadku; podiel (napr. „1 / 2“) je na konci.
     let body = start[2]!;
     let j = i;
@@ -227,7 +240,7 @@ function parseB(b: string): LvOwner[] {
       if (d) { birthDate = d[1]!.replace(/\s/g, ''); break; }
     }
     if (name && !/^(Priezvisko|Poradové)/i.test(name)) {
-      owners.push({ order: Number(start[1]), name, detail, share: share[1]!.replace(/\s/g, ''), birthDate });
+      owners.push({ order: Number(start[1]), lvOrder: Number(start[1]), name, detail, share: share[1]!.replace(/\s/g, ''), birthDate, line: i0 });
     }
   }
   return owners;
@@ -242,7 +255,7 @@ const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 function mergeSameOwner(owners: LvOwner[]): LvOwner[] {
   const out: LvOwner[] = [];
   for (const o of owners) {
-    const key = (x: LvOwner) => `${x.name.toLowerCase().replace(/\s+/g, ' ')}|${x.birthDate ?? ''}`;
+    const key = (x: LvOwner) => `${x.name.toLowerCase().replace(/\s+/g, ' ')}|${x.birthDate ?? ''}|${x.unit ?? ''}`;
     const prev = out.find((x) => key(x) === key(o) && x.birthDate != null);
     if (!prev) { out.push({ ...o }); continue; }
     const [a, b] = prev.share.split('/').map(Number) as [number, number];
@@ -312,8 +325,10 @@ function dataWarnings(d: LvCore, notLv: boolean): string[] {
   if (d.parcels.length === 0 && d.buildings.length === 0 && d.units.length === 0) w.push('Nenašli sme parcely ani stavby (časť A).');
   if (d.hasPlomba) w.push('Na LV je plomba: prebieha konanie (napr. vklad). Pred zmluvou overte stav na katastri.');
   if (d.encumbrances.length > 0) w.push(`Na LV sú ťarchy (${d.encumbrances.length}). Skontrolujte ich v časti C.`);
-  if (d.units.length > 1) w.push(`LV obsahuje ${d.units.length} bytov: vlastníci patria k jednotlivým bytom. Pre mandát použite výpis len pre konkrétny byt.`);
-  if (d.owners.length > 1) w.push(`Vlastníkov je ${d.owners.length}: zmluvu musia podpísať všetci alebo splnomocnenec.`);
+  const byUnit = d.units.length > 1 && d.owners.length > 0 && d.owners.every((o) => o.unit);
+  if (byUnit) w.push(`LV obsahuje ${d.units.length} bytov. Zmluva sa vyplní pre byt vybraného klienta a len pre vlastníkov tohto bytu.`);
+  else if (d.units.length > 1) w.push(`LV obsahuje ${d.units.length} bytov: vlastníci patria k jednotlivým bytom. Pre mandát použite výpis len pre konkrétny byt.`);
+  if (d.owners.length > 1 && !byUnit) w.push(`Vlastníkov je ${d.owners.length}: zmluvu musia podpísať všetci alebo splnomocnenec.`);
   return w;
 }
 
@@ -332,8 +347,15 @@ export function parseLvText(input: string): LvData {
   const lvNo = text.match(/LIST(?:U)?\s+VLASTN[ÍI]CTVA\s*(?:č\.|číslo|c\.)?\s*:?\s*(\d+)/i)?.[1] ?? null;
   const a = parseA(s.a);
   const { parcels, buildings } = a;
-  const units = a.units.length ? a.units : parseUnitsB(s.b);
-  const owners = mergeSameOwner(parseB(s.b));
+  const bUnits = parseUnitsB(s.b);
+  const units = a.units.length ? a.units : bUnits.units;
+  // LV celého bytového domu: vlastník patrí k bytu, v ktorého bloku je zapísaný.
+  const rawOwners = parseB(s.b).map(({ line, ...o }) => {
+    if (a.units.length || bUnits.units.length < 2) return o;
+    const k = bUnits.lines.filter((l) => l < line).length - 1;
+    return k >= 0 ? { ...o, unit: unitKey(bUnits.units[k]!) } : o;
+  });
+  const owners = mergeSameOwner(rawOwners);
   const noteInfo = noteEntries(s.a || s.b ? `${s.head}\n${s.a}\n${s.b}` : text);
   const cEnc = parseC(s.c);
   // Poznámky často len opakujú ťarchy z časti C; do zoznamu idú, len ak časť C nič nenašla.
@@ -380,7 +402,7 @@ export function mergeLv(parts: LvData[], names: string[] = []): LvData {
     parcels: uniqBy(parts.flatMap((p) => p.parcels), (x) => `${x.register}|${x.number}`),
     buildings: uniqBy(parts.flatMap((p) => p.buildings), (x) => `${x.supisne}|${x.parcel}`),
     units: uniqBy(parts.flatMap((p) => p.units), (x) => `${x.entrance ?? ''}|${x.number}`),
-    owners: uniqBy(parts.flatMap((p) => p.owners), (x) => `${x.name.toLowerCase()}|${x.share}`).map((o, i) => ({ ...o, order: i + 1 })),
+    owners: uniqBy(parts.flatMap((p) => p.owners), (x) => `${x.name.toLowerCase()}|${x.share}|${x.unit ?? ''}`).map((o, i) => ({ ...o, order: i + 1 })),
     encumbrances: uniqBy(parts.flatMap((p) => p.encumbrances), (x) => x),
     hasPlomba: parts.some((p) => p.hasPlomba),
   };
@@ -393,9 +415,10 @@ export function mergeLv(parts: LvData[], names: string[] = []): LvData {
 }
 
 /** Návrh údajov náboru z LV: číslo LV, parcela, výmera (len pri pozemkoch súčet parciel), adresa a poznámka pre kartu. */
-export function mandateDraftFromLv(lv: LvData, propertyType: string | null): {
+export function mandateDraftFromLv(full: LvData, propertyType: string | null, ownerIndex = 0): {
   lvNo: string; parcelNo: string; areaM2: string; address: string; note: string;
 } {
+  const lv = scopeLv(full, ownerIndex).lv;
   const parcelNo = lv.buildings[0]?.parcel ?? lv.parcels[0]?.number ?? '';
   const landArea = propertyType === 'pozemky' && lv.parcels.length > 0 && lv.parcels.every((p) => p.areaM2 != null)
     ? String(lv.parcels.reduce((a, p) => a + (p.areaM2 ?? 0), 0))
@@ -435,7 +458,12 @@ const storedLvSchema = z.object({
   ownerCount: z.number().int().min(0).max(99).nullable().optional(),
 }).strict();
 
-export const toStoredLv = (lv: LvData, ownerIndex?: number): StoredLv => ({
+export const toStoredLv = (full: LvData, fullIndex?: number): StoredLv => {
+  const { lv, ownerIndex } = fullIndex === undefined ? { lv: full, ownerIndex: undefined } : scopeLv(full, fullIndex);
+  return storedLvOf(lv, ownerIndex);
+};
+
+const storedLvOf = (lv: LvData, ownerIndex?: number): StoredLv => ({
   lvNo: lv.lvNo, district: lv.district, municipality: lv.municipality, cadastralArea: lv.cadastralArea,
   parcels: lv.parcels.slice(0, 40), buildings: lv.buildings.slice(0, 20), units: lv.units.slice(0, 40),
   ...(ownerIndex === undefined ? {} : { ownerShare: lv.owners[ownerIndex]?.share ?? null, ownerCount: lv.owners.length }),
@@ -462,6 +490,27 @@ export const suggestPropertyType = (lv: Pick<LvData, 'units' | 'buildings' | 'pa
   if (lv.buildings.length) return 'domy';
   return lv.parcels.length ? 'pozemky' : undefined;
 };
+
+
+/**
+ * LV celého bytového domu: zúži údaje na byt vybraného klienta (jeho byt, jeho spoluvlastníci, ťarchy jeho a spoločné).
+ * Inak by sa vlastníci ostatných bytov dostali do zmluvy ako spoluvlastníci a byt by sa bral prvý v zozname.
+ * Ak LV nemá vlastníkov rozdelených po bytoch alebo je v ňom jeden byt, vráti údaje bezo zmeny.
+ */
+export function scopeLv(lv: LvData, ownerIndex: number): { lv: LvData; ownerIndex: number } {
+  const chosen = lv.owners[ownerIndex];
+  if (lv.units.length < 2 || !chosen?.unit) return { lv, ownerIndex };
+  const owners = lv.owners.filter((o) => o.unit === chosen.unit);
+  const mine = new Set(owners.map((o) => o.lvOrder).filter((n): n is number => n != null));
+  const encumbrances = lv.encumbrances.filter((e) => {
+    const m = e.match(/^Vlastník č\. (\d+):/);
+    return !m || mine.has(Number(m[1]));
+  });
+  return {
+    lv: { ...lv, owners, units: lv.units.filter((u) => unitKey(u) === chosen.unit), encumbrances },
+    ownerIndex: owners.indexOf(chosen),
+  };
+}
 
 // ───────── vlastníci uložení k náboru (migrácia 0033) ─────────
 
@@ -499,7 +548,8 @@ const isoBirth = (v: string | null): string | null => {
 };
 
 /** Všetci vlastníci z LV na uloženie k náboru. `clientIndex` je vybraný klient (zmluvná strana). Najviac 12 vlastníkov. */
-export function toStoredOwners(lv: Pick<LvData, 'owners'>, clientIndex: number): StoredOwner[] {
+export function toStoredOwners(full: LvData, fullIndex: number): StoredOwner[] {
+  const { lv, ownerIndex: clientIndex } = scopeLv(full, fullIndex);
   return lv.owners.slice(0, 12).map((o, i) => ({
     name: o.name.slice(0, 160),
     address: ownerAddress(o.detail),
