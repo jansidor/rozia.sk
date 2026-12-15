@@ -108,7 +108,7 @@ export function PurchaseForm({ id, today, price }: { id: string; today: string; 
         </div>
         <p className="text-muted">
           Z náboru a LV sa doplní predávajúci (meno, adresa, kontakt, dátum narodenia), spoluvlastníci a podiely, nehnuteľnosť (LV, katastrálne územie, parcely, súpisné číslo, byt, podiel na spoločných častiach),
-          cena slovom, záloha, zvyšok ceny, sprostredkovateľ a podpis. Kupujúci, rodné čísla, ťarchy, výmera bytu, IBAN, úschovník, lehoty a notár ostanú bodkované. Text je návrh, pred podpisom ho musí skontrolovať právnik.
+          cena slovom, záloha, zvyšok ceny, sprostredkovateľ a podpis. Výmera bytu sa berie z karty náboru alebo pracovného listu (LV ju neobsahuje), pred podpisom ju overte. Kupujúci, rodné čísla, ťarchy, IBAN, úschovník, lehoty a notár ostanú bodkované. Text je návrh, pred podpisom ho musí skontrolovať právnik.
         </p>
         <button type="submit" className={submit}><FileDown aria-hidden className="size-5" /> Stiahnuť zmluvu</button>
       </form>

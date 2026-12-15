@@ -29,7 +29,7 @@ export interface PurchaseData {
   /** Predávajúci: prvý je klient náboru, ďalší sú spoluvlastníci z LV (mandate_owners). */
   sellers: Party[];
   lv: StoredLv | null;
-  ws?: { street: string | null; number: string | null; rooms: string | null; floor: string | null } | null;
+  ws?: { street: string | null; number: string | null; rooms: string | null; floor: string | null; area?: number | null } | null;
   mandate: { lvNo: string | null; parcelNo: string | null; areaM2: number | null };
   /** Kúpna cena v EUR (z formulára, inak z ceny náboru). */
   price: number | null;
@@ -99,9 +99,8 @@ export function purchaseBlocks(d: PurchaseData): PurchaseResult {
     const u = f.unit;
     const fl = floorOf(u?.floor ?? d.ws?.floor ?? null);
     const flText = fl ? (/^\d+\.$/.test(fl) ? `na ${fl} poschodí` : fl) : null;
-    add('li', `a) byt č. ${v('číslo bytu', u?.number, SHORT)}${flText ? ` ${flText}` : ''}${u?.entrance ? `, vo vchode č. ${u.entrance}` : ''}, v bytovom dome so súpisným číslom ${v('súpisné číslo', f.bld?.supisne, SHORT)}${addr ? ` (${addr}${f.muni ? `, ${f.muni}` : ''})` : ''}, postavenom na pozemku parcela č. ${v('parcela pod domom', f.underNo, SHORT)}${f.under?.areaM2 != null ? ` o výmere ${formatNumber(f.under.areaM2)} m²` : ''}, o celkovej výmere bytu ${DOTS} m²${d.ws?.rooms ? `, počet izieb: ${d.ws.rooms}` : ''},`);
+    add('li', `a) byt č. ${v('číslo bytu', u?.number, SHORT)}${flText ? ` ${flText}` : ''}${u?.entrance ? `, vo vchode č. ${u.entrance}` : ''}, v bytovom dome so súpisným číslom ${v('súpisné číslo', f.bld?.supisne, SHORT)}${addr ? ` (${addr}${f.muni ? `, ${f.muni}` : ''})` : ''}, postavenom na pozemku parcela č. ${v('parcela pod domom', f.underNo, SHORT)}${f.under?.areaM2 != null ? ` o výmere ${formatNumber(f.under.areaM2)} m²` : ''}, o celkovej výmere bytu ${v('výmera bytu', (d.mandate.areaM2 ?? d.ws?.area) != null ? formatNumber((d.mandate.areaM2 ?? d.ws?.area)!) : null, DOTS)} m²${d.ws?.rooms ? `, počet izieb: ${d.ws.rooms}` : ''},`);
     if (!d.ws?.rooms) manual.push('počet izieb a opis bytu');
-    manual.push('výmera bytu');
     add('li', `b) spoluvlastnícky podiel ${v('podiel na spoločných častiach', u?.commonShare, SHORT)} na spoločných častiach a spoločných zariadeniach domu a na pozemku, na ktorom je dom postavený,`);
     add('li', `(ďalej len „byt“; byt spolu s podielom podľa písm. b) ďalej len „predmet kúpy“).`);
   } else if (d.kind === 'dom' || d.kind === 'stavba') {

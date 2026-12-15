@@ -65,6 +65,11 @@ describe('kúpna zmluva', () => {
     expect(all(base({ payment: 'ucet' }))).toContain('bezhotovostným prevodom');
     expect(all(base({ payment: 'uschova' }))).toContain('úschovník');
   });
+  it('výmera bytu z karty náboru, inak z pracovného listu, inak bodky', () => {
+    expect(all(base({ mandate: { lvNo: null, parcelNo: null, areaM2: 58.5 } }))).toContain('o celkovej výmere bytu 58,5 m²');
+    expect(all(base({ ws: { street: null, number: null, rooms: null, floor: null, area: 62 } }))).toContain('o celkovej výmere bytu 62 m²');
+    expect(all(base())).toMatch(/o celkovej výmere bytu \.{5,} m²/);
+  });
   it('hypotéka: záložné právo banky, úverový prísľub, odstúpenie', () => {
     const t = all(base({ payment: 'uver' }));
     expect(t).toContain('záložného práva v prospech banky');
