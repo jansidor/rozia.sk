@@ -28,7 +28,7 @@ interface Row {
 
 interface BrokerRow {
   name: string; trade_name: string | null; legal_form: 'fo' | 'sro'; ico: string | null; street: string | null; zip: string | null;
-  city: string | null; email: string | null; iban: string | null; register_note: string | null;
+  city: string | null; email: string | null; iban: string | null; register_note: string | null; vat_payer?: boolean | null;
 }
 
 async function currentBroker(supa: Awaited<ReturnType<typeof requireStaff>>['supa']): Promise<ContractBroker> {
@@ -38,6 +38,7 @@ async function currentBroker(supa: Awaited<ReturnType<typeof requireStaff>>['sup
   return {
     name: b.name, tradeName: b.trade_name, legalForm: b.legal_form === 'sro' ? 'sro' : 'fo', ico: b.ico, street: b.street, zip: b.zip,
     city: b.city, email: b.email, iban: b.iban, phone: null, registerNote: b.register_note,
+    vatPayer: typeof b.vat_payer === 'boolean' ? b.vat_payer : null,
   };
 }
 
