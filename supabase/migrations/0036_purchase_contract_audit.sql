@@ -1,4 +1,4 @@
--- 0035: audit generovania kúpnej zmluvy (kod kupna-zmluva-byt|dom|pozemok|stavba). Mení len povolené kódy vo funkcii z 0031.
+-- 0036: audit generovania kúpnej zmluvy (kod kupna-zmluva-byt|dom|pozemok|stavba). Mení len povolené kódy vo funkcii z 0031.
 
 create or replace function log_document_generated(p_mandate uuid, p_code text) returns void
   language plpgsql security definer set search_path = public as
