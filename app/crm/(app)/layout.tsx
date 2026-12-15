@@ -47,6 +47,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-dvh bg-surface print:bg-white">
+      <a href="#crm-obsah" className="skip-link no-print">Preskočiť na obsah</a>
       <CrmSidebar
         groups={sidebarFor(s.me.role, unread)}
         account={account}
@@ -60,7 +61,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             </div>
           </div>
         )}
-        <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>
+        <main id="crm-obsah" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-6 outline-none sm:px-6 lg:px-8 lg:py-8">{children}</main>
       </div>
     </div>
   );
