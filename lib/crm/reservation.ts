@@ -202,6 +202,30 @@ function facts(lv: StoredLv | null, mandate: ReservationData['mandate']) {
 
 const area = (n: number | null | undefined) => (n == null ? null : formatNumber(n));
 
+
+const OWNERSHIP_RUN = /^\/podielovým spoluvlastníkom, každý v\s*podiele ½\/$/;
+
+/**
+ * Veta „Budúci predávajúci je vlastníkom /podielovým spoluvlastníkom, každý v podiele ½/“: podľa LV sa nehodiaca časť vyhodí.
+ * Jediný vlastník (podiel 1/1) → „je vlastníkom“; rovnaké podiely (1/2 pri dvoch, 1/3 pri troch…) → „podielovým spoluvlastníkom, každý v podiele 1/2“.
+ * Iný prípad (rôzne podiely alebo neznámy počet vlastníkov) sa nechá na ručnú úpravu. Vráti true, ak sa veta upravila.
+ */
+export function resolveOwnership(pXml: string, owners: number | null, share: string | null): { xml: string; done: boolean } {
+  let phrase: string | null = null;
+  if (owners === 1 && (share == null || share === '1/1')) phrase = '';
+  else if (owners != null && owners > 1 && share === `1/${owners}`) phrase = `podielovým spoluvlastníkom, každý v podiele ${share}`;
+  if (phrase == null) return { xml: pXml, done: false };
+  let found = false;
+  let xml = pXml.replace(/(<w:t(?:\s[^>]*)?>)([^<]*)(<\/w:t>)/g, (whole, a: string, raw: string, c: string) => {
+    if (!OWNERSHIP_RUN.test(decode(raw).trim())) return whole;
+    found = true;
+    return `${a.replace(/>$/, ' xml:space="preserve">').replace(/ xml:space="preserve" xml:space="preserve"/, ' xml:space="preserve"')}${encode(phrase!)}${c}`;
+  });
+  // Pri podielovom spoluvlastníctve sa „vlastníkom“ pred lomítkom vypustí („je podielovým spoluvlastníkom…“).
+  if (found && phrase) xml = xml.replace(/(<w:t(?:\s[^>]*)?>)((?:je )?)vlastníkom\s*(<\/w:t>)/, (_m, a: string, je: string, c: string) => `${a}${je}${c}`);
+  return { xml, done: found };
+}
+
 // ───────── rezervačná dohoda ─────────
 
 export function fillReservationXml(xml: string, d: ReservationData): FillResult {
@@ -221,7 +245,7 @@ export function fillReservationXml(xml: string, d: ReservationData): FillResult 
   }
   if (!d.seller.birthDate) warnings.push('Dátum narodenia predávajúceho nie je v nábore. Doplňte ho ručne spolu s rodným číslom (rodné číslo sa neukladá).');
   else warnings.push('Rodné číslo predávajúceho doplňte ručne (do systému sa neukladá).');
-  if (f.owners === 1 || f.owners == null) warnings.push('Ak je predávajúci jediný vlastník, v článku I prečiarknite text o podielovom spoluvlastníctve (v podiele ½).');
+  let ownershipDone = false;
 
   // 1. tabuľky: predávajúci, kupujúci, nehnuteľnosť
   let party = null as 'seller' | 'buyer' | null;
@@ -320,6 +344,8 @@ export function fillReservationXml(xml: string, d: ReservationData): FillResult 
           ? [f.office, f.district, f.muni, null]
           : [f.lvNo, f.office, f.district, f.muni, null, f.ku];
       fill(i, lvPara, 'LV, okres, obec, k. ú.');
+      const own = resolveOwnership(replace.get(i) ?? paras[i]!.xml, f.owners, f.share);
+      if (own.done) { replace.set(i, own.xml); ownershipDone = true; filled.push('podiel predávajúceho'); }
     } else if (/^\d+\s+izieb.*pivnic/i.test(t)) {
       // Vzorový text šablóny („2 izieb, kúpeľne, …“) nie je z LV a môže byť nesprávny: nahradí sa bodkami.
       let first = true;
@@ -339,6 +365,10 @@ export function fillReservationXml(xml: string, d: ReservationData): FillResult 
     } else if (/^pozemku s par\. č\./.test(t)) {
       const zast = !/záhrad/i.test(t);
       const p = d.kind === 'pozemok' ? pickParcel(/./) : pickParcel(zast ? /zastavan/ : /záhrad/, zast && (d.kind === 'dom' || d.kind === 'stavba'));
+      if (!p && zast && f.underNo && d.kind !== 'pozemok' && (d.kind === 'dom' || d.kind === 'stavba')) {
+        // Pozemok pod stavbou nie je na tomto LV: číslo parcely je známe zo stavby, výmeru a druh doplní maklér.
+        fill(i, [f.underNo, null], 'pozemok');
+      }
       if (p) {
         fill(i, [p.number, area(p.areaM2)], 'pozemok');
         // Pri samotnom pozemku sa parcely berú podľa poradia, preto sa druh v šablóne („Zastavané plochy…“, „Záhrady“) prepíše skutočným.
@@ -364,6 +394,7 @@ export function fillReservationXml(xml: string, d: ReservationData): FillResult 
     }
   });
   out = applyParas(out, replace);
+  if (d.kind !== 'byt' && !ownershipDone) warnings.push(f.owners != null && f.owners > 1 ? 'Podiely spoluvlastníkov sú rôzne alebo neznáme: vetu o podiele v článku I („podielovým spoluvlastníkom, každý v podiele ½“) upravte ručne.' : 'Počet vlastníkov nie je v nábore: ak je predávajúci jediný vlastník, v článku I prečiarknite text o podielovom spoluvlastníctve (v podiele ½).');
   if (d.model === 'trojdohoda' && d.kind !== 'byt') {
     const left = f.parcels.filter((p) => p.number !== f.underNo && !usedParcel.has(p.number));
     if (left.length && d.kind !== 'dom' && d.kind !== 'stavba' ? f.parcels.some((p) => !usedParcel.has(p.number)) : left.length) {

@@ -5,7 +5,7 @@ import { AlertTriangle, CheckCircle2, FileUp, Loader2, RotateCcw } from 'lucide-
 import { MandateFields } from '@/components/mandate-fields';
 import { Button } from '@/components/ui/button';
 import { GuardedForm } from '@/components/guarded-form';
-import { MAX_LV_BYTES, htmlToText, mandateDraftFromLv, mergeLv, parseLvText, suggestPropertyType, toStoredLv, toStoredOwners, type LvData } from '@/lib/crm/lv';
+import { MAX_LV_BYTES, htmlToText, mandateDraftFromLv, mergeLv, parseLvText, suggestPropertyType, toStoredLv, toStoredOwners, unitKey, type LvData } from '@/lib/crm/lv';
 
 type State =
   | { step: 'idle'; error?: string }
@@ -22,6 +22,12 @@ const isHtml = (f: File) => f.type === 'text/html' || /\.html?$/i.test(f.name);
  * na server ide až formulár, ktorý maklér skontroloval (rovnaký ako pri ručnom nábore + LV, parcela, výmera, poznámka)
  * a údaje o nehnuteľnosti z LV bez vlastníkov (toStoredLv, mandate_lv z migrácie 0015).
  */
+/** Pri LV celého bytového domu: „· byt č. 12, vchod 25“ pri vlastníkovi. */
+const unitLabel = (lv: LvData, key: string | null | undefined) => {
+  const u = key ? lv.units.find((x) => unitKey(x) === key) : null;
+  return u ? ` · byt č. ${u.number}${u.entrance ? `, vchod ${u.entrance}` : ''}` : '';
+};
+
 export function LvIntake({ type, transaction }: { type?: string | undefined; transaction?: string | undefined }) {
   const [state, setState] = useState<State>({ step: 'idle' });
   const [owner, setOwner] = useState(0);
@@ -92,7 +98,7 @@ export function LvIntake({ type, transaction }: { type?: string | undefined; tra
   const { lv, names, parts } = state;
   const name = names.join(', ');
   const chosen = lv.owners[owner];
-  const draft = mandateDraftFromLv(lv, ptype ?? null);
+  const draft = mandateDraftFromLv(lv, ptype ?? null, owner);
   const found = [
     lv.lvNo && `LV č. ${lv.lvNo}`,
     lv.cadastralArea && `k. ú. ${lv.cadastralArea}`,
@@ -134,7 +140,7 @@ export function LvIntake({ type, transaction }: { type?: string | undefined; tra
                 <label key={`${o.order}-${o.name}`} className="flex cursor-pointer items-start gap-3 rounded-xl border-2 border-subtle p-3 has-[:checked]:border-green-950 has-[:checked]:bg-green-50">
                   <input type="radio" name="lv_owner" checked={owner === i} onChange={() => setOwner(i)} className="mt-1 size-5 shrink-0" />
                   <span>
-                    <span className="block font-semibold">{o.name} <span className="font-normal text-muted">· podiel {o.share}</span></span>
+                    <span className="block font-semibold">{o.name} <span className="font-normal text-muted">· podiel {o.share}{unitLabel(lv, o.unit)}</span></span>
                     <span className="block text-muted">{[o.birthDate && `nar. ${o.birthDate}`, o.detail].filter(Boolean).join(' · ')}</span>
                   </span>
                 </label>

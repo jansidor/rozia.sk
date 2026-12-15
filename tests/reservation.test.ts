@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { strFromU8, unzipSync } from 'fflate';
 import { DEFAULT_BROKER } from '../lib/crm/contract';
 import {
-  appendAfterLabel, describeProperty, eurWordsSk, fillHandoverXml, fillReservationDocx, fillReservationXml, propertyKind, reservationTemplateCode,
+  appendAfterLabel, describeProperty, resolveOwnership, eurWordsSk, fillHandoverXml, fillReservationDocx, fillReservationXml, propertyKind, reservationTemplateCode,
   type ReservationData,
 } from '../lib/crm/reservation';
 import { mergeLv, parseLvText, parseStoredLv, toStoredLv, type LvData } from '../lib/crm/lv';
@@ -281,5 +281,33 @@ describe.skipIf(!existsSync(SABLONY))('skutočné šablóny rezervácie', () => 
     expect(text(x)).toContain('Mária Vzorová');
     expect(text(x)).toContain('2471');
     expect(text(x)).toContain('149 900');
+  });
+});
+
+describe('rezervácia: veta o vlastníctve a podiele', () => {
+  const runs = (a: string) => `<w:p>${r('Budúci ')}${r('predávajúci')}${r(' ')}${r(a)}${r('/podielovým spoluvlastníkom, každý v\u00a0podiele ½/')}${r(' nehnuteľností')}</w:p>`;
+  it('jediný vlastník: nehodiaca sa časť preč', () => {
+    const o = resolveOwnership(runs('je vlastníkom '), 1, '1/1');
+    expect(o.done).toBe(true);
+    expect(text(o.xml)).toBe('Budúci predávajúci je vlastníkom  nehnuteľností');
+  });
+  it('rovnaké podiely: podielový spoluvlastník s podielom z LV', () => {
+    const o = resolveOwnership(runs('je vlastníkom'), 3, '1/3');
+    expect(text(o.xml)).toBe('Budúci predávajúci je podielovým spoluvlastníkom, každý v podiele 1/3 nehnuteľností');
+  });
+  it('rôzne podiely alebo neznámy počet: nechá sa na ručnú úpravu', () => {
+    expect(resolveOwnership(runs('je vlastníkom'), 2, '3/4').done).toBe(false);
+    expect(resolveOwnership(runs('je vlastníkom'), null, null).done).toBe(false);
+  });
+  it('fillReservationXml: dom s jedným vlastníkom bez upozornenia na prečiarknutie', () => {
+    const d = `<w:document xmlns:w="x"><w:body>${runs('je vlastníkom ').replace('</w:p>', `${r(' evidovaných Okresným úradom ...................., katastrálny odbor, pre okres: ........, obec ........')}</w:p>`)}</w:body></w:document>`;
+    const o = fillReservationXml(d, base({ model: 'express', kind: 'dom', lv: { ...lv, ownerShare: '1/1', ownerCount: 1 } }));
+    expect(text(o.xml)).not.toContain('½');
+    expect(o.warnings.join(' ')).not.toMatch(/prečiarknite text o podielovom/);
+  });
+  it('pozemok pod stavbou nie je na LV: číslo parcely zo stavby sa aj tak doplní', () => {
+    const d = `<w:document xmlns:w="x"><w:body>${p(r('pozemku s par. č. .........., druh pozemku – Zastavané plochy a nádvoria, s výmerou .......... m2, parcela registra „C“ / „E“, v podiele 1/1, t.j. vcelku,'))}</w:body></w:document>`;
+    const o = fillReservationXml(d, base({ model: 'trojdohoda', kind: 'dom', lv: { ...lv, parcels: [] } }));
+    expect(text(o.xml)).toContain('par. č. 501/4, druh pozemku – Zastavané plochy a nádvoria, s výmerou .......... m2');
   });
 });
