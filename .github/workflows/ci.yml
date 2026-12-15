@@ -103,6 +103,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_27.sql
       - name: Testy (0033 - vlastníci z LV k náboru)
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_28.sql
+      - name: Testy (0034 - leady k tomu istému odhadu sa spoja)
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_29.sql
       - name: Migrácie sú opakovateľné (0003 až 0030 druhýkrát) a seed pobočiek
         run: |
           psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0003_hardening.sql
@@ -134,6 +136,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0029_legal_documentation.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0030_voice_quota_new.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0033_mandate_owners.sql
+          psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0034_inbound_merge_estimate.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_19.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_22.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_23.sql
