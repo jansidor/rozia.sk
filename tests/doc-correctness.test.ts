@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { strFromU8, unzipSync } from 'fflate';
-import { commonFixes, fillContractDocx, percentWordsSk, fillParagraphXml, floorOf, polishParagraphs, titleCase, type ContractBroker, type ContractData } from '../lib/crm/contract';
+import { commonFixes, fillContractDocx, fillContractXml, percentWordsSk, fillParagraphXml, floorOf, polishParagraphs, titleCase, type ContractBroker, type ContractData } from '../lib/crm/contract';
 import { describeProperty, fillHandoverXml, fillReservationDocx, fillReservationXml, type Party, type ReservationData } from '../lib/crm/reservation';
 import { isTown, signPlaceSk } from '../lib/crm/sk-locative';
 import type { StoredLv } from '../lib/crm/lv';
@@ -171,5 +171,16 @@ describe.skipIf(!existsSync(S))('skutočné šablóny: čistota výstupu', () =>
       expect(t, f).not.toMatch(/vedený Okresným|zastúpená|ak je iná ako sídlo|m\.č\. \.{3}|V Ružomberok /);
       expect(t, f).toContain('V Ružomberku dňa 15. 12. 2026');
     }
+  });
+});
+
+describe('hlavička zmluvy: adresa kancelárie', () => {
+  it('riadok „adresa kancelárie“ dostane kanceláriu namiesto poznámky zo šablóny', () => {
+    const cell = (t: string) => `<w:tc><w:p><w:r><w:t xml:space="preserve">${t}</w:t></w:r></w:p></w:tc>`;
+    const row = (a: string, b: string) => `<w:tr>${cell(a)}${cell(b)}</w:tr>`;
+    const x = `<w:document><w:body><w:tbl>${row('názov spoločnosti:', '')}${row('adresa kancelárie:', 'ak je iná ako sídlo')}</w:tbl></w:body></w:document>`;
+    const t = text(fillContractXml(x, { variant: { transaction: 'predaj', place: 'v-priestoroch', exclusive: false }, broker, kind: 'byt' } as unknown as ContractData).xml);
+    expect(t).toContain('Podhora 55, 034 01 Ružomberok');
+    expect(t).not.toContain('ak je iná ako sídlo');
   });
 });

@@ -361,6 +361,7 @@ function fillClientTables(xml: string, c: ContractData['client'], filled: string
 const BROKER_LABELS: Record<string, string> = {
   'názov spoločnosti:': 'name',
   'sídlo/miesto podnikania:': 'seat',
+  'adresa kancelárie:': 'office',
   'ičo:': 'ico',
   'tel.:': 'phone',
   'e-mail:': 'email',
@@ -368,7 +369,7 @@ const BROKER_LABELS: Record<string, string> = {
   'spoločnosť zastupuje:': 'rep',
 };
 const DOTS = '......................................';
-const BROKER_FIELD_NAME: Record<string, string> = { name: 'meno', seat: 'sídlo', ico: 'IČO', phone: 'telefón', email: 'e-mail', iban: 'IBAN' };
+const BROKER_FIELD_NAME: Record<string, string> = { name: 'meno', seat: 'sídlo', office: 'adresa kancelárie', ico: 'IČO', phone: 'telefón', email: 'e-mail', iban: 'IBAN' };
 
 /** 57147507 → „57 147 507“. */
 export const formatIco = (v: string) => (/^\d{8}$/.test(v) ? `${v.slice(0, 2)} ${v.slice(2, 5)} ${v.slice(5)}` : v);
@@ -381,6 +382,8 @@ export function brokerValues(b: ContractBroker): Record<string, string | null> {
   return {
     name: nm || null,
     seat: seat || null,
+    // Kancelária, kde sa zmluvy podpisujú (platí pre všetkých maklérov).
+    office: OFFICE_ADDRESS,
     ico: b.ico ? formatIco(b.ico) : null,
     phone: b.phone,
     email: b.email,
