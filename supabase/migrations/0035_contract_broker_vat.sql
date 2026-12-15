@@ -1,4 +1,4 @@
--- Rozia CRM – 0036: sprostredkovateľ v zmluvách vracia aj to, či je k dnešnému dňu platiteľom DPH.
+-- Rozia CRM – 0035: sprostredkovateľ v zmluvách vracia aj to, či je k dnešnému dňu platiteľom DPH.
 -- Nadväzuje na 0028 (contract_broker) a 0022 (billing_entities.vat_payer_from). Zmluva o sprostredkovaní potom podľa toho
 -- ponechá len správnu vetu o DPH („nie je platiteľom DPH“ / „je platiteľom DPH“). Bez tejto migrácie CRM vetu nechá na ručný výber.
 -- Nič nemení v dátach, bezpečné spustiť opakovane.
