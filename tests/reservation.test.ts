@@ -311,3 +311,39 @@ describe('rezervácia: veta o vlastníctve a podiele', () => {
     expect(text(o.xml)).toContain('par. č. 501/4, druh pozemku – Zastavané plochy a nádvoria, s výmerou .......... m2');
   });
 });
+
+describe('rezervácia: prázdne bloky a bunky s medzerami', () => {
+  const blk = (head: string) => `<w:tbl>${tr(tc(p(r(head)), 4))}${tr(tc(p(r('s parcelným číslom:'))), tc(), tc(p(r('v podiele:'))), tc())}</w:tbl>`;
+  const parcelDoc = `<w:document xmlns:w="x"><w:body>${blk('POZEMKU')}${p(r('ako aj'))}${blk('POZEMKU')}${p(r('Ostatné informácie podľa priloženého LV.'))}</w:body></w:document>`;
+  const oneParcel = { ...lv, parcels: [lv.parcels[0]!], buildings: [] as typeof lv.buildings, units: [] as typeof lv.units };
+
+  it('pozemok: nevyužitý druhý blok sa vynechá aj s „ako aj“ a vypíše sa upozornenie', () => {
+    const o = fillReservationXml(parcelDoc, base({ kind: 'pozemok', lv: oneParcel }));
+    expect((o.xml.match(/<w:tbl>/g) ?? []).length).toBe(1);
+    expect(text(o.xml)).not.toContain('ako aj');
+    expect(text(o.xml)).toContain('501/4');
+    expect(text(o.xml)).toContain('Ostatné informácie');
+    expect(o.warnings.join(' ')).toMatch(/vynechali/);
+  });
+  it('dom bez parciel na LV: bloky pozemku preč, upozornenie', () => {
+    const o = fillReservationXml(parcelDoc, base({ kind: 'dom', lv: { ...lv, parcels: [{ ...lv.parcels[0]!, number: '999/9' }], buildings: [{ supisne: '88', parcel: '999/9', description: 'rodinný dom' }] } }));
+    expect((o.xml.match(/<w:tbl>/g) ?? []).length).toBe(0);
+    expect(text(o.xml)).not.toContain('ako aj');
+    expect(o.warnings.join(' ')).toMatch(/pozemok pod stavbou/);
+  });
+  it('bez LV ostanú bloky na ručné doplnenie', () => {
+    const o = fillReservationXml(parcelDoc, base({ kind: 'pozemok', lv: null }));
+    expect((o.xml.match(/<w:tbl>/g) ?? []).length).toBe(2);
+    expect(text(o.xml)).toContain('ako aj');
+  });
+  it('byt: parcela pod domom, ktorá nie je na LV, sa doplní aspoň číslom', () => {
+    const o = fillReservationXml(parcelDoc, base({ kind: 'byt', lv: { ...lv, parcels: [] } }));
+    expect(text(o.xml)).toContain('501/4');
+  });
+  it('bunka len s medzerami sa vyplní (ulica)', () => {
+    const d = `<w:document xmlns:w="x"><w:body><w:tbl>${tr(tc(p(r('na ulici:  '))), tc(p(r('         '))), tc(p(r('vo vchode číslo: '))), tc())}</w:tbl></w:body></w:document>`;
+    const o = fillReservationXml(d, base({ kind: 'byt', ws: { rooms: null, floor: null, street: 'Hlavná', number: '5' } }));
+    expect(text(o.xml)).toContain('Hlavná 5');
+    expect(text(o.xml)).toContain('1');
+  });
+});

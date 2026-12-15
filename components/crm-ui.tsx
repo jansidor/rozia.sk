@@ -5,7 +5,7 @@ export function Flash({ ok, error }: { ok?: string | undefined; error?: string |
   if (!ok && !error) return null;
   const cls = error ? 'border-danger bg-danger-bg text-danger' : 'border-success bg-green-50 text-success';
   return (
-    <p role={error ? 'alert' : 'status'} className={`crm-flash mb-4 rounded-xl border px-4 py-3 text-sm font-medium ${cls}`}>
+    <p role={error ? 'alert' : 'status'} className={`crm-flash mb-4 rounded-xl border px-4 py-3 text-base font-medium ${cls}`}>
       {error ?? ok}
     </p>
   );
@@ -64,7 +64,7 @@ const BADGE: Record<string, string> = {
 /** Stavový odznak (Aktívny, Predaný, …). */
 export function StatusBadge({ status, className = '' }: { status: string; className?: string }) {
   return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-semibold ring-1 ring-inset ${BADGE[status] ?? 'bg-surface text-muted ring-subtle'} ${className}`}>
+    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-base font-semibold ring-1 ring-inset ${BADGE[status] ?? 'bg-surface text-muted ring-subtle'} ${className}`}>
       {STATUS_SK[status] ?? status}
     </span>
   );

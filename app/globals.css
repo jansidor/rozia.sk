@@ -111,6 +111,13 @@
     outline-offset: 2px;
     border-radius: 4px;
   }
+  .skip-link {
+    position: fixed; left: 0.75rem; top: 0.75rem; z-index: 100;
+    transform: translateY(-200%);
+    padding: 0.75rem 1rem; border-radius: 0.5rem;
+    background: var(--color-green-950); color: #fff; font-weight: 600; font-size: 1rem;
+  }
+  .skip-link:focus { transform: none; outline: 2px solid var(--color-green-400); outline-offset: 2px; }
   .on-dark :focus-visible { outline-color: var(--color-green-400); }
   ::selection { background: var(--color-green-500); color: var(--color-green-950); }
   input[type='range'] { accent-color: var(--color-green-700); }
