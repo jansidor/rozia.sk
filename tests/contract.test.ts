@@ -97,19 +97,20 @@ describe('vyplnenie zmluvy', () => {
     expect(t).toContain('Hlavná 1, Liptovská Teplá');
     expect(t).toContain('+421 900 000 000');
     expect(t).toContain('maria@example.sk');
-    expect(t).toContain('bytu č. 7 na 2. poschodí bytového domu so súp. č. 88 na ulici ......., číslo vchodu 1 v (obci/meste) Liptovská Teplá, v mestskej časti ...., v okrese Ružomberok v katastrálnom území Liptovská Teplá, pozemku s par. č. 501/4, v podiele 5512/100000, tak ako je zapísané na LV č. 2471 vedený Okresným úradom Ružomberok');
+    expect(t).toContain('bytu č. 7 na 2. poschodí bytového domu so súp. č. 88 na ulici ......., číslo vchodu 1 v obci Liptovská Teplá, v okrese Ružomberok v katastrálnom území Liptovská Teplá, pozemku s par. č. 501/4, v podiele 5512/100000, tak ako je zapísané na LV č. 2471 vedenom Okresným úradom Ružomberok');
     expect(t).not.toContain('rodinného domu');
     expect(t).not.toContain('pozemku s parcelným');
     expect(t).not.toMatch(/alebo/);
     expect(t).toContain('cenu vo výške 149 900 EUR');
-    expect(t).toContain('je ........ EUR (slovom: ...... eur) / 3,5% (slovom: tri celé päť percent)');
-    expect(t).toContain('na dobu určitú do 31. 5. 2027 .');
+    expect(t).toContain('provízie je 3,5% (slovom: tri celé päť percenta) z ceny');
+    expect(t).not.toContain('pozn.');
+    expect(t).toContain('na dobu určitú do 31. 5. 2027.');
     expect(t).toContain('V Ružomberku dňa 4. 12. 2026');
     expect(t).toContain('......................................................'); // podpisové riadky ostanú
     expect(t).toContain('Firma, s.r.o.'); // sprostredkovateľ bez zmeny
     expect(t).toContain('0900111222');
     expect(filled).toEqual(expect.arrayContaining(['meno záujemcu', 'opis bytu', 'cena', 'provízia v %', 'doba platnosti', 'miesto a dátum podpisu']));
-    expect(warnings.some((w) => w.includes('jeden spôsob'))).toBe(true);
+    expect(warnings.some((w) => w.includes('jeden spôsob'))).toBe(false);
     expect(xml).toContain('<w:sectPr/>');
   });
 
@@ -125,17 +126,18 @@ describe('vyplnenie zmluvy', () => {
     const b = base({ kind: 'byt', lv: { ...lv, units: [{ entrance: '1', floor: null as never, number: '7', commonShare: '5512/100000' }] }, ws: { street: 'Vzorová', number: '12', floor: '3' } });
     const t = text(fillContractXml(doc(), b).xml);
     expect(t).toContain('na 3. poschodí');
-    expect(t).toContain('na ulici Vzorová,');
+    expect(t).toContain('na ulici Vzorová 12,');
   });
   it('dom: parcely okrem zastavanej, obec v 6. páde nechá na ručné doplnenie', () => {
     const t = text(fillContractXml(doc(), base({ kind: 'dom' })).xml);
-    expect(t).toContain('rodinného domu – stavby so súpisným č. 88, na ul. ...... č. ..., v Liptovskej Teplej, ktorý je postavený na pozemku s parc. č. 501/4 a zároveň pozemku s parc. č. 501/5 o výmere 1 200,5 m2 a pozemku s parc. č. ...... o výmere ...... m2');
+    expect(t).toContain('rodinného domu – stavby so súpisným č. 88, na ul. ...... č. ..., v Liptovskej Teplej, ktorý je postavený na pozemku s parc. č. 501/4 a zároveň pozemku s parc. č. 501/5 o výmere 1 200,5 m2, v katastrálnom území');
+    expect(t).not.toContain('a pozemku s parc. č. ......');
     expect(t).not.toContain('bytu č.');
   });
 
   it('pozemok: všetky parcely, výmery a druhy', () => {
     const t = text(fillContractXml(doc(), base({ kind: 'pozemok' })).xml);
-    expect(t).toContain('pozemku s parcelným číslom: 501/4, 501/5 o výmere 612, 1 200,5 m2, druh pozemku zastavaná plocha a nádvorie, záhrada');
+    expect(t).toContain('pozemkov s parcelnými číslami: 501/4 a 501/5 o výmere 612 m2 a 1 200,5 m2, druhy pozemkov zastavaná plocha a nádvorie, záhrada, ktoré sa nachádzajú');
   });
 
   it('bez LV použije údaje z karty náboru, neznáme ostane bodkované', () => {
@@ -234,7 +236,7 @@ describe('hlavička: sprostredkovateľ', () => {
     expect(res.xml.match(/meno a.priezvisko:/gi)).toHaveLength(2);
     expect(res.xml).toContain('Ďalší spoluvlastník č. 2');
     expect(res.xml).toContain('Záujemca (spoluvlastník č. 2)');
-    expect(res.warnings.join(' ')).toMatch(/2 vlastníkov/);
+    expect(res.warnings.join(' ')).toMatch(/2 vlastníci/);
     expect(fillContractXml(x, { ...base, lv: { ...lv, ownerCount: 1 } }).xml).not.toContain('spoluvlastník');
   });
 

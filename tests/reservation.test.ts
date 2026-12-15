@@ -73,15 +73,16 @@ describe('rezervačná dohoda', () => {
     expect(out.xml).not.toMatch(/Rodné priezvisko:<\/w:t><\/w:r><\/w:p><\/w:tc><w:tc[^>]*>(?:<w:tcPr>.*?<\/w:tcPr>)?<w:p><w:r>/);
   });
   it('hlavička sprostredkovateľa: Ján Sidor namiesto XYZ, s.r.o.', () => {
-    expect(t).toContain('Sprostredkovateľ:  Ján Sidor, so sídlom: K. Sidora 737/49, 034 01 Ružomberok');
+    expect(t).toContain('Sprostredkovateľ: Ján Sidor, so sídlom: K. Sidora 737/49, 034 01 Ružomberok');
     expect(t).not.toContain('XYZ');
     expect(t).toContain('IČO: 50 569 104');
     expect(t).toContain('zastúpený: Peter Maklér');
     expect(t).toContain('IBAN: SK00 0000 0000 0000 0000 0000');
-    expect(t).toContain('.....(ak je iná ako sídlo).....');
+    expect(t).not.toContain('adresa kancelárie');
+    expect(t).toContain('034 01 Ružomberok, IČO');
   });
   it('LV, katastrálne územie, úrad', () => {
-    expect(t).toContain('LV č. 2471 pre katastrálne územie Liptovská Teplá vedený Okresným úradom Ružomberok');
+    expect(t).toContain('LV č. 2471 pre katastrálne územie Liptovská Teplá vedenom Okresným úradom Ružomberok');
   });
   it('byt: číslo, poschodie, súpisné, vchod, okres, parcela, podiel na spoločných častiach', () => {
     const rows = out.xml.split('</w:tr>').map((x) => x.slice(x.lastIndexOf('<w:tr>')));
@@ -93,9 +94,9 @@ describe('rezervačná dohoda', () => {
     expect(t).toContain('zapísanom na LV č. 2471 pre katastrálne územie Liptovská Teplá');
   });
   it('cena, záloha, termín a podpis', () => {
-    expect(t).toContain('Celková kúpna cena za nehnuteľnosti je 149 900 ,- EUR (slovom: stoštyridsaťdeväťtisíc deväťsto eur)');
-    expect(t).toContain('výške  3 000 ,- EUR');
-    expect(t).toContain('IBAN: SK00 0000 0000 0000 0000 0000 . ');
+    expect(t).toContain('Celková kúpna cena za nehnuteľnosti je 149 900,- EUR (slovom: stoštyridsaťdeväťtisíc deväťsto eur)');
+    expect(t).toContain('výške 3 000,- EUR');
+    expect(t).toContain('IBAN: SK00 0000 0000 0000 0000 0000. ');
     expect(t).toContain('najneskôr do 31. 5. 2027 uzatvoria');
     expect(t).toContain('V Ružomberku dňa 14. 12. 2026');
   });
@@ -107,7 +108,7 @@ describe('rezervačná dohoda', () => {
     expect(o.warnings.join(' ')).toMatch(/nie je cena/);
   });
   it('viac vlastníkov → upozornenie', () => {
-    expect(fillReservationXml(doc, base({ lv: { ...lv, ownerCount: 3 } })).warnings.join(' ')).toMatch(/3 vlastníkov/);
+    expect(fillReservationXml(doc, base({ lv: { ...lv, ownerCount: 3 } })).warnings.join(' ')).toMatch(/3 vlastníci/);
   });
   it('mená bez broker hlavičky sa nemenia', () => {
     const o = fillReservationXml(doc, base({ broker: undefined }));
@@ -134,7 +135,7 @@ describe('rezervácia: údaje vlastníkov z LV', () => {
     const o = fillHandoverXml(h, {
       ...base({ model: 'trojdohoda' }), seller: { name: 'Mária Vzorová', address: 'Hlavná 1' }, coSellers: [{ name: 'Ján Vzorový' }],
     } as never);
-    expect(text(o.xml)).toContain('Mária Vzorová a Ján Vzorový');
+    expect(text(o.xml)).toContain('Mária Vzorová, Hlavná 1; Ján Vzorový');
   });
 });
 
@@ -145,16 +146,16 @@ describe('trojdohoda: stavba, zastavaná plocha, register parcely', () => {
     const o = fillReservationXml(d, base({ model: 'trojdohoda', kind: 'dom', ws: { rooms: null, floor: null, street: 'Vzorová', number: '12' } }));
     const t = text(o.xml);
     expect(t).toContain('súpisným č. 88, na ul. Vzorová 12, v Liptovskej Teplej, ktorý je postavený na pozemku s parc. číslom 501/4');
-    expect(t).toContain('par. č. 501/4, druh pozemku – Zastavané plochy a nádvoria, s výmerou 612 m2, parcela registra „C“');
-    expect(t).toContain('par. č. 501/5, druh pozemku – Záhrady, s výmerou 1 200,5 m2, parcela registra „C“');
+    expect(t).toContain('par. č. 501/4, druh pozemku – zastavané plochy a nádvoria, s výmerou 612 m2, parcela registra „C“');
+    expect(t).toContain('par. č. 501/5, druh pozemku – záhrada, s výmerou 1 200,5 m2, parcela registra „C“');
     expect(o.warnings.join(' ')).toMatch(/v Liptovskej Teplej/);
   });
   it('pozemok: parcely podľa poradia, druh sa prepíše skutočným', () => {
     const lv2 = { ...lv, buildings: [], units: [], parcels: [{ register: 'C' as const, number: '10/1', areaM2: 500, kind: 'Orná pôda' }, { register: 'E' as const, number: '20', areaM2: 1000, kind: 'Záhrada' }] };
     const o = fillReservationXml(d, base({ model: 'trojdohoda', kind: 'pozemok', lv: lv2 }));
     const t = text(o.xml);
-    expect(t).toContain('par. č. 10/1, druh pozemku – Orná pôda, s výmerou 500 m2, parcela registra „C“');
-    expect(t).toContain('par. č. 20, druh pozemku – Záhrada, s výmerou 1 000 m2, parcela registra „E“');
+    expect(t).toContain('par. č. 10/1, druh pozemku – orná pôda, s výmerou 500 m2, parcela registra „C“');
+    expect(t).toContain('par. č. 20, druh pozemku – záhrada, s výmerou 1 000 m2, parcela registra „E“');
   });
 });
 
@@ -197,13 +198,13 @@ describe('preberací protokol', () => {
     const t = text(o.xml);
     expect(t).toContain('Predávajúci: Mária Vzorová, Hlavná 1, Ružomberok');
     expect(t).toContain('Kupujúci: ');
-    expect(t).toContain('byt č. 7, 2. poschodie, vchod 1, súp. č. 88, parc. č. 501/4, Liptovská Teplá, k. ú. Liptovská Teplá, okres Ružomberok, LV č. 2471');
+    expect(t).toContain('byt č. 7, 2. poschodie, vchod 1, bytový dom súp. č. 88, parc. č. 501/4, Liptovská Teplá, okres Ružomberok, LV č. 2471');
     expect(t).toContain('V Ružomberku, dňa 14. 12. 2026');
   });
   it('popis dom a pozemok', () => {
     const m = { lvNo: null, parcelNo: null, areaM2: null };
     expect(describeProperty({ lv, kind: 'dom', mandate: m, address: null })).toContain('rodinný dom súp. č. 88, na parc. č. 501/4, pozemok parc. č. 501/5');
-    expect(describeProperty({ lv, kind: 'pozemok', mandate: m, address: null })).toContain('pozemok parc. č. 501/4, 501/5');
+    expect(describeProperty({ lv, kind: 'pozemok', mandate: m, address: null })).toContain('pozemky parc. č. 501/4, 501/5');
     expect(describeProperty({ lv: null, kind: null, mandate: m, address: null })).toBeNull();
   });
   it('byt bez čísla bytu na LV: aspoň bytový dom a upozornenie', () => {
@@ -289,11 +290,11 @@ describe('rezervácia: veta o vlastníctve a podiele', () => {
   it('jediný vlastník: nehodiaca sa časť preč', () => {
     const o = resolveOwnership(runs('je vlastníkom '), 1, '1/1');
     expect(o.done).toBe(true);
-    expect(text(o.xml)).toBe('Budúci predávajúci je vlastníkom  nehnuteľností');
+    expect(text(o.xml)).toBe('Budúci predávajúci je vlastníkom nehnuteľností');
   });
   it('rovnaké podiely: podielový spoluvlastník s podielom z LV', () => {
     const o = resolveOwnership(runs('je vlastníkom'), 3, '1/3');
-    expect(text(o.xml)).toBe('Budúci predávajúci je podielovým spoluvlastníkom, každý v podiele 1/3 nehnuteľností');
+    expect(text(o.xml)).toBe('Budúci predávajúci sú podielovými spoluvlastníkmi, každý v podiele 1/3, nehnuteľností');
   });
   it('rôzne podiely alebo neznámy počet: nechá sa na ručnú úpravu', () => {
     expect(resolveOwnership(runs('je vlastníkom'), 2, '3/4').done).toBe(false);
@@ -325,8 +326,14 @@ describe('rezervácia: prázdne bloky a bunky s medzerami', () => {
     expect(text(o.xml)).toContain('Ostatné informácie');
     expect(o.warnings.join(' ')).toMatch(/vynechali/);
   });
-  it('dom bez parciel na LV: bloky pozemku preč, upozornenie', () => {
+  it('dom: pozemok pod stavbou z LV ide do prvého bloku „Pozemku“, prázdny druhý blok preč', () => {
     const o = fillReservationXml(parcelDoc, base({ kind: 'dom', lv: { ...lv, parcels: [{ ...lv.parcels[0]!, number: '999/9' }], buildings: [{ supisne: '88', parcel: '999/9', description: 'rodinný dom' }] } }));
+    expect((o.xml.match(/<w:tbl>/g) ?? []).length).toBe(1);
+    expect(text(o.xml)).toContain('999/9');
+    expect(o.warnings.join(' ')).toMatch(/nevyužitý blok/);
+  });
+  it('dom bez parciel na LV: bloky pozemku preč, upozornenie', () => {
+    const o = fillReservationXml(parcelDoc, base({ kind: 'dom', lv: { ...lv, parcels: [], buildings: [{ supisne: '88', parcel: '999/9', description: 'rodinný dom' }] } }));
     expect((o.xml.match(/<w:tbl>/g) ?? []).length).toBe(0);
     expect(text(o.xml)).not.toContain('ako aj');
     expect(o.warnings.join(' ')).toMatch(/pozemok pod stavbou/);
