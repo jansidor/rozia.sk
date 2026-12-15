@@ -14,7 +14,7 @@
 import { locativeSk } from './sk-locative';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import {
-  TemplateError, brokerValues, commonFixes, countSk, decode, encode, fillCell, fillParagraphXml, floorOf, formatNumber, norm, officeOf, paraText,
+  OFFICE_ADDRESS, TemplateError, brokerValues, commonFixes, countSk, decode, encode, fillCell, fillParagraphXml, floorOf, formatNumber, norm, officeOf, paraText,
   polishParagraphs, replaceCellText, replaceInParagraph, titleCase,
   type ContractBroker,
 } from './contract';
@@ -384,8 +384,8 @@ export function fillReservationXml(xml: string, d: ReservationData): FillResult 
       // Šablóna je písaná pre s.r.o. („zastúpená“). Fyzickú osobu (Ján Sidor) zastupuje maklér: „zastúpený“.
       let x = replace.get(i) ?? paras[i]!.xml;
       if (d.broker!.legalForm === 'fo') x = replaceInParagraph(x, /zastúpená/, () => 'zastúpený').xml;
-      // Adresu kancelárie CRM nepozná a šablóna ju má len ako vzor: vynechá sa.
-      x = replaceInParagraph(x, /,?[ \u00a0]*adresa kancelárie:[ \u00a0]*[.…]*\(ak je iná ako sídlo\)[.…]*[ \u00a0]*/, () => '').xml;
+      // Adresa kancelárie: vzor „…(ak je iná ako sídlo)…“ sa nahradí adresou prevádzky.
+      x = replaceInParagraph(x, /(?<=adresa kancelárie:)[ \u00a0]*[.…]*\(ak je iná ako sídlo\)[.…]*[ \u00a0]*(?=,)/, () => ` ${OFFICE_ADDRESS}`).xml;
       replace.set(i, x);
       if (!bv.seat || !bv.ico || !bv.iban) warnings.push('V hlavičke chýbajú údaje sprostredkovateľa (sídlo, IČO alebo IBAN). Doplňte ich v Financie → Faktúry (vystavovateľ) alebo ručne.');
     } else if (/^Budúci predávajúci je vlastníkom/.test(t)) {

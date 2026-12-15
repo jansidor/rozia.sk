@@ -49,6 +49,9 @@ export interface ContractBroker {
   vatPayer?: boolean | null;
 }
 
+/** Adresa kancelárie (verejná adresa prevádzky, potvrdená 15. 12. 2026); zmluvy o sprostredkovaní ju majú v šablóne, rezervácie sa dopĺňajú. */
+export const OFFICE_ADDRESS = 'Podhora 55, 034 01 Ružomberok';
+
 /** Predvolený sprostredkovateľ, kým v Financie → Faktúry nie je zadaný vystavovateľ: Ján Sidor ako fyzická osoba, ostatné údaje ostanú bodkované. */
 export const DEFAULT_BROKER: ContractBroker = {
   name: 'Ján Sidor', tradeName: null, legalForm: 'fo', ico: null, street: null, zip: null, city: null, email: null, iban: null, phone: null,
@@ -661,15 +664,6 @@ export function fillContractXml(xml: string, d: ContractData): FillResult {
   }
   out = polishParagraphs(out, commonFixes(d.lv ? muni : null)).xml;
   if (d.lv && hasCityDistricts(muni)) warnings.push('Nehnuteľnosť je v meste s mestskými časťami: doplňte mestskú časť.');
-  if (d.broker) {
-    // Adresu kancelárie CRM nepozná: ak ju šablóna má predvyplnenú (zo starej s.r.o.), maklér ju musí overiť.
-    for (const t of tablesOf(out)) {
-      const cells = [...t[0].matchAll(/<w:tc>[\s\S]*?<\/w:tc>/g)].map((m) => norm(paraText(m[0])));
-      const i = cells.findIndex((c) => c.toLowerCase() === 'adresa kancelárie:');
-      const val = i >= 0 ? (cells[i + 1] ?? '').replace(/[.…]{3,}|ak je iná ako sídlo/g, '').trim() : '';
-      if (val) { warnings.push(`Adresa kancelárie v hlavičke je zo šablóny („${val}“). Ak už neplatí, opravte ju.`); break; }
-    }
-  }
   return { xml: out, filled: [...new Set(filled)], warnings };
 }
 

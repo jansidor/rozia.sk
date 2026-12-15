@@ -78,8 +78,7 @@ describe('rezervačná dohoda', () => {
     expect(t).toContain('IČO: 50 569 104');
     expect(t).toContain('zastúpený: Peter Maklér');
     expect(t).toContain('IBAN: SK00 0000 0000 0000 0000 0000');
-    expect(t).not.toContain('adresa kancelárie');
-    expect(t).toContain('034 01 Ružomberok, IČO');
+    expect(t).toContain('034 01 Ružomberok, adresa kancelárie: Podhora 55, 034 01 Ružomberok, IČO');
   });
   it('LV, katastrálne územie, úrad', () => {
     expect(t).toContain('LV č. 2471 pre katastrálne územie Liptovská Teplá vedenom Okresným úradom Ružomberok');
