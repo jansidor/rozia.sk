@@ -437,7 +437,7 @@ export function fillContractXml(xml: string, d: ContractData): FillResult {
     out = addCoOwners(out, xml, owners, d.coOwners ?? []);
     warnings.push(known >= owners - 1
       ? `Na LV je ${owners} vlastníkov. Zmluvu musia podpísať všetci. Údaje spoluvlastníkov sú z LV, skontrolujte ich.`
-      : `Na LV je ${owners} vlastníkov. Do zmluvy sme pridali tabuľky a riadky podpisu pre ďalších spoluvlastníkov${known ? ' (časť údajov chýba)' : ', ich údaje doplňte ručne'} a zmluvu musia podpísať všetci.`);
+      : `Na LV je ${owners} vlastníkov. Do zmluvy sme pridali tabuľky a riadky podpisu pre ďalších spoluvlastníkov${known ? ' (časť údajov chýba)' : ', ich údaje doplňte ručne'} a zmluvu musia podpísať všetci. Údaje z LV si uložíte v kroku Zmluva: „Doplniť vlastníkov z LV“.`);
   }
   if (d.broker) {
     const missing: string[] = [];

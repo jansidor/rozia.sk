@@ -254,6 +254,14 @@ describe('hlavička: sprostredkovateľ', () => {
     expect(skBirthDate(null)).toBeNull();
   });
 
+  it('vlastníci nie sú uložení: upozornenie odkáže na „Doplniť vlastníkov z LV“', () => {
+    const x = `<w:document><w:body>${p(r('Záujemcom:'))}${clientTable()}</w:body></w:document>`;
+    const lv = { lvNo: '1', district: null, municipality: null, cadastralArea: null, parcels: [], buildings: [], units: [], ownerShare: '3/4', ownerCount: 2 };
+    const res = fillContractXml(x, { ...base, lv });
+    expect(res.xml).toContain('údaje doplňte ručne');
+    expect(res.warnings.join(' ')).toMatch(/Doplniť vlastníkov z LV/);
+  });
+
   it('bez broker sa tabuľka nemení', () => {
     expect(fillContractXml(xml, base).xml).not.toContain('Ján Sidor');
   });
