@@ -186,14 +186,21 @@ export function analyzeProperties({
  * Rozbor dopytov kupujúcich (inquiries). Rozia pre ne zatiaľ nemá tabuľku (mapovanie 2.4), preto sa len spočítajú:
  * koľko patrí importovaným klientom, koľko má makléra, rozdelenie podľa stavu a počet kategórií. Nič sa nezapisuje.
  */
-export function analyzeInquiries({ inquiries, inquiryCategories, users, importedClients = new Map(), states }) {
+export function analyzeInquiries({ inquiries, inquiryCategories, users, importedClients = new Map(), states, categories }) {
+  const cats = codebook(categories);
   const st = codebook(states);
   const userById = new Map((users?.rows ?? []).map((u) => [clean(u.id), u]));
   const catCount = new Map();
+  const catTypes = new Map();
   for (const r of inquiryCategories?.rows ?? []) {
     const i = clean(r.inquiry_id);
-    if (i) catCount.set(i, (catCount.get(i) ?? 0) + 1);
+    if (!i) continue;
+    catCount.set(i, (catCount.get(i) ?? 0) + 1);
+    const cid = clean(r.category_id);
+    const t = propertyTypeFrom(cats.get(cid) ?? '');
+    if (t) { const set = catTypes.get(i) ?? new Set(); set.add(t); catTypes.set(i, set); }
   }
+  const records = [];
   const report = {
     rows_total: inquiries.rows.length,
     skipped_no_id: 0, skipped_duplicate_id: 0, skipped_deleted: 0,
@@ -204,9 +211,10 @@ export function analyzeInquiries({ inquiries, inquiryCategories, users, imported
     by_state: {},
     ignored_columns: inquiries.columns.filter((c) => INQUIRY_NEVER_IMPORT.includes(c)),
     missing_columns: ['id'].filter((c) => !inquiries.columns.includes(c)),
-    target_table: null,
+    to_import: 0, skipped_no_client: 0,
+    target_table: 'buyer_inquiries',
   };
-  if (report.missing_columns.length > 0) return { report };
+  if (report.missing_columns.length > 0) return { report, records };
   const seen = new Set();
   for (const row of inquiries.rows) {
     const id = clean(row.id);
@@ -229,9 +237,19 @@ export function analyzeInquiries({ inquiries, inquiryCategories, users, imported
     if (n > 0) report.with_categories += 1;
     report.categories_total += n;
     const sRaw = clean(row.state_id ?? row.status);
-    bump(report.by_state, st.get(sRaw) || sRaw || '(prázdny)');
+    const stateName = st.get(sRaw) || sRaw || '(prázdny)';
+    bump(report.by_state, stateName);
+    if (!c || !importedClients.has(c)) { report.skipped_no_client += 1; continue; }
+    const f = fold(stateName);
+    const status = /uzavret|zrusen|ukoncen|neaktiv|zobchod|splnen/.test(f) ? 'uzavrety' : /aktiv|nov|rozpracov|otvoren/.test(f) ? 'aktivny' : 'iny';
+    records.push({
+      source_id: id.slice(0, 40), client_source_id: c.slice(0, 40),
+      broker_email: u && !truthy(u.deleted) ? emailOk(u.email ?? '') : null,
+      status, state_label: stateName.slice(0, 80), categories: [...(catTypes.get(id) ?? [])].sort(),
+    });
   }
-  return { report };
+  report.to_import = records.length;
+  return { report, records };
 }
 
 const lit = (v) => (v == null ? 'null' : `'${String(v).replace(/'/g, "''")}'`);
@@ -262,6 +280,32 @@ export function buildMandatesSql(records, { batchId } = {}) {
     'on conflict (source, source_id) do nothing;',
     "-- Kontrola: select status, count(*) from mandates where source = 'najbyvanie-import' group by status;",
     `-- Ak je počet menší ako ${records.length}, chýba klient alebo maklér (klient bez vlastníka a maklér nie je v Tíme). Po pozvaní maklérov spusti súbor znova.`,
+    '',
+  ].join('\n');
+}
+
+/**
+ * SQL na vloženie dopytov kupujúcich do buyer_inquiries (migrácia 0037). Klienta hľadá podľa (najbyvanie-import, id klienta v crm2),
+ * preto stačí, že klienti už sú v databáze (aj z predošlej dávky). Maklér sa berie z e-mailu v staff, inak sa nechá prázdny.
+ * Opakovanie nič nezdvojí. `batchId` umožní vrátiť len dopyty: delete from buyer_inquiries where import_batch_id = '…'.
+ */
+export function buildInquiriesSql(records, { batchId } = {}) {
+  if (batchId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(batchId)) throw new Error('Neplatné id dávky');
+  if (records.length === 0) return '-- Dopyty: nič na vloženie.\n';
+  const arr = (a) => `array[${a.map(lit).join(', ')}]::text[]`;
+  const rows = records.map((r) => `(${[lit(r.source_id), lit(r.client_source_id), lit(r.broker_email), lit(r.status), lit(r.state_label), arr(r.categories)].join(', ')})`);
+  return [
+    `-- Dopyty kupujúcich z crm2: ${records.length} riadkov na vloženie (vyžaduje migráciu 0037).`,
+    ...(batchId ? [`-- Vrátenie dopytov: delete from buyer_inquiries where import_batch_id = '${batchId}';`] : []),
+    'insert into buyer_inquiries (source, source_id, client_id, broker_id, status, state_label, categories, import_batch_id)',
+    `select 'najbyvanie-import', v.source_id, c.id, (select s.id from staff s where lower(s.email) = v.broker_email and s.active limit 1), v.status, v.state_label, v.categories, ${batchId ? `'${batchId}'::uuid` : 'null'}`,
+    'from (values',
+    rows.join(',\n'),
+    ') as v (source_id, client_source_id, broker_email, status, state_label, categories)',
+    "join clients c on c.source = 'najbyvanie-import' and c.source_id = v.client_source_id and c.anonymized_at is null",
+    'on conflict (source, source_id) do nothing;',
+    "-- Kontrola: select status, count(*) from buyer_inquiries group by status;",
+    `-- Ak je počet menší ako ${records.length}, chýba klient (zmazaný, zrušený alebo anonymizovaný).`,
     '',
   ].join('\n');
 }

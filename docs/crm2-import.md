@@ -22,8 +22,11 @@ Zdroj dát je **crm2**, len na čítanie. Originálne CRM sa nikdy nečíta ani 
 - Prevod číselníkov podľa názvu (`scripts/lib/najbyvanie-properties.mjs`): akcia → `predaj`/`prenajom` (kúpa sa preskočí), kategória → `byty`/`domy`/`pozemky`/`komercnepriestory`/`stavby`, stav → `aktivny`/`predany`/`archiv`. Neznámy stav ide do archívu, neznáme hodnoty dry-run vypíše podľa názvu číselníka (`unmapped_*`).
 - Nikdy sa neprenáša: `data`, provízie, predajná cena, tipy, spolupráca, poznámky (`PROPERTY_NEVER_IMPORT`).
 
-### Dopyty (`inquiries`)
-Len rozbor (počty, väzba na importovaných klientov, stav, počet kategórií). Rozia pre dopyty kupujúcich zatiaľ nemá tabuľku (mapovanie 2.4), do SQL nejdú.
+### Dopyty (`inquiries` → `buyer_inquiries`, migrácia 0037)
+Prenáša sa len väzba na importovaného klienta, maklér (podľa e-mailu v `staff`), stav (aktívny/uzavretý/iný + pôvodný názov) a kategórie (prevedené na typy rozia z `inquiry_categories` + `n_categories`). Voľný text ani kontakty nie. Dopyty zmazané alebo bez importovaného klienta sa preskočia. V CRM sa zobrazujú na karte klienta („Dopyty kupujúceho“), vidí ich majiteľ klienta a admin; anonymizáciou klienta sa zmažú.
+- Spolu s klientmi: `node scripts/import-najbyvanie.mjs --dir import-data --sql …` (dopyty sú v tom istom SQL).
+- Len dopyty na databázu, kde klienti už sú (napr. prod): `--inquiries-only`. Potrebné súbory: `clients.csv`, `users.csv`, `inquiries.csv`, `inquiry_categories.csv`, `n_categories.csv`, `inquiry_states.csv`.
+- Vrátenie: `delete from buyer_inquiries where import_batch_id = '<batch>';`
 
 ### Test
 CI (job `databaza`) vygeneruje SQL z vymyslených dát `tests/fixtures/crm2`, spustí ho dvakrát a overí počty, prevod a vrátenie dávky (`supabase/tests/import_najbyvanie_*.sql`).

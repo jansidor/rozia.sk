@@ -33,6 +33,20 @@ begin
     raise exception 'Vložil sa nábor, ktorý sa mal preskočiť';
   end if;
 
+  select count(*) into n from buyer_inquiries where source = 'najbyvanie-import';
+  if n <> 2 then raise exception 'Dopyty: čakal som 2, je %', n; end if;
+  if not exists (select 1 from buyer_inquiries b join clients c on c.id = b.client_id
+                 where b.source_id = '301' and c.source_id = '101' and b.status = 'aktivny'
+                   and b.categories = array['byty', 'domy']::text[] and b.broker_id = '00000000-0000-0000-0000-00000000c2a1') then
+    raise exception 'Dopyt 301 nesedí';
+  end if;
+  if not exists (select 1 from buyer_inquiries where source_id = '302' and status = 'uzavrety' and categories = array['byty']::text[]) then
+    raise exception 'Dopyt 302 nesedí';
+  end if;
+  if exists (select 1 from buyer_inquiries where source_id in ('303', '304')) then
+    raise exception 'Vložil sa dopyt, ktorý sa mal preskočiť';
+  end if;
+
   -- vrátenie dávky: najprv nábory, potom klienti
   delete from mandates m using clients c where m.client_id = c.id and m.source = 'najbyvanie-import'
     and c.import_batch_id = '11111111-2222-3333-4444-555555555555';
