@@ -671,12 +671,54 @@ export function fillContractXml(xml: string, d: ContractData): FillResult {
 }
 
 /** Celý .docx: rozbalí, vyplní document.xml, zabalí späť. Ostatné časti dokumentu ostanú bajt po bajte rovnaké. */
+/** Červená farba písma (FF0000, C00000 …), ktorou šablóny značia miesta na doplnenie. */
+const RED_COLOR = /<w:color\b[^>]*w:val="([0-9A-Fa-f]{6})"[^>]*\/>/g;
+const isRed = (hex: string) => { const n = parseInt(hex, 16); return (n >> 16) >= 0xc0 && ((n >> 8) & 0xff) <= 0x40 && (n & 0xff) <= 0x40; };
+const unmark = (rPr: string) => rPr.replace(/<w:highlight\b[^>]*\/>/g, '').replace(RED_COLOR, (m, hex: string) => (isRed(hex) ? '' : m));
+const BLANK_RUN = /(\.{3,}|…+)/;
+/** Voľba v lomkách, ktorú vyberá maklér (napr. „/podielového spoluvlastníctva, každý v podiele ½/“); zlomky a čísla parciel nie. */
+const SLASH_CHOICE = /\/[^/\d]{4,}[^/]*\//g;
+
+/**
+ * Šablóny značia miesta na doplnenie žltým zvýraznením a červeným písmom. Vo vygenerovanom dokumente je doplnený
+ * aj predvolený text čierny a bez zvýraznenia; označené ostanú len bodky na ručné doplnenie a voľby v lomkách.
+ * (Prvý parameter, šablóna, ostáva kvôli volaniam; dnes sa nepoužíva.)
+ */
+export function clearFilledHighlights(_templateXml: string, outXml: string): string {
+  return outXml.replace(/<w:p[ >][\s\S]*?<\/w:p>/g, (pXml) => {
+    if (!pXml.includes('<w:highlight') && !/<w:color\b[^>]*w:val="[0-9A-Fa-f]{6}"/.test(pXml)) return pXml;
+    // Rozsahy volieb v lomkách v texte odseku: behy, ktoré do nich zasahujú, ostanú označené.
+    const full = paraText(pXml);
+    const keep: [number, number][] = [...full.matchAll(SLASH_CHOICE)].map((m) => [m.index!, m.index! + m[0].length]);
+    let pos = 0;
+    return pXml.replace(/<w:r[ >][\s\S]*?<\/w:r>/g, (rXml) => {
+      const text = paraText(rXml);
+      const start = pos;
+      pos += text.length;
+      if (!text || keep.some(([a, b]) => start < b && pos > a)) return rXml;
+      const rPrM = rXml.match(/<w:rPr>[\s\S]*?<\/w:rPr>/);
+      if (!rPrM) return rXml;
+      const rPr = rPrM[0];
+      const plainRPr = unmark(rPr);
+      if (plainRPr === rPr) return rXml;
+      if (!BLANK_RUN.test(text)) return rXml.replace(rPr, plainRPr);
+      // Beh s doplneným textom aj bodkami (napr. „…, e-mail: a@b.sk, tel.: .......“): označené ostanú len bodky.
+      const parts = rXml.match(/^(<w:r\b[^>]*>)<w:rPr>[\s\S]*?<\/w:rPr><w:t(?: [^>]*)?>[^<]*<\/w:t><\/w:r>$/);
+      if (!parts || !/[^\s.…]/.test(text)) return rXml;
+      const open = parts[1]!;
+      return text.split(BLANK_RUN).filter((seg) => seg !== '')
+        .map((seg) => `${open}${BLANK_RUN.test(seg) ? rPr : plainRPr}<w:t xml:space="preserve">${encode(seg)}</w:t></w:r>`).join('');
+    });
+  });
+}
+
 export function fillContractDocx(docx: Uint8Array, d: ContractData): { bytes: Uint8Array; filled: string[]; warnings: string[] } {
   let files: Record<string, Uint8Array>;
   try { files = unzipSync(docx); } catch { throw new TemplateError('Šablóna nie je platný Word dokument.'); }
   const doc = files['word/document.xml'];
   if (!doc) throw new TemplateError('Šablóna nie je platný Word dokument.');
-  const r = fillContractXml(strFromU8(doc), d);
-  files['word/document.xml'] = strToU8(r.xml);
+  const src = strFromU8(doc);
+  const r = fillContractXml(src, d);
+  files['word/document.xml'] = strToU8(clearFilledHighlights(src, r.xml));
   return { bytes: zipSync(files, { level: 6 }), filled: r.filled, warnings: r.warnings };
 }

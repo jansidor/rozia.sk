@@ -42,7 +42,7 @@ export const MAX_LV_BYTES = 10 * 1024 * 1024;
 
 /** Rodné číslo (s lomkou aj bez) a IČO-podobné 10-ciferné čísla po „r.č.“ – vždy preč. */
 const BIRTH_NO = /\b\d{2}[0156]\d[0-3]\d\s*\/?\s*\d{3,4}\b/g;
-export const stripBirthNumbers = (s: string) => s.replace(/(rodné\s+číslo|r\.\s*č\.)\s*:?\s*/gi, '').replace(BIRTH_NO, '').replace(/,\s*,/g, ',').replace(/\s{2,}/g, ' ').trim();
+export const stripBirthNumbers = (s: string) => s.replace(/(rodné\s+číslo|(?<!\p{L})r\.\s*č\.)\s*:?\s*/giu, '').replace(BIRTH_NO, '').replace(/,\s*,/g, ',').replace(/\s{2,}/g, ' ').trim();
 
 /** HTML výpis → riadkový text (bloky a bunky tabuľky oddelené, entity dekódované). */
 export function htmlToText(html: string): string {
@@ -213,7 +213,9 @@ function parseB(b: string): (LvOwner & { line: number })[] {
     const beforeShare = body.slice(0, share.index).trim();
     // Zalomený riadok: „…, SR, Dátum narodenia:   1/1“ a dátum až na nasledujúcom riadku.
     const dateOnNextLine = /narodenia\s*:\s*$/i.test(beforeShare);
-    let who = stripBirthNumbers(beforeShare.replace(/[,\s]*Dátum\s+narodenia\s*:?\s*$/i, ''));
+    // Zalomené „…, SR, Dátum“ / „narodenia:“ na ďalšom riadku (PDF z ESKN).
+    const dateWordOnly = /[,\s]Dátum\s*$/i.test(beforeShare);
+    let who = stripBirthNumbers(beforeShare.replace(/[,\s]*Dátum(?:\s+narodenia\s*:?)?\s*$/i, ''));
     // Výpis z cica.vugk.sk: na riadku je len poradové číslo a podiel, meno stojí na riadku nad ním.
     if (!who) {
       const parts: string[] = [];
@@ -239,6 +241,13 @@ function parseB(b: string): (LvOwner & { line: number })[] {
         ?? (dateOnNextLine ? lines[k]!.match(/^\s*(\d{1,2}\.\s?\d{1,2}\.\s?\d{4})\b/) : null);
       if (d) { birthDate = d[1]!.replace(/\s/g, ''); break; }
     }
+    // ESKN uvádza neznámy dátum ako „Dátum narodenia: -“ a pri niektorých osobách „(dat. nar. 23.02.1943)“ priamo za menom.
+    const inName = name.match(/\s*\(\s*dat\.\s*nar\.\s*(\d{1,2}\.\s?\d{1,2}\.\s?\d{4})\s*\)\s*/i);
+    if (inName) {
+      name = clean(name.replace(inName[0], ' ')) ?? name;
+      birthDate ??= inName[1]!.replace(/\s/g, '');
+    }
+    detail = clean(detail.replace(/(?:^|,\s*)Dátum\s+narodenia\s*:\s*-?\s*$/i, '')) ?? '';
     if (name && !/^(Priezvisko|Poradové)/i.test(name)) {
       owners.push({ order: Number(start[1]), lvOrder: Number(start[1]), name, detail, share: share[1]!.replace(/\s/g, ''), birthDate, line: i0 });
     }
@@ -534,6 +543,9 @@ export function ownerAddress(detail: string): string | null {
     .filter(Boolean)
     .filter((t) => !TITLE_TOKEN.test(t) && !/^(SR|Slovenská\s+republika|BSM)$/i.test(t) && !/^(Dátum|narodenia)/i.test(t))
     .map((t) => t.replace(/^PSČ\s*/i, ''));
+  // „Ružomberok, 034 01“ → „034 01 Ružomberok“ (slovenský zápis adresy).
+  const zipAt = parts.findIndex((t, i) => i > 0 && /^\d{3} ?\d{2}$/.test(t));
+  if (zipAt > 0 && !/\d/.test(parts[zipAt - 1]!)) parts.splice(zipAt - 1, 2, `${parts[zipAt]!.replace(/^(\d{3}) ?(\d{2})$/, '$1 $2')} ${parts[zipAt - 1]}`);
   const a = parts.join(', ');
   return a ? a.slice(0, 300) : null;
 }

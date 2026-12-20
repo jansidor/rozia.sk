@@ -263,14 +263,14 @@ describe('LV: predvolený typ nehnuteľnosti', () => {
 
 describe('LV: vlastníci na uloženie k náboru', () => {
   it('adresa bez titulov, štátu a zvyškov hlavičky; rodné číslo nikdy', () => {
-    expect(ownerAddress('Mgr., Ulica 1/1, Mesto, PSČ 000 00, SR , Dátum')).toBe('Ulica 1/1, Mesto, 000 00');
-    expect(ownerAddress('Hlavná 5, Ružomberok, PSČ 034 01, SR, rodné číslo: 700101/1234')).toBe('Hlavná 5, Ružomberok, 034 01');
+    expect(ownerAddress('Mgr., Ulica 1/1, Mesto, PSČ 000 00, SR , Dátum')).toBe('Ulica 1/1, 000 00 Mesto');
+    expect(ownerAddress('Hlavná 5, Ružomberok, PSČ 034 01, SR, rodné číslo: 700101/1234')).toBe('Hlavná 5, 034 01 Ružomberok');
     expect(ownerAddress('SR')).toBeNull();
   });
   it('z reálneho tvaru výpisu: meno, adresa, ISO dátum narodenia, podiel, klient', () => {
     const lv = parseLvText(fx('lv-cica-bez-rc.txt'));
     const o = toStoredOwners(lv, 0);
-    expect(o).toEqual([{ name: expect.stringMatching(/^Vzorový Jozef/), address: 'Ulica 1/1, Mesto, 000 00', birthDate: '1970-01-01', share: '1/1', isClient: true }]);
+    expect(o).toEqual([{ name: expect.stringMatching(/^Vzorový Jozef/), address: 'Ulica 1/1, 000 00 Mesto', birthDate: '1970-01-01', share: '1/1', isClient: true }]);
     expect(JSON.stringify(o)).not.toMatch(/\d{6}\s*\/\s*\d{3,4}/);
   });
   it('viac vlastníkov: iba jeden je klient', () => {
@@ -333,5 +333,37 @@ describe('LV z cica.vugk.sk: hlavička s kódmi', () => {
     expect(lv.district).toBe('Ružomberok');
     expect(lv.municipality).toBe('KALAMENY');
     expect(lv.cadastralArea).toBe('Kalameny');
+  });
+});
+
+describe('LV: PDF výpis ESKN, pozemky registra E (vymyslené údaje)', () => {
+  it('„(dat. nar. …)“ v mene, správca a „por. č.“ v zápise o správe', () => {
+    const lv = parseLvText(fx('lv-eskn-pdf-1.txt'));
+    expect(lv.lvNo).toBe('1111');
+    expect(lv.parcels).toEqual([{ register: 'E', number: '100/3', areaM2: 14, kind: 'Orná pôda' }]);
+    expect(lv.owners.map((o) => [o.name, o.birthDate, o.share])).toEqual([
+      ['Vzorová Anna', '01.01.1950', '1/3'],
+      ['Vzorový Peter', null, '1/3'],
+      ['Vzor Invest s.r.o.', null, '1/3'],
+    ]);
+    expect(lv.owners[1]!.detail).toBe('');
+    expect(lv.owners[2]!.detail).toBe('Ulica 1, Bratislava, PSČ 811 01, SR, IČO: 12345678');
+    expect(lv.encumbrances).toEqual([]);
+    expect(lv.warnings.join(' ')).toMatch(/por\. č\. 1, 3 je pod por\. č\. 4 správa/);
+  });
+  it('adresa a dátum narodenia na riadku pod menom', () => {
+    const lv = parseLvText(fx('lv-eskn-pdf-2.txt'));
+    expect(lv.owners.map((o) => [o.name, o.birthDate, o.share])).toEqual([
+      ['Ukážková Eva Mária r. Ukážková', '02.03.1990', '1/3'],
+      ['VZOROVÝ Peter', null, '1/3'],
+      ['Vzor Invest s.r.o.', null, '1/3'],
+    ]);
+    expect(toStoredOwners(lv, 0)[0]).toMatchObject({ address: 'Vzorová 5/3, 034 01 Ružomberok', birthDate: '1990-03-02', isClient: true });
+  });
+  it('zalomené „Dátum / narodenia:“ nezostane v adrese', () => {
+    const lv = parseLvText(fx('lv-eskn-pdf-3.txt'));
+    expect(lv.parcels).toEqual([{ register: 'E', number: '200', areaM2: 8227, kind: 'Trvalý trávny porast' }]);
+    expect(lv.owners[0]).toMatchObject({ name: 'Vzorová Anna r. Ukážková', detail: 'Ukážková 7/2, Ružomberok, PSČ 034 01, SR', birthDate: '01.01.1950', share: '1/2' });
+    expect(toStoredOwners(lv, 0)[0]!.address).toBe('Ukážková 7/2, 034 01 Ružomberok');
   });
 });
