@@ -29,7 +29,7 @@ export default async function LegalInbox({ searchParams }: { searchParams: Promi
             <span className="block text-muted">
               {CONTRACT_KIND_LABEL[r.contract_kind] ?? r.contract_kind} · {propertyTypeLabel(r.property_type)}, {transactionLabel(r.transaction).toLowerCase()}{r.address ? ` · ${r.address}` : ''}
             </span>
-            <span className="mt-1 block text-sm">
+            <span className="mt-1 block text-base">
               <strong className={r.status === 'odoslane' ? 'text-danger' : ''}>{LEGAL_STATUS_LABEL[r.status]}</strong>
               <span className="text-muted"> · maklér {r.broker_name ?? '–'} · {r.file_count} dokumentov · {dateTime(r.updated_at)}</span>
             </span>

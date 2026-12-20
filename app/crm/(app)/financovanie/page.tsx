@@ -62,7 +62,7 @@ export default async function FinancingList({ searchParams }: { searchParams: Pr
                   {wanted && <span className="mb-1 inline-block rounded-full bg-green-950 px-3 py-0.5 text-base font-semibold text-white">Chce financovanie cez nás</span>}
                   <span className="block text-lg font-semibold">{r.title}</span>
                   <span className="block text-muted">{b?.name ?? 'bez pobočky'} · {STATUS_SK[r.status] ?? r.status} · {dateTime(r.created_at)}</span>
-                  <span className="mt-1 block text-sm font-medium">Financovanie: {FINANCING_SK[r.financing_status] ?? r.financing_status}</span>
+                  <span className="mt-1 block text-base font-medium">Financovanie: {FINANCING_SK[r.financing_status] ?? r.financing_status}</span>
                 </Link>
               </li>
             );

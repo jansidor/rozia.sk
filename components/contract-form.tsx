@@ -14,14 +14,14 @@ export function ContractForm({ id, transaction, today }: { id: string; transacti
       <form method="get" action={`/crm/nabory/${id}/zmluva/`} className="mt-3 space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <fieldset>
-            <legend className="mb-1.5 text-sm font-medium">Druh zmluvy</legend>
+            <legend className="mb-1.5 text-base font-medium">Druh zmluvy</legend>
             <div className="space-y-2">
               <label className={radio}><input type="radio" name="druh" value="exkluzivna" defaultChecked className="size-5 accent-green-950" /> Exkluzívna (výhradná)</label>
               <label className={radio}><input type="radio" name="druh" value="neexkluzivna" className="size-5 accent-green-950" /> Neexkluzívna</label>
             </div>
           </fieldset>
           <fieldset>
-            <legend className="mb-1.5 text-sm font-medium">Kde sa podpisuje</legend>
+            <legend className="mb-1.5 text-base font-medium">Kde sa podpisuje</legend>
             <div className="space-y-2">
               <label className={radio}><input type="radio" name="miesto" value="mimo-priestorov" defaultChecked className="size-5 accent-green-950" /> Mimo kancelárie (u klienta)</label>
               <label className={radio}><input type="radio" name="miesto" value="v-priestoroch" className="size-5 accent-green-950" /> V kancelárii</label>
@@ -30,15 +30,15 @@ export function ContractForm({ id, transaction, today }: { id: string; transacti
         </div>
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
-            <label htmlFor={`zm-do-${id}`} className="mb-1.5 block text-sm font-medium">Platnosť do <span className="font-normal text-muted">(nepovinné)</span></label>
+            <label htmlFor={`zm-do-${id}`} className="mb-1.5 block text-base font-medium">Platnosť do <span className="font-normal text-muted">(nepovinné)</span></label>
             <input id={`zm-do-${id}`} type="date" name="platnost" min={today} className={inputStyles} />
           </div>
           <div>
-            <label htmlFor={`zm-v-${id}`} className="mb-1.5 block text-sm font-medium">Podpis v <span className="font-normal text-muted">(6. pád)</span></label>
+            <label htmlFor={`zm-v-${id}`} className="mb-1.5 block text-base font-medium">Podpis v <span className="font-normal text-muted">(6. pád)</span></label>
             <input id={`zm-v-${id}`} name="podpis_v" maxLength={60} placeholder="Ružomberku" className={inputStyles} />
           </div>
           <div>
-            <label htmlFor={`zm-dna-${id}`} className="mb-1.5 block text-sm font-medium">Dňa</label>
+            <label htmlFor={`zm-dna-${id}`} className="mb-1.5 block text-base font-medium">Dňa</label>
             <input id={`zm-dna-${id}`} type="date" name="podpis_dna" defaultValue={today} className={inputStyles} />
           </div>
         </div>

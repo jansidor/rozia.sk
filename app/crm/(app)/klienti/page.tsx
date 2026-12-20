@@ -55,7 +55,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
                 <Link href={clientsHref(f, { view: v.value })} aria-current={f.view === v.value ? 'page' : undefined}
                   className={'inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-base font-medium ' + (f.view === v.value ? 'bg-green-950 text-white' : 'text-green-950 hover:bg-green-50')}>
                   {v.label}
-                  {v.value === 'nepridelenia' && <span className={'tabular rounded-full px-1.5 text-sm ' + (f.view === v.value ? 'bg-white/15' : 'bg-surface text-muted')}>{unassigned ?? 0}</span>}
+                  {v.value === 'nepridelenia' && <span className={'tabular rounded-full px-1.5 text-base ' + (f.view === v.value ? 'bg-white/15' : 'bg-surface text-muted')}>{unassigned ?? 0}</span>}
                 </Link>
               </li>
             ))}

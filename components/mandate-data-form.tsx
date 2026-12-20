@@ -13,7 +13,7 @@ export function MandateDataForm({ id, saved }: { id: string; saved: MandateValue
   const v = state.values ?? saved;
   const field = (name: keyof MandateValues, label: string, extra: { wide?: boolean; maxLength?: number; decimal?: boolean; required?: boolean } = {}) => (
     <div className={extra.wide ? 'col-span-2' : undefined}>
-      <label htmlFor={name} className="mb-1.5 block text-sm font-medium">{label}</label>
+      <label htmlFor={name} className="mb-1.5 block text-base font-medium">{label}</label>
       <input id={name} name={name} defaultValue={v[name]} required={extra.required} maxLength={extra.maxLength}
         inputMode={extra.decimal ? 'decimal' : undefined} aria-invalid={state.error ? true : undefined} className={inputStyles} />
     </div>

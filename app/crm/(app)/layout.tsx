@@ -31,10 +31,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const account = (
     <div className="flex items-center gap-3">
       <Link href="/crm/ucet/" className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg hover:bg-white/8">
-        <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-green-500 text-sm font-bold text-green-950">{initials(s.me.fullName)}</span>
+        <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-green-500 text-base font-bold text-green-950">{initials(s.me.fullName)}</span>
         <span className="min-w-0 leading-tight">
           <span className="block truncate text-base font-medium text-white">{s.me.fullName}</span>
-          <span className="block text-sm text-white/70">{ROLE_LABEL[s.me.role]} · Môj účet</span>
+          <span className="block text-base text-white/70">{ROLE_LABEL[s.me.role]} · Môj účet</span>
         </span>
       </Link>
       <form action={signOut}>

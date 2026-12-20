@@ -58,12 +58,12 @@ export default async function ValuationDetail({ params, searchParams }: { params
       <section className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="udaje">
         <h2 id="udaje" className="text-lg font-semibold">Údaje z kalkulačky</h2>
         <dl className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2">
-          <div><dt className="text-sm text-muted">Odhad ceny</dt><dd className="tabular">{range(v.estimate_low, v.estimate_high)}</dd></div>
-          <div><dt className="text-sm text-muted">Predstava klienta</dt><dd>{show(p.predstava_ceny)}</dd></div>
-          <div><dt className="text-sm text-muted">Adresa</dt><dd>{show(p.adresa)}{p.psc ? `, ${String(p.psc)}` : ''}{p.obec ? ` ${String(p.obec)}` : ''}</dd></div>
-          <div><dt className="text-sm text-muted">Stav nehnuteľnosti</dt><dd>{show(p.stav)}</dd></div>
-          <div><dt className="text-sm text-muted">Dôvod</dt><dd>{show(p.dovod)}</dd></div>
-          <div><dt className="text-sm text-muted">Popis domu</dt><dd className="whitespace-pre-wrap">{show(typeof p.dom_popis === 'object' ? JSON.stringify(p.dom_popis) : p.dom_popis)}</dd></div>
+          <div><dt className="text-base text-muted">Odhad ceny</dt><dd className="tabular">{range(v.estimate_low, v.estimate_high)}</dd></div>
+          <div><dt className="text-base text-muted">Predstava klienta</dt><dd>{show(p.predstava_ceny)}</dd></div>
+          <div><dt className="text-base text-muted">Adresa</dt><dd>{show(p.adresa)}{p.psc ? `, ${String(p.psc)}` : ''}{p.obec ? ` ${String(p.obec)}` : ''}</dd></div>
+          <div><dt className="text-base text-muted">Stav nehnuteľnosti</dt><dd>{show(p.stav)}</dd></div>
+          <div><dt className="text-base text-muted">Dôvod</dt><dd>{show(p.dovod)}</dd></div>
+          <div><dt className="text-base text-muted">Popis domu</dt><dd className="whitespace-pre-wrap">{show(typeof p.dom_popis === 'object' ? JSON.stringify(p.dom_popis) : p.dom_popis)}</dd></div>
         </dl>
         {c && (
           <p className="mt-3 border-t border-subtle pt-3">
@@ -77,7 +77,7 @@ export default async function ValuationDetail({ params, searchParams }: { params
       {candidates.length > 0 && (
         <section className="mb-6 rounded-2xl border-2 border-warning bg-warning-bg p-4" aria-labelledby="vrateny">
           <h2 id="vrateny" className="text-lg font-semibold">Klient sa možno vrátil</h2>
-          <p className="text-sm">V systéme je záznam s rovnakým telefónom alebo e-mailom.</p>
+          <p className="text-base">V systéme je záznam s rovnakým telefónom alebo e-mailom.</p>
           <ul className="mt-3 space-y-4">
             {candidates.map((k) => (
               <li key={k.client_id} className="rounded-xl bg-white p-3">
@@ -86,9 +86,9 @@ export default async function ValuationDetail({ params, searchParams }: { params
                     ? <>Predošlý nábor: <strong>{STATUS_SK[k.mandate_status ?? ''] ?? k.mandate_status}</strong>{k.archived_at ? ` (archivovaný ${dateTime(k.archived_at)}${k.archive_reason ? `, dôvod: ${k.archive_reason}` : ''})` : ''}{k.previous_owner ? ` · maklér ${k.previous_owner}` : ''}</>
                     : 'Klient už v systéme je, ale nemá nábor.'}
                 </p>
-                {k.score != null && <p className="text-sm text-muted">Zhoda nehnuteľnosti: {Math.round(k.score * 100)} %{k.is_match ? ' (rovnaká alebo podobná)' : ' (iná nehnuteľnosť)'}</p>}
+                {k.score != null && <p className="text-base text-muted">Zhoda nehnuteľnosti: {Math.round(k.score * 100)} %{k.is_match ? ' (rovnaká alebo podobná)' : ' (iná nehnuteľnosť)'}</p>}
                 {k.changes && Object.keys(k.changes).length > 0 && (
-                  <ul className="mt-2 text-sm">
+                  <ul className="mt-2 text-base">
                     {Object.entries(k.changes).map(([field, ch]) => (
                       <li key={field}>{FIELD_SK[field] ?? field}: {show(ch.old)} → <strong>{show(ch.new)}</strong></li>
                     ))}
@@ -111,7 +111,7 @@ export default async function ValuationDetail({ params, searchParams }: { params
                     </form>
                   )}
                 </div>
-                {k.mandate_status === 'aktivny' && <p className="mt-2 text-sm">Klient má aktívny nábor. Dohodnite sa s jeho maklérom alebo s adminom.</p>}
+                {k.mandate_status === 'aktivny' && <p className="mt-2 text-base">Klient má aktívny nábor. Dohodnite sa s jeho maklérom alebo s adminom.</p>}
               </li>
             ))}
           </ul>
@@ -126,7 +126,7 @@ export default async function ValuationDetail({ params, searchParams }: { params
           <form action={createMandate}>
             <input type="hidden" name="id" value={id} />
             <Button type="submit" variant="brand">Vytvoriť nábor</Button>
-            <p className="mt-2 text-sm text-muted">Údaje klienta, adresa, výmera a predstava ceny sa predvyplnia z ocenenia.</p>
+            <p className="mt-2 text-base text-muted">Údaje klienta, adresa, výmera a predstava ceny sa predvyplnia z ocenenia.</p>
           </form>
         )}
       </section>

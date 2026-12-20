@@ -47,7 +47,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           </fieldset>
           <Button type="submit">Uložiť</Button>
         </form>
-        <p className="mt-3 text-sm text-muted">Naposledy zmenené: {dateTime(get('assignment_mode')?.updated_at)}. Každá zmena sa zapíše do auditu.</p>
+        <p className="mt-3 text-base text-muted">Naposledy zmenené: {dateTime(get('assignment_mode')?.updated_at)}. Každá zmena sa zapíše do auditu.</p>
       </section>
 
       <section className="mt-6 rounded-2xl border border-subtle bg-white p-5 shadow-card" aria-labelledby="uchovavanie">

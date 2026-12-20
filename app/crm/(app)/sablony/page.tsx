@@ -26,7 +26,7 @@ export default async function Templates({ searchParams }: { searchParams: Promis
                 {g.items.map((t) => (
                   <li key={t.code}>
                     <a href={`/crm/sablony/${t.code}/`} className="text-green-700 underline hover:text-green-950" download>{t.title}</a>{' '}
-                    <span className="text-sm text-muted">{t.format.toUpperCase()}{t.version > 1 ? ` · verzia ${t.version}` : ''}</span>
+                    <span className="text-base text-muted">{t.format.toUpperCase()}{t.version > 1 ? ` · verzia ${t.version}` : ''}</span>
                   </li>
                 ))}
               </ul>

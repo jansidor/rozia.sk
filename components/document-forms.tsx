@@ -8,11 +8,11 @@ function SignFields({ id, today }: { id: string; today: string }) {
   return (
     <>
       <div>
-        <label htmlFor={`dk-v-${id}`} className="mb-1.5 block text-sm font-medium">Podpis v <span className="font-normal text-muted">(6. pád)</span></label>
+        <label htmlFor={`dk-v-${id}`} className="mb-1.5 block text-base font-medium">Podpis v <span className="font-normal text-muted">(6. pád)</span></label>
         <input id={`dk-v-${id}`} name="podpis_v" maxLength={60} placeholder="Ružomberku" className={inputStyles} />
       </div>
       <div>
-        <label htmlFor={`dk-dna-${id}`} className="mb-1.5 block text-sm font-medium">Dňa</label>
+        <label htmlFor={`dk-dna-${id}`} className="mb-1.5 block text-base font-medium">Dňa</label>
         <input id={`dk-dna-${id}`} type="date" name="podpis_dna" defaultValue={today} className={inputStyles} />
       </div>
     </>
@@ -28,7 +28,7 @@ export function ReservationForm({ id, today }: { id: string; today: string }) {
       </summary>
       <form method="get" action={`/crm/nabory/${id}/rezervacia/`} className="mt-3 space-y-4">
         <fieldset>
-          <legend className="mb-1.5 text-sm font-medium">Druh dohody</legend>
+          <legend className="mb-1.5 text-base font-medium">Druh dohody</legend>
           <div className="grid gap-2 sm:grid-cols-2">
             <label className={radio}><input type="radio" name="druh" value="express" defaultChecked className="size-5 accent-green-950" /> Expres dohoda (dvojstranná + sprostredkovateľ)</label>
             <label className={radio}><input type="radio" name="druh" value="trojdohoda" className="size-5 accent-green-950" /> Trojdohoda (úschova zálohy, splátky ceny)</label>
@@ -36,11 +36,11 @@ export function ReservationForm({ id, today }: { id: string; today: string }) {
         </fieldset>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <label htmlFor={`rz-zal-${id}`} className="mb-1.5 block text-sm font-medium">Záloha (EUR) <span className="font-normal text-muted">(nepovinné)</span></label>
+            <label htmlFor={`rz-zal-${id}`} className="mb-1.5 block text-base font-medium">Záloha (EUR) <span className="font-normal text-muted">(nepovinné)</span></label>
             <input id={`rz-zal-${id}`} name="zaloha" inputMode="decimal" placeholder="3000" className={inputStyles} />
           </div>
           <div>
-            <label htmlFor={`rz-do-${id}`} className="mb-1.5 block text-sm font-medium">Kúpna zmluva najneskôr do <span className="font-normal text-muted">(nepovinné)</span></label>
+            <label htmlFor={`rz-do-${id}`} className="mb-1.5 block text-base font-medium">Kúpna zmluva najneskôr do <span className="font-normal text-muted">(nepovinné)</span></label>
             <input id={`rz-do-${id}`} type="date" name="termin" min={today} className={inputStyles} />
           </div>
           <SignFields id={`rz-${id}`} today={today} />
@@ -80,7 +80,7 @@ export function PurchaseForm({ id, today, price }: { id: string; today: string; 
       </summary>
       <form method="get" action={`/crm/nabory/${id}/kupna-zmluva/`} className="mt-3 space-y-4">
         <fieldset>
-          <legend className="mb-1.5 text-sm font-medium">Úhrada zvyšku kúpnej ceny</legend>
+          <legend className="mb-1.5 text-base font-medium">Úhrada zvyšku kúpnej ceny</legend>
           <div className="grid gap-2 sm:grid-cols-3">
             <label className={radio}><input type="radio" name="uhrada" value="uschova" defaultChecked className="size-5 accent-green-950" /> Do úschovy (advokát, notár, banka)</label>
             <label className={radio}><input type="radio" name="uhrada" value="ucet" className="size-5 accent-green-950" /> Priamo na účet predávajúceho</label>
@@ -88,7 +88,7 @@ export function PurchaseForm({ id, today, price }: { id: string; today: string; 
           </div>
         </fieldset>
         <fieldset>
-          <legend className="mb-1.5 text-sm font-medium">Správny poplatok za návrh na vklad</legend>
+          <legend className="mb-1.5 text-base font-medium">Správny poplatok za návrh na vklad</legend>
           <div className="grid gap-2 sm:grid-cols-3">
             <label className={radio}><input type="radio" name="poplatok" value="kupujuci" defaultChecked className="size-5 accent-green-950" /> Kupujúci</label>
             <label className={radio}><input type="radio" name="poplatok" value="predavajuci" className="size-5 accent-green-950" /> Predávajúci</label>
@@ -97,11 +97,11 @@ export function PurchaseForm({ id, today, price }: { id: string; today: string; 
         </fieldset>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <label htmlFor={`kz-cena-${id}`} className="mb-1.5 block text-sm font-medium">Kúpna cena (EUR)</label>
+            <label htmlFor={`kz-cena-${id}`} className="mb-1.5 block text-base font-medium">Kúpna cena (EUR)</label>
             <input id={`kz-cena-${id}`} name="cena" inputMode="decimal" defaultValue={price == null ? '' : String(price)} className={inputStyles} />
           </div>
           <div>
-            <label htmlFor={`kz-zal-${id}`} className="mb-1.5 block text-sm font-medium">Záloha z rezervácie (EUR) <span className="font-normal text-muted">(nepovinné)</span></label>
+            <label htmlFor={`kz-zal-${id}`} className="mb-1.5 block text-base font-medium">Záloha z rezervácie (EUR) <span className="font-normal text-muted">(nepovinné)</span></label>
             <input id={`kz-zal-${id}`} name="zaloha" inputMode="decimal" placeholder="3000" className={inputStyles} />
           </div>
           <SignFields id={`kz-${id}`} today={today} />

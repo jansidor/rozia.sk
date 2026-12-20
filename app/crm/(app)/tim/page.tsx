@@ -57,24 +57,24 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ o
         <summary className="min-h-11 cursor-pointer content-center text-lg font-semibold">Pozvať nového kolegu</summary>
         <form action={inviteStaff} className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="inv-name" className="mb-1.5 block text-sm font-medium">Meno a priezvisko</label>
+            <label htmlFor="inv-name" className="mb-1.5 block text-base font-medium">Meno a priezvisko</label>
             <input id="inv-name" name="full_name" required maxLength={120} autoComplete="off" className={inputStyles} />
           </div>
           <div>
-            <label htmlFor="inv-email" className="mb-1.5 block text-sm font-medium">Pracovný e-mail</label>
+            <label htmlFor="inv-email" className="mb-1.5 block text-base font-medium">Pracovný e-mail</label>
             <input id="inv-email" name="email" type="email" required maxLength={254} autoComplete="off" className={inputStyles} />
           </div>
           <div>
-            <label htmlFor="inv-role" className="mb-1.5 block text-sm font-medium">Rola</label>
+            <label htmlFor="inv-role" className="mb-1.5 block text-base font-medium">Rola</label>
             <RoleSelect id="inv-role" />
           </div>
           <div>
-            <label htmlFor="inv-branch" className="mb-1.5 block text-sm font-medium">Pobočka (maklér ju musí mať)</label>
+            <label htmlFor="inv-branch" className="mb-1.5 block text-base font-medium">Pobočka (maklér ju musí mať)</label>
             <BranchSelect id="inv-branch" branches={branches} />
           </div>
           <div className="sm:col-span-2">
             <Button type="submit">Poslať pozvánku</Button>
-            <p className="mt-2 text-sm text-muted">Kolega dostane e-mail s odkazom, cez ktorý si nastaví heslo. Odkaz platí obmedzený čas.</p>
+            <p className="mt-2 text-base text-muted">Kolega dostane e-mail s odkazom, cez ktorý si nastaví heslo. Odkaz platí obmedzený čas.</p>
           </div>
         </form>
       </details>
@@ -104,15 +104,15 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ o
                   <form action={updateStaff} className="mt-3 grid gap-4 sm:grid-cols-2">
                     <input type="hidden" name="id" value={m.id} />
                     <div>
-                      <label htmlFor={`role-${m.id}`} className="mb-1.5 block text-sm font-medium">Rola</label>
+                      <label htmlFor={`role-${m.id}`} className="mb-1.5 block text-base font-medium">Rola</label>
                       <RoleSelect id={`role-${m.id}`} value={m.role} />
                     </div>
                     <div>
-                      <label htmlFor={`branch-${m.id}`} className="mb-1.5 block text-sm font-medium">Pobočka</label>
+                      <label htmlFor={`branch-${m.id}`} className="mb-1.5 block text-base font-medium">Pobočka</label>
                       <BranchSelect id={`branch-${m.id}`} value={m.branch_id} branches={branches} />
                     </div>
                     <div>
-                      <label htmlFor={`av-${m.id}`} className="mb-1.5 block text-sm font-medium">Dostupnosť</label>
+                      <label htmlFor={`av-${m.id}`} className="mb-1.5 block text-base font-medium">Dostupnosť</label>
                       <select id={`av-${m.id}`} name="availability" defaultValue={m.availability} className={inputStyles}>
                         <option value="available">Dostupný (dostáva ocenenia)</option>
                         <option value="away">Neprítomný do dátumu</option>
@@ -120,7 +120,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ o
                       </select>
                     </div>
                     <div>
-                      <label htmlFor={`until-${m.id}`} className="mb-1.5 block text-sm font-medium">Návrat (pri neprítomnosti)</label>
+                      <label htmlFor={`until-${m.id}`} className="mb-1.5 block text-base font-medium">Návrat (pri neprítomnosti)</label>
                       <input id={`until-${m.id}`} name="away_until" type="date" defaultValue={m.away_until ?? ''} className={inputStyles} />
                     </div>
                     <label className="flex min-h-11 items-center gap-3 sm:col-span-2">
@@ -129,7 +129,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ o
                       {self && <input type="hidden" name="active" value="1" />}
                     </label>
                     {busy > 0 && (
-                      <p className="text-sm text-muted sm:col-span-2">Pred vypnutím účtu alebo zmenou pobočky odovzdajte jeho aktívne nábory ({busy}) kolegovi: Nábory, detail náboru, Odovzdať.</p>
+                      <p className="text-base text-muted sm:col-span-2">Pred vypnutím účtu alebo zmenou pobočky odovzdajte jeho aktívne nábory ({busy}) kolegovi: Nábory, detail náboru, Odovzdať.</p>
                     )}
                     <div className="sm:col-span-2"><Button type="submit" variant="secondary">Uložiť zmeny</Button></div>
                   </form>
