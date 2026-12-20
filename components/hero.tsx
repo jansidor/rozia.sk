@@ -1,5 +1,5 @@
 import { ArrowRight, MapPin } from 'lucide-react';
-import { Button, ButtonLink } from './ui/button';
+import { ButtonLink } from './ui/button';
 
 function Ridges() {
   return (
@@ -25,27 +25,14 @@ export function Hero() {
             Koľko dnes stojí váš byt na&nbsp;Liptove?
           </h1>
           <p className="mt-5 max-w-2xl text-lg text-muted sm:text-xl">
-            Zadajte adresu. Rozsah ceny uvidíte hneď, presné ocenenie od makléra z vašej lokality do 24 hodín. Bez záväzku.
+            Na nacenime.sk zadáte adresu. Rozsah ceny uvidíte hneď, presné ocenenie od makléra z vašej lokality do 24 hodín. Bez záväzku.
           </p>
-          <form action="/predat-nehnutelnost/ocenenie/" method="get" className="mt-8 rounded-2xl border border-subtle bg-white p-2.5 shadow-lift sm:flex sm:items-end sm:gap-2.5">
-            <div className="flex-1">
-              <label htmlFor="hero-adresa" className="block px-3 pt-1.5 text-sm font-medium">Adresa nehnuteľnosti</label>
-              <input
-                id="hero-adresa"
-                name="adresa"
-                type="text"
-                required
-                minLength={3}
-                autoComplete="street-address"
-                placeholder="Ulica a číslo, obec"
-                className="block min-h-11 w-full rounded-xl bg-transparent px-3 text-lg placeholder:text-muted"
-              />
-            </div>
-            <Button type="submit" size="lg" className="mt-2 w-full sm:mt-0 sm:w-auto">
-              Zistiť cenu
+          <div className="mt-8">
+            <ButtonLink href="https://nacenime.sk/" variant="brand" size="lg">
+              Zistiť cenu na nacenime.sk
               <ArrowRight aria-hidden className="size-5" />
-            </Button>
-          </form>
+            </ButtonLink>
+          </div>
           <div className="mt-5 flex flex-wrap gap-3">
             <ButtonLink href="/predaj/" variant="secondary">Hľadám bývanie</ButtonLink>
             <ButtonLink href="/kariera/" variant="secondary">Som maklér</ButtonLink>

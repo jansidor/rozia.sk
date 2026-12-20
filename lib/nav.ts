@@ -22,7 +22,7 @@ export const footerNav = [
     title: 'Služby',
     links: [
       { href: '/predat-nehnutelnost/', label: 'Predať nehnuteľnosť' },
-      { href: '/predat-nehnutelnost/ocenenie/', label: 'Ocenenie nehnuteľnosti' },
+      { href: 'https://nacenime.sk/', label: 'Ocenenie nehnuteľnosti' },
       { href: '/kupujem/', label: 'Kupujem' },
       { href: '/sprievodca/', label: 'Sprievodca' },
     ],
