@@ -189,7 +189,7 @@ function applyParas(xml: string, replace: Map<number, string>): string {
 const sharePart = (v: string | null | undefined) => v ?? null;
 
 /** Hlavný súpis z LV, ktorý sa používa vo všetkých dokumentoch. */
-function facts(lv: StoredLv | null, mandate: ReservationData['mandate']) {
+export function facts(lv: StoredLv | null, mandate: ReservationData['mandate']) {
   const unit = lv?.units[0] ?? null;
   const bld = lv?.buildings[0] ?? null;
   const underNo = bld?.parcel ?? mandate.parcelNo ?? null;
