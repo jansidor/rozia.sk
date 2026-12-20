@@ -56,7 +56,7 @@ export function DealTimeline({ id, current, view, done, editable, mandatePath, f
         </div>
         <div className="flex flex-wrap gap-2">
           <span aria-disabled="true" title="Pripravujeme" className="inline-flex min-h-11 cursor-not-allowed items-center gap-2 rounded-xl border-2 border-subtle px-4 font-semibold text-disabled">
-            <FileText aria-hidden className="size-4" /> Vygenerovať kúpnu zmluvu <span className="rounded-full bg-surface px-2 text-sm font-medium">Čoskoro</span>
+            <FileText aria-hidden className="size-4" /> Vygenerovať kúpnu zmluvu <span className="rounded-full bg-surface px-2 text-base font-medium">Čoskoro</span>
           </span>
           <Link href="/crm/sablony/" className="inline-flex min-h-11 items-center rounded-xl border-2 border-green-950 px-4 font-semibold hover:bg-green-50">Šablóny zmlúv</Link>
           {editable && <a href="#nedohodli" className="inline-flex min-h-11 items-center rounded-xl px-3 font-semibold text-green-700 hover:bg-green-50">Zmeniť status</a>}
@@ -71,9 +71,9 @@ export function DealTimeline({ id, current, view, done, editable, mandatePath, f
           return (
             <li key={s.n}>
               <Link href={href(s.n)} transitionTypes={types(s.n)} aria-current={selected ? 'step' : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-2 ${selected ? 'bg-green-50' : ''}`}>
-                <span className={`grid size-8 shrink-0 place-items-center rounded-full border-2 text-sm font-bold ${CIRCLE[st]}`}>{st === 'vyplnene' ? <Check aria-hidden className="size-4" /> : s.n}</span>
+                <span className={`grid size-8 shrink-0 place-items-center rounded-full border-2 text-base font-bold ${CIRCLE[st]}`}>{st === 'vyplnene' ? <Check aria-hidden className="size-4" /> : s.n}</span>
                 <span className={`flex-1 ${selected ? 'font-semibold' : ''}`}>{s.title}</span>
-                <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${STATE_BADGE[st]}`}>{STEP_STATE_LABEL[st]}</span>
+                <span className={`rounded-full px-2 py-0.5 text-base font-semibold ring-1 ring-inset ${STATE_BADGE[st]}`}>{STEP_STATE_LABEL[st]}</span>
               </Link>
             </li>
           );
@@ -87,7 +87,7 @@ export function DealTimeline({ id, current, view, done, editable, mandatePath, f
             const steps = DEAL_STEPS.filter((s) => s.phase === p.key);
             return (
               <li key={p.key} style={{ gridColumn: `span ${steps.length} / span ${steps.length}` }} className="px-1">
-                <p className="mb-3 border-b-2 border-green-500 pb-1 text-xs font-semibold uppercase tracking-[0.08em] text-green-700">{p.label}</p>
+                <p className="mb-3 border-b-2 border-green-500 pb-1 text-base font-semibold uppercase tracking-[0.08em] text-green-700">{p.label}</p>
                 <ol className="grid" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
                   {steps.map((s) => {
                     const st = stateOf(s.n);
@@ -104,10 +104,10 @@ export function DealTimeline({ id, current, view, done, editable, mandatePath, f
                           {st === 'vyplnene' ? <Check aria-hidden className="size-5" /> : s.n}
                           <span className="sr-only">Krok {s.n}: {s.title}, {STEP_STATE_LABEL[st]}</span>
                         </Link>
-                        <Link href={href(s.n)} transitionTypes={types(s.n)} className={`mt-2 min-h-11 px-1 text-sm leading-tight hover:underline ${selected ? 'font-semibold' : ''}`} aria-hidden tabIndex={-1}>
+                        <Link href={href(s.n)} transitionTypes={types(s.n)} className={`mt-2 min-h-11 px-1 text-base leading-tight hover:underline ${selected ? 'font-semibold' : ''}`} aria-hidden tabIndex={-1}>
                           {s.title}
                         </Link>
-                        <span className={`mt-1 rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${STATE_BADGE[st]}`}>{STEP_STATE_LABEL[st]}</span>
+                        <span className={`mt-1 rounded-full px-2 py-0.5 text-base font-semibold ring-1 ring-inset ${STATE_BADGE[st]}`}>{STEP_STATE_LABEL[st]}</span>
                       </li>
                     );
                   })}
@@ -123,7 +123,7 @@ export function DealTimeline({ id, current, view, done, editable, mandatePath, f
       <div className="m-4 mt-3 rounded-2xl bg-surface p-4 sm:m-5 sm:mt-3 sm:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h3 className="text-xl font-semibold">Krok {step.n} – {step.title}</h3>
-          <span className={`rounded-full px-2.5 py-0.5 text-sm font-semibold ring-1 ring-inset ${STATE_BADGE[stateOf(step.n)]}`}>{STEP_STATE_LABEL[stateOf(step.n)]}</span>
+          <span className={`rounded-full px-2.5 py-0.5 text-base font-semibold ring-1 ring-inset ${STATE_BADGE[stateOf(step.n)]}`}>{STEP_STATE_LABEL[stateOf(step.n)]}</span>
         </div>
         <div className="mt-4 grid gap-5 lg:grid-cols-2">
           <div>
@@ -135,7 +135,7 @@ export function DealTimeline({ id, current, view, done, editable, mandatePath, f
           </div>
           <div>
             <h4 className="mb-2 flex items-baseline justify-between gap-2 font-semibold">
-              Čo treba mať doložené <span className="tabular font-sans text-sm font-medium text-muted">{`${prog.done} z ${prog.total}`}</span>
+              Čo treba mať doložené <span className="tabular font-sans text-base font-medium text-muted">{`${prog.done} z ${prog.total}`}</span>
             </h4>
             <ul className="space-y-1.5">
               {step.checks.map((c) => {

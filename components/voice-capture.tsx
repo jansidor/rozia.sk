@@ -166,7 +166,7 @@ export function VoiceCapture({ mandateId, formId, endpoint, onResult, title = 'H
       </div>
 
       <div className="mt-4">
-        <label htmlFor="hlas-text" className="mb-1.5 block text-sm font-medium">Alebo vložte hotový prepis či poznámky</label>
+        <label htmlFor="hlas-text" className="mb-1.5 block text-base font-medium">Alebo vložte hotový prepis či poznámky</label>
         <textarea id="hlas-text" rows={3} maxLength={12000} value={pasted} onChange={(e) => setPasted(e.target.value)} className={inputStyles} />
       </div>
 
@@ -177,14 +177,14 @@ export function VoiceCapture({ mandateId, formId, endpoint, onResult, title = 'H
       {values && !onResult && mandateId && (
         <div className="mt-4 space-y-4">
           <div>
-            <label htmlFor="hlas-prepis" className="mb-1.5 block text-sm font-medium">Prepis (môžete upraviť a uložiť do poznámok)</label>
+            <label htmlFor="hlas-prepis" className="mb-1.5 block text-base font-medium">Prepis (môžete upraviť a uložiť do poznámok)</label>
             <textarea id="hlas-prepis" rows={5} value={transcript} onChange={(e) => setTranscript(e.target.value)} className={inputStyles} />
             <form action={addMandateNote} className="mt-2">
               <input type="hidden" name="id" value={mandateId} />
               <input type="hidden" name="body" value={`Hlasový záznam (prepis): ${transcript}`.slice(0, 2000)} />
               <Button type="submit" variant="secondary" size="sm">Uložiť prepis do poznámok náboru</Button>
             </form>
-            <p className="mt-1 text-sm text-muted">Do poznámky sa uloží najviac 2 000 znakov. Opustí stránku pracovného listu, nezabudnite si najprv uložiť list.</p>
+            <p className="mt-1 text-base text-muted">Do poznámky sa uloží najviac 2 000 znakov. Opustí stránku pracovného listu, nezabudnite si najprv uložiť list.</p>
           </div>
           <div className="rounded-xl bg-info-bg p-3">
             <p><strong>Návrh vyplnenia: {count} {count === 1 ? 'pole' : count >= 2 && count <= 4 ? 'polia' : 'polí'}.</strong> {count === 0 && 'V zázname sa nenašlo nič, čo by sa dalo bezpečne vyplniť.'}</p>

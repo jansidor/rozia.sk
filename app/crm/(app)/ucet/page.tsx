@@ -41,7 +41,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
             ) : (
               <form action={setMyAvailability} className="mt-4 space-y-4">
                 <fieldset className="space-y-2">
-                  <legend className="mb-1.5 text-sm font-medium">Stav</legend>
+                  <legend className="mb-1.5 text-base font-medium">Stav</legend>
                   <label className="flex min-h-11 items-center gap-3">
                     <input type="radio" name="availability" value="available" defaultChecked={me.availability !== 'away'} className="size-5 shrink-0" />
                     Dostupný, dostávam ocenenia
@@ -52,13 +52,13 @@ export default async function Account({ searchParams }: { searchParams: Promise<
                   </label>
                 </fieldset>
                 <div>
-                  <label htmlFor="away_until" className="mb-1.5 block text-sm font-medium">Vrátim sa (pri neprítomnosti)</label>
+                  <label htmlFor="away_until" className="mb-1.5 block text-base font-medium">Vrátim sa (pri neprítomnosti)</label>
                   <input id="away_until" name="away_until" type="date" defaultValue={awayUntil ?? ''} className={inputStyles} />
                 </div>
                 <Button type="submit">Uložiť dostupnosť</Button>
               </form>
             )}
-            <p className="mt-4 text-sm text-muted">Rozpracované nábory pred neprítomnosťou odovzdajte kolegovi v detaile náboru.</p>
+            <p className="mt-4 text-base text-muted">Rozpracované nábory pred neprítomnosťou odovzdajte kolegovi v detaile náboru.</p>
           </section>
         )}
 
@@ -66,11 +66,11 @@ export default async function Account({ searchParams }: { searchParams: Promise<
           <h2 id="heslo" className="text-xl font-semibold">{heslo ? 'Nastaviť heslo' : 'Zmeniť heslo'}</h2>
           <form action={setPassword} className="mt-4 space-y-4">
             <div>
-              <label htmlFor="password" className="mb-1.5 block text-sm font-medium">Nové heslo (aspoň 10 znakov)</label>
+              <label htmlFor="password" className="mb-1.5 block text-base font-medium">Nové heslo (aspoň 10 znakov)</label>
               <input id="password" name="password" type="password" autoComplete="new-password" required minLength={10} maxLength={72} className={inputStyles} />
             </div>
             <div>
-              <label htmlFor="confirm" className="mb-1.5 block text-sm font-medium">Nové heslo ešte raz</label>
+              <label htmlFor="confirm" className="mb-1.5 block text-base font-medium">Nové heslo ešte raz</label>
               <input id="confirm" name="confirm" type="password" autoComplete="new-password" required minLength={10} maxLength={72} className={inputStyles} />
             </div>
             <Button type="submit">Uložiť heslo</Button>

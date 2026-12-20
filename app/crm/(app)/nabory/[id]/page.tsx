@@ -111,7 +111,7 @@ export default async function MandateDetail({ params, searchParams }: { params: 
             {client.email && <> · <a className="text-green-700 underline" href={mailHref(client.email)}>{client.email}</a></>}
           </p>
         ) : <p className="mt-1 text-muted">Údaje klienta nie sú dostupné.</p>}
-        <p className="mt-2 text-sm text-muted">Financovanie: {FINANCING_SK[m.financing_status] ?? m.financing_status}{m.financing_reason ? ` (${m.financing_reason})` : ''}</p>
+        <p className="mt-2 text-base text-muted">Financovanie: {FINANCING_SK[m.financing_status] ?? m.financing_status}{m.financing_reason ? ` (${m.financing_reason})` : ''}</p>
         {!fwError && fwRow != null && (
           <div className={`mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 ${financingWanted ? 'border-green-700 bg-green-50' : 'border-subtle'}`}>
             <p className="text-base">
@@ -126,7 +126,7 @@ export default async function MandateDetail({ params, searchParams }: { params: 
             )}
           </div>
         )}
-        {m.valuation_id && <p className="mt-1 text-sm"><Link className="text-green-700 underline" href={`/crm/ocenenia/${m.valuation_id}/`}>Pôvodné ocenenie</Link></p>}
+        {m.valuation_id && <p className="mt-1 text-base"><Link className="text-green-700 underline" href={`/crm/ocenenia/${m.valuation_id}/`}>Pôvodné ocenenie</Link></p>}
       </section>
 
       {sheet && wsProgress && !m.anonymized_at && (
@@ -161,10 +161,10 @@ export default async function MandateDetail({ params, searchParams }: { params: 
               ['Predajná cena', m.asking_price == null ? null : eur(Number(m.asking_price))],
               ['Provízia', m.commission_pct == null ? null : `${new Intl.NumberFormat('sk-SK').format(Number(m.commission_pct))} %`],
             ] as const).map(([k, v]) => (
-              <div key={k}><dt className="text-sm text-muted">{k}</dt><dd>{v || '–'}</dd></div>
+              <div key={k}><dt className="text-base text-muted">{k}</dt><dd>{v || '–'}</dd></div>
             ))}
           </dl>
-          <p className="mt-3 text-sm text-muted">{m.status === 'predany' ? 'Obchod je uzavretý, údaje mení už len admin.' : 'Údaje sa dajú meniť po obnovení náboru.'}</p>
+          <p className="mt-3 text-base text-muted">{m.status === 'predany' ? 'Obchod je uzavretý, údaje mení už len admin.' : 'Údaje sa dajú meniť po obnovení náboru.'}</p>
         </section>
       )}
 
@@ -185,12 +185,12 @@ export default async function MandateDetail({ params, searchParams }: { params: 
         {active && (
           <form action={setMandateType} className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
             <input type="hidden" name="id" value={id} />
-            <div><label htmlFor="property_type" className="mb-1.5 block text-sm font-medium">Typ nehnuteľnosti</label>
+            <div><label htmlFor="property_type" className="mb-1.5 block text-base font-medium">Typ nehnuteľnosti</label>
               <select id="property_type" name="property_type" required defaultValue={PROPERTY_TYPES.some((t) => t.value === m.property_type) ? m.property_type ?? '' : ''} className={inputStyles}>
                 <option value="" disabled>Vyberte typ</option>
                 {PROPERTY_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
               </select></div>
-            <div><label htmlFor="transaction" className="mb-1.5 block text-sm font-medium">Transakcia</label>
+            <div><label htmlFor="transaction" className="mb-1.5 block text-base font-medium">Transakcia</label>
               <select id="transaction" name="transaction" required defaultValue={m.transaction} className={inputStyles}>
                 {TRANSACTIONS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
               </select></div>
@@ -211,12 +211,12 @@ export default async function MandateDetail({ params, searchParams }: { params: 
                   ? <span className="font-medium">{d.title ?? d.template_code}</span>
                   : <a href={`/crm/sablony/${d.template_code}/`} className="font-medium text-green-700 underline hover:text-green-950" download>{d.title ?? d.template_code}</a>}{' '}
                 <span className={d.requirement === 'povinna' ? 'font-semibold text-danger' : 'text-muted'}>{d.requirement === 'povinna' ? '(povinný)' : '(odporúčaný)'}</span>
-                {d.template_missing && <span className="text-sm text-muted"> · šablóna zatiaľ nie je v knižnici</span>}
+                {d.template_missing && <span className="text-base text-muted"> · šablóna zatiaľ nie je v knižnici</span>}
               </li>
             ))}
           </ul>
         )}
-        <p className="mt-2 text-sm text-muted">Kliknutím stiahnete prázdnu šablónu. Celá knižnica je v menu Šablóny; vypĺňanie dokumentov pribudne neskôr.</p>
+        <p className="mt-2 text-base text-muted">Kliknutím stiahnete prázdnu šablónu. Celá knižnica je v menu Šablóny; vypĺňanie dokumentov pribudne neskôr.</p>
       </section>
 
       {!m.anonymized_at && fileRows != null && (
@@ -231,7 +231,7 @@ export default async function MandateDetail({ params, searchParams }: { params: 
         {!m.anonymized_at && (
           <form action={addMandateNote} className="mt-3 space-y-3">
             <input type="hidden" name="id" value={id} />
-            <label htmlFor="body" className="block text-sm font-medium">Nová poznámka</label>
+            <label htmlFor="body" className="block text-base font-medium">Nová poznámka</label>
             <textarea id="body" name="body" rows={3} required maxLength={2000} className={inputStyles} />
             <Button type="submit" variant="secondary">Pridať poznámku</Button>
           </form>
@@ -239,7 +239,7 @@ export default async function MandateDetail({ params, searchParams }: { params: 
         {((notes ?? []) as { id: string; body: string; created_at: string }[]).length > 0 && (
           <ul className="mt-4 space-y-2">
             {((notes ?? []) as { id: string; body: string; created_at: string }[]).map((n) => (
-              <li key={n.id} className="rounded-xl bg-surface px-3 py-2"><span className="block text-sm text-muted">{dateTime(n.created_at)}</span><span className="whitespace-pre-wrap">{n.body}</span></li>
+              <li key={n.id} className="rounded-xl bg-surface px-3 py-2"><span className="block text-base text-muted">{dateTime(n.created_at)}</span><span className="whitespace-pre-wrap">{n.body}</span></li>
             ))}
           </ul>
         )}
@@ -248,7 +248,7 @@ export default async function MandateDetail({ params, searchParams }: { params: 
             <h3 className="mt-5 font-semibold">Poznámky k financovaniu</h3>
             <ul className="mt-2 space-y-2">
               {((fnotes ?? []) as { id: string; body: string; created_at: string }[]).map((n) => (
-                <li key={n.id} className="rounded-xl bg-info-bg px-3 py-2"><span className="block text-sm text-muted">{dateTime(n.created_at)}</span><span className="whitespace-pre-wrap">{n.body}</span></li>
+                <li key={n.id} className="rounded-xl bg-info-bg px-3 py-2"><span className="block text-base text-muted">{dateTime(n.created_at)}</span><span className="whitespace-pre-wrap">{n.body}</span></li>
               ))}
             </ul>
           </>
@@ -259,32 +259,32 @@ export default async function MandateDetail({ params, searchParams }: { params: 
         <>
           <section className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="odovzdat">
             <h2 id="odovzdat" className="text-lg font-semibold">Odovzdať kolegovi</h2>
-            <p className="text-sm text-muted">Dovolenka, PN alebo nábor nezvládnete. Klient, poznámky a dokumenty idú s náborom.</p>
+            <p className="text-base text-muted">Dovolenka, PN alebo nábor nezvládnete. Klient, poznámky a dokumenty idú s náborom.</p>
             {mates.length === 0 ? <p className="mt-2 text-muted">Momentálne nie je k dispozícii žiadny kolega.</p> : (
               <form action={handoffMandate} className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
                 <input type="hidden" name="id" value={id} />
-                <div><label htmlFor="to" className="mb-1.5 block text-sm font-medium">Kolega</label>
+                <div><label htmlFor="to" className="mb-1.5 block text-base font-medium">Kolega</label>
                   <select id="to" name="to" required defaultValue="" className={inputStyles}>
                     <option value="" disabled>Vyberte kolegu</option>
                     {mates.map((k) => <option key={k.id} value={k.id}>{k.full_name}{k.branch_name ? ` (${k.branch_name})` : ''}</option>)}
                   </select></div>
-                <div><label htmlFor="note" className="mb-1.5 block text-sm font-medium">Dôvod (nepovinné)</label><input id="note" name="note" maxLength={300} className={inputStyles} /></div>
+                <div><label htmlFor="note" className="mb-1.5 block text-base font-medium">Dôvod (nepovinné)</label><input id="note" name="note" maxLength={300} className={inputStyles} /></div>
                 <Button type="submit" variant="secondary">Odovzdať</Button>
               </form>
             )}
           </section>
           <section className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="nedohodli">
             <h2 id="nedohodli" className="text-lg font-semibold">Nedohodli sme sa</h2>
-            <p className="text-sm text-muted">Nábor pôjde do archívu. Meno, kontakt a popis nehnuteľnosti ostanú 24 mesiacov, rozpracované dokumenty sa zmažú. Dá sa obnoviť.</p>
+            <p className="text-base text-muted">Nábor pôjde do archívu. Meno, kontakt a popis nehnuteľnosti ostanú 24 mesiacov, rozpracované dokumenty sa zmažú. Dá sa obnoviť.</p>
             <form action={closeMandate} className="mt-3 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
               <input type="hidden" name="id" value={id} />
-              <div><label htmlFor="reason" className="mb-1.5 block text-sm font-medium">Dôvod</label><input id="reason" name="reason" required maxLength={300} className={inputStyles} /></div>
+              <div><label htmlFor="reason" className="mb-1.5 block text-base font-medium">Dôvod</label><input id="reason" name="reason" required maxLength={300} className={inputStyles} /></div>
               <Button type="submit" variant="secondary">Uzavrieť nábor</Button>
             </form>
           </section>
         </>
       )}
-      {me.role === 'admin' && <p className="text-sm text-muted">Pozeráte ako admin.</p>}
+      {me.role === 'admin' && <p className="text-base text-muted">Pozeráte ako admin.</p>}
     </div>
     </ViewTransition>
   );

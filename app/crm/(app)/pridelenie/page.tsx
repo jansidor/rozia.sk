@@ -53,7 +53,7 @@ export default async function Assignment({ searchParams }: { searchParams: Promi
                 <form action={assignValuation} className="mt-3 flex flex-wrap items-end gap-3">
                   <input type="hidden" name="id" value={r.id} />
                   <div className="min-w-56 flex-1">
-                    <label htmlFor={`to-${r.id}`} className="mb-1.5 block text-sm font-medium">Maklér</label>
+                    <label htmlFor={`to-${r.id}`} className="mb-1.5 block text-base font-medium">Maklér</label>
                     <select id={`to-${r.id}`} name="to" required defaultValue="" className={inputStyles}>
                       <option value="" disabled>Vyberte makléra</option>
                       {sorted.map((s) => (

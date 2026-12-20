@@ -50,10 +50,10 @@ export default async function LegalDetail({ params, searchParams }: { params: Pr
       <section className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="udaje">
         <h2 id="udaje" className="text-lg font-semibold">Údaje na zmluvu</h2>
         <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2">
-          {facts.map(([k, v]) => <div key={k}><dt className="text-sm text-muted">{k}</dt><dd>{v || '–'}</dd></div>)}
+          {facts.map(([k, v]) => <div key={k}><dt className="text-base text-muted">{k}</dt><dd>{v || '–'}</dd></div>)}
         </dl>
-        {d.instructions && <p className="mt-4 whitespace-pre-wrap rounded-xl bg-surface px-3 py-2"><span className="block text-sm text-muted">Pokyny makléra</span>{d.instructions}</p>}
-        {d.lawyer_note && <p className="mt-3 whitespace-pre-wrap rounded-xl bg-info-bg px-3 py-2"><span className="block text-sm text-muted">Vaša poznámka</span>{d.lawyer_note}</p>}
+        {d.instructions && <p className="mt-4 whitespace-pre-wrap rounded-xl bg-surface px-3 py-2"><span className="block text-base text-muted">Pokyny makléra</span>{d.instructions}</p>}
+        {d.lawyer_note && <p className="mt-3 whitespace-pre-wrap rounded-xl bg-info-bg px-3 py-2"><span className="block text-base text-muted">Vaša poznámka</span>{d.lawyer_note}</p>}
       </section>
 
       <section id="dokumentacia" className="mb-6 scroll-mt-20 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="dokumentacia-h">
@@ -73,14 +73,14 @@ export default async function LegalDetail({ params, searchParams }: { params: Pr
           <h2 id="kroky" className="text-lg font-semibold sm:col-span-2">Dokončiť</h2>
           <form action={legalStep} className="space-y-3">
             <input type="hidden" name="id" value={d.request_id} /><input type="hidden" name="action" value="complete" /><input type="hidden" name="back" value={backTo} />
-            <label htmlFor="done-note" className="block text-sm font-medium">Poznámka k zmluve (nepovinné)</label>
+            <label htmlFor="done-note" className="block text-base font-medium">Poznámka k zmluve (nepovinné)</label>
             <textarea id="done-note" name="note" rows={2} maxLength={2000} className={inputStyles} />
             <Button type="submit">Označiť ako vypracovanú</Button>
-            <p className="text-sm text-muted">Najprv nahrajte návrh zmluvy.</p>
+            <p className="text-base text-muted">Najprv nahrajte návrh zmluvy.</p>
           </form>
           <form action={legalStep} className="space-y-3">
             <input type="hidden" name="id" value={d.request_id} /><input type="hidden" name="action" value="return" /><input type="hidden" name="back" value={backTo} />
-            <label htmlFor="ret-note" className="block text-sm font-medium">Čo chýba (povinné)</label>
+            <label htmlFor="ret-note" className="block text-base font-medium">Čo chýba (povinné)</label>
             <textarea id="ret-note" name="note" rows={2} required maxLength={2000} className={inputStyles} />
             <Button type="submit" variant="secondary">Vrátiť makléra na doplnenie</Button>
           </form>
