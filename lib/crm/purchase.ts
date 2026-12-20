@@ -118,7 +118,9 @@ export function purchaseBlocks(d: PurchaseData): PurchaseResult {
 
   // ───── III. Vyhlásenia ─────
   add('h', 'Článok III – Vyhlásenia zmluvných strán');
-  add('p', '1. Predávajúci vyhlasuje, že je výlučným, resp. podielovým vlastníkom predmetu kúpy v rozsahu podľa článku II, že je oprávnený s ním nakladať a že mu nie je známe nič, čo by prevodu bránilo.');
+  add('p', sellers.length > 1
+    ? `1. Predávajúci vyhlasujú, že sú ${own} predmetu kúpy v rozsahu podľa článku II, že sú oprávnení s ním nakladať a že im nie je známe nič, čo by prevodu bránilo.`
+    : `1. Predávajúci vyhlasuje, že je ${own} predmetu kúpy v rozsahu podľa článku II, že je oprávnený s ním nakladať a že mu nie je známe nič, čo by prevodu bránilo.`);
   add('p', `2. Predávajúci vyhlasuje, že na predmete kúpy neviaznu záložné práva, vecné bremená, predkupné práva, nájomné práva ani iné ťarchy a obmedzenia, a že nie je vedené exekučné ani iné konanie, ktoré by mohlo mať vplyv na prevod, okrem týchto: ${DOTS}. (Doplniť podľa časti C listu vlastníctva a skutočného stavu; ak žiadne nie sú, vety za slovom „okrem“ vyškrtnúť.)`);
   manual.push('ťarchy z časti C LV');
   add('p', '3. Kupujúci vyhlasuje, že sa s predmetom kúpy oboznámil obhliadkou, pozná jeho stav a s ohľadom na stav a na kúpnu cenu ho kupuje tak, ako stojí a leží, a že voči jeho stavu nemá výhrady.');
