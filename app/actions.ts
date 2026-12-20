@@ -2,10 +2,8 @@
 
 import { headers } from 'next/headers';
 import { createClient } from '@supabase/supabase-js';
-import { contactSchema, fieldErrors, GDPR_TEXT, HONEYPOT_FIELD, GDPR_TEXT_CONTACT, propertySchema, valuationLeadSchema, type FieldErrors } from '@/lib/schemas';
-import { estimate, VALUATION_VERSION, type ValuationResult } from '@/lib/valuation';
-import { demoMode, getComparables } from '@/lib/data';
-import { getCity } from '@/lib/localities';
+import { contactSchema, fieldErrors, GDPR_TEXT, HONEYPOT_FIELD, GDPR_TEXT_CONTACT, type FieldErrors } from '@/lib/schemas';
+import { demoMode } from '@/lib/data';
 import { clientIp, FORM_LIMIT_PER_10_MIN, FORM_LIMIT_PER_DAY, throttleKey, TOO_MANY } from '@/lib/throttle';
 
 export type FormState =
@@ -52,32 +50,6 @@ async function saveLead(row: Record<string, unknown>): Promise<SaveResult> {
 
 const result = (r: SaveResult): FormState =>
   r === 'ok' ? { status: 'ok' } : { status: 'error', errors: {}, message: r === 'limit' ? TOO_MANY : UNAVAILABLE };
-
-/** Krok 4 → 5 formulára ocenenia: rozsah ceny alebo fallback na makléra. */
-export async function estimateAction(data: FormData): Promise<{ errors: FieldErrors } | { result: ValuationResult }> {
-  const parsed = propertySchema.safeParse(Object.fromEntries(data));
-  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
-  const p = parsed.data;
-  const [citySlug = '', partSlug = null] = p.locality.split('/');
-  if (p.type !== 'byty') return { result: { kind: 'agent', reason: 'unsupported-type' } };
-  if (!getCity(citySlug)?.autoValuation) return { result: { kind: 'agent', reason: 'unsupported-locality' } };
-  let comparables = partSlug ? await getComparables(citySlug, partSlug) : [];
-  if (comparables.length < 5) comparables = await getComparables(citySlug, null);
-  return { result: estimate(p, comparables) };
-}
-
-export async function submitValuationLead(_prev: FormState, data: FormData): Promise<FormState> {
-  if (isBot(data)) return { status: 'ok' };
-  const parsed = valuationLeadSchema.safeParse(Object.fromEntries(data));
-  if (!parsed.success) return { status: 'error', errors: fieldErrors(parsed.error) };
-  const { name, phone, email, gdpr, marketing, ...property } = parsed.data;
-  const saved = await saveLead({
-    kind: 'ocenenie', name, phone, email: email || null,
-    payload: { ...property, estimate: String(data.get('estimate') ?? '').slice(0, 200), valuationVersion: VALUATION_VERSION },
-    gdpr_consent: gdpr, gdpr_consent_text: GDPR_TEXT, marketing_consent: marketing,
-  });
-  return result(saved);
-}
 
 /** Skryté pole proti robotom (components/honeypot.tsx): robotovi tvrdíme úspech, nič neukladáme. */
 function isBot(data: FormData): boolean {

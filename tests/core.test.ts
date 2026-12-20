@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { calculateIncome, shareFor } from '../lib/income';
-import { estimate, weightedMedian } from '../lib/valuation';
 import { date, eur, eurPerM2, normalizePhone } from '../lib/format';
 import { propertySchema, valuationLeadSchema } from '../lib/schemas';
 import { guessLocality } from '../lib/localities';
@@ -33,24 +32,6 @@ describe('kalkulačka príjmu (príklady zo špecifikácie)', () => {
     const r = calculateIncome({ ...base, deals: 12, price: 170_000, commissionRate: 0.035, mode: 'steady' });
     expect(r.agentPayout).toBeCloseTo(49_980);
     expect(r.net).toBeCloseTo(49_392);
-  });
-});
-
-describe('odhad ceny', () => {
-  const input = { areaM2: 68, floor: 2, hasElevator: true, condition: 'ciastocna-rekonstrukcia' as const, yearBuilt: 1985, balcony: false, cellar: false, parking: false };
-  const comps = (n: number) => Array.from({ length: n }, (_, i) => ({ pricePerM2: 2000 + i * 50, source: 'listing' as const }));
-  it('menej ako 5 porovnaní → ocenenie maklérom, žiadne číslo', () => {
-    expect(estimate(input, comps(4))).toEqual({ kind: 'agent', reason: 'not-enough-data' });
-  });
-  it('5–9 porovnaní → ±10 %, 10 a viac → ±7 %', () => {
-    const a = estimate(input, comps(6));
-    const b = estimate(input, comps(12));
-    expect(a.kind === 'range' && a.uncertainty).toBe(0.1);
-    expect(b.kind === 'range' && b.uncertainty).toBe(0.07);
-    if (b.kind === 'range') expect(b.low).toBeLessThan(b.high);
-  });
-  it('vážený medián: predaje majú váhu 2', () => {
-    expect(weightedMedian([{ value: 1, weight: 1 }, { value: 2, weight: 2 }, { value: 3, weight: 1 }])).toBe(2);
   });
 });
 

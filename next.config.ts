@@ -6,6 +6,10 @@ const supabaseHost = process.env.NEXT_PUBLIC_SUPABASE_URL
 
 const config: NextConfig = {
   trailingSlash: true,
+  // Odhad ceny robí nacenime.sk; Rozia nemá vlastný odhad.
+  async redirects() {
+    return [{ source: '/predat-nehnutelnost/ocenenie/', destination: 'https://nacenime.sk/', permanent: true }];
+  },
   poweredByHeader: false,
   // CRM sa nesmie vkladať do cudzích stránok (clickjacking na tlačidlá „Vziať si“, „Prideliť“) a neposiela adresu ďalej
   async headers() {
