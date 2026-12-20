@@ -51,6 +51,7 @@ export default async function MyValuations({ searchParams }: { searchParams: Pro
           })}
         </ul>
       )}
+      {rows.length === 100 && <p className="mt-3 text-muted">Zobrazuje sa posledných 100 ocenení.</p>}
     </>
   );
 }

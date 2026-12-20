@@ -108,6 +108,7 @@ export default async function Mandates({ searchParams }: { searchParams: Promise
           ))}
         </ul>
       )}
+      {rows.length === 120 && <p className="mt-3 text-muted">Zobrazuje sa najnovších 120 nehnuteľností, zúžte hľadanie alebo stav.</p>}
     </div>
     </ViewTransition>
   );
