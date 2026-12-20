@@ -65,7 +65,7 @@ export default async function Mandates({ searchParams }: { searchParams: Promise
                     className={'inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-base font-medium ' + (active ? 'bg-green-950 text-white' : 'text-green-950 hover:bg-green-50')}
                   >
                     {t.label}
-                    <span className={'tabular rounded-full px-1.5 text-sm ' + (active ? 'bg-white/15' : 'bg-surface text-muted')}>{counts[t.value]}</span>
+                    <span className={'tabular rounded-full px-1.5 text-base ' + (active ? 'bg-white/15' : 'bg-surface text-muted')}>{counts[t.value]}</span>
                   </Link>
                 </li>
               );
