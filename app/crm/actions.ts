@@ -438,13 +438,15 @@ export async function saveBillingEntity(data: FormData): Promise<void> {
   redirect(`${INVOICES}?${new URLSearchParams({ ok: 'Vystavovateľ je uložený.' }).toString()}#vystavovatel`);
 }
 
-/** Admin vystaví faktúru za províziu uzavretého obchodu. Číslo, sumy a DPH určí databáza (issue_invoice, 0022). */
+/** Admin vystaví faktúru za províziu uzavretého obchodu od vybraného vystavovateľa (platí ich viac naraz, 0041). Číslo, sumy a DPH určí databáza (issue_invoice). */
 export async function issueInvoice(data: FormData): Promise<void> {
   const id = text(data, 'id');
   if (!UUID.test(id)) redirect(back(INVOICES, { chyba: GENERIC }));
   const description = text(data, 'description') || null;
+  const entity = text(data, 'entity') || null;
+  if (entity && !UUID.test(entity)) redirect(back(INVOICES, { chyba: GENERIC }));
   const supa = await crmClient();
-  const { data: invoice, error } = await supa.rpc('issue_invoice', { p_mandate: id, p_description: description });
+  const { data: invoice, error } = await supa.rpc('issue_invoice', { p_mandate: id, p_description: description, p_entity: entity });
   if (error) redirect(`${INVOICES}?${new URLSearchParams({ chyba: friendlyError(error.message) }).toString()}#na-vystavenie`);
   revalidatePath(INVOICES);
   redirect(`${INVOICES}${String(invoice)}/?${new URLSearchParams({ ok: 'Faktúra je vystavená. Stiahnite ju ako PDF a pošlite klientovi.' }).toString()}`);

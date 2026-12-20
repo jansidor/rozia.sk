@@ -97,6 +97,13 @@ export function currentEntity<T extends Pick<BillingEntity, 'valid_from' | 'vali
   return ok.sort((a, b) => b.valid_from.localeCompare(a.valid_from))[0] ?? null;
 }
 
+/** Všetci vystavovatelia platní v daný deň (môže ich platiť viac naraz, napr. dve s. r. o. a SZČO), najnovší začiatok prvý. */
+export function currentEntities<T extends Pick<BillingEntity, 'valid_from' | 'valid_to' | 'name'> & { active?: boolean }>(list: readonly T[], today: string): T[] {
+  return list
+    .filter((e) => e.active !== false && e.valid_from <= today && (e.valid_to == null || e.valid_to >= today))
+    .sort((a, b) => b.valid_from.localeCompare(a.valid_from) || a.name.localeCompare(b.name, 'sk'));
+}
+
 /** Zostáva zdanená? Účtuje sa DPH vystavovateľa k dátumu dodania (rovnako ako v databáze). */
 export const chargesVat = (e: Pick<BillingEntity, 'ic_dph' | 'vat_payer_from'>, taxableDate: string): boolean =>
   Boolean(e.ic_dph && e.vat_payer_from && e.vat_payer_from <= taxableDate);
