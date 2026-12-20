@@ -22,7 +22,7 @@ export default async function SoldPage() {
         {sales.length > 0 ? (
           <SoldShowcase sales={sales} />
         ) : (
-          <EmptyState title="Zatiaľ nemáme dosť dát" action={<ButtonLink href="/predat-nehnutelnost/ocenenie/">Zistiť cenu mojej nehnuteľnosti</ButtonLink>}>
+          <EmptyState title="Zatiaľ nemáme dosť dát" action={<ButtonLink href="https://nacenime.sk/">Zistiť cenu mojej nehnuteľnosti</ButtonLink>}>
             Prvé predaje tu zverejníme, hneď ako nám na to dajú klienti súhlas. Vymyslené referencie neuvádzame.
           </EmptyState>
         )}

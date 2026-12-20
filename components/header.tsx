@@ -52,7 +52,7 @@ export function Header() {
           <ButtonLink href="/kontakt/" variant="quiet" className="hidden text-green-950 sm:inline-flex xl:inline-flex">
             Kontakt
           </ButtonLink>
-          <ButtonLink href="/predat-nehnutelnost/ocenenie/" size="sm" className="hidden sm:inline-flex">
+          <ButtonLink href="https://nacenime.sk/" size="sm" className="hidden sm:inline-flex">
             Zistiť cenu
           </ButtonLink>
           <button
@@ -82,7 +82,7 @@ export function Header() {
             </Link>
           </li>
           <li className="pt-3 pb-2">
-            <ButtonLink href="/predat-nehnutelnost/ocenenie/" full>
+            <ButtonLink href="https://nacenime.sk/" full>
               Zistiť cenu nehnuteľnosti
             </ButtonLink>
           </li>
