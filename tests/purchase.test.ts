@@ -55,6 +55,13 @@ describe('kúpna zmluva', () => {
     const poz = all(base({ kind: 'pozemok', lv: { ...lv, buildings: [], units: [] } }));
     expect(poz).toContain('parcela č. 501/4 (register C), Zastavané plochy a nádvoria, o výmere 612 m²');
   });
+  it('čl. III bod 1: vlastníctvo podľa LV, nie pevná fráza', () => {
+    const poz = all(base({ kind: 'pozemok', sellers: [base().sellers[0]!], lv: { ...lv, buildings: [], units: [], ownerCount: 1, ownerShare: '1/1' } }));
+    expect(poz).toContain('že je výlučným vlastníkom predmetu kúpy');
+    expect(poz).not.toContain('resp. podielovým');
+    const spolu = all(base({ kind: 'pozemok', lv: { ...lv, buildings: [], units: [] } }));
+    expect(spolu).toContain('Predávajúci vyhlasujú, že sú podielovým spoluvlastníkom v podiele 1/2 predmetu kúpy');
+  });
   it('bez LV, ceny a zálohy ostanú bodky, bez pádu', () => {
     const r = purchaseBlocks(base({ lv: null, price: null, deposit: null, signDate: null, signPlace: null }));
     expect(r.manual).toContain('kúpna cena');
