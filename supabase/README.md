@@ -172,7 +172,7 @@ Testy: `tests/rls_crm_19.sql`, úspech = `VŠETKY TESTY 0021 PRESLI`.
 
 ## Faktúry a dobropisy (0022)
 
-Vystavovateľ faktúr (`billing_entities`) má platnosť od-do a jeho snímka ostáva na každej faktúre. Údaje vystavovateľa (IČO, DIČ, IBAN) sa zadávajú v CRM (Financie → Faktúry), nie v migrácii ani v kóde.
+Vystavovateľ faktúr (`billing_entities`) má platnosť od-do a jeho snímka ostáva na každej faktúre. Od 0041 môže platiť viac vystavovateľov naraz (rôzne IČO), pri faktúre sa vyberá (`issue_invoice(p_mandate, p_description, p_entity)`), každý má vlastný rad FA a DB a číslo je jedinečné len u vystavovateľa. Údaje vystavovateľa (IČO, DIČ, IBAN) sa zadávajú v CRM (Financie → Faktúry), nie v migrácii ani v kóde.
 Ostrú faktúru `issue_invoice` nevystaví, kým chýba DIČ alebo IBAN. DPH 23 % sa účtuje len s IČ DPH a od `vat_payer_from`. Vystavená faktúra je nemenná, oprava = dobropis (`request_credit`, `decide_credit`).
 Polia pre UBL/Peppol sú pripravené (fáza F2). Testy: `tests/rls_crm_20.sql`, úspech = `VŠETKY TESTY 0022 PRESLI`.
 

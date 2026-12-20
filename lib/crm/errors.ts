@@ -116,6 +116,8 @@ export const KNOWN: readonly string[] = [
   'Uveďte dôvod dobropisu',
   'Uveďte názov vystavovateľa',
   'Vystavovateľ neexistuje',
+  'Vyberte vystavovateľa',
+  'Vystavovateľ nie je platný',
   'Vystavovateľ nemá DIČ',
   'Vystavovateľ nemá IBAN',
   'Žiadosť neexistuje',
