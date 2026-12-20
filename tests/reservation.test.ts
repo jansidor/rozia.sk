@@ -312,6 +312,15 @@ describe('rezervácia: veta o vlastníctve a podiele', () => {
   });
 });
 
+// Pozemok pod stavbou nie je na LV (len číslo parcely zo stavby): trojdohoda ho musí uviesť rovnako ako expres.
+describe.skipIf(!existsSync(SABLONY))('skutočné šablóny: parcela pod stavbou mimo LV', () => {
+  const lvNoLand = { ...lv, parcels: [] as typeof lv.parcels };
+  it.each([['byt'], ['dom'], ['stavba']] as const)('trojdohoda %s: číslo parcely 501/4 je v dohode', (kind) => {
+    const res = fillReservationDocx(new Uint8Array(readFileSync(`${SABLONY}rezervacna_trojdohoda_${kind}_v2.5.docx`)), base({ model: 'trojdohoda', kind, lv: lvNoLand }));
+    expect(text(strFromU8(unzipSync(res.bytes)['word/document.xml']!))).toContain('501/4');
+  });
+});
+
 describe('rezervácia: prázdne bloky a bunky s medzerami', () => {
   const blk = (head: string) => `<w:tbl>${tr(tc(p(r(head)), 4))}${tr(tc(p(r('s parcelným číslom:'))), tc(), tc(p(r('v podiele:'))), tc())}</w:tbl>`;
   const parcelDoc = `<w:document xmlns:w="x"><w:body>${blk('POZEMKU')}${p(r('ako aj'))}${blk('POZEMKU')}${p(r('Ostatné informácie podľa priloženého LV.'))}</w:body></w:document>`;
