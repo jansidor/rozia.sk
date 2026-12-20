@@ -20,8 +20,6 @@ export interface ContractVariant { transaction: 'predaj' | 'prenajom'; place: Co
 export const contractTemplateCode = (v: ContractVariant) =>
   `zmluva-o-sprostredkovani-${v.transaction === 'prenajom' ? 'prenajmu' : 'predaja'}-${v.place}-${v.exclusive ? 'exkluzivna' : 'neexkluzivna'}`;
 
-export const CONTRACT_CODE = /^zmluva-o-sprostredkovani-(predaja|prenajmu)-(mimo-priestorov|v-priestoroch)-(exkluzivna|neexkluzivna)$/;
-
 /** Druh nehnuteľnosti v článku I šablóny (byt, rodinný dom, pozemok); iné typy nechajú všetky tri varianty. */
 export type ContractKind = 'byt' | 'dom' | 'pozemok';
 export function contractKind(propertyType: string | null): ContractKind | null {
@@ -142,11 +140,6 @@ export const titleCase = (s: string | null) =>
 /** Okresný úrad, katastrálny odbor sídli v okresnom meste: Bratislava II → Bratislava. */
 export const officeOf = (district: string | null) => (district ? district.replace(/\s+[IVX]+$/, '').trim() || null : null);
 export const floorOf = (f: string | null) => (f && /^\d+$/.test(f.trim()) ? (Number(f) === 0 ? 'prízemie' : `${Number(f)}.`) : f);
-/** Poschodie v 6. páde do vety „na … poschodí“: 3 → „3. poschodí“, 0 → „prízemí“. */
-export const floorLocative = (f: string | null) => {
-  const v = floorOf(f);
-  return v == null ? null : v === 'prízemie' ? 'prízemí' : /^\d+\.$/.test(v) ? `${v} poschodí` : v;
-};
 /** „Na LV sú 2 vlastníci“ / „je 5 vlastníkov“. */
 export const countSk = (n: number, one: string, few: string, many: string) => (n === 1 ? `je 1 ${one}` : n >= 2 && n <= 4 ? `sú ${n} ${few}` : `je ${n} ${many}`);
 /** Zoznam „a, b a c“. */

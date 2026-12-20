@@ -35,7 +35,6 @@ export function propertyKind(propertyType: string | null): PropertyKind | null {
 
 /** Kód šablóny v knižnici: trojdohoda-byt, express-dohoda-dom, … (expres dohoda stavbu nemá). */
 export const reservationTemplateCode = (model: ReservationModel, kind: PropertyKind) => `${model === 'express' ? 'express-dohoda' : 'trojdohoda'}-${kind}`;
-export const RESERVATION_CODE = /^(trojdohoda|express-dohoda)-(byt|dom|pozemok|stavba)$/;
 export const HANDOVER_CODE = 'preberaci-protokol-predaj';
 
 export interface Party {

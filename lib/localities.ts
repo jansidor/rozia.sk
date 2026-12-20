@@ -58,14 +58,6 @@ export function localityName(citySlug: string, partSlug?: string | null): string
   return part ? `${part.name}, ${city.name}` : city.name;
 }
 
-/** Všetky voľby pre select „Obec / časť“ vo formulároch. Hodnota: „mesto“ alebo „mesto/cast“. */
-export function localityOptions(): { value: string; label: string }[] {
-  return cities.flatMap((c) => [
-    { value: c.slug, label: c.name },
-    ...c.parts.map((p) => ({ value: `${c.slug}/${p.slug}`, label: `${c.name} – ${p.name}` })),
-  ]);
-}
-
 const strip = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /** Pokus o rozpoznanie lokality z voľne zadanej adresy („Bystrická cesta 12, Ružomberok“). */
