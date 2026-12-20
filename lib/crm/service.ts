@@ -25,15 +25,26 @@ export async function templateSignedUrl(path: string, bucket: string, ttl: numbe
   return error || !data ? null : data.signedUrl;
 }
 
-/** Obsah súboru šablóny z privátneho bucketu (na vyplnenie zmluvy). Rovnaké podmienky ako pri podpísanom odkaze. */
+/** Krátka pamäťová cache šablón (3 MB súbor sa pri opakovanom generovaní nesťahuje zakaždým). Platí v rámci jednej inštancie, 2 minúty, najviac 6 súborov. */
+const TEMPLATE_TTL_MS = 120_000;
+const TEMPLATE_MAX = 6;
+const templateCache = new Map<string, { at: number; bytes: Uint8Array }>();
+
+/** Obsah súboru šablóny z privátneho bucketu (na vyplnenie zmluvy). Rovnaké podmienky ako pri podpísanom odkaze. Volajúci dostane kópiu, cache sa nemení. */
 export async function templateBytes(path: string, bucket: string): Promise<Uint8Array | null> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) return null;
+  const cacheKey = `${bucket}/${path}`;
+  const hit = templateCache.get(cacheKey);
+  if (hit && Date.now() - hit.at < TEMPLATE_TTL_MS) return hit.bytes.slice();
   const client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data, error } = await client.storage.from(bucket).download(path);
   if (error || !data || data.size > 5 * 1024 * 1024) return null;
-  return new Uint8Array(await data.arrayBuffer());
+  const bytes = new Uint8Array(await data.arrayBuffer());
+  if (templateCache.size >= TEMPLATE_MAX) templateCache.delete(templateCache.keys().next().value as string);
+  templateCache.set(cacheKey, { at: Date.now(), bytes });
+  return bytes.slice();
 }
 
 export type WebLeadKind = 'ocenenie' | 'kontakt' | 'kariera' | 'dopyt';
