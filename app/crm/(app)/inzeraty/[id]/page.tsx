@@ -92,7 +92,7 @@ export default async function ListingDetail({ params, searchParams }: { params: 
               <li key={p.id} className="overflow-hidden rounded-xl border border-subtle">
                 <a href={urls.get(p.storage_path)} target="_blank" rel="noopener noreferrer" className="relative block aspect-[3/2] bg-surface">
                   {/* eslint-disable-next-line @next/next/no-img-element -- krátkodobý podpísaný odkaz, náhľad je už zmenšený */}
-                  <img src={urls.get(thumbPath(p.storage_path))} alt={`Fotka ${i + 1}`} loading="lazy" className="size-full object-cover" />
+                  <img src={urls.get(thumbPath(p.storage_path))} alt={`Fotka ${i + 1}`} loading="lazy" className="absolute inset-0 size-full object-cover" />
                   {i === 0 && <span className="absolute left-2 top-2 rounded-full bg-green-950 px-2.5 py-0.5 text-base font-semibold text-white">Hlavná</span>}
                 </a>
                 {canEdit && (

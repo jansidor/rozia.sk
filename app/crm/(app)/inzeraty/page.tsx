@@ -91,7 +91,7 @@ export default async function Listings({ searchParams }: { searchParams: Promise
                 <div className="relative aspect-[3/2] bg-surface">
                   {src
                     // eslint-disable-next-line @next/next/no-img-element -- krátkodobý podpísaný odkaz, náhľad je už zmenšený
-                    ? <img src={src} alt="" loading="lazy" className="size-full object-cover" />
+                    ? <img src={src} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
                     : <span className="grid size-full place-items-center text-muted"><ImageOff aria-hidden className="size-10" /><span className="sr-only">Bez fotky</span></span>}
                   <AdStatusBadge status={r.status} className="absolute bottom-3 left-3" />
                 </div>
