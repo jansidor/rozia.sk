@@ -16,6 +16,9 @@ import { MandateDataForm } from '@/components/mandate-data-form';
 import { MandateDocumentation, type FileRow, type RequestRow } from '@/components/mandate-documentation';
 import { clampStep } from '@/lib/crm/deal';
 import { WORKSHEETS, isWorksheetKind, progress, type WorksheetData } from '@/lib/crm/worksheets';
+import { createListing } from '../../../listing-actions';
+import { AdStatusBadge } from '@/components/ad-status';
+import type { AdStatus } from '@/lib/crm/ads';
 import { addMandateNote, closeMandate, handoffMandate, restoreMandate, setFinancingWanted, setMandateType } from '../../../actions';
 
 export const metadata: Metadata = { title: 'Nábor' };
@@ -53,7 +56,7 @@ export default async function MandateDetail({ params, searchParams }: { params: 
   const archived = m.status === 'nedohodnuty';
 
   const wsKind = m.property_type === 'chaty' ? 'domy' : m.property_type;
-  const [{ data: docs }, { data: fileRows }, { data: legalRows }, { data: notes }, { data: fnotes }, { data: colleagues }, { data: ws }, { data: checks, error: dealError }] = await Promise.all([
+  const [{ data: docs }, { data: fileRows }, { data: legalRows }, { data: notes }, { data: fnotes }, { data: colleagues }, { data: ws }, { data: checks, error: dealError }, { data: adRow, error: adError }] = await Promise.all([
     supa.rpc('suggest_documents', { p_mandate: id }),
     // Dokumentácia a žiadosti pre právnika (migrácia 0029); kým migrácia nebeží, sekcia sa neukáže.
     supa.from('mandate_files').select('id, kind, original_name, size_bytes, note, uploaded_by, created_at').eq('mandate_id', id).order('created_at', { ascending: false }).limit(100),
@@ -66,7 +69,10 @@ export default async function MandateDetail({ params, searchParams }: { params: 
       : Promise.resolve({ data: null }),
     // Postup obchodu (migrácia 0014). Kým migrácia nebeží, detail funguje ďalej, len bez časovej osi.
     supa.from('deal_checks').select('item').eq('mandate_id', id),
+    // Inzerát (migrácia 0042); kým migrácia nebeží, sekcia sa neukáže.
+    supa.from('crm_listings').select('id, status').eq('mandate_id', id).maybeSingle(),
   ]);
+  const listing = adRow as { id: string; status: AdStatus } | null;
   const financingWanted = m.financing_wanted === true;
   const canFlagFinancing = !m.anonymized_at && (active || me.role === 'admin');
   const closedAt = m.status === 'predany' ? m.closed_at : null;
@@ -130,6 +136,18 @@ export default async function MandateDetail({ params, searchParams }: { params: 
             <p className="text-muted">{wsRow ? `Vyplnené ${wsProgress.filled} z ${wsProgress.total} polí · uložené ${dateTime(wsRow.updated_at)}` : 'Zatiaľ nevyplnený.'}</p>
           </div>
           <ButtonLink href={`/crm/nabory/${id}/pracovny-list/`}>{wsRow ? 'Otvoriť pracovný list' : 'Vyplniť pracovný list'}</ButtonLink>
+        </section>
+      )}
+
+      {!adError && !m.anonymized_at && (listing || active) && (
+        <section className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="inzerat">
+          <div>
+            <h2 id="inzerat" className="flex flex-wrap items-center gap-2 text-lg font-semibold">Inzerát {listing && <AdStatusBadge status={listing.status} />}</h2>
+            <p className="text-muted">{listing ? 'Popis, fotky a zverejnenie na portáloch.' : 'Údaje sa prevezmú z náboru, doplníte popis a fotky.'}</p>
+          </div>
+          {listing ? <ButtonLink href={`/crm/inzeraty/${listing.id}/`} variant="secondary">Otvoriť inzerát</ButtonLink> : (
+            <form action={createListing}><input type="hidden" name="mandate" value={m.id} /><Button type="submit" variant="secondary">Vytvoriť inzerát</Button></form>
+          )}
         </section>
       )}
 

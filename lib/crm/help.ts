@@ -31,6 +31,16 @@ export const HELP_SECTIONS: HelpSection[] = [
     link: { href: '/crm/ucet/', label: 'Môj účet' },
   },
   {
+    id: 'inzeraty', title: 'Inzeráty a portály', roles: ['broker', 'admin'],
+    steps: [
+      'Inzerát vytvoríte v detaile náboru tlačidlom Vytvoriť inzerát. Názov, typ, cena a plocha sa prevezmú z náboru.',
+      'Doplňte obec, popis a parametre, nahrajte fotky a zmeňte stav na Aktívny. Prvá fotka je hlavná.',
+      'Pri portáli kliknite na Potvrdiť zverejnenie. Kým portál nie je napojený, stiahnite balík inzerátu (text a fotky), vložte ho na portál ručne a zapíšte odkaz a počet zobrazení.',
+      'Keď obchod uzavriete alebo sa s klientom nedohodnete, inzerát v Rozii sa označí sám. Na portáli ho treba stiahnuť.',
+    ],
+    link: { href: '/crm/inzeraty/', label: 'Inzeráty' },
+  },
+  {
     id: 'dokumentacia', title: 'Dokumentácia a zmluvy od právnika', roles: ['broker', 'admin'],
     steps: [
       'V detaile náboru nájdete sekciu Dokumentácia. Nahrajte dokumenty a podklady (LV, totožnosť, plnomocenstvo): PDF, Word, JPG alebo PNG do 4 MB.',
