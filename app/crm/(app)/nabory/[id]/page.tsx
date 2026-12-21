@@ -228,6 +228,7 @@ export default async function MandateDetail({ params, searchParams }: { params: 
             ))}
           </ul>
         )}
+        {active && <p className="mt-2 text-base text-muted">LV nahraté nižšie v Dokumentácii sa len ukladá. Do zmlúv sa údaje z LV načítajú v časti <Link href="?krok=1#obchod" className="text-green-700 underline">Obchod, krok 1: Načítať údaje z LV do zmlúv</Link>.</p>}
         <p className="mt-2 text-base text-muted">Kliknutím stiahnete prázdnu šablónu. Celá knižnica je v menu Šablóny; vypĺňanie dokumentov pribudne neskôr.</p>
       </section>
 

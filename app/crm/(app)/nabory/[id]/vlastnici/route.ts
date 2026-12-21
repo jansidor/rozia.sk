@@ -19,16 +19,21 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!UUID.test(id) || !isSameOrigin(request)) return new Response(null, { status: 303, headers: { location: '/crm/nabory/' } });
   const data = await request.formData().catch(() => null);
   if (!data) return back('chyba', 'Formulár sa nepodarilo prečítať. Skúste znova.');
-  if (text(data, 'owners_consent') !== '1') return back('chyba', 'Bez súhlasu klienta vlastníkov neuložíme.');
-  const owners = parseStoredOwners(text(data, 'owners_data'));
-  if (!owners) return back('chyba', 'Údaje vlastníkov sa nepodarilo overiť. Načítajte LV znova.');
+  const consent = text(data, 'owners_consent') === '1';
+  const lv = parseStoredLv(text(data, 'lv_data'));
+  const owners = consent ? parseStoredOwners(text(data, 'owners_data')) : null;
+  if (consent && !owners) return back('chyba', 'Údaje vlastníkov sa nepodarilo overiť. Načítajte LV znova.');
+  if (!lv) return back('chyba', 'Údaje z LV sa nepodarilo overiť. Načítajte LV znova.');
 
   await requireStaff('broker', 'admin');
   const supa = await crmClient();
-  const { error } = await supa.rpc('save_mandate_owners', { p_mandate: id, p_owners: owners, p_consent: true });
-  if (error) return back('chyba', friendlyError(error.message));
-  // Podiel klienta a počet vlastníkov (pre rezerváciu) sa doplnia k už uloženému opisu nehnuteľnosti z LV.
-  const lv = parseStoredLv(text(data, 'lv_data'));
-  if (lv) await supa.rpc('save_mandate_lv', { p_mandate: id, p_data: lv });
-  return back('ok', `Uložených vlastníkov: ${owners.length}. Zmluvu a rezerváciu stiahnite znova.`);
+  // Údaje o nehnuteľnosti (okres, obec, k. ú., LV, parcely, byt) sa ukladajú vždy; vlastníci len so súhlasom klienta.
+  const { error: lvError } = await supa.rpc('save_mandate_lv', { p_mandate: id, p_data: lv });
+  if (lvError) return back('chyba', friendlyError(lvError.message));
+  if (owners) {
+    const { error } = await supa.rpc('save_mandate_owners', { p_mandate: id, p_owners: owners, p_consent: true });
+    if (error) return back('chyba', friendlyError(error.message));
+    return back('ok', `Údaje z LV a vlastníci (${owners.length}) uložení. Zmluvu a rezerváciu stiahnite znova.`);
+  }
+  return back('ok', 'Údaje o nehnuteľnosti z LV sú uložené (vlastníci nie). Zmluvu stiahnite znova.');
 }
