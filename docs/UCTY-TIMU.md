@@ -40,3 +40,11 @@ Maklér na detaile náboru stlačí „Chce financovanie cez nás“. Rola Finan
 ## Hlasový záznam náboru
 
 Na pracovnom liste maklér nahrá hlas (alebo súbor, alebo vloží text). Server záznam prepíše (OpenAI, slovenčina), z prepisu vymaže rodné čísla a Claude navrhne vyplnenie polí. Návrh sa len vloží do formulára, uloží ho až maklér po kontrole. Nahrávka sa neukladá. Pred nahrávaním musí maklér potvrdiť, že klient so záznamom súhlasil. Hlas je aj pri novom nábore (Nový nábor → Z hlasu): návrh typu, klienta, adresy a katastra sa vloží do formulára a nábor sa založí až po kontrole (migrácia 0030 pridáva limit aj pre nový nábor). Limit: 30 použití na používateľa za 24 hodín. Potrebné sú premenné `OPENAI_API_KEY` a `ANTHROPIC_API_KEY` (viď NASADENIE-VERCEL.md); externé služby spracúvajú osobné údaje, treba mať odsúhlasené ich podmienky o spracovaní (DPA) a doplniť ich do zásad ochrany osobných údajov.
+
+## Inzeráty a portály (migrácia 0042)
+
+- Inzerát vznikne z náboru (Vytvoriť inzerát) alebo načítaním ponuky z realitynb.sk (admin, Inzeráty → Načítať ponuku; dá sa zopakovať, existujúce neprepíše). Načítané inzeráty nemajú makléra, priradí ho admin.
+- Tabuľky `crm_listings*` sú oddelené od `listings` verejného webu, nič z nich sa na webe samo nezobrazí. Aktívne inzeráty vidia všetci makléri, mení ich len maklér inzerátu a admin (test `supabase/tests/rls_crm_31.sql`).
+- Portály: maklér potvrdí zverejnenie, stiahne balík (text a fotky), vloží ho na portál a zapíše odkaz a počet zobrazení. Automatické odosielanie sa doplní, keď nehnutelnosti.sk a Bazoš dodajú prístup a špecifikáciu importu (`connected` v `lib/crm/ads.ts`).
+- Fotky sú v súkromnom buckete `crm-listing-photos`, zmenšené v prehliadači na 1920 px (bez EXIF) s náhľadom 480 px. Zmazané fotky odstráni denná údržba `/api/cron/retention`.
+- Nasadenie, pred zlúčením kódu: `node scripts/bundle-migrations.mjs --od 0042 --do 0042 --bucket` vypíše migráciu aj s bucketom.

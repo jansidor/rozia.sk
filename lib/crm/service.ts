@@ -95,3 +95,21 @@ export async function uploadPrivateFile(bucket: string, path: string, bytes: Uin
 export async function removePrivateFile(bucket: string, path: string): Promise<void> {
   await storageClient()?.storage.from(bucket).remove([path]);
 }
+
+/** Krátkodobé odkazy na viac súborov naraz (náhľady fotiek). Vráti mapu cesta → odkaz; chýbajúci súbor v nej nie je. */
+export async function signedUrls(bucket: string, paths: string[], ttl = 3600): Promise<Map<string, string>> {
+  const client = storageClient();
+  const out = new Map<string, string>();
+  if (!client || paths.length === 0) return out;
+  const { data } = await client.storage.from(bucket).createSignedUrls(paths, ttl);
+  for (const row of data ?? []) if (row.path && row.signedUrl) out.set(row.path, row.signedUrl);
+  return out;
+}
+
+/** Obsah súboru z privátneho bucketu (po kontrole prístupu v kóde, ktorý to volá). */
+export async function downloadPrivateFile(bucket: string, path: string): Promise<Uint8Array | null> {
+  const client = storageClient();
+  if (!client) return null;
+  const { data, error } = await client.storage.from(bucket).download(path);
+  return error || !data ? null : new Uint8Array(await data.arrayBuffer());
+}

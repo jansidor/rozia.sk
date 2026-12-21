@@ -4,6 +4,19 @@
  * Test (tests/crm.test.ts) kontroluje, že každé hlásenie v migráciách je tu alebo v INTERNAL, takže nové hlásenie sa nedá zabudnúť zaradiť.
  */
 export const KNOWN: readonly string[] = [
+  'Fotka neexistuje',
+  'Inzerát má už 30 fotiek',
+  'Inzerát neexistuje',
+  'Inzerát nie je kompletný',
+  'Inzerát nie je váš',
+  'Inzerát už na portáli je',
+  'Makléra určuje nábor',
+  'Neplatný počet zobrazení',
+  'Neplatný stav inzerátu',
+  'Neznámy portál',
+  'Skontrolujte údaje inzerátu',
+  'Vložte odkaz na inzerát na tomto portáli',
+  'Zverejniť sa dá len aktívny inzerát',
   'Denný limit hlasových prepisov je vyčerpaný',
   'K náboru je už najviac 60 súborov',
   'Najprv nahrajte aspoň jeden podklad',
