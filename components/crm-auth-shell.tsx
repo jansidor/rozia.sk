@@ -1,7 +1,7 @@
 import Image from 'next/image';
 import type { ReactNode } from 'react';
 import mark from '@/public/logo-mark.png';
-import office from '@/public/img/office.webp';
+import { LoginScene } from './login-scene';
 
 /**
  * Rozloženie obrazoviek bez prihlásenia (prihlásenie, zabudnuté heslo). Na počítači tmavý panel značky vľavo a formulár vpravo,
@@ -11,8 +11,7 @@ export function CrmAuthShell({ children }: { children: ReactNode }) {
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
       <section className="on-dark relative flex flex-col justify-between gap-6 overflow-hidden bg-green-950 px-5 pb-16 pt-5 text-white sm:px-8 lg:px-14 lg:pb-24 lg:pt-12" aria-label="Rozia CRM">
-        <Image src={office} alt="" priority placeholder="blur" sizes="(min-width: 1024px) 55vw, 100vw" aria-hidden className="pointer-events-none absolute inset-0 size-full object-cover" />
-        <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-green-950/90 via-green-950/75 to-green-950/85" />
+        <LoginScene />
         <p className="relative flex items-center gap-2.5">
           <span className="grid size-11 place-items-center rounded-xl bg-white p-1">
             <Image src={mark} alt="" width={40} height={36} priority className="h-7 w-auto" />

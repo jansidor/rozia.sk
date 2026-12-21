@@ -33,6 +33,17 @@ export async function signIn(data: FormData): Promise<void> {
   redirect(CRM_HOME);
 }
 
+/** Prihlásenie pre formulár s animáciou: vráti stav namiesto presmerovania (presmeruje až klient po rozsvietení ulice). */
+export async function signInAnimated(_prev: { ok?: boolean; error?: string }, data: FormData): Promise<{ ok?: boolean; error?: string }> {
+  const email = text(data, 'email').toLowerCase();
+  const password = String(data.get('password') ?? '');
+  const fail = { error: 'Prihlásenie sa nepodarilo. Skontrolujte e-mail a heslo.' };
+  if (!email || !password || email.length > 254 || password.length > 200) return fail;
+  const supa = await crmClient();
+  const { error } = await supa.auth.signInWithPassword({ email, password });
+  return error ? fail : { ok: true };
+}
+
 export async function signOut(): Promise<void> {
   const supa = await crmClient();
   await supa.auth.signOut();
