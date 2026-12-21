@@ -1,5 +1,9 @@
 import { ArrowRight, Calculator, ListChecks, Search } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
+import lake from '@/public/img/lake.webp';
+import interior from '@/public/img/interior.webp';
+import keys from '@/public/img/keys.webp';
 import { Hero } from '@/components/hero';
 import { HowItWorks, Transparency, TrustBar } from '@/components/home-blocks';
 import { Section } from '@/components/page-header';
@@ -42,6 +46,14 @@ export default async function HomePage() {
             </li>
           ))}
         </ul>
+      </Section>
+
+      <Section id="liptov">
+        <div className="grid gap-4 sm:grid-cols-3">
+          {[{ src: lake, alt: 'Liptovská Mara a Tatry pri východe slnka' }, { src: interior, alt: 'Svetlý zrekonštruovaný byt' }, { src: keys, alt: 'Odovzdanie kľúčov novým majiteľom' }].map((i) => (
+            <Image key={i.alt} src={i.src} alt={i.alt} placeholder="blur" sizes="(min-width: 1024px) 384px, (min-width: 640px) 33vw, 100vw" className="aspect-[4/3] w-full rounded-2xl object-cover shadow-card" />
+          ))}
+        </div>
       </Section>
 
       <Section id="ako-to-funguje" title="Ako to funguje" lead="Šesť krokov od ocenenia po odovzdanie kľúčov." tone="surface">

@@ -20,7 +20,7 @@ export const metadata: Metadata = {
   formatDetection: { telephone: false },
 };
 
-export const viewport: Viewport = { themeColor: '#0D2B1D', width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = { themeColor: '#16226b', width: 'device-width', initialScale: 1 };
 
 export const generateStaticParams = () => locales.map((locale) => ({ locale }));
 
