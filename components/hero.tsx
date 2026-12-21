@@ -4,9 +4,9 @@ import { ButtonLink } from './ui/button';
 function Ridges() {
   return (
     <svg aria-hidden viewBox="0 0 1440 320" preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 bottom-0 h-40 w-full sm:h-56 lg:h-72">
-      <path fill="#EEF6E8" d="M0 210 120 150l90 50 130-110 110 90 70-40 140 100 120-130 100 80 90-60 130 110 110-90 130 70 100-50v170H0Z" />
-      <path fill="#5BA829" fillOpacity=".22" d="M0 260 160 200l120 50 150-90 130 80 180-110 150 100 140-70 170 90 120-60 120 50v80H0Z" />
-      <path fill="#5BA829" fillOpacity=".38" d="M0 300 200 250l180 40 220-60 200 50 240-70 200 60 200-40v90H0Z" />
+      <path fill="#eef2ff" d="M0 210 120 150l90 50 130-110 110 90 70-40 140 100 120-130 100 80 90-60 130 110 110-90 130 70 100-50v170H0Z" />
+      <path fill="#6fa8ff" fillOpacity=".22" d="M0 260 160 200l120 50 150-90 130 80 180-110 150 100 140-70 170 90 120-60 120 50v80H0Z" />
+      <path fill="#6fa8ff" fillOpacity=".38" d="M0 300 200 250l180 40 220-60 200 50 240-70 200 60 200-40v90H0Z" />
     </svg>
   );
 }

@@ -6,8 +6,8 @@ import mark from '@/public/logo-mark.png';
 function Ridges() {
   return (
     <svg aria-hidden viewBox="0 0 1200 200" preserveAspectRatio="none" className="crm-login-ridge pointer-events-none absolute inset-x-0 bottom-0 h-16 w-full lg:h-44">
-      <path fill="#5BA829" fillOpacity=".35" d="M0 120 150 60l120 50 160-90 140 80 120-40 160 90 150-110 200 90v170H0Z" />
-      <path fill="#113322" d="M0 170 200 120l180 40 220-60 200 50 240-70 160 60v140H0Z" />
+      <path fill="#6fa8ff" fillOpacity=".35" d="M0 120 150 60l120 50 160-90 140 80 120-40 160 90 150-110 200 90v170H0Z" />
+      <path fill="#1e3191" d="M0 170 200 120l180 40 220-60 200 50 240-70 160 60v140H0Z" />
     </svg>
   );
 }

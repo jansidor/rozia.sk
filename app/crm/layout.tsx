@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   title: { default: 'Rozia CRM', template: '%s | Rozia CRM' },
   robots: { index: false, follow: false },
 };
-export const viewport: Viewport = { themeColor: '#0D2B1D', width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = { themeColor: '#16226b', width: 'device-width', initialScale: 1 };
 
 export default function CrmRootLayout({ children }: { children: ReactNode }) {
   return (

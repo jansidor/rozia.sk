@@ -39,17 +39,17 @@
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-display: 'Plus Jakarta Sans Variable', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
 
-  --color-green-950: #0d2b1d;
-  --color-green-900: #113322;
-  --color-green-700: #3f7a1c;
-  --color-green-600: #478320;
-  --color-green-500: #5ba829;
-  --color-green-400: #78be20;
-  --color-green-50: #eef6e8;
-  --color-surface: #f5f7f2;
-  --color-muted: #5b6b62;
-  --color-control: #7a8a80;
-  --color-subtle: #dde3dc;
+  --color-green-950: #16226b;
+  --color-green-900: #1e3191;
+  --color-green-700: #2a3fa8;
+  --color-green-600: #3347b8;
+  --color-green-500: #6fa8ff;
+  --color-green-400: #8fbdff;
+  --color-green-50: #eef2ff;
+  --color-surface: #f4f6fb;
+  --color-muted: #5a6480;
+  --color-control: #7a84a0;
+  --color-subtle: #dce1ee;
   --color-success: #2f6b1a;
   --color-warning: #b54708;
   --color-warning-bg: #fffaeb;
@@ -57,7 +57,7 @@
   --color-danger-bg: #fef3f2;
   --color-info: #1d4ed8;
   --color-info-bg: #eff4ff;
-  --color-disabled: #8c9a91;
+  --color-disabled: #8e97b0;
 
   --text-xs: 12px;
   --text-sm: 14px;
@@ -70,8 +70,8 @@
   --text-5xl: 48px;
   --text-6xl: 60px;
 
-  --shadow-card: 0 1px 2px rgb(13 43 29 / 0.05), 0 8px 24px -12px rgb(13 43 29 / 0.14);
-  --shadow-lift: 0 2px 4px rgb(13 43 29 / 0.06), 0 20px 40px -16px rgb(13 43 29 / 0.22);
+  --shadow-card: 0 1px 2px rgb(22 34 107 / 0.05), 0 8px 24px -12px rgb(22 34 107 / 0.14);
+  --shadow-lift: 0 2px 4px rgb(22 34 107 / 0.06), 0 20px 40px -16px rgb(22 34 107 / 0.22);
 }
 
 @layer base {

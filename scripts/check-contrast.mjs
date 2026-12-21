@@ -1,8 +1,8 @@
 // Overí kontrast farebných párov dizajnového systému podľa WCAG 2.x (relatívna luminancia).
 // Spustenie: npm run check:contrast. Pri zlyhaní skončí s kódom 1 (vhodné do CI).
 const c = {
-  white: '#FFFFFF', surface: '#F5F7F2', g950: '#0D2B1D', g900: '#113322', g700: '#3F7A1C', g600: '#478320',
-  g500: '#5BA829', g400: '#78BE20', g50: '#EEF6E8', muted: '#5B6B62', control: '#7A8A80', success: '#2F6B1A',
+  white: '#FFFFFF', surface: '#f4f6fb', g950: '#16226b', g900: '#1e3191', g700: '#2a3fa8', g600: '#3347b8',
+  g500: '#6fa8ff', g400: '#8fbdff', g50: '#eef2ff', muted: '#5a6480', control: '#7a84a0', success: '#2F6B1A',
   warning: '#B54708', warningBg: '#FFFAEB', danger: '#B42318', dangerBg: '#FEF3F2', info: '#1D4ED8', infoBg: '#EFF4FF',
 };
 
