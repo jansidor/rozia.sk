@@ -45,6 +45,7 @@ Na pracovnom liste maklér nahrá hlas (alebo súbor, alebo vloží text). Serve
 
 - Inzerát vznikne z náboru (Vytvoriť inzerát) alebo načítaním ponuky z realitynb.sk (admin, Inzeráty → Načítať ponuku; dá sa zopakovať, existujúce neprepíše). Načítané inzeráty nemajú makléra, priradí ho admin.
 - Tabuľky `crm_listings*` sú oddelené od `listings` verejného webu, nič z nich sa na webe samo nezobrazí. Aktívne inzeráty vidia všetci makléri, mení ich len maklér inzerátu a admin (test `supabase/tests/rls_crm_31.sql`).
+- Denná kontrola (migrácia 0043, `/api/cron/offer/`, Vercel Cron 4:20 UTC, `CRON_SECRET`): nové ponuky z realitynb.sk načíta aj s fotkami a upozorní adminov, zmenu ceny alebo stavu len označí a upozorní makléra (bez makléra adminov). Ak web ukáže menej než polovicu známej ponuky, zmiznuté ponuky sa neoznačia. Test `supabase/tests/rls_crm_32.sql`. Migráciu 0043 spustiť pred zlúčením kódu.
 - Portály: maklér potvrdí zverejnenie, stiahne balík (text a fotky), vloží ho na portál a zapíše odkaz a počet zobrazení. Automatické odosielanie sa doplní, keď nehnutelnosti.sk a Bazoš dodajú prístup a špecifikáciu importu (`connected` v `lib/crm/ads.ts`).
 - Fotky sú v súkromnom buckete `crm-listing-photos`, zmenšené v prehliadači na 1920 px (bez EXIF) s náhľadom 480 px. Zmazané fotky odstráni denná údržba `/api/cron/retention`.
 - Nasadenie, pred zlúčením kódu: `node scripts/bundle-migrations.mjs --od 0042 --do 0042 --bucket` vypíše migráciu aj s bucketom.

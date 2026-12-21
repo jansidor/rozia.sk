@@ -94,7 +94,7 @@ begin
                            'save_aml_check', 'delete_aml_check', 'review_aml_check', 'aml_overview',
                            'unread_notifications', 'mark_notifications_read',
                            'create_listing_from_mandate', 'save_listing', 'set_listing_status', 'assign_listing', 'can_add_listing_photo', 'add_listing_photo',
-                           'change_listing_photo', 'set_listing_portal', 'import_listing',
+                           'change_listing_photo', 'set_listing_portal', 'import_listing', 'resolve_web_change',
                            'add_client_note', 'delete_client_note', 'assign_client',
                            'app_is_lawyer', 'legal_can_access', 'mandate_file_visible', 'register_mandate_file', 'delete_mandate_file', 'open_mandate_file',
                            'send_to_legal', 'legal_step', 'legal_inbox', 'legal_detail', 'voice_quota', 'voice_quota_new');

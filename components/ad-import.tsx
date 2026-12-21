@@ -10,7 +10,7 @@ import type { OfferItem } from '@/lib/crm/web-offer';
 const URL_IMPORT = '/crm/inzeraty/nacitat/';
 
 /** Načítanie dnešnej ponuky z realitynb.sk (admin). Beží v prehliadači po jednej ponuke, dá sa prerušiť a zopakovať, existujúce inzeráty neprepíše. */
-export function AdImport() {
+export function AdImport({ checkedAt }: { checkedAt: string | null }) {
   const router = useRouter();
   const [state, setState] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
@@ -90,6 +90,7 @@ export function AdImport() {
     <section aria-labelledby="nacitat" className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card">
       <h2 id="nacitat" className="text-lg font-semibold">Ponuka z realitynb.sk</h2>
       <p className="mt-1 text-muted">Načíta aktívne a rezervované ponuky z vášho webu aj s fotkami. Trvá to niekoľko minút, stránku nechajte otvorenú. Inzeráty, ktoré už v Rozii sú, sa neprepíšu. Po prerušení kliknite znova, bude pokračovať.</p>
+      <p className="mt-1 text-muted">Web sa kontroluje sám každé ráno: nové ponuky pribudnú, zmena ceny alebo stavu sa označí.{checkedAt && ` Naposledy ${checkedAt}.`}</p>
       <Button type="button" variant="secondary" className="mt-3" disabled={running} onClick={() => void run()}><DownloadCloud aria-hidden className="size-5" /> {running ? 'Načítavam…' : 'Načítať ponuku'}</Button>
       {state && <p role="status" className={'rounded-xl bg-info-bg p-3 text-info ' + (running ? 'fixed inset-x-4 bottom-4 z-50 border border-info shadow-lift lg:left-auto lg:w-[28rem]' : 'mt-3')}>
         {state}{running && <span className="block text-base">Stránku nechajte otvorenú, odkazy sa otvoria v novej karte.</span>}

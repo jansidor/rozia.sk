@@ -7,6 +7,7 @@ import { signedUrls } from '@/lib/crm/service';
 import { Flash, PageTitle, dateTime, one } from '@/components/crm-ui';
 import { Button, buttonStyles } from '@/components/ui/button';
 import { inputStyles } from '@/components/ui/field';
+import { AdWebChange } from '@/components/ad-web-change';
 import { AdForm } from '@/components/ad-form';
 import { AdPhotoUpload } from '@/components/ad-photo-upload';
 import { AdStatusBadge, portalStateLabel, type PortalRow } from '@/components/ad-status';
@@ -51,6 +52,7 @@ export default async function ListingDetail({ params, searchParams }: { params: 
       <p className="mb-2"><Link href="/crm/inzeraty/" className="text-green-700 underline">← Inzeráty</Link></p>
       <PageTitle lead={<>{adPrice(ad)} · {brokerName ?? 'Bez makléra'} · upravený {dateTime(ad.updated_at)}</>}>{ad.title}</PageTitle>
       <Flash ok={ok} error={chyba} />
+      <AdWebChange ad={ad} canEdit={canEdit} />
       {left && <p role="alert" className="mb-6 rounded-xl border border-warning bg-warning-bg px-4 py-3 text-warning">Inzerát už nie je v ponuke, ale na portáli je stále zverejnený. Stiahnite ho tam a označte to nižšie.</p>}
 
       <section className={card} aria-labelledby="stav">
