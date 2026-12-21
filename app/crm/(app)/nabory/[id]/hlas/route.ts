@@ -1,4 +1,5 @@
 import { requireStaff } from '@/lib/crm/session';
+import { isSameOrigin } from '@/lib/crm/same-origin';
 import { friendlyError } from '@/lib/crm/errors';
 import { isWorksheetKind } from '@/lib/crm/worksheets';
 import { extractFields, transcriptFromForm } from '@/lib/crm/voice-api';
@@ -16,8 +17,7 @@ const json = (body: Record<string, unknown>, status = 200) =>
  * Pred každým použitím sa zaráta denný limit (voice_quota, 0029), ktorý zároveň overí, že ide o nábor makléra.
  */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response> {
-  const origin = request.headers.get('origin');
-  if (!origin || new URL(origin).host !== new URL(request.url).host) return json({ error: 'Neplatná požiadavka.' }, 403);
+  if (!isSameOrigin(request)) return json({ error: 'Neplatná požiadavka.' }, 403);
   const { id } = await params;
   if (!UUID.test(id)) return json({ error: 'Nábor neexistuje.' }, 404);
   const { supa } = await requireStaff('broker', 'admin');

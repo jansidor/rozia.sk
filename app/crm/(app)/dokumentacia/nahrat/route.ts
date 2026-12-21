@@ -1,4 +1,5 @@
 import { requireStaff } from '@/lib/crm/session';
+import { isSameOrigin } from '@/lib/crm/same-origin';
 import { friendlyError } from '@/lib/crm/errors';
 import { removePrivateFile, uploadPrivateFile } from '@/lib/crm/service';
 import { BROKER_KINDS, LAWYER_KINDS, MANDATE_FILE_BUCKET, MAX_FILE_BYTES, detectFileType, isFileKind, mandateFilePath } from '@/lib/crm/legal';
@@ -15,8 +16,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * Ak zápis zlyhá, súbor sa zmaže. Požiadavka musí prísť zo stránky CRM (kontrola Origin).
  */
 export async function POST(request: Request): Promise<Response> {
-  const origin = request.headers.get('origin');
-  if (!origin || new URL(origin).host !== new URL(request.url).host) return new Response('Neplatná požiadavka.', { status: 403 });
+  if (!isSameOrigin(request)) return new Response('Neplatná požiadavka.', { status: 403 });
   const { supa, me } = await requireStaff('broker', 'admin', 'lawyer');
 
   const form = await request.formData().catch(() => null);

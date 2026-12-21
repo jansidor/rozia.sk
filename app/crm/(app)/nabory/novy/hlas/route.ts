@@ -1,4 +1,5 @@
 import { requireStaff } from '@/lib/crm/session';
+import { isSameOrigin } from '@/lib/crm/same-origin';
 import { friendlyError } from '@/lib/crm/errors';
 import { extractNewMandate, transcriptFromForm } from '@/lib/crm/voice-api';
 
@@ -10,8 +11,7 @@ const json = (body: Record<string, unknown>, status = 200) =>
 
 /** Hlasový záznam pri novom nábore (ešte nemá ID): prepis a návrh formulára Nový nábor. Nahrávka sa neukladá, nábor sa nezakladá, kým maklér návrh neskontroluje. */
 export async function POST(request: Request): Promise<Response> {
-  const origin = request.headers.get('origin');
-  if (!origin || new URL(origin).host !== new URL(request.url).host) return json({ error: 'Neplatná požiadavka.' }, 403);
+  if (!isSameOrigin(request)) return json({ error: 'Neplatná požiadavka.' }, 403);
   const { supa } = await requireStaff('broker', 'admin');
   const form = await request.formData().catch(() => null);
   if (!form) return json({ error: 'Požiadavku sa nepodarilo prečítať.' }, 400);
