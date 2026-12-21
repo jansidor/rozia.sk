@@ -16,6 +16,7 @@ import { parseCommissionForm } from '@/lib/crm/commission';
 import { parseEntityForm } from '@/lib/crm/invoice';
 import { parseAmount } from '@/lib/crm/commission';
 import { isSettable } from '@/lib/crm/documents';
+import { sendFinanceMail } from '@/lib/crm/finance-mail';
 import { isDecision, isMethod, isParty, isRisk } from '@/lib/crm/aml';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -92,9 +93,34 @@ export async function setFinancingWanted(data: FormData): Promise<void> {
   const wanted = text(data, 'wanted');
   if (!UUID.test(id) || (wanted !== '1' && wanted !== '0')) redirect(back('/crm/nabory/', { chyba: GENERIC }));
   const supa = await crmClient();
+  const { data: before } = await supa.from('mandates').select('financing_wanted').eq('id', id).maybeSingle();
   const { error } = await supa.rpc('set_financing_wanted', { p_mandate: id, p_wanted: wanted === '1' });
   if (error) redirect(back(mandatePage(id), { chyba: friendlyError(error.message) }));
-  redirect(back(mandatePage(id), { ok: wanted === '1' ? 'Financie uvidia, že klient chce financovanie cez nás.' : 'Označenie financovania je zrušené.' }));
+  // E-mail Financiám len pri skutočnej zmene na „chce“ (opakované kliknutie nič nerobí). Chyba odoslania označenie nezruší.
+  let mailed = 0;
+  if (wanted === '1' && (before as { financing_wanted?: boolean } | null)?.financing_wanted !== true) {
+    const { data: m } = await supa
+      .from('mandates')
+      .select('title, property_type, address, area_m2, asking_price, branch:branches(name), client:clients(full_name, phone, email), broker:staff(full_name)')
+      .eq('id', id)
+      .maybeSingle();
+    if (m) {
+      const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? (v[0] ?? null) : (v ?? null));
+      const r = m as unknown as {
+        title: string; property_type: string | null; address: string | null; area_m2: number | null; asking_price: number | null;
+        branch: { name: string } | { name: string }[] | null;
+        client: { full_name: string; phone: string | null; email: string | null } | { full_name: string; phone: string | null; email: string | null }[] | null;
+        broker: { full_name: string } | { full_name: string }[] | null;
+      };
+      const c = one(r.client);
+      mailed = await sendFinanceMail({
+        mandateId: id, title: r.title, propertyType: r.property_type, address: r.address, areaM2: r.area_m2, askingPrice: r.asking_price,
+        branch: one(r.branch)?.name ?? null, brokerName: one(r.broker)?.full_name ?? null, brokerPhone: null,
+        clientName: c?.full_name ?? null, clientPhone: c?.phone ?? null, clientEmail: c?.email ?? null,
+      });
+    }
+  }
+  redirect(back(mandatePage(id), { ok: wanted === '1' ? (mailed > 0 ? 'Financie uvidia označenie a dostali e-mail.' : 'Financie uvidia, že klient chce financovanie cez nás.') : 'Označenie financovania je zrušené.' }));
 }
 
 /** Poznámka k financovaniu (len Financie a admin; RLS to vynucuje aj v databáze). */
