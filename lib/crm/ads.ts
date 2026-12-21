@@ -43,8 +43,9 @@ export interface Ad {
   title: string; description: string | null; transaction: string; property_type: string | null; locality: string | null; street: string | null;
   price: number | null; price_on_request: boolean; area_m2: number | null; land_area_m2: number | null; rooms: number | null; floor: number | null;
   condition: string | null; energy_class: string | null; created_at: string; updated_at: string;
+  web_status: AdStatus | null; web_price: number | null; web_price_on_request: boolean | null; web_changed_at: string | null;
 }
-export const AD_COLUMNS = 'id, mandate_id, broker_id, source, source_url, status, title, description, transaction, property_type, locality, street, price, price_on_request, area_m2, land_area_m2, rooms, floor, condition, energy_class, created_at, updated_at';
+export const AD_COLUMNS = 'id, mandate_id, broker_id, source, source_url, status, title, description, transaction, property_type, locality, street, price, price_on_request, area_m2, land_area_m2, rooms, floor, condition, energy_class, created_at, updated_at, web_status, web_price, web_price_on_request, web_changed_at';
 
 /** Údaje inzerátu tak, ako ich berie save_listing a import_listing. */
 export type AdData = Pick<Ad, 'title' | 'description' | 'transaction' | 'property_type' | 'locality' | 'street' | 'price' | 'price_on_request' | 'area_m2' | 'land_area_m2' | 'rooms' | 'floor' | 'condition' | 'energy_class'>;
@@ -130,6 +131,20 @@ export function portalText(a: Ad, portal: Portal, c: AdContact): string {
   const contact = [c.name, c.phone].filter(Boolean).join(', ');
   const company = c.company ? `${c.company}${c.ico ? `, IČO: ${c.ico.replace(/\s/g, '')}` : ''}` : '';
   return [body, facts.join('\n'), contact && `Kontakt: ${contact}`, company].filter(Boolean).join('\n\n');
+}
+
+/** Nevyriešená zmena z dennej kontroly webu ako rozdiel Rozia / web (rovnaké pravidlá ako sync_web_listings v migrácii 0043). */
+export function webDiff(a: Pick<Ad, 'status' | 'price' | 'price_on_request' | 'transaction' | 'web_status' | 'web_price' | 'web_price_on_request' | 'web_changed_at'>): { label: string; crm: string; web: string }[] {
+  if (!a.web_changed_at || !a.web_status) return [];
+  const closed = (s: AdStatus) => s === 'predany' || s === 'stiahnuty';
+  const out: { label: string; crm: string; web: string }[] = [];
+  if (a.web_status !== a.status && !(closed(a.web_status) && closed(a.status))) {
+    out.push({ label: 'Stav', crm: AD_STATUS_LABEL[a.status], web: a.web_status === 'stiahnuty' ? 'Už nie je v ponuke' : AD_STATUS_LABEL[a.web_status] });
+  }
+  if (!closed(a.web_status) && a.web_price_on_request != null && (a.web_price !== a.price || a.web_price_on_request !== a.price_on_request)) {
+    out.push({ label: 'Cena', crm: adPrice(a), web: adPrice({ price: a.web_price, price_on_request: a.web_price_on_request, transaction: a.transaction }) });
+  }
+  return out;
 }
 
 export const thumbPath = (path: string): string => path.replace(/\.jpg$/, '-m.jpg');

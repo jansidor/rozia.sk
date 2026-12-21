@@ -66,6 +66,14 @@ export async function changeListingPhoto(data: FormData): Promise<void> {
   go(page(id), error ? { chyba: friendlyError(error.message) } : { ok: 'Fotky sú upravené.' }, '#fotky');
 }
 
+export async function resolveWebChange(data: FormData): Promise<void> {
+  const id = idOrLeave(data);
+  const take = text(data, 'take') === '1';
+  const { supa } = await requireStaff('broker', 'admin');
+  const { error } = await supa.rpc('resolve_web_change', { p_id: id, p_take: take });
+  go(page(id), error ? { chyba: friendlyError(error.message) } : { ok: take ? 'Údaje z webu sú prevzaté.' : 'Údaje v Rozii ostávajú.' });
+}
+
 const PORTAL_OK = { potvrdit: 'Zverejnenie je potvrdené.', zrusit: 'Zverejnenie je zrušené.', zapisat: 'Údaje z portálu sú uložené.', stiahnut: 'Inzerát je označený ako stiahnutý z portálu.' };
 
 export async function setListingPortal(data: FormData): Promise<void> {

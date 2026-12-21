@@ -37,6 +37,7 @@ export const HELP_SECTIONS: HelpSection[] = [
       'Doplňte obec, popis a parametre, nahrajte fotky a zmeňte stav na Aktívny. Prvá fotka je hlavná.',
       'Pri portáli kliknite na Potvrdiť zverejnenie. Kým portál nie je napojený, stiahnite balík inzerátu (text a fotky), vložte ho na portál ručne a zapíšte odkaz a počet zobrazení.',
       'Keď obchod uzavriete alebo sa s klientom nedohodnete, inzerát v Rozii sa označí sám. Na portáli ho treba stiahnuť.',
+      'Rozia každé ráno skontroluje realitynb.sk. Keď sa tam zmení cena alebo stav, inzerát sa označí a v jeho detaile zmenu prevezmete, alebo ponecháte údaje v Rozii.',
     ],
     link: { href: '/crm/inzeraty/', label: 'Inzeráty' },
   },

@@ -1,12 +1,13 @@
 import type { AdData } from './ads';
 
 /**
- * Čítanie verejnej ponuky z vlastného webu kancelárie (www.realitynb.sk) na jednorazové naplnenie Inzerátov.
- * Čisté funkcie nad HTML, sieť rieši app/crm/(app)/inzeraty/nacitat/route.ts. Zmena vzhľadu webu sa prejaví ako prázdny výsledok.
+ * Čítanie verejnej ponuky z vlastného webu kancelárie (www.realitynb.sk) na naplnenie a dennú kontrolu Inzerátov.
+ * Čisté funkcie nad HTML, sieť rieši app/crm/(app)/inzeraty/nacitat/route.ts a lib/crm/offer-sync.ts. Zmena vzhľadu webu sa prejaví ako prázdny výsledok.
  */
 export const OFFER_ORIGIN = 'https://www.realitynb.sk';
 
-export interface OfferItem { sourceId: string; path: string; title: string; status: 'aktivny' | 'rezervovany'; propertyType: string | null }
+export interface WebOfferItem { sourceId: string; path: string; title: string; status: 'aktivny' | 'rezervovany' | 'predany'; propertyType: string | null }
+export type OfferItem = WebOfferItem & { status: 'aktivny' | 'rezervovany' };
 
 const ENTITIES: Record<string, string> = {
   amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '–', mdash: '—', hellip: '…', bdquo: '„', ldquo: '“', rdquo: '”', sbquo: '‚', lsquo: '‘', rsquo: '’',
@@ -40,8 +41,11 @@ const cleanTitle = (t: string) => t.replace(/^\s*(rezervovan[éeáaý])\s*[:\-�
 const CATEGORY: Record<string, string> = { fbyt: 'byty', fdom: 'domy', fpozemok: 'pozemky', 'fadministrativny-objekt': 'komercnepriestory' };
 
 /** Aktívne a rezervované ponuky z úvodnej stránky. Predané sa vynechajú. */
-export function parseOfferList(html: string): OfferItem[] {
-  const out = new Map<string, OfferItem>();
+export const parseOfferList = (html: string): OfferItem[] => parseWebOffer(html).filter((i): i is OfferItem => i.status !== 'predany');
+
+/** Všetky ponuky z úvodnej stránky vrátane predaných. */
+export function parseWebOffer(html: string): WebOfferItem[] {
+  const out = new Map<string, WebOfferItem>();
   for (const block of html.split(/(?=<div class="property-block )/).slice(1)) {
     const link = /<h3>\s*<a href="(?:https:\/\/www\.realitynb\.sk)?(\/detail\/(\d{1,9})\/[a-z0-9-]*\/?)"[^>]*>([\s\S]*?)<\/a>/.exec(block);
     if (!link) continue;
@@ -49,9 +53,9 @@ export function parseOfferList(html: string): OfferItem[] {
     const title = line(rawTitle);
     const badges = [...block.matchAll(/<span class="for[^"]*">([\s\S]*?)<\/span>/g)].map((m) => line(m[1]!)).join(' ');
     const marks = plain(`${badges} ${title}`);
-    if (/\bpredan[eay]\b/.test(marks)) continue;
+    const sold = /\bpredan[eay]\b/.test(marks);
     const cat = /^<div class="([^"]*)"/.exec(block)?.[1]?.split(/\s+/).find((c) => Object.hasOwn(CATEGORY, c));
-    out.set(sourceId, { sourceId, path, title: cleanTitle(title), status: /\brezervovan/.test(marks) ? 'rezervovany' : 'aktivny', propertyType: cat ? CATEGORY[cat]! : null });
+    out.set(sourceId, { sourceId, path, title: cleanTitle(title), status: sold ? 'predany' : /\brezervovan/.test(marks) ? 'rezervovany' : 'aktivny', propertyType: cat ? CATEGORY[cat]! : null });
   }
   return [...out.values()];
 }

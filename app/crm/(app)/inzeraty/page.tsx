@@ -3,20 +3,19 @@ import Link from 'next/link';
 import { Eye, ImageOff, MapPin, Search, UserRound } from 'lucide-react';
 import { requireStaff } from '@/lib/crm/session';
 import { signedUrls } from '@/lib/crm/service';
-import { Empty, Flash, PageTitle, one } from '@/components/crm-ui';
+import { Empty, Flash, PageTitle, dateTime, one } from '@/components/crm-ui';
 import { inputStyles } from '@/components/ui/field';
 import { AdStatusBadge, portalStateLabel, type PortalRow } from '@/components/ad-status';
 import { AdImport } from '@/components/ad-import';
 import { cleanSearch } from '@/lib/crm/listing';
-import { AD_BUCKET, AD_TABS, PORTALS, adPrice, parseAdTab, statusesFor, thumbPath, type AdStatus, type AdTab } from '@/lib/crm/ads';
+import { AD_BUCKET, AD_TABS, PORTALS, adPrice, parseAdTab, statusesFor, thumbPath, webDiff, type Ad, type AdTab } from '@/lib/crm/ads';
 import { propertyTypeLabel, transactionLabel } from '@/lib/crm/mandate';
 
 export const metadata: Metadata = { title: 'Inzeráty' };
 export const dynamic = 'force-dynamic';
 
 const LIMIT = 120;
-interface Row {
-  id: string; title: string; status: AdStatus; transaction: string; property_type: string | null; locality: string | null; price: number | null; price_on_request: boolean; broker_id: string | null;
+interface Row extends Pick<Ad, 'id' | 'title' | 'status' | 'transaction' | 'property_type' | 'locality' | 'price' | 'price_on_request' | 'broker_id' | 'web_status' | 'web_price' | 'web_price_on_request' | 'web_changed_at'> {
   broker: { full_name: string } | { full_name: string }[] | null; photos: { storage_path: string; position: number }[]; portals: PortalRow[];
 }
 
@@ -37,7 +36,7 @@ export default async function Listings({ searchParams }: { searchParams: Promise
   const statuses = statusesFor(tab);
 
   let query = supa.from('crm_listings')
-    .select('id, title, status, transaction, property_type, locality, price, price_on_request, broker_id, broker:staff(full_name), photos:crm_listing_photos(storage_path, position), portals:crm_listing_portals(portal, state, external_url, views, views_at, last_error, confirmed_at)')
+    .select('id, title, status, transaction, property_type, locality, price, price_on_request, broker_id, web_status, web_price, web_price_on_request, web_changed_at, broker:staff(full_name), photos:crm_listing_photos(storage_path, position), portals:crm_listing_portals(portal, state, external_url, views, views_at, last_error, confirmed_at)')
     .order('created_at', { ascending: false })
     .order('position', { referencedTable: 'photos' })
     .limit(1, { referencedTable: 'photos' })
@@ -45,7 +44,15 @@ export default async function Listings({ searchParams }: { searchParams: Promise
   if (statuses) query = query.in('status', statuses);
   if (mine) query = query.eq('broker_id', me.id);
   if (q) query = query.or(`title.ilike.%${q}%,locality.ilike.%${q}%`);
-  const { data, error } = await query;
+  // Nevyriešené zmeny z dennej kontroly webu, ktoré smie prihlásený vyriešiť, a čas poslednej kontroly.
+  let pending = supa.from('crm_listings').select('id, title, status, transaction, price, price_on_request, web_status, web_price, web_price_on_request, web_changed_at')
+    .not('web_changed_at', 'is', null).order('web_changed_at', { ascending: false }).limit(50);
+  if (me.role !== 'admin') pending = pending.eq('broker_id', me.id);
+  const [{ data, error }, { data: pendingRows }, { data: checked }] = await Promise.all([
+    query, pending, supa.from('crm_listings').select('web_checked_at').not('web_checked_at', 'is', null).order('web_checked_at', { ascending: false }).limit(1),
+  ]);
+  const changes = ((pendingRows ?? []) as unknown as Row[]).filter((r) => webDiff(r).length > 0);
+  const checkedAt = (checked?.[0] as { web_checked_at: string } | undefined)?.web_checked_at ?? null;
   const rows = (data ?? []) as unknown as Row[];
   const thumbs = await signedUrls(AD_BUCKET, rows.flatMap((r) => (r.photos[0] ? [thumbPath(r.photos[0].storage_path)] : [])));
 
@@ -78,6 +85,17 @@ export default async function Listings({ searchParams }: { searchParams: Promise
           <button type="submit" className="min-h-11 rounded-xl border-2 border-green-950 bg-white px-4 font-semibold hover:bg-green-50">Hľadať</button>
         </form>
       </div>
+
+      {changes.length > 0 && (
+        <section aria-labelledby="zmeny" className="mb-5 rounded-2xl border border-warning bg-warning-bg p-4 text-warning">
+          <h2 id="zmeny" className="text-lg font-semibold">Zmeny na webe ({changes.length})</h2>
+          <ul className="mt-2 space-y-1">
+            {changes.map((r) => (
+              <li key={r.id}><Link href={`/crm/inzeraty/${r.id}/`} className="font-semibold underline">{r.title}</Link>: {webDiff(r).map((d) => `${d.label.toLowerCase()} ${d.crm} → ${d.web}`).join(', ')}</li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {rows.length === 0 ? (
         <Empty>{q || mine || tab !== 'ponuka' ? <>Pre tento filter nič nemáme. <Link className="text-green-700 underline" href="/crm/inzeraty/">Zrušiť filter</Link></> : 'Zatiaľ žiadne inzeráty v ponuke.'}</Empty>
@@ -114,7 +132,7 @@ export default async function Listings({ searchParams }: { searchParams: Promise
         </ul>
       )}
       {rows.length === LIMIT && <p className="mt-3 text-muted">Zobrazuje sa najnovších {LIMIT} inzerátov, zúžte hľadanie alebo stav.</p>}
-      {me.role === 'admin' && <div className="mt-8"><AdImport /></div>}
+      {me.role === 'admin' && <div className="mt-8"><AdImport checkedAt={checkedAt ? dateTime(checkedAt) : null} /></div>}
     </div>
   );
 }

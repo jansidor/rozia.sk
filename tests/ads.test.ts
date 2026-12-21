@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { adPrice, adValues, isPortal, missingForPortal, parseAdForm, portalText, readAdForm, thumbPath, type Ad } from '../lib/crm/ads';
+import { adPrice, adValues, isPortal, missingForPortal, parseAdForm, portalText, readAdForm, thumbPath, webDiff, type Ad } from '../lib/crm/ads';
 import { decodeEntities, guessLocality, htmlToText, isOfferPath, isOfferPhotoPath, parseCondition, parseOfferDetail, parseOfferList } from '../lib/crm/web-offer';
+import { syncOffer, type KnownListing, type SyncItem } from '../lib/crm/offer-sync';
 import { navFor, sidebarFor } from '../lib/crm/nav';
 
 const ad: Ad = {
   id: 'x', mandate_id: null, broker_id: null, source: 'rozia', source_url: null, status: 'aktivny', title: '3-izbový byt', description: 'Pekný byt.\nViac na www.realitynb.sk a https://x.sk/a',
   transaction: 'predaj', property_type: 'byty', locality: 'Ružomberok', street: 'Tajná 5', price: 120000, price_on_request: false, area_m2: 68.5, land_area_m2: null, rooms: 2.5, floor: 3,
-  condition: 'povodny', energy_class: 'B', created_at: '', updated_at: '',
+  condition: 'povodny', energy_class: 'B', created_at: '', updated_at: '', web_status: null, web_price: null, web_price_on_request: null, web_changed_at: null,
 };
 const form = (over: Record<string, string> = {}) => { const v: Record<string, string> = { ...adValues(ad), ...over }; return parseAdForm(readAdForm((k) => v[k] ?? '')); };
 
@@ -73,6 +74,36 @@ describe('ponuka z realitynb.sk', () => {
     expect(parseOfferList(html).map((i) => [i.sourceId, i.status, i.propertyType, i.title])).toEqual([
       ['1', 'aktivny', 'byty', 'Byt & garáž'], ['2', 'rezervovany', 'domy', 'Dom'], ['3', 'rezervovany', 'domy', 'NA PREDAJ BUNGALOV'], ['6', 'aktivny', 'pozemky', 'Na predaj pozemok'],
     ]);
+  });
+  it('denná kontrola: nové načíta, známe len porovná, výpadok webu nič neoznačí', async () => {
+    const page = detail({ title: 'Dom', price: '1.990,00 €', facts: '', photos: '<a href="https://www.realitynb.sk/foto/properties/2/full/a.jpg">' });
+    const run = (list: string, known: KnownListing[], time = true) => {
+      const log = { inserted: [] as string[], photos: [] as string[], items: [] as SyncItem[], complete: null as boolean | null, added: -1 };
+      const done = syncOffer({
+        html: async (p) => (p === '/' ? list : page), known: async () => known, timeLeft: () => time,
+        insert: async (i) => { log.inserted.push(i.sourceId); return `id${i.sourceId}`; },
+        photo: async (id, p) => { log.photos.push(`${id} ${p}`); return true; },
+        sync: async (items, complete, added) => { Object.assign(log, { items, complete, added }); return { checked: items.length, changed: 0 }; },
+      });
+      return done.then((r) => ({ r, log }));
+    };
+    const k = (id: string, over: Partial<KnownListing> = {}): KnownListing => ({ id: `id${id}`, sourceId: id, status: 'aktivny', webStatus: 'aktivny', brokerId: 'b', photos: 3, ...over });
+    const list = '<div class="row">' + block('1', 'fdom', [], 'Dom 1') + block('2', 'fdom', [], 'Dom 2') + block('3', 'fdom', ['PREDANÉ'], 'Dom 3');
+    const { log } = await run(list, [k('1'), k('3')]);
+    expect(log.inserted).toEqual(['2']);
+    expect(log.photos).toEqual(['id2 /foto/properties/2/full/a.jpg']);
+    expect(log.items).toEqual([{ id: '2', status: 'aktivny' }, { id: '3', status: 'predany' }, { id: '1', status: 'aktivny', price: 1990, on_request: false }]);
+    expect(log).toMatchObject({ complete: true, added: 1 });
+    expect((await run(list, [k('1')], false)).r).toMatchObject({ added: 0, postponed: 1 });
+    expect((await run(list, ['1', '4', '5', '6', '7'].map((x) => k(x)))).log.complete).toBe(false);
+    await expect(run('<html>údržba</html>', [k('1')])).rejects.toThrow();
+  });
+  it('rozdiel oproti webu', () => {
+    const w: Ad = { ...ad, web_status: 'aktivny', web_price: 115000, web_price_on_request: false, web_changed_at: 'x' };
+    expect(webDiff(w)).toEqual([{ label: 'Cena', crm: '120 000 €', web: '115 000 €' }]);
+    expect(webDiff({ ...w, web_changed_at: null })).toEqual([]);
+    expect(webDiff({ ...w, web_status: 'stiahnuty' })).toEqual([{ label: 'Stav', crm: 'Aktívny', web: 'Už nie je v ponuke' }]);
+    expect(webDiff({ ...w, status: 'predany', web_status: 'stiahnuty' })).toEqual([]);
   });
   it('iná stránka dá prázdny výsledok', () => {
     expect(parseOfferList('<html><body>nič</body></html>')).toEqual([]);
