@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { requireStaff } from '@/lib/crm/session';
 import { PageTitle } from '@/components/crm-ui';
+import { CountUp } from '@/components/count-up';
+import { ArrowUpRight } from 'lucide-react';
 
 export const metadata: Metadata = { title: 'Prehľad' };
 
@@ -42,8 +44,9 @@ export default async function CrmHome() {
       <ul className="grid gap-4 sm:grid-cols-3">
         {cards.map((c) => (
           <li key={c.label}>
-            <Link href={c.href} className="block rounded-2xl border border-subtle bg-white p-5 shadow-card hover:border-green-700">
-              <span className="tabular block text-4xl font-semibold">{c.value}</span>
+            <Link href={c.href} className="crm-kpi lift group relative block overflow-hidden rounded-2xl border border-subtle bg-white p-5 shadow-card hover:border-green-700 hover:shadow-lift">
+              <ArrowUpRight aria-hidden className="absolute right-4 top-4 size-5 text-green-500 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+              <span className="block text-4xl font-semibold"><CountUp value={c.value} /></span>
               <span className="mt-1 block text-muted">{c.label}</span>
             </Link>
           </li>

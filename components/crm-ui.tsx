@@ -6,6 +6,9 @@ export function Flash({ ok, error }: { ok?: string | undefined; error?: string |
   const cls = error ? 'border-danger bg-danger-bg text-danger' : 'border-success bg-green-50 text-success';
   return (
     <p role={error ? 'alert' : 'status'} className={`crm-flash mb-4 rounded-xl border px-4 py-3 text-base font-medium ${cls}`}>
+      {!error && (
+        <svg aria-hidden viewBox="0 0 24 24" className="crm-check mr-2 inline size-5 align-text-bottom"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      )}
       {error ?? ok}
     </p>
   );

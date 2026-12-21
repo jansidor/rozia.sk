@@ -126,3 +126,21 @@
   .crm-page article.group svg.size-14 { transition: transform 260ms var(--crm-out); }
   .crm-page article.group:hover svg.size-14 { transform: translateY(-3px) rotate(-4deg); }
 }
+
+/* Kostra načítavania: pomalý shimmer (len transform, takže plynulý aj na slabom mobile). */
+.crm-skel { position: relative; overflow: hidden; background: var(--color-subtle); }
+@media (prefers-reduced-motion: no-preference) {
+  .crm-skel::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.6) 50%, transparent 70%);
+    transform: translateX(-100%); animation: crm-shimmer 1.3s ease-in-out infinite;
+  }
+  /* Potvrdenie „Uložené“: zaškrtnutie sa nakreslí. */
+  .crm-check path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: crm-draw 380ms 120ms var(--crm-out) forwards; }
+  /* KPI karta: jemný akcentný pruh zhora, ktorý sa pri hoveri rozsvieti. */
+  .crm-kpi::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, var(--color-green-700), var(--color-green-500)); transform: scaleX(0.25); transform-origin: left; transition: transform 320ms var(--crm-out); }
+  .crm-kpi:hover::before, .crm-kpi:focus-visible::before { transform: scaleX(1); }
+}
+@keyframes crm-shimmer { to { transform: translateX(100%); } }
+@keyframes crm-draw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .crm-check path { stroke-dashoffset: 0; } }
