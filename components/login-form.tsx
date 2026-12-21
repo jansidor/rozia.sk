@@ -6,7 +6,7 @@ import { signInAnimated } from '@/app/crm/actions';
 import { inputStyles } from '@/components/ui/field';
 import { SubmitButton } from '@/components/submit-button';
 import { Flash } from '@/components/crm-ui';
-import { LOGIN_OK_EVENT } from '@/components/login-scene';
+import { LOGIN_FAIL_EVENT, LOGIN_OK_EVENT } from '@/components/login-scene';
 import { CRM_HOME } from '@/lib/crm/guard';
 
 /** Formulár prihlásenia: po správnych údajoch sa ulica rozsvieti a až potom sa otvorí CRM. */
@@ -20,6 +20,9 @@ export function LoginForm() {
     const t = setTimeout(() => router.replace(CRM_HOME), calm ? 150 : 1900);
     return () => clearTimeout(t);
   }, [state.ok, router]);
+  useEffect(() => {
+    if (state.error) window.dispatchEvent(new Event(LOGIN_FAIL_EVENT));
+  }, [state]);
   const done = state.ok === true;
   return (
     <form action={action} className="space-y-4">

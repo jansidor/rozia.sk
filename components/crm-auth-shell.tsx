@@ -10,7 +10,7 @@ import { LoginScene } from './login-scene';
 export function CrmAuthShell({ children }: { children: ReactNode }) {
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
-      <section className="on-dark relative flex flex-col justify-between gap-6 overflow-hidden bg-green-950 px-5 pb-16 pt-5 text-white sm:px-8 lg:px-14 lg:pb-24 lg:pt-12" aria-label="Rozia CRM">
+      <section className="on-dark relative flex flex-col justify-between gap-6 overflow-hidden bg-green-950 min-h-[52dvh] px-5 pb-16 pt-5 text-white sm:px-8 lg:px-14 lg:pb-24 lg:pt-12" aria-label="Rozia CRM">
         <LoginScene />
         <p className="relative flex items-center gap-2.5">
           <span className="grid size-11 place-items-center rounded-xl bg-white p-1">
