@@ -110,3 +110,19 @@
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
+
+/* Zoznamy kariet (Prehľad, Nehnuteľnosti, Klienti): karty naskočia po sebe, max. 8 krokov po 35 ms, takže nič nebrzdí. */
+@media (prefers-reduced-motion: no-preference) {
+  .crm-page ul.grid > li { animation: crm-enter var(--crm-t3) var(--crm-out) backwards; }
+  .crm-page ul.grid > li:nth-child(2) { animation-delay: 35ms; }
+  .crm-page ul.grid > li:nth-child(3) { animation-delay: 70ms; }
+  .crm-page ul.grid > li:nth-child(4) { animation-delay: 105ms; }
+  .crm-page ul.grid > li:nth-child(5) { animation-delay: 140ms; }
+  .crm-page ul.grid > li:nth-child(6) { animation-delay: 175ms; }
+  .crm-page ul.grid > li:nth-child(7) { animation-delay: 210ms; }
+  .crm-page ul.grid > li:nth-child(n+8) { animation-delay: 245ms; }
+
+  /* Ikona typu na karte nehnuteľnosti sa pri hoveri jemne zdvihne. */
+  .crm-page article.group svg.size-14 { transition: transform 260ms var(--crm-out); }
+  .crm-page article.group:hover svg.size-14 { transform: translateY(-3px) rotate(-4deg); }
+}

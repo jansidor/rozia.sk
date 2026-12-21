@@ -7,10 +7,10 @@ export function Hero() {
   return (
     <section className="relative overflow-hidden bg-surface">
       <div aria-hidden className="pointer-events-none absolute inset-0">
-        <Image src={heroPhoto} alt="" priority placeholder="blur" sizes="100vw" className="absolute inset-0 size-full object-cover object-[70%_center] [mask-image:linear-gradient(to_bottom,rgb(0_0_0/.7)_0%,transparent_50%)] lg:object-center lg:[mask-image:linear-gradient(to_right,transparent_28%,rgb(0_0_0/.5)_52%,#000_82%)]" />
+        <Image src={heroPhoto} alt="" priority placeholder="blur" sizes="100vw" className="hero-photo absolute inset-0 size-full object-cover object-[70%_center] [mask-image:linear-gradient(to_bottom,rgb(0_0_0/.7)_0%,transparent_50%)] lg:object-center lg:[mask-image:linear-gradient(to_right,transparent_28%,rgb(0_0_0/.5)_52%,#000_82%)]" />
       </div>
       <div className="container-page relative pt-12 pb-28 sm:pt-20 sm:pb-40 lg:pt-28 lg:pb-44">
-        <div className="max-w-3xl lg:max-w-[50%]">
+        <div className="hero-in max-w-3xl lg:max-w-[50%]">
           <p className="inline-flex items-center gap-2 rounded-full border border-subtle bg-white px-3 py-1.5 text-sm font-medium">
             <MapPin aria-hidden className="size-4 text-green-700" />
             Ružomberok · Liptovský Mikuláš · Jasná · Liptovská Mara

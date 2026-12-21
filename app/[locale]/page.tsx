@@ -35,7 +35,7 @@ export default async function HomePage() {
       <Section id="preco">
         <ul className="grid gap-5 lg:grid-cols-3">
           {pillars.map((p) => (
-            <li key={p.title} className="relative flex flex-col rounded-2xl border border-subtle bg-white p-7 shadow-card transition-shadow hover:shadow-lift has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-green-950">
+            <li key={p.title} className="lift relative flex flex-col rounded-2xl border border-subtle bg-white p-7 shadow-card transition-shadow hover:shadow-lift has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-green-950">
               <span className="grid size-12 place-items-center rounded-xl bg-green-500 text-green-950"><p.Icon aria-hidden className="size-6" /></span>
               <h2 className="mt-5 text-2xl">{p.title}</h2>
               <p className="mt-2 text-muted">{p.text}</p>

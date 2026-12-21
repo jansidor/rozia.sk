@@ -53,7 +53,7 @@ export function PropertyCard({ listing: l, priority = false }: { listing: Listin
   const photo = l.photos[0];
   const rent = l.transaction === 'prenajom';
   return (
-    <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-subtle bg-white shadow-card transition-shadow hover:shadow-lift has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-green-950">
+    <article className="lift group relative flex h-full flex-col overflow-hidden rounded-2xl border border-subtle bg-white shadow-card transition-shadow hover:shadow-lift has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-green-950">
       <div className="relative aspect-4/3 overflow-hidden bg-surface">
         {photo ? (
           <Image

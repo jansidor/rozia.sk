@@ -24,7 +24,7 @@ export function PropertyCard({ p }: { p: PropertyCardData }) {
   // Uzavretý obchod (7. krok potvrdený, stav Predaný): veľká zelená fajka namiesto ikony typu.
   const closed = p.status === 'predany';
   return (
-    <article className="group relative flex flex-col overflow-hidden rounded-2xl border border-subtle bg-white shadow-card transition-shadow hover:shadow-lift">
+    <article className="lift group relative flex flex-col overflow-hidden rounded-2xl border border-subtle bg-white shadow-card transition-shadow hover:shadow-lift">
       <div className={`relative flex h-28 items-end justify-between bg-gradient-to-br p-3 ${b.cls}`}>
         {closed ? (
           <span className="absolute left-1/2 top-3 grid size-16 -translate-x-1/2 place-items-center rounded-full bg-white text-green-700 shadow-lift ring-4 ring-green-500" title="Obchod uzavretý">
