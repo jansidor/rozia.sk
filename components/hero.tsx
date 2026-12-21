@@ -1,4 +1,6 @@
 import { ArrowRight, MapPin } from 'lucide-react';
+import Image from 'next/image';
+import heroPhoto from '@/public/img/hero.webp';
 import { ButtonLink } from './ui/button';
 
 function Ridges() {
@@ -16,7 +18,10 @@ export function Hero() {
     <section className="relative overflow-hidden bg-surface">
       <Ridges />
       <div className="container-page relative pt-12 pb-40 sm:pt-20 sm:pb-56 lg:pt-24 lg:pb-72">
-        <div className="max-w-3xl">
+        <div className="absolute right-4 top-20 hidden w-[44%] max-w-xl lg:block xl:right-0">
+          <Image src={heroPhoto} alt="Moderný bytový dom pod horami Liptova" priority placeholder="blur" sizes="(min-width: 1280px) 560px, 44vw" className="aspect-[4/3] w-full rounded-3xl object-cover shadow-lift" />
+        </div>
+        <div className="max-w-3xl lg:max-w-[52%]">
           <p className="inline-flex items-center gap-2 rounded-full border border-subtle bg-white px-3 py-1.5 text-sm font-medium">
             <MapPin aria-hidden className="size-4 text-green-700" />
             Ružomberok · Liptovský Mikuláš · Jasná · Liptovská Mara
