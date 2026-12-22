@@ -16,6 +16,7 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/nabory/', label: 'Moje nábory' },
         { href: '/crm/pipeline/', label: 'Pipeline obchodov' },
         { href: '/crm/ulohy/', label: 'Úlohy' },
+        { href: '/crm/kalendar/', label: 'Kalendár' },
         { href: '/crm/inzeraty/', label: 'Inzeráty' },
         { href: '/crm/klienti/', label: 'Klienti' },
         { href: '/crm/vykon/', label: 'Výkon' },
@@ -36,6 +37,7 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/nabory/', label: 'Nábory' },
         { href: '/crm/pipeline/', label: 'Pipeline obchodov' },
         { href: '/crm/ulohy/', label: 'Úlohy' },
+        { href: '/crm/kalendar/', label: 'Kalendár' },
         { href: '/crm/inzeraty/', label: 'Inzeráty' },
         { href: '/crm/klienti/', label: 'Klienti' },
         { href: '/crm/financovanie/', label: 'Financovanie' },
@@ -83,7 +85,7 @@ export const isNavActive = (pathname: string, href: string): boolean => pathname
  * `icon` je názov ikony z lucide-react (mapuje ho components/crm-sidebar.tsx).
  */
 export type NavIcon =
-  | 'kpi' | 'academy' | 'overview' | 'pipeline' | 'valuation' | 'unassigned' | 'property' | 'listing' | 'clients' | 'contracts' | 'tasks'
+  | 'kpi' | 'academy' | 'overview' | 'pipeline' | 'valuation' | 'unassigned' | 'property' | 'listing' | 'clients' | 'contracts' | 'tasks' | 'calendar'
   | 'team' | 'financing' | 'commission' | 'statement' | 'revenue' | 'ledger' | 'invoice' | 'credit'
   | 'aml' | 'docs-check' | 'bell' | 'settings' | 'help' | 'web-leads' | 'legal';
 
@@ -109,6 +111,7 @@ export function sidebarFor(role: StaffRole, unread = 0): SidebarGroup[] {
     ...(real.has('/crm/klienti/') ? link('/crm/klienti/', 'clients') : [soon('Klienti', 'clients')]),
     ...(real.has('/crm/sablony/') ? [{ href: '/crm/sablony/', label: 'Zmluvy a šablóny', icon: 'contracts' as const }] : []),
     ...(real.has('/crm/ulohy/') ? link('/crm/ulohy/', 'tasks') : [soon('Úlohy', 'tasks')]),
+    ...link('/crm/kalendar/', 'calendar'),
   ];
   const money: SidebarItem[] = [
     ...link('/crm/tim/', 'team'),
