@@ -134,7 +134,7 @@ export const HELP_SECTIONS: HelpSection[] = [
       'V detaile náboru je Záznam z obhliadky: nahovoríte alebo vložíte poznámky a Rozia urobí zhrnutie a navrhne ďalší krok. Po kontrole sa uloží ako poznámka a úloha.',
       'Pipeline obchodov ukazuje vaše aktívne obchody podľa 7 krokov. Červený počet dní znamená, že obchod stojí v kroku viac ako 14 dní. Očakávaná provízia je len odhad (cena × %), skutočná je v Provízie.',
       'Vo Výkone si nastavíte cieľ na štvrťrok: výplatu v eurách, počet obchodov alebo oboje. Pruh ukazuje plnenie zo zaúčtovaných provízií a uzavretých obchodov a či pri terajšom tempe cieľ vyjde.',
-      'Kalendár ukazuje termíny vašich úloh po mesiacoch, aj obhliadky zo záznamu. Tlačidlom Stiahnuť .ics si ich nahráte do Google alebo Apple kalendára (súbor je jednorazový, neaktualizuje sa sám).',
+      'Kalendár ukazuje termíny vašich úloh po mesiacoch, aj obhliadky zo záznamu. Úlohe môžete dať čas (napr. obhliadka o 14:30), v kalendári aj v súbore .ics sa potom zobrazí ako hodinová udalosť. Tlačidlom Stiahnuť .ics si ich nahráte do Google alebo Apple kalendára (súbor je jednorazový, neaktualizuje sa sám).',
       'Rozia sa dá pridať na plochu telefónu: v Chrome (Android) zvoľte Pridať na plochu, v Safari (iPhone) Zdieľať a Pridať na plochu. Otvorí sa na celú obrazovku a pri ikone sú skratky Nový nábor, Úlohy a Klienti. Údaje sa neukladajú offline, treba pripojenie.',
     ],
     link: { href: '/crm/ulohy/', label: 'Úlohy' },

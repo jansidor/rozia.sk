@@ -5,6 +5,8 @@ export interface TaskRow {
   title: string;
   note: string | null;
   due_date: string | null;
+  /** Čas v Bratislave (HH:MM:SS z databázy) alebo null; má zmysel len s termínom. */
+  due_time: string | null;
   done_at: string | null;
   owner_id: string;
   client_id: string | null;
@@ -52,7 +54,7 @@ export function groupTasks(tasks: TaskRow[], today: string): Record<TaskGroupKey
     if (g === 'hotove' && Date.parse(t.done_at as string) < cutoff) continue;
     out[g].push(t);
   }
-  const byDue = (a: TaskRow, b: TaskRow) => (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999') || a.title.localeCompare(b.title, 'sk');
+  const byDue = (a: TaskRow, b: TaskRow) => (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999') || (a.due_time ?? '24').localeCompare(b.due_time ?? '24') || a.title.localeCompare(b.title, 'sk');
   for (const k of TASK_GROUP_ORDER) out[k].sort(k === 'hotove' ? (a, b) => (b.done_at ?? '').localeCompare(a.done_at ?? '') : byDue);
   return out;
 }
@@ -77,3 +79,13 @@ export function dueLabel(due: string | null, today: string): string {
   const [y, m, d] = due.split('-');
   return `${Number(d)}. ${Number(m)}. ${y}`;
 }
+
+/** Čas z formulára (HH:MM): prázdny = bez času, neplatný = undefined. */
+export function parseTime(raw: string): string | null | undefined {
+  const v = raw.trim();
+  if (!v) return null;
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : undefined;
+}
+
+/** Čas na zobrazenie (HH:MM) z hodnoty databázy, alebo prázdny text. */
+export const timeLabel = (t: string | null | undefined): string => (t ? t.slice(0, 5) : '');

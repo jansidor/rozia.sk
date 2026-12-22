@@ -1,7 +1,7 @@
 /** Kalendár úloh (termíny z modulu Úlohy vrátane obhliadok) a export do .ics. Čisté funkcie, aby sa dali testovať. */
 import { todayBratislava, type TaskRow } from './tasks';
 
-export type CalTask = Pick<TaskRow, 'id' | 'title' | 'note' | 'due_date' | 'done_at'>;
+export type CalTask = Pick<TaskRow, 'id' | 'title' | 'note' | 'due_date' | 'done_at'> & { due_time?: string | null };
 
 export interface CalDay { date: string; inMonth: boolean; isToday: boolean; tasks: CalTask[] }
 
@@ -40,7 +40,7 @@ export function monthGrid(year: number, month: number, tasks: CalTask[], today: 
   return Array.from({ length: total }, (_, i) => {
     const d = new Date(start); d.setUTCDate(start.getUTCDate() + i);
     const date = iso(d);
-    const list = (byDate.get(date) ?? []).slice().sort((a, b) => Number(Boolean(a.done_at)) - Number(Boolean(b.done_at)) || a.title.localeCompare(b.title, 'sk'));
+    const list = (byDate.get(date) ?? []).slice().sort((a, b) => Number(Boolean(a.done_at)) - Number(Boolean(b.done_at)) || (a.due_time ?? '24').localeCompare(b.due_time ?? '24') || a.title.localeCompare(b.title, 'sk'));
     return { date, inMonth: d.getUTCMonth() === month - 1, isToday: date === today, tasks: list };
   });
 }
@@ -62,13 +62,17 @@ function fold(line: string): string {
 
 const nextDay = (date: string): string => { const d = new Date(`${date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); return iso(d).replace(/-/g, ''); };
 
-/** Nesplnené úlohy s termínom ako celodenné udalosti (.ics). Poznámka sa nepridáva: súbor putuje do cudzieho kalendára. */
+/** Nesplnené úlohy s termínom ako udalosti (.ics): bez času celodenné, s časom jednohodinové v pásme Bratislava. Poznámka sa nepridáva: súbor putuje do cudzieho kalendára. */
 export function buildIcs(tasks: CalTask[], now: Date = new Date()): string {
   const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Rozia//CRM kalendar//SK', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Rozia'];
   for (const t of tasks) {
     if (!t.due_date || t.done_at) continue;
-    lines.push('BEGIN:VEVENT', `UID:${t.id}@rozia`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${t.due_date.replace(/-/g, '')}`, `DTEND;VALUE=DATE:${nextDay(t.due_date)}`, `SUMMARY:${esc(t.title)}`, 'END:VEVENT');
+    const day = t.due_date.replace(/-/g, '');
+    const when = t.due_time
+      ? [`DTSTART;TZID=Europe/Bratislava:${day}T${t.due_time.slice(0, 5).replace(':', '')}00`, 'DURATION:PT1H']
+      : [`DTSTART;VALUE=DATE:${day}`, `DTEND;VALUE=DATE:${nextDay(t.due_date)}`];
+    lines.push('BEGIN:VEVENT', `UID:${t.id}@rozia`, `DTSTAMP:${stamp}`, ...when, `SUMMARY:${esc(t.title)}`, 'END:VEVENT');
   }
   lines.push('END:VCALENDAR');
   return lines.map(fold).join('\r\n') + '\r\n';
