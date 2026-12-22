@@ -1,8 +1,8 @@
 /**
  * Content-Security-Policy pre CRM (/crm/…). Skripty len z vlastnej domény s jednorazovým nonce (Next.js ho dá svojim skriptom,
  * keď ho nájde v hlavičke požiadavky; proxy.ts), takže vložený cudzí skript (XSS) sa nespustí. Štýly inline povolené (Next/Tailwind).
- * 'wasm-unsafe-eval': čítanie LV (pdf.js cez unpdf) môže použiť WebAssembly. Supabase sa volá len zo servera, prehliadač ho nepotrebuje,
- * okrem obrázkov z verejného úložiska.
+ * 'wasm-unsafe-eval': čítanie LV (pdf.js cez unpdf) môže použiť WebAssembly. Supabase sa volá zo servera; prehliadač ho potrebuje len na obrázky z verejného úložiska
+ * a na priame nahratie dokumentov do súkromného úložiska (connect-src, odkaz vydáva server).
  */
 export function crmCsp(nonce: string, opts: { supabaseUrl?: string | undefined; dev?: boolean } = {}): string {
   const supa = opts.supabaseUrl ? safeOrigin(opts.supabaseUrl) : null;
@@ -12,7 +12,7 @@ export function crmCsp(nonce: string, opts: { supabaseUrl?: string | undefined; 
     ['style-src', ["'self'", "'unsafe-inline'"]],
     ['img-src', ["'self'", 'data:', 'blob:', ...(supa ? [supa] : [])]],
     ['font-src', ["'self'", 'data:']],
-    ['connect-src', ["'self'", ...(opts.dev ? ['ws:'] : [])]],
+    ['connect-src', ["'self'", ...(supa ? [supa] : []), ...(opts.dev ? ['ws:'] : [])]],
     ['worker-src', ["'self'", 'blob:']],
     ['object-src', ["'none'"]],
     ['base-uri', ["'self'"]],

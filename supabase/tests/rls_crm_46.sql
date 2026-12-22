@@ -1,5 +1,5 @@
--- Testy k migrácii 0061 (úprava, zmazanie a anonymizácia klienta). Spúšťa sa PO 0061.
--- Beží v transakcii a vráti sa (ROLLBACK). Úspech = výsledok "VŠETKY TESTY 0061 PRESLI". Dáta sú vymyslené.
+-- Testy k migrácii 0060 (Dokumentácia v štyroch blokoch, súbory do 20 MB, podklady k odmene). Spúšťa sa PO 0060.
+-- Beží v transakcii a vráti sa (ROLLBACK). Úspech = "VŠETKY TESTY 0060 PRESLI". Dáta sú vymyslené.
 begin;
 
 create function pg_temp.login(p_uid uuid, p_role text default 'authenticated') returns void language plpgsql as $$
@@ -8,85 +8,68 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', p_role)::text, true);
   execute format('set local role %I', p_role);
 end $$;
-create function pg_temp.err(p_sql text) returns text language plpgsql as $$
-begin execute p_sql; return null; exception when others then return sqlerrm; end $$;
 
 insert into auth.users (id, email) values
-  ('00000000-0000-0000-0000-000000004a61', 'a1@t45'), ('00000000-0000-0000-0000-000000004b61', 'b1@t45'),
-  ('00000000-0000-0000-0000-000000004b62', 'b2@t45');
-insert into branches (id, name, city) values ('00000000-0000-0000-0000-00000004f061', 'T45-Ružomberok', 'Ružomberok');
+  ('00000000-0000-0000-0000-000000006a01', 'a@t45'), ('00000000-0000-0000-0000-000000006b01', 'b1@t45'),
+  ('00000000-0000-0000-0000-000000006b02', 'b2@t45'), ('00000000-0000-0000-0000-000000006c01', 'l1@t45');
+insert into branches (id, name, city) values ('00000000-0000-0000-0000-00000006f022', 'T45-Ružomberok', 'Ružomberok');
 insert into staff (id, branch_id, role, full_name, email) values
-  ('00000000-0000-0000-0000-000000004a61', '00000000-0000-0000-0000-00000004f061', 'admin', 'Admin T45', 'a1@t45'),
-  ('00000000-0000-0000-0000-000000004b61', '00000000-0000-0000-0000-00000004f061', 'broker', 'Maklér 1', 'b1@t45'),
-  ('00000000-0000-0000-0000-000000004b62', '00000000-0000-0000-0000-00000004f061', 'broker', 'Maklér 2', 'b2@t45');
+  ('00000000-0000-0000-0000-000000006a01', '00000000-0000-0000-0000-00000006f022', 'admin', 'Admin T45', 'a@t45'),
+  ('00000000-0000-0000-0000-000000006b01', '00000000-0000-0000-0000-00000006f022', 'broker', 'Maklér 1', 'b1@t45'),
+  ('00000000-0000-0000-0000-000000006b02', '00000000-0000-0000-0000-00000006f022', 'broker', 'Maklér 2', 'b2@t45'),
+  ('00000000-0000-0000-0000-000000006c01', null, 'lawyer', 'Právnik 1', 'l1@t45');
 
 do $$
 declare
-  a1 constant uuid := '00000000-0000-0000-0000-000000004a61';
-  b1 constant uuid := '00000000-0000-0000-0000-000000004b61';
-  b2 constant uuid := '00000000-0000-0000-0000-000000004b62';
-  br constant uuid := '00000000-0000-0000-0000-00000004f061';
-  c1 uuid; c2 uuid; c3 uuid; c4 uuid; r clients; e text; n int;
+  a constant uuid := '00000000-0000-0000-0000-000000006a01';
+  b1 constant uuid := '00000000-0000-0000-0000-000000006b01';
+  b2 constant uuid := '00000000-0000-0000-0000-000000006b02';
+  l1 constant uuid := '00000000-0000-0000-0000-000000006c01';
+  br constant uuid := '00000000-0000-0000-0000-00000006f022';
+  c1 uuid; m1 uuid; r1 uuid; f_base uuid; f_rew uuid; f_deal uuid; n int; failed boolean;
+  pdf constant text := 'application/pdf';
 begin
-  insert into clients (owner_id, branch_id, full_name, phone, email, source) values (b1, br, 'T45 Jedna', '+421 900 111 222', 'jedna@t45.test', 'manual') returning id into c1;
-  insert into clients (owner_id, branch_id, full_name, phone, email, source) values (b2, br, 'T45 Dva', '+421 900 333 444', 'dva@t45.test', 'manual') returning id into c2;
-  insert into clients (owner_id, branch_id, full_name, email, source) values (b1, br, 'T45 Tri', 'tri@t45.test', 'manual') returning id into c3;
-  insert into clients (owner_id, branch_id, full_name, email, source) values (b1, br, 'T45 Styri', 'styri@t45.test', 'manual') returning id into c4;
-  insert into mandates (client_id, broker_id, branch_id, title, transaction, property_type) values (c3, b1, br, 'T45 nábor', 'predaj', 'byty');
+  insert into clients (owner_id, branch_id, full_name, source) values (b1, br, 'T45 Klient', 'manual') returning id into c1;
+  insert into mandates (client_id, broker_id, branch_id, title) values (c1, b1, br, 'T45 Byt') returning id into m1;
 
-  -- A. úprava
+  perform set_config('request.jwt.claims', '', true);
   perform pg_temp.login(b1);
-  perform update_client(c1, ' T45 Jedna Nová ', '0900 111 222', 'jedna@t45.test', 'Ulica 1', false, 'ignorovaná firma');
-  select * into r from clients where id = c1;
-  assert r.full_name = 'T45 Jedna Nová' and r.address = 'Ulica 1' and r.company_name is null, 'A1 uložené';
-  perform pg_temp.login(a1);
-  assert (select count(*) from audit_log where action = 'client.updated' and entity_id = c1::text and detail ->> 'fields' not like '%Ulica%') = 1, 'A2 audit bez údajov';
-  perform pg_temp.login(b1);
-  e := pg_temp.err(format('select update_client(%L, ''x'', ''0900 333 444'', null, null, false, null)', c1));
-  assert e = 'Tento telefón alebo e-mail už v kancelárii eviduje iný klient', format('A3 duplicita telefónu: %s', e);
-  e := pg_temp.err(format('select update_client(%L, ''x'', null, ''DVA@t45.test'', null, false, null)', c1));
-  assert e = 'Tento telefón alebo e-mail už v kancelárii eviduje iný klient', format('A4 duplicita e-mailu: %s', e);
-  e := pg_temp.err(format('select update_client(%L, '' '', ''0900 111 222'', null, null, false, null)', c1));
-  assert e = 'Zadajte meno klienta', format('A5: %s', e);
-  e := pg_temp.err(format('select update_client(%L, ''x'', null, null, null, false, null)', c1));
-  assert e = 'Zadajte telefón alebo e-mail klienta', format('A6: %s', e);
-  e := pg_temp.err(format('select update_client(%L, ''Cudzí'', ''0900 333 444'', null, null, false, null)', c2));
-  assert e = 'Klient neexistuje', format('A7 cudzí klient: %s', e);
-  perform pg_temp.login(a1);
-  perform update_client(c2, 'T45 Dva admin', '0900 333 444', 'dva@t45.test', null, true, 'Firma s.r.o.');
-  assert (select company_name from clients where id = c2) = 'Firma s.r.o.', 'A8 admin upraví cudzieho';
+  -- A. súbor do 20 MB a nové druhy
+  f_base := register_mandate_file(m1, 'lv', m1 || '/' || gen_random_uuid() || '.pdf', 'lv.pdf', pdf, 15000000);
+  assert f_base is not null, 'A1 maklér nahrá 15 MB';
+  failed := false; begin perform register_mandate_file(m1, 'lv', m1 || '/' || gen_random_uuid() || '.pdf', 'x.pdf', pdf, 20971521); exception when others then failed := true; end;
+  assert failed, 'A2 nad 20 MB nie';
+  f_deal := register_mandate_file(m1, 'obchod', m1 || '/' || gen_random_uuid() || '.pdf', 'obchod.pdf', pdf, 1000);
+  f_rew := register_mandate_file(m1, 'odmena', m1 || '/' || gen_random_uuid() || '.pdf', 'odmena.pdf', pdf, 1000);
+  assert f_deal is not null and f_rew is not null, 'A3 maklér nahrá podklad k obchodu a k odmene';
+  failed := false; begin perform register_mandate_file(m1, 'neexistuje', m1 || '/' || gen_random_uuid() || '.pdf', 'x.pdf', pdf, 100); exception when others then failed := true; end;
+  assert failed, 'A4 neznámy druh nie';
+  perform pg_temp.login(b2);
+  failed := false; begin perform register_mandate_file(m1, 'odmena', m1 || '/' || gen_random_uuid() || '.pdf', 'x.pdf', pdf, 100); exception when others then failed := true; end;
+  assert failed, 'A5 cudzí maklér nenahrá podklad k odmene';
+  select count(*) into n from mandate_files; assert n = 0, 'A6 cudzí maklér nevidí súbory';
 
-  -- C. zmazanie
+  -- B. podklady k odmene nevidí právnik; ostatné ako doteraz
   perform pg_temp.login(b1);
-  e := pg_temp.err(format('select delete_client(%L)', c2));
-  assert e = 'Klient neexistuje', format('C1 cudzí: %s', e);
-  e := pg_temp.err(format('select delete_client(%L)', c3));
-  assert e like 'Klienta nemožno zmazať%', format('C2 s náborom: %s', e);
-  e := pg_temp.err(format('select anonymize_client(%L)', c3));
-  assert e like 'Klienta nemožno anonymizovať%', format('C3 anonymizácia s náborom: %s', e);
-  perform delete_client(c4);
-  perform pg_temp.login(a1);
-  assert not exists (select 1 from clients where id = c4), 'C4 zmazaný';
-  assert (select count(*) from audit_log where action = 'client.deleted' and entity_id = c4::text) = 1, 'C5 audit';
+  select count(*) into n from mandate_files; assert n = 3, 'B1 maklér vidí všetky tri súbory';
+  r1 := send_to_legal(m1, 'kupna', null);
+  perform pg_temp.login(l1);
+  select count(*) into n from mandate_files; assert n = 2, 'B2 právnik vidí podklady, nie podklad k odmene';
+  select count(*) into n from mandate_files where kind = 'odmena'; assert n = 0, 'B3 právnik nevidí odmenu v zozname';
+  failed := false; begin perform open_mandate_file(f_rew); exception when others then failed := true; end;
+  assert failed, 'B4 právnik neotvorí podklad k odmene';
+  perform open_mandate_file(f_base);
+  perform pg_temp.login(a);
+  select count(*) into n from mandate_files; assert n = 3, 'B5 admin vidí všetko';
+  perform open_mandate_file(f_rew);
 
-  -- D. anonymizácia klienta len s ocenením
-  perform pg_temp.login(a1);
-  perform update_client(c1, 'T45 Jedna Nová', '0900 111 222', 'jedna@t45.test', 'Ulica 1', false, null);
-  insert into valuations (client_id, payload) values (c1, '{"adresa":"x"}');
+  -- C. žiadosť právnikovi len s podkladom z bloku 1
   perform pg_temp.login(b1);
-  e := pg_temp.err(format('select delete_client(%L)', c1));
-  assert e like 'Klienta nemožno zmazať%', format('D1 s ocenením: %s', e);
-  perform anonymize_client(c1);
-  perform pg_temp.login(a1);
-  select * into r from clients where id = c1;
-  assert r.full_name = 'Anonymizovaný klient' and r.phone is null and r.email is null and r.anonymized_at is not null, 'D2 anonymizovaný';
-  assert (select payload from valuations where client_id = c1) = '{}'::jsonb, 'D3 ocenenie vyčistené';
-  e := pg_temp.err(format('select update_client(%L, ''x'', ''0900 111 222'', null, null, false, null)', c1));
-  assert e = 'Klient je anonymizovaný', format('D4: %s', e);
-  e := pg_temp.err(format('select client_links(%L)', c2));
-  assert e is null, 'D5 admin vidí väzby';
+  perform delete_mandate_file(f_base);
+  perform legal_step(r1, 'cancel');
+  failed := false; begin perform send_to_legal(m1, 'najomna', null); exception when others then failed := true; end;
+  assert failed, 'C1 podklad k odmene ani k obchodu nestačí na odoslanie právnikovi';
 end $$;
 
-reset role;
-select 'VŠETKY TESTY 0061 PRESLI' as vysledok;
+select 'VŠETKY TESTY 0060 PRESLI' as vysledok;
 rollback;

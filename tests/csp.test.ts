@@ -12,6 +12,7 @@ describe('CSP pre CRM', () => {
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("form-action 'self'");
     expect(csp).toContain('img-src \'self\' data: blob: https://x.supabase.co;');
+    expect(csp).toContain("connect-src 'self' https://x.supabase.co;"); // priame nahratie dokumentov do úložiska
   });
   it('vývoj povolí eval a websocket (HMR), produkcia nie', () => {
     expect(crmCsp('n', { dev: true })).toContain("'unsafe-eval'");
@@ -20,6 +21,7 @@ describe('CSP pre CRM', () => {
   });
   it('neplatná adresa Supabase sa vynechá; nonce je zakaždým iný', () => {
     expect(crmCsp('n', { supabaseUrl: 'nie je url' })).toContain("img-src 'self' data: blob:;");
+    expect(crmCsp('n', { supabaseUrl: 'nie je url' })).toContain("connect-src 'self';");
     const a = makeNonce();
     expect(a).toMatch(/^[A-Za-z0-9+/]{22}==$/);
     expect(makeNonce()).not.toBe(a);

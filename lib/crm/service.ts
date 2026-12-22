@@ -91,6 +91,14 @@ export async function uploadPrivateFile(bucket: string, path: string, bytes: Uin
   return !error;
 }
 
+/** Jednorazový odkaz, ktorým prehliadač nahrá súbor priamo do privátneho bucketu (platí 2 hodiny, len na túto cestu). Volá sa až po kontrole roly a náboru. */
+export async function signedUploadUrl(bucket: string, path: string): Promise<string | null> {
+  const client = storageClient();
+  if (!client) return null;
+  const { data, error } = await client.storage.from(bucket).createSignedUploadUrl(path);
+  return error || !data ? null : data.signedUrl;
+}
+
 /** Zmaže súbor z privátneho bucketu (napr. keď sa zápis do databázy nepodaril). */
 export async function removePrivateFile(bucket: string, path: string): Promise<void> {
   await storageClient()?.storage.from(bucket).remove([path]);
