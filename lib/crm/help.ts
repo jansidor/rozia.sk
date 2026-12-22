@@ -121,6 +121,7 @@ export const HELP_SECTIONS: HelpSection[] = [
     steps: [
       'Zoznam ukazuje vašich klientov (admin všetkých). Hľadáte podľa mena, telefónu alebo e-mailu.',
       'V detaile klienta je kontakt, jeho nábory a poznámky z komunikácie. Do poznámok nepíšte rodné čísla ani čísla dokladov.',
+      'V detaile klienta zapíšte v bloku Čo hľadá kritériá (typ, obce, cena, plocha, izby). Rozia pod nimi ukáže aktívne inzeráty, ktoré im zodpovedajú.',
       'Klientov z importu bez makléra vidí admin v zobrazení Nepridelení a v detaile im pridelí makléra.',
     ],
     link: { href: '/crm/klienti/', label: 'Klienti' },
