@@ -1,5 +1,5 @@
--- Rozia CRM – 0055: obchodný prípad nehnuteľnosti (číslo prípadu, spolupráca, tipérstvo).
--- Nadväzuje na 0002 až 0054. Pridáva stĺpce do mandates a jednu funkciu. Nič nemaže ani nemení v existujúcich údajoch. Bezpečné spustiť opakovane.
+-- Rozia CRM – 0056: obchodný prípad nehnuteľnosti (číslo prípadu, spolupráca, tipérstvo).
+-- Nadväzuje na 0002 až 0055. Pridáva stĺpce do mandates a jednu funkciu. Nič nemaže ani nemení v existujúcich údajoch. Bezpečné spustiť opakovane.
 --
 -- case_no je krátke poradové číslo nehnuteľnosti (R0001…) ako ID v zozname pôvodného CRM. Existujúcim náborom sa doplní podľa dátumu vytvorenia.
 -- Spolupráca (podiel v % pre nás, zvyšok má kolega z inej realitky) a tipérstvo (% z provízie tipérovi) sú len údaje prípadu:

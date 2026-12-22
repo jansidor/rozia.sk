@@ -1,4 +1,4 @@
-/** Obchodný prípad nehnuteľnosti: číslo, spolupráca, tipérstvo a prepočet odmeny (údaje z migrácie 0055). Čisté funkcie, aby sa dali testovať. */
+/** Obchodný prípad nehnuteľnosti: číslo, spolupráca, tipérstvo a prepočet odmeny (údaje z migrácie 0056). Čisté funkcie, aby sa dali testovať. */
 
 /** Číslo prípadu ako v zozname (R0157). */
 export const caseLabel = (n: number | null | undefined): string => (n == null ? '–' : `R${String(Math.max(0, Math.trunc(n))).padStart(4, '0')}`);

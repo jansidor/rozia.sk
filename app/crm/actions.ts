@@ -838,7 +838,7 @@ export async function saveVisit(data: FormData): Promise<void> {
   redirect(back(mandatePage(id, 'komunikacia'), { ok: remind ? `${what} Správu klientovi nájdete v Dnes na rade.` : what }));
 }
 
-/** Uloží spoluprácu a tipérstvo obchodného prípadu (save_case_terms, 0055). */
+/** Uloží spoluprácu a tipérstvo obchodného prípadu (save_case_terms, 0056). */
 export async function saveCaseTerms(data: FormData): Promise<void> {
   const id = text(data, 'id');
   if (!UUID.test(id)) redirect(back('/crm/nabory/', { chyba: GENERIC }));
