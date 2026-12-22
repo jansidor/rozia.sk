@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { requireStaff } from '@/lib/crm/session';
 import { FIELD_SK, Flash, PageTitle, STATUS_SK, dateTime, one, range, mailHref } from '@/components/crm-ui';
 import { Button } from '@/components/ui/button';
-import { createMandate, linkReturningClient } from '../../../actions';
+import { createMandate, linkReturningClient, releaseValuation } from '../../../actions';
 
 export const metadata: Metadata = { title: 'Ocenenie' };
 
@@ -127,6 +127,13 @@ export default async function ValuationDetail({ params, searchParams }: { params
             <input type="hidden" name="id" value={id} />
             <Button type="submit" variant="brand">Vytvoriť nábor</Button>
             <p className="mt-2 text-base text-muted">Údaje klienta, adresa, výmera a predstava ceny sa predvyplnia z ocenenia.</p>
+          </form>
+        )}
+        {!mandate && v.status === 'pridelene' && (
+          <form action={releaseValuation} className="mt-6 border-t border-subtle pt-4">
+            <input type="hidden" name="id" value={id} />
+            <Button type="submit" variant="secondary">Vrátiť medzi nepridelené</Button>
+            <p className="mt-2 text-base text-muted">Ak ho nechcete riešiť, uvoľní sa kolegom aj s kontaktom klienta. Po vytvorení náboru to už nejde.</p>
           </form>
         )}
       </section>

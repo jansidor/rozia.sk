@@ -81,7 +81,7 @@ begin
      and p.prorettype not in ('trigger'::regtype, 'event_trigger'::regtype)
      and has_function_privilege('authenticated', p.oid, 'execute')
      and p.proname not in ('app_role', 'app_is_admin', 'app_is_finance', 'app_branch', 'set_financing_status',
-                           'finance_view_client', 'claim_unassigned', 'set_my_availability', 'handoff_mandate',
+                           'finance_view_client', 'claim_unassigned', 'release_valuation', 'set_my_availability', 'handoff_mandate',
                            'handoff_valuation', 'list_colleagues', 'close_mandate_unagreed', 'restore_mandate',
                            'returning_client_check', 'link_returning_client', 'assign_valuation', 'suggest_documents',
                            'branch_for_municipality', 'create_mandate_from_valuation', 'set_assignment_mode',

@@ -68,6 +68,16 @@ export async function claimValuation(data: FormData): Promise<void> {
   redirect(back('/crm/ocenenia/', { ok: 'Ocenenie je vaše.' }));
 }
 
+/** Maklér vráti prevzaté ocenenie (bez náboru) do Nepridelených, aby ho mohol vziať kolega (0053). */
+export async function releaseValuation(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(back('/crm/ocenenia/', { chyba: friendlyError('') }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('release_valuation', { p_valuation: id });
+  if (error) redirect(back(`/crm/ocenenia/${id}/`, { chyba: friendlyError(error.message) }));
+  redirect(back('/crm/nepridelene/', { ok: 'Ocenenie je vrátené medzi nepridelené.' }));
+}
+
 /** Admin pridelí ocenenie maklérovi. */
 export async function assignValuation(data: FormData): Promise<void> {
   const id = text(data, 'id');
