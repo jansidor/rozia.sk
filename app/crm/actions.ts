@@ -1037,3 +1037,14 @@ export async function sendTestPush(): Promise<PushResult> {
   const sent = await pushTo('lead', { staffIds: [me.id] }, TEST_PUSH, true);
   return sent > 0 ? { ok: true } : { ok: false, error: 'Skúšobné upozornenie sa nepodarilo odoslať. Zapnite upozornenia na tomto zariadení a skúste znova.' };
 }
+
+/** Odber kalendára (0055): zapnúť, vymeniť adresu alebo vypnúť. Adresu ukazuje len Môj účet. */
+async function calendarFeedAction(fn: 'enable_calendar_feed' | 'rotate_calendar_feed' | 'disable_calendar_feed', ok: string): Promise<void> {
+  const supa = await crmClient();
+  const { error } = await supa.rpc(fn);
+  if (error) redirect(`${back('/crm/ucet/', { chyba: friendlyError(error.message) })}#kalendar`);
+  redirect(`${back('/crm/ucet/', { ok })}#kalendar`);
+}
+export async function enableCalendarFeed(): Promise<void> { await calendarFeedAction('enable_calendar_feed', 'Odber kalendára je zapnutý.'); }
+export async function rotateCalendarFeed(): Promise<void> { await calendarFeedAction('rotate_calendar_feed', 'Adresa je vymenená. Stará už nefunguje, v kalendári pridajte novú.'); }
+export async function disableCalendarFeed(): Promise<void> { await calendarFeedAction('disable_calendar_feed', 'Odber kalendára je vypnutý, adresa prestala fungovať.'); }
