@@ -2,7 +2,6 @@
 -- Osobné a fakturačné údaje si vyplní používateľ sám (alebo admin), pozíciu, nadriadeného a percento mení len admin.
 -- Percento (1 až 70 %): ak je vyplnené, nahrádza pásma 60/70 % (0018) pri NOVOM zaúčtovaní provízie. Zaúčtované a vyplatené provízie sa
 -- nemenia; riadok zaúčtovaný s percentom je označený share_manual a prepočet pásma (recalc_commissions) ho preskočí.
-begin;
 
 -- Fotky ležia v súkromnom buckete crm-staff-photos (JPEG, max 2 MB, bez politík: súbory nahráva a podpisuje server po kontrole prístupu).
 -- Bucket vytvára scripts/bundle-migrations.mjs (v CI nie je schéma storage), alebo ručne v Supabase: Storage → New bucket.
@@ -177,4 +176,3 @@ end $$;
 revoke all on function set_staff_photo(uuid, text) from public, anon;
 grant execute on function set_staff_photo(uuid, text) to authenticated;
 
-commit;
