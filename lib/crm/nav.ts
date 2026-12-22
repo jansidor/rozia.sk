@@ -16,6 +16,7 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/nabory/', label: 'Moje nábory' },
         { href: '/crm/inzeraty/', label: 'Inzeráty' },
         { href: '/crm/klienti/', label: 'Klienti' },
+        { href: '/crm/vykon/', label: 'Výkon' },
         { href: '/crm/provizie/', label: 'Provízie' },
         { href: '/crm/faktury/', label: 'Faktúry' },
         { href: '/crm/dobropisy/', label: 'Dobropisy' },
@@ -34,6 +35,7 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/inzeraty/', label: 'Inzeráty' },
         { href: '/crm/klienti/', label: 'Klienti' },
         { href: '/crm/financovanie/', label: 'Financovanie' },
+        { href: '/crm/vykon/', label: 'Výkon' },
         { href: '/crm/provizie/', label: 'Provízie' },
         { href: '/crm/faktury/', label: 'Faktúry' },
         { href: '/crm/dobropisy/', label: 'Dobropisy' },
@@ -77,7 +79,7 @@ export const isNavActive = (pathname: string, href: string): boolean => pathname
  * `icon` je názov ikony z lucide-react (mapuje ho components/crm-sidebar.tsx).
  */
 export type NavIcon =
-  | 'academy' | 'overview' | 'pipeline' | 'valuation' | 'unassigned' | 'property' | 'listing' | 'clients' | 'contracts' | 'tasks'
+  | 'kpi' | 'academy' | 'overview' | 'pipeline' | 'valuation' | 'unassigned' | 'property' | 'listing' | 'clients' | 'contracts' | 'tasks'
   | 'team' | 'financing' | 'commission' | 'statement' | 'revenue' | 'ledger' | 'invoice' | 'credit'
   | 'aml' | 'docs-check' | 'bell' | 'settings' | 'help' | 'web-leads' | 'legal';
 
@@ -107,6 +109,7 @@ export function sidebarFor(role: StaffRole, unread = 0): SidebarGroup[] {
   const money: SidebarItem[] = [
     ...link('/crm/tim/', 'team'),
     ...link('/crm/financovanie/', 'financing'),
+    ...link('/crm/vykon/', 'kpi'),
     ...link('/crm/provizie/', 'commission'),
     real.has('/crm/provizie/') ? { href: '/crm/provizie/vypis/', label: 'Výpis provízií', icon: 'statement' } : soon('Výpis provízií', 'statement'),
     soon('Revenue Share', 'revenue'),
