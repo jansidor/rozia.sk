@@ -20,6 +20,7 @@ import { createListing } from '../../../listing-actions';
 import { AdStatusBadge } from '@/components/ad-status';
 import type { AdStatus } from '@/lib/crm/ads';
 import { VisitNote } from '@/components/visit-note';
+import { DealShare } from '@/components/deal-share';
 import { MandateDeadlines } from '@/components/mandate-deadlines';
 import type { DeadlineRow } from '@/lib/crm/deadlines';
 import { todayBratislava } from '@/lib/crm/tasks';
@@ -61,6 +62,10 @@ export default async function MandateDetail({ params, searchParams }: { params: 
 
   // Termíny náboru (migrácia 0049); kým migrácia nebeží, sekcia sa neukáže.
   const { data: deadlineRows } = await supa.from('mandate_deadlines').select('id, mandate_id, kind, due_date, label').eq('mandate_id', id).order('due_date').limit(50);
+
+  // Odkaz pre klienta na stav obchodu (migrácia 0052); kým migrácia nebeží, sekcia sa neukáže.
+  const { data: shareRows, error: shareError } = await supa.from('deal_share_links').select('token').eq('mandate_id', id).is('revoked_at', null).gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }).limit(1);
+  const shareToken = ((shareRows ?? [])[0] as { token: string } | undefined)?.token ?? null;
 
   const wsKind = m.property_type === 'chaty' ? 'domy' : m.property_type;
   const [{ data: docs }, { data: fileRows }, { data: legalRows }, { data: notes }, { data: fnotes }, { data: colleagues }, { data: ws }, { data: checks, error: dealError }, { data: adRow, error: adError }] = await Promise.all([
@@ -110,6 +115,8 @@ export default async function MandateDetail({ params, searchParams }: { params: 
           closedAt={closedAt} canReopen={me.role === 'admin'}
         />
       )}
+
+      {!shareError && !m.anonymized_at && (active || shareToken) && <DealShare mandateId={m.id} token={shareToken} canCreate={active} />}
 
       <section className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="klient">
         <h2 id="klient" className="text-lg font-semibold">Klient</h2>
