@@ -33,6 +33,8 @@ export const KNOWN: readonly string[] = [
   'Najprv nahrajte návrh zmluvy',
   'Napíšte, čo chýba',
   'Neplatná akcia',
+  'Neplatný podiel spolupráce',
+  'Neplatné tipérstvo',
   'Neplatný druh dokumentu',
   'Neplatný názov súboru',
   'Neplatný súbor',

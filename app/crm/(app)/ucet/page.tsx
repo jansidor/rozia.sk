@@ -11,6 +11,7 @@ import { pushPublicKey } from '@/lib/crm/push';
 import { StaffPhoto } from '@/components/staff-photo';
 import { signedUrls } from '@/lib/crm/service';
 import { STAFF_PHOTO_BUCKET } from '@/lib/crm/profile';
+import { CalendarFeed } from '@/components/calendar-feed';
 
 export const metadata: Metadata = { title: 'Môj účet' };
 
@@ -33,6 +34,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
     supervisorName = (sup?.full_name as string | undefined) ?? null;
   }
   const { data: pushRows } = await supa.from('push_subscriptions').select('endpoint, on_lead, on_match').order('created_at');
+  const { data: feedRow } = me.role === 'broker' || me.role === 'admin' ? await supa.from('calendar_feeds').select('token').maybeSingle() : { data: null };
   const awayUntil = (data?.away_until as string | null) ?? null;
   const branch = data?.branch as { name: string } | { name: string }[] | null | undefined;
   const branchName = Array.isArray(branch) ? branch[0]?.name : branch?.name;
@@ -112,6 +114,8 @@ export default async function Account({ searchParams }: { searchParams: Promise<
         </section>
 
         <PushSettings publicKey={pushPublicKey()} subs={(pushRows ?? []) as PushSub[]} />
+
+        {(me.role === 'broker' || me.role === 'admin') && <CalendarFeed token={(feedRow?.token as string | undefined) ?? null} />}
 
         <section className="rounded-2xl border border-subtle bg-white p-5 shadow-card md:col-span-2" aria-labelledby="export">
           <h2 id="export" className="text-xl font-semibold">Export mojich dát</h2>
