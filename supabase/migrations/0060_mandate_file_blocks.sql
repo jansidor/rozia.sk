@@ -67,6 +67,7 @@ end $$;
 revoke all on function register_mandate_file(uuid, text, text, text, text, int, text) from public, anon;
 grant execute on function register_mandate_file(uuid, text, text, text, text, int, text) to authenticated;
 
+drop function if exists open_mandate_file(uuid); -- 0062 mení návratový typ; opakované spustenie migrácií musí prejsť
 create or replace function open_mandate_file(p_id uuid) returns table (storage_path text, original_name text)
   language plpgsql security definer set search_path = public as
 $$

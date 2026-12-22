@@ -283,6 +283,7 @@ revoke all on function delete_mandate_file(uuid) from public, anon;
 grant execute on function delete_mandate_file(uuid) to authenticated;
 
 -- Stiahnutie: server najprv overí prístup touto funkciou (zapíše audit) a až potom podpíše odkaz.
+drop function if exists open_mandate_file(uuid); -- 0062 mení návratový typ; opakované spustenie migrácií musí prejsť
 create or replace function open_mandate_file(p_id uuid) returns table (storage_path text, original_name text)
   language plpgsql security definer set search_path = public as
 $$
