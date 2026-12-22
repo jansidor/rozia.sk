@@ -2,6 +2,8 @@
 
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
+import { after } from 'next/server';
+import { notifyMatches } from '@/lib/crm/match-notify';
 import { requireStaff } from '@/lib/crm/session';
 import { friendlyError } from '@/lib/crm/errors';
 import { isAdStatus, isPortal, isPortalAction, parseAdForm, readAdForm, type AdFormState } from '@/lib/crm/ads';
@@ -46,6 +48,8 @@ export async function setListingStatus(data: FormData): Promise<void> {
   if (!isAdStatus(status)) go(page(id), { chyba: friendlyError('') });
   const { supa } = await requireStaff('broker', 'admin');
   const { error } = await supa.rpc('set_listing_status', { p_id: id, p_status: status });
+  // Nová zhoda s tým, čo klient hľadá (0054): po aktivovaní inzerátu, po odoslaní odpovede.
+  if (!error && status === 'aktivny') after(() => notifyMatches());
   go(page(id), error ? { chyba: friendlyError(error.message) } : { ok: 'Stav inzerátu je zmenený.' });
 }
 

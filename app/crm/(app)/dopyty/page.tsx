@@ -54,6 +54,12 @@ export default async function WebLeads({ searchParams }: { searchParams: Promise
                   {l.phone && l.email && ' · '}
                   {l.email && <a className="text-green-700 underline" href={mailHref(l.email)}>{l.email}</a>}
                 </span>
+                {(l.phone || l.email) && (
+                  <span className="mt-2 flex flex-wrap gap-2">
+                    {l.phone && <a className="inline-flex min-h-11 items-center rounded-xl border-2 border-green-950 px-4 font-semibold hover:bg-green-50" href={`tel:${l.phone.replace(/\s/g, '')}`}>Zavolať</a>}
+                    {l.email && <a className="inline-flex min-h-11 items-center rounded-xl border-2 border-green-950 px-4 font-semibold hover:bg-green-50" href={mailHref(l.email)}>Odpísať</a>}
+                  </span>
+                )}
                 {d && <span className="mt-1 block text-muted">{d}</span>}
                 {l.message && <p className="mt-2 whitespace-pre-line">{l.message}</p>}
               </li>

@@ -4,6 +4,7 @@ import { AD_BUCKET, MAX_PHOTO_BYTES, MAX_THUMB_BYTES, thumbPath } from '@/lib/cr
 import { fetchOffer } from '@/lib/crm/offer-fetch';
 import { syncOffer, type KnownListing } from '@/lib/crm/offer-sync';
 import { resizeOnServer } from '@/lib/crm/photo-server';
+import { notifyMatches } from '@/lib/crm/match-notify';
 import { removePrivateFile, uploadPrivateFile } from '@/lib/crm/service';
 
 /**
@@ -32,7 +33,7 @@ export async function GET(request: Request): Promise<Response> {
         if (error) throw new Error(`${fn}: ${error.message}`);
         return data as unknown;
       };
-      return syncOffer({
+      const synced = await syncOffer({
         timeLeft: () => Date.now() - start < BUDGET_MS,
         html: async (path) => {
           const bytes = await fetchOffer(path, 'html');
@@ -58,6 +59,8 @@ export async function GET(request: Request): Promise<Response> {
         },
         sync: async (items, complete, added) => (await rpc('sync_web_listings', { p_items: items, p_complete: complete, p_new: added })) as { checked: number; changed: number },
       });
+      // Nové ponuky z webu: upozorniť maklérov, ktorých klient hľadá niečo podobné (0054). Chyba kontrolu ponuky nezhodí.
+      return { ...synced, matches: await notifyMatches() };
     },
   });
 }
