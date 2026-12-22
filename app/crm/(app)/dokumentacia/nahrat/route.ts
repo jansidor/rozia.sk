@@ -4,6 +4,7 @@ import { friendlyError } from '@/lib/crm/errors';
 import { removePrivateFile, uploadPrivateFile } from '@/lib/crm/service';
 import { BROKER_KINDS, LAWYER_KINDS, MANDATE_FILE_BUCKET, MAX_FILE_BYTES, detectFileType, isFileKind, mandateFilePath } from '@/lib/crm/legal';
 import { cleanFileName } from '@/lib/crm/broker-invoice';
+import { parseStoredLv, parseStoredOwners } from '@/lib/crm/lv';
 import { safeBack } from '@/lib/crm/legal-paths';
 
 export const dynamic = 'force-dynamic';
@@ -49,6 +50,20 @@ export async function POST(request: Request): Promise<Response> {
   if (error) {
     await removePrivateFile(MANDATE_FILE_BUCKET, path);
     return done({ chyba: friendlyError(error.message) });
+  }
+  if (kind === 'lv' && me.role !== 'lawyer') {
+    // LV prečítané v prehliadači makléra: údaje o nehnuteľnosti vždy, vlastníci len so súhlasom klienta (rodné číslo sa neposiela).
+    const lv = parseStoredLv(String(form.get('lv_data') ?? ''));
+    if (lv) {
+      const { error: lvError } = await supa.rpc('save_mandate_lv', { p_mandate: mandate, p_data: lv });
+      if (lvError) return done({ ok: 'Dokument je nahratý.', chyba: `Údaje z LV sa nepodarilo uložiť: ${friendlyError(lvError.message)}` });
+      const owners = String(form.get('owners_consent') ?? '') === '1' ? parseStoredOwners(String(form.get('owners_data') ?? '')) : null;
+      if (owners) {
+        const { error: oError } = await supa.rpc('save_mandate_owners', { p_mandate: mandate, p_owners: owners, p_consent: true });
+        if (oError) return done({ ok: 'Dokument je nahratý.', chyba: `Vlastníkov sa nepodarilo uložiť: ${friendlyError(oError.message)}` });
+      }
+      return done({ ok: owners ? 'LV nahraté a prečítané: údaje a vlastníci sú v zmluvách.' : 'LV nahraté a prečítané: údaje o nehnuteľnosti sú v zmluvách (vlastníci bez súhlasu neuložení).' });
+    }
   }
   return done({ ok: 'Dokument je nahratý.' });
 }

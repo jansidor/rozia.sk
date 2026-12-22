@@ -29,7 +29,7 @@ export function OwnersFromLv({ id }: { id: string }) {
       const parts: LvData[] = [];
       for (const f of files) parts.push(parseLvText(isPdf(f) ? await (await import('@/lib/crm/pdf-text')).pdfToText(await f.arrayBuffer()) : htmlToText(await f.text())));
       const merged = mergeLv(parts, files.map((f) => f.name));
-      if (!merged.owners.length) setError('Na LV sme nenašli vlastníkov. Skúste iný výpis.');
+      if (!merged.lvNo && !merged.parcels.length && !merged.units.length) setError('Na LV sme nenašli údaje o nehnuteľnosti. Skúste iný výpis.');
       else { setOwner(0); setLv(merged); }
     } catch {
       setError('Súbor sa nepodarilo prečítať.');
@@ -38,19 +38,19 @@ export function OwnersFromLv({ id }: { id: string }) {
   }
 
   return (
-    <details className="mt-5 rounded-2xl bg-white p-4 ring-1 ring-subtle">
+    <details open className="mt-5 rounded-2xl bg-white p-4 ring-1 ring-subtle">
       <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-semibold">
-        <Users aria-hidden className="size-5 text-green-700" /> Doplniť vlastníkov z LV (adresa, dátum narodenia, spoluvlastníci)
+        <Users aria-hidden className="size-5 text-green-700" /> Načítať údaje z LV do zmlúv (okres, obec, LV, parcela, byt, vlastníci)
       </summary>
       <div className="mt-3 space-y-3">
-        <p className="text-muted">Ak sa vlastníci pri vytvorení náboru neuložili, zmluva ich nemá z čoho doplniť. Nahrajte LV znova: súbor sa číta len vo vašom prehliadači.</p>
+        <p className="text-muted">LV nahraté v Dokumentácii sa do zmlúv nečíta, je len uložené. Údaje do zmlúv sa berú až odtiaľto: nahrajte LV sem, súbor sa číta len vo vašom prehliadači.</p>
         <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border-2 border-green-950 bg-white px-5 font-semibold">
           {busy ? <Loader2 aria-hidden className="size-5 animate-spin" /> : null} Vybrať LV (PDF alebo HTML)
           <input type="file" multiple accept="application/pdf,.pdf,text/html,.html,.htm" className="sr-only" disabled={busy} onChange={(e) => void read(e.target.files)} />
         </label>
         {error && <p role="alert" className="rounded-xl border border-danger bg-danger-bg px-4 py-3 font-medium text-danger">{error}</p>}
         {lv && (
-          <GuardedForm action={`/crm/nabory/${id}/vlastnici/`} pendingLabel="Ukladám vlastníkov. Počkajte." className="space-y-3" key={owner}>
+          <GuardedForm action={`/crm/nabory/${id}/vlastnici/`} pendingLabel="Ukladám údaje z LV. Počkajte." className="space-y-3" key={owner}>
             <input type="hidden" name="owners_data" value={JSON.stringify(toStoredOwners(lv, owner))} />
             <input type="hidden" name="lv_data" value={JSON.stringify(toStoredLv(lv, owner))} />
             <fieldset>
@@ -66,13 +66,13 @@ export function OwnersFromLv({ id }: { id: string }) {
               </div>
             </fieldset>
             <label className="flex cursor-pointer items-start gap-3">
-              <input type="checkbox" name="owners_consent" value="1" required className="mt-1 size-5 shrink-0" />
+              <input type="checkbox" name="owners_consent" value="1" className="mt-1 size-5 shrink-0" />
               <span>
-                <span className="block font-semibold">Klient súhlasil s uložením údajov vlastníkov</span>
-                <span className="block text-muted">Meno, adresa, dátum narodenia a podiel sa uložia k náboru len na vyplnenie zmlúv, zmažú sa pri anonymizácii. Rodné číslo sa neukladá nikdy.</span>
+                <span className="block font-semibold">Klient súhlasil s uložením údajov vlastníkov (nepovinné)</span>
+                <span className="block text-muted">Bez súhlasu sa uložia len údaje o nehnuteľnosti. So súhlasom aj meno, adresa, dátum narodenia a podiel; uložia sa k náboru len na vyplnenie zmlúv, zmažú sa pri anonymizácii. Rodné číslo sa neukladá nikdy.</span>
               </span>
             </label>
-            <Button type="submit">Uložiť vlastníkov</Button>
+            <Button type="submit">Uložiť údaje z LV</Button>
           </GuardedForm>
         )}
       </div>

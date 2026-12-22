@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button';
+import { LvAutoRead } from '@/components/lv-autoread';
 import { inputStyles } from '@/components/ui/field';
 import { dateTime } from '@/components/crm-ui';
 import { deleteMandateFile, legalStep, sendToLegal } from '@/app/crm/actions';
@@ -41,7 +42,7 @@ export function FileList({ files, names, backTo, canDelete, me }: { files: FileR
 export function UploadForm({ mandateId, backTo, lawyer }: { mandateId: string; backTo: string; lawyer?: boolean }) {
   const kinds = lawyer ? LAWYER_KINDS : BROKER_KINDS;
   return (
-    <form method="post" action="/crm/dokumentacia/nahrat/" encType="multipart/form-data" className="mt-4 grid gap-3 sm:grid-cols-2">
+    <form id={`upload-${lawyer ? 'l' : 'b'}`} method="post" action="/crm/dokumentacia/nahrat/" encType="multipart/form-data" className="mt-4 grid gap-3 sm:grid-cols-2">
       <input type="hidden" name="mandate" value={mandateId} />
       <input type="hidden" name="back" value={backTo} />
       <div>
@@ -58,6 +59,7 @@ export function UploadForm({ mandateId, backTo, lawyer }: { mandateId: string; b
         <label htmlFor={`note-${lawyer ? 'l' : 'b'}`} className="mb-1.5 block text-base font-medium">Poznámka (nepovinné, bez rodných čísel)</label>
         <input id={`note-${lawyer ? 'l' : 'b'}`} name="note" maxLength={300} className={inputStyles} />
       </div>
+      {!lawyer && <LvAutoRead formId="upload-b" />}
       <div className="sm:col-span-2"><Button type="submit" variant="secondary">Nahrať dokument</Button></div>
     </form>
   );

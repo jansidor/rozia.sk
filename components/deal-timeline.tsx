@@ -56,9 +56,9 @@ export function DealTimeline({ id, current, view, done, editable, mandatePath, f
         </div>
         <div className="flex flex-wrap gap-2">
           {editable && (
-            <Link href={`${mandatePath}?krok=4#obchod`} className="inline-flex min-h-11 items-center gap-2 rounded-xl border-2 border-green-950 px-4 font-semibold hover:bg-green-50">
+            <a href={`${mandatePath}kupna-zmluva/`} title="Stiahne zmluvu s predvolenými voľbami (úschova, poplatok kupujúci, cena z náboru). Iné voľby nastavíte v kroku 4." className="inline-flex min-h-11 items-center gap-2 rounded-xl border-2 border-green-950 px-4 font-semibold hover:bg-green-50">
               <FileText aria-hidden className="size-4" /> Vygenerovať kúpnu zmluvu
-            </Link>
+            </a>
           )}
           <Link href="/crm/sablony/" className="inline-flex min-h-11 items-center rounded-xl border-2 border-green-950 px-4 font-semibold hover:bg-green-50">Šablóny zmlúv</Link>
           {editable && <a href="#nedohodli" className="inline-flex min-h-11 items-center rounded-xl px-3 font-semibold text-green-700 hover:bg-green-50">Zmeniť status</a>}

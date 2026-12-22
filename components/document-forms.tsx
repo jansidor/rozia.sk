@@ -115,3 +115,33 @@ export function PurchaseForm({ id, today, price }: { id: string; today: string; 
     </details>
   );
 }
+
+/** Ďalšie dokumenty k predaju (Word) vyplnené z náboru a LV: plnomocenstvá, záznam o obhliadke, žiadosť o ÚPI. Text je návrh na kontrolu právnikom. */
+export function ExtraDocsForm({ id, today }: { id: string; today: string }) {
+  const docs: [string, string][] = [
+    ['plnomocenstvo-energie', 'Plnomocenstvo na prehlásenie energií a služieb (po predaji)'],
+    ['plnomocenstvo-prevod', 'Plnomocenstvo na prevod nehnuteľnosti'],
+    ['obhliadka', 'Záznam o vykonanej obhliadke'],
+    ['upi', 'Žiadosť o územnoplánovaciu informáciu (pozemok)'],
+  ];
+  return (
+    <details className="mt-5 rounded-2xl bg-white p-4 ring-1 ring-subtle">
+      <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-semibold">
+        <FileDown aria-hidden className="size-5 text-green-700" /> Ďalšie dokumenty z LV (Word)
+      </summary>
+      <form method="get" action={`/crm/nabory/${id}/dalsie-dokumenty/`} className="mt-3 space-y-4">
+        <fieldset>
+          <legend className="mb-1.5 text-base font-medium">Dokument</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {docs.map(([v, label], i) => (
+              <label key={v} className={radio}><input type="radio" name="dok" value={v} defaultChecked={i === 0} className="size-5 accent-green-950" /> {label}</label>
+            ))}
+          </div>
+        </fieldset>
+        <div className="grid gap-4 sm:grid-cols-2"><SignFields id={`ed-${id}`} today={today} /></div>
+        <p className="text-muted">Doplní sa predávajúci, nehnuteľnosť z LV (okres, obec, k. ú., LV, byt, parcely) a sprostredkovateľ. Splnomocnenec, záujemca, rodné čísla a doklady ostanú bodkované. Text je návrh, pred použitím ho má skontrolovať právnik.</p>
+        <button type="submit" className={submit}><FileDown aria-hidden className="size-5" /> Stiahnuť dokument</button>
+      </form>
+    </details>
+  );
+}
