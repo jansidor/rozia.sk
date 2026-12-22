@@ -1,7 +1,6 @@
 -- 0050: import klientov z CSV s kontrolou duplicít.
 -- Maklér vidí len svojich klientov (RLS), ale duplicitu treba hľadať v celej kancelárii. Preto kontrolu robia funkcie
 -- security definer, ktoré o cudzom klientovi prezradia len to, že kontakt už existuje: nikdy meno, majiteľa ani údaje.
-begin;
 
 create or replace function norm_email(p text) returns text language sql immutable as
 $$ select case when position('@' in btrim(coalesce(p, ''))) > 1 then lower(btrim(p)) end $$;
@@ -87,4 +86,3 @@ end $$;
 revoke all on function import_clients(jsonb) from public, anon;
 grant execute on function import_clients(jsonb) to authenticated;
 
-commit;
