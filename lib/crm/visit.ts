@@ -26,7 +26,15 @@ export const VISIT_TOOL = {
   },
 } as const;
 
-export const visitPrompt = (transcript: string): string => `<zaznam>\n${transcript}\n</zaznam>`;
+/** Dnešný dátum a deň v týždni (Europe/Bratislava), aby model vedel prepočítať „vo štvrtok“ či „v piatok“ na počet dní. */
+export function todayLine(now: Date = new Date()): string {
+  const tz = { timeZone: 'Europe/Bratislava' } as const;
+  const weekday = new Intl.DateTimeFormat('sk-SK', { ...tz, weekday: 'long' }).format(now);
+  const iso = new Intl.DateTimeFormat('en-CA', { ...tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  return `Dnes je ${weekday} ${iso}. Ak záznam spomína deň v týždni alebo dátum, vypočítaj next_days presne od dnešného dňa (napr. „vo štvrtok“ je najbližší budúci štvrtok).`;
+}
+
+export const visitPrompt = (transcript: string, now: Date = new Date()): string => `${todayLine(now)}\n<zaznam>\n${transcript}\n</zaznam>`;
 
 export interface VisitDraft { summary: string; next_step: string; next_days: string }
 
