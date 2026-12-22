@@ -23,6 +23,7 @@ import { isDecision, isMethod, isParty, isRisk } from '@/lib/crm/aml';
 import { parseDue, parseTime, todayBratislava } from '@/lib/crm/tasks';
 import { FOLLOW_UP_MAX, FOLLOW_UP_TITLE } from '@/lib/crm/visit';
 import { parseWishForm } from '@/lib/crm/wishes';
+import { parseCaseForm } from '@/lib/crm/case';
 import { sendOfferMail, type OfferMailItem } from '@/lib/crm/offer-mail';
 import { parseGoalForm, quarterOf } from '@/lib/crm/goals';
 import { isDeadlineKind, isoDateOrNull } from '@/lib/crm/deadlines';
@@ -32,7 +33,7 @@ import { normalizeDriveFolderUrl } from '@/lib/crm/drive';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = (data: FormData, key: string) => String(data.get(key) ?? '').trim();
-const back = (path: string, params: Record<string, string>) => `${path}?${new URLSearchParams(params).toString()}`;
+const back = (path: string, params: Record<string, string>) => `${path}${path.includes('?') ? '&' : '?'}${new URLSearchParams(params).toString()}`;
 
 /** Prihlásenie e-mailom a heslom. Pri chybe vždy rovnaká správa (neprezrádza, či účet existuje). */
 export async function signIn(data: FormData): Promise<void> {
@@ -116,7 +117,7 @@ export async function setFinancingWanted(data: FormData): Promise<void> {
   const supa = await crmClient();
   const { data: before } = await supa.from('mandates').select('financing_wanted').eq('id', id).maybeSingle();
   const { error } = await supa.rpc('set_financing_wanted', { p_mandate: id, p_wanted: wanted === '1' });
-  if (error) redirect(back(mandatePage(id), { chyba: friendlyError(error.message) }));
+  if (error) redirect(back(mandatePage(id, 'strany'), { chyba: friendlyError(error.message) }));
   // E-mail Financiám len pri skutočnej zmene na „chce“ (opakované kliknutie nič nerobí). Chyba odoslania označenie nezruší.
   let mailed = 0;
   if (wanted === '1' && (before as { financing_wanted?: boolean } | null)?.financing_wanted !== true) {
@@ -141,7 +142,7 @@ export async function setFinancingWanted(data: FormData): Promise<void> {
       });
     }
   }
-  redirect(back(mandatePage(id), { ok: wanted === '1' ? (mailed > 0 ? 'Financie uvidia označenie a dostali e-mail.' : 'Financie uvidia, že klient chce financovanie cez nás.') : 'Označenie financovania je zrušené.' }));
+  redirect(back(mandatePage(id, 'strany'), { ok: wanted === '1' ? (mailed > 0 ? 'Financie uvidia označenie a dostali e-mail.' : 'Financie uvidia, že klient chce financovanie cez nás.') : 'Označenie financovania je zrušené.' }));
 }
 
 /** Poznámka k financovaniu (len Financie a admin; RLS to vynucuje aj v databáze). */
@@ -161,7 +162,8 @@ export async function addFinancingNote(data: FormData): Promise<void> {
 
 const GENERIC = friendlyError('');
 const NOT_FOUND = 'Záznam sa nenašiel alebo naň nemáte oprávnenie.';
-const mandatePage = (id: string) => `/crm/nabory/${id}/`;
+/** Stránka náboru; `tab` je záložka (komunikacia, dokumentacia, strany…), bez nej Obchodný prípad. */
+const mandatePage = (id: string, tab?: string) => `/crm/nabory/${id}/${tab ? `?zalozka=${tab}` : ''}`;
 const valuationPage = (id: string) => `/crm/ocenenia/${id}/`;
 
 /** Z prideleného ocenenia vznikne nábor s predvyplnenými údajmi (funkcia v databáze). */
@@ -180,12 +182,12 @@ export async function setMandateType(data: FormData): Promise<void> {
   if (!UUID.test(id)) redirect(back('/crm/nabory/', { chyba: GENERIC }));
   const ptype = text(data, 'property_type');
   const transaction = text(data, 'transaction');
-  if (!isPropertyType(ptype)) redirect(back(mandatePage(id), { chyba: 'Vyberte typ nehnuteľnosti' }));
-  if (!isTransaction(transaction)) redirect(back(mandatePage(id), { chyba: 'Vyberte predaj alebo prenájom' }));
+  if (!isPropertyType(ptype)) redirect(back(mandatePage(id, 'dokumentacia'), { chyba: 'Vyberte typ nehnuteľnosti' }));
+  if (!isTransaction(transaction)) redirect(back(mandatePage(id, 'dokumentacia'), { chyba: 'Vyberte predaj alebo prenájom' }));
   const supa = await crmClient();
   const { error } = await supa.rpc('set_mandate_type', { p_mandate: id, p_property_type: ptype, p_transaction: transaction });
-  if (error) redirect(back(mandatePage(id), { chyba: friendlyError(error.message) }));
-  redirect(back(mandatePage(id), { ok: 'Typ je zmenený, dokumenty sú navrhnuté nanovo.' }));
+  if (error) redirect(back(mandatePage(id, 'dokumentacia'), { chyba: friendlyError(error.message) }));
+  redirect(back(mandatePage(id, 'dokumentacia'), { ok: 'Typ je zmenený, dokumenty sú navrhnuté nanovo.' }));
 }
 
 const numberOrNull = (raw: string, min: number, max: number): number | null | 'bad' => {
@@ -234,8 +236,8 @@ export async function addMandateNote(data: FormData): Promise<void> {
   const { data: auth } = await supa.auth.getUser();
   if (!auth.user) redirect(CRM_LOGIN);
   const { error } = await supa.from('mandate_notes').insert({ mandate_id: id, author: auth.user.id, body });
-  if (error) redirect(back(mandatePage(id), { chyba: friendlyError(error.message) }));
-  redirect(back(mandatePage(id), { ok: 'Poznámka je uložená.' }));
+  if (error) redirect(back(mandatePage(id, 'komunikacia'), { chyba: friendlyError(error.message) }));
+  redirect(back(mandatePage(id, 'komunikacia'), { ok: 'Poznámka je uložená.' }));
 }
 
 /** Nedohodli sme sa: nábor ide do archívu (kontakt a popis ostanú, rozpracované dokumenty sa zmažú). Dôvod je povinný. */
@@ -474,14 +476,18 @@ const COMMISSIONS = '/crm/provizie/';
 export async function recordCommission(data: FormData): Promise<void> {
   const id = text(data, 'id');
   if (!UUID.test(id)) redirect(back(COMMISSIONS, { chyba: GENERIC }));
+  // Z karty Obchodný prípad (from=nabor) sa vraciame na nehnuteľnosť, z Provízií na Provízie.
+  const fromCase = text(data, 'from') === 'nabor';
   const form = parseCommissionForm(text(data, 'sale_price'), text(data, 'gross'), text(data, 'note'));
-  if (!form.ok) redirect(`${COMMISSIONS}?${new URLSearchParams({ chyba: form.error, upravit: id }).toString()}#p-${id}`);
+  if (!form.ok) redirect(fromCase ? back(mandatePage(id), { chyba: form.error }) : `${COMMISSIONS}?${new URLSearchParams({ chyba: form.error, upravit: id }).toString()}#p-${id}`);
   const supa = await crmClient();
   const { data: share, error } = await supa.rpc('record_commission', { p_mandate: id, p_sale_price: form.salePrice, p_gross: form.gross, p_note: form.note });
-  if (error) redirect(`${COMMISSIONS}?${new URLSearchParams({ chyba: friendlyError(error.message), upravit: id }).toString()}#p-${id}`);
+  if (error) redirect(fromCase ? back(mandatePage(id), { chyba: friendlyError(error.message) }) : `${COMMISSIONS}?${new URLSearchParams({ chyba: friendlyError(error.message), upravit: id }).toString()}#p-${id}`);
   revalidatePath(COMMISSIONS);
+  revalidatePath(mandatePage(id));
   const pct = Math.round(Number(share) * 100);
-  redirect(`${COMMISSIONS}?${new URLSearchParams({ ok: `Provízia je zaúčtovaná, podiel makléra ${pct} %.` }).toString()}#p-${id}`);
+  const ok = `Provízia je zaúčtovaná, podiel makléra ${pct} %.`;
+  redirect(fromCase ? back(mandatePage(id), { ok }) : `${COMMISSIONS}?${new URLSearchParams({ ok }).toString()}#p-${id}`);
 }
 
 /** Admin označí províziu ako vyplatenú alebo omyl vráti (set_commission_paid, 0018). */
@@ -817,20 +823,34 @@ export async function saveVisit(data: FormData): Promise<void> {
   const { data: auth } = await supa.auth.getUser();
   if (!auth.user) redirect(CRM_LOGIN);
   const { error } = await supa.from('mandate_notes').insert({ mandate_id: id, author: auth.user.id, body: `Obhliadka: ${summary}` });
-  if (error) redirect(back(mandatePage(id), { chyba: friendlyError(error.message) }));
+  if (error) redirect(back(mandatePage(id, 'komunikacia'), { chyba: friendlyError(error.message) }));
   if (step) {
     const { error: taskError } = await supa.rpc('add_crm_task', { p_title: step, p_due: due, p_mandate: id, p_time: time });
-    if (taskError) redirect(back(mandatePage(id), { chyba: `Poznámka je uložená, ale úlohu sa nepodarilo vytvoriť: ${friendlyError(taskError.message)}` }));
+    if (taskError) redirect(back(mandatePage(id, 'komunikacia'), { chyba: `Poznámka je uložená, ale úlohu sa nepodarilo vytvoriť: ${friendlyError(taskError.message)}` }));
     revalidatePath('/crm', 'layout');
   }
   if (remind) {
     // Správu klientovi posiela maklér sám; Rozia mu len pripomenie úlohu a nechá text v jej poznámke.
     const { error: followError } = await supa.rpc('add_crm_task', { p_title: FOLLOW_UP_TITLE, p_due: todayBratislava(), p_note: message, p_mandate: id });
-    if (followError) redirect(back(mandatePage(id), { chyba: `Poznámka je uložená, ale pripomienku správy sa nepodarilo vytvoriť: ${friendlyError(followError.message)}` }));
+    if (followError) redirect(back(mandatePage(id, 'komunikacia'), { chyba: `Poznámka je uložená, ale pripomienku správy sa nepodarilo vytvoriť: ${friendlyError(followError.message)}` }));
     revalidatePath('/crm', 'layout');
   }
   const what = step ? 'Poznámka z obhliadky a úloha sú uložené.' : 'Poznámka z obhliadky je uložená.';
-  redirect(back(mandatePage(id), { ok: remind ? `${what} Správu klientovi nájdete v Dnes na rade.` : what }));
+  redirect(back(mandatePage(id, 'komunikacia'), { ok: remind ? `${what} Správu klientovi nájdete v Dnes na rade.` : what }));
+}
+
+/** Uloží spoluprácu a tipérstvo obchodného prípadu (save_case_terms, 0056). */
+export async function saveCaseTerms(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(back('/crm/nabory/', { chyba: GENERIC }));
+  const page = mandatePage(id);
+  const parsed = parseCaseForm({ cooperation: text(data, 'cooperation'), share: text(data, 'share'), tip: text(data, 'tip'), tip_pct: text(data, 'tip_pct') });
+  if (!parsed.ok) redirect(back(page, { chyba: parsed.error }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('save_case_terms', { p_mandate: id, p_cooperation: parsed.cooperation, p_share: parsed.share, p_tip: parsed.tip, p_tip_pct: parsed.tipPct });
+  if (error) redirect(back(page, { chyba: friendlyError(error.message) }));
+  revalidatePath(page);
+  redirect(back(page, { ok: 'Obchodný prípad je uložený.' }));
 }
 
 /** Uloží kritérium, čo klient hľadá (save_client_wish, 0046). */
@@ -1074,3 +1094,13 @@ export async function setDriveFolder(data: FormData): Promise<void> {
   revalidatePath('/crm/disk/');
   redirect(back('/crm/disk/', { ok: url ? 'Odkaz na priečinok je uložený.' : 'Odkaz na priečinok je odstránený.' }));
 }
+/** Odber kalendára (0055): zapnúť, vymeniť adresu alebo vypnúť. Adresu ukazuje len Môj účet. */
+async function calendarFeedAction(fn: 'enable_calendar_feed' | 'rotate_calendar_feed' | 'disable_calendar_feed', ok: string): Promise<void> {
+  const supa = await crmClient();
+  const { error } = await supa.rpc(fn);
+  if (error) redirect(`${back('/crm/ucet/', { chyba: friendlyError(error.message) })}#kalendar`);
+  redirect(`${back('/crm/ucet/', { ok })}#kalendar`);
+}
+export async function enableCalendarFeed(): Promise<void> { await calendarFeedAction('enable_calendar_feed', 'Odber kalendára je zapnutý.'); }
+export async function rotateCalendarFeed(): Promise<void> { await calendarFeedAction('rotate_calendar_feed', 'Adresa je vymenená. Stará už nefunguje, v kalendári pridajte novú.'); }
+export async function disableCalendarFeed(): Promise<void> { await calendarFeedAction('disable_calendar_feed', 'Odber kalendára je vypnutý, adresa prestala fungovať.'); }
