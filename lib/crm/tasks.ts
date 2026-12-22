@@ -30,11 +30,13 @@ export function todayBratislava(now: Date = new Date()): string {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Bratislava', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 }
 
-const addDays = (iso: string, days: number): string => {
+export const addDaysIso = (iso: string, days: number): string => addDays(iso, days);
+
+function addDays(iso: string, days: number): string {
   const d = new Date(`${iso}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
-};
+}
 
 export function groupOf(t: Pick<TaskRow, 'due_date' | 'done_at'>, today: string): TaskGroupKey {
   if (t.done_at) return 'hotove';

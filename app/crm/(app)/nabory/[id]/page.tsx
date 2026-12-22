@@ -20,6 +20,8 @@ import { createListing } from '../../../listing-actions';
 import { AdStatusBadge } from '@/components/ad-status';
 import type { AdStatus } from '@/lib/crm/ads';
 import { VisitNote } from '@/components/visit-note';
+import { MandateDeadlines } from '@/components/mandate-deadlines';
+import type { DeadlineRow } from '@/lib/crm/deadlines';
 import { todayBratislava } from '@/lib/crm/tasks';
 import { addMandateNote, closeMandate, handoffMandate, restoreMandate, setFinancingWanted, setMandateType } from '../../../actions';
 
@@ -56,6 +58,9 @@ export default async function MandateDetail({ params, searchParams }: { params: 
   const client = one(m.client);
   const active = m.status === 'aktivny';
   const archived = m.status === 'nedohodnuty';
+
+  // Termíny náboru (migrácia 0049); kým migrácia nebeží, sekcia sa neukáže.
+  const { data: deadlineRows } = await supa.from('mandate_deadlines').select('id, mandate_id, kind, due_date, label').eq('mandate_id', id).order('due_date').limit(50);
 
   const wsKind = m.property_type === 'chaty' ? 'domy' : m.property_type;
   const [{ data: docs }, { data: fileRows }, { data: legalRows }, { data: notes }, { data: fnotes }, { data: colleagues }, { data: ws }, { data: checks, error: dealError }, { data: adRow, error: adError }] = await Promise.all([
@@ -240,6 +245,8 @@ export default async function MandateDetail({ params, searchParams }: { params: 
           canEdit={active || (me.role === 'admin' && m.status === 'predany')}
         />
       )}
+
+      {deadlineRows != null && !m.anonymized_at && <MandateDeadlines mandateId={m.id} deadlines={deadlineRows as DeadlineRow[]} today={todayBratislava()} canEdit={active} />}
 
       {active && !m.anonymized_at && <VisitNote mandateId={m.id} today={todayBratislava()} />}
 

@@ -7,6 +7,7 @@ import { parseStoredLv } from '@/lib/crm/lv';
 import { friendlyError } from '@/lib/crm/errors';
 import { loadMandateOwners } from '@/lib/crm/owners';
 import { loadWorksheetFacts } from '@/lib/crm/worksheet-facts';
+import { isoDateOrNull } from '@/lib/crm/deadlines';
 
 /**
  * Zmluva o sprostredkovaní vyplnená z náboru (/crm/nabory/<id>/zmluva/?druh=&miesto=&platnost=&podpis_v=&podpis_dna=).
@@ -105,6 +106,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
   const { error } = await supa.rpc('log_contract_generated', { p_mandate: id, p_code: code });
   if (error) return back(friendlyError(error.message));
+  // Koniec platnosti zmluvy sa zapíše ako termín náboru pre Kalendár (0049). Chyba nezablokuje stiahnutie dokumentu.
+  const contractDue = isoDateOrNull(q.get('platnost'));
+  if (contractDue) {
+    const { error: dlError } = await supa.rpc('set_mandate_deadline', { p_mandate: id, p_kind: 'sprostredkovanie', p_date: contractDue, p_label: null });
+    if (dlError) console.error('deadline save failed:', dlError.message);
+  }
 
   const name = `Dohoda-o-sprostredkovani-${variant.transaction === 'prenajom' ? 'prenajmu' : 'predaja'}-${asciiSlug(m.title)}.docx`;
   return new NextResponse(Buffer.from(out.bytes), {

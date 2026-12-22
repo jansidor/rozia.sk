@@ -48,3 +48,27 @@ describe('kalendár', () => {
     for (const line of ics.split('\r\n')) expect(Buffer.byteLength(line)).toBeLessThanOrEqual(75);
   });
 });
+
+import { deadlineTitle, isoDateOrNull } from '../lib/crm/deadlines';
+describe('termíny náboru v kalendári', () => {
+  it('názov termínu', () => {
+    expect(deadlineTitle({ kind: 'rezervacia', label: null }, 'Byt Ružomberok')).toBe('Koniec rezervácie: Byt Ružomberok');
+    expect(deadlineTitle({ kind: 'ine', label: 'Obhliadka znalca' }, 'Dom Lisková')).toBe('Obhliadka znalca: Dom Lisková');
+    expect(deadlineTitle({ kind: 'kupna', label: 'podpis' }, null)).toBe('Kúpna zmluva (podpis)');
+  });
+  it('dátum z odkazu generátora', () => {
+    expect(isoDateOrNull('2027-02-28')).toBe('2027-02-28');
+    expect(isoDateOrNull('2027-02-30')).toBeNull();
+    expect(isoDateOrNull('28.2.2027')).toBeNull();
+    expect(isoDateOrNull(null)).toBeNull();
+  });
+  it('termín je v mriežke a v .ics ako celodenná udalosť', () => {
+    const dl = [{ id: 'd1', mandate_id: 'm1', due_date: '2027-01-15', title: 'Koniec rezervácie: Byt' }];
+    const g = monthGrid(2027, 1, [], '2027-01-01', dl);
+    expect(g.find((d) => d.date === '2027-01-15')!.deadlines).toHaveLength(1);
+    const ics = buildIcs([], new Date('2026-12-22T10:00:00Z'), dl);
+    expect(ics).toContain('UID:d1@rozia');
+    expect(ics).toContain('DTSTART;VALUE=DATE:20270115');
+    expect(ics).toContain('SUMMARY:Koniec rezervácie: Byt');
+  });
+});

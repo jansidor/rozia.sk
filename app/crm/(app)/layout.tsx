@@ -8,6 +8,9 @@ import { signOut } from '../actions';
 import { LogOut, Plus } from 'lucide-react';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { CrmSidebar } from '@/components/crm-sidebar';
+import { loadOpenDeadlines } from '@/lib/crm/deadline-load';
+import { urgentCount } from '@/lib/crm/deadlines';
+import { addDaysIso, todayBratislava } from '@/lib/crm/tasks';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,6 +30,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   const { data: unreadData } = await s.supa.rpc('unread_notifications');
   const unread = typeof unreadData === 'number' ? unreadData : 0;
+  const today = todayBratislava();
+  const isBroker = s.me.role === 'broker' || s.me.role === 'admin';
+  const urgentDeadlines = isBroker ? urgentCount(await loadOpenDeadlines(s.supa, s.me.id, addDaysIso(today, 4)), today) : 0;
   const canMandate = s.me.role === 'broker' || s.me.role === 'admin';
   const account = (
     <div className="flex items-center gap-3">
@@ -49,7 +55,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     <div className="min-h-dvh bg-surface print:bg-white">
       <a href="#crm-obsah" className="skip-link no-print">Preskočiť na obsah</a>
       <CrmSidebar
-        groups={sidebarFor(s.me.role, unread)}
+        groups={sidebarFor(s.me.role, unread, urgentDeadlines)}
         account={account}
         action={canMandate ? <Link href="/crm/nabory/novy/" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-green-500 px-3 text-base font-semibold text-green-950 hover:bg-green-400"><Plus aria-hidden className="size-4" /> Nábor</Link> : undefined}
       />
