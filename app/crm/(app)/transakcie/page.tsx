@@ -4,7 +4,7 @@ import { Download, Search } from 'lucide-react';
 import { requireStaff } from '@/lib/crm/session';
 import { PageTitle, eur } from '@/components/crm-ui';
 import { inputStyles } from '@/components/ui/field';
-import { PAGE_SIZES, loadTransactions, parseTransactionFilters, transactionsHref } from '@/lib/crm/transactions';
+import { PAGE_SIZES, filterTransactions, loadTransactions, parseTransactionFilters, transactionsHref } from '@/lib/crm/transactions';
 import { pctLabel } from '@/lib/crm/commission';
 
 export const metadata: Metadata = { title: 'Transakcie' };
@@ -16,13 +16,14 @@ const eur2 = (n: number | null) => (n == null ? '–' : new Intl.NumberFormat('s
 export default async function Transactions({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const f = parseTransactionFilters(await searchParams);
   const { supa, me } = await requireStaff('broker', 'admin');
-  const isAdmin = me.role === 'admin';
-  const [{ rows, error }, { data: staffData }, { data: branchData }] = await Promise.all([
-    loadTransactions(supa, f),
-    isAdmin ? supa.from('staff').select('id, full_name').order('full_name').limit(500) : Promise.resolve({ data: null }),
+  const [{ rows: all, error }, { data: branchData }] = await Promise.all([
+    loadTransactions(supa),
     supa.from('branches').select('id, name').order('name').limit(200),
   ]);
-  const staff = new Map(((staffData ?? []) as { id: string; full_name: string }[]).map((s) => [s.id, s.full_name]));
+  const rows = filterTransactions(all, f);
+  // Maklér, ktorého obchody vidím (admin a manažér všetky, maklér len seba): ponuka filtra Maklér má len skutočných.
+  const staff = new Map(all.map((r) => [r.brokerId, r.brokerName]));
+  const seesAll = me.role === 'admin' || staff.size > 1;
   const branches = (branchData ?? []) as { id: string; name: string }[];
   const branchName = new Map(branches.map((b) => [b.id, b.name]));
   const pages = Math.max(1, Math.ceil(rows.length / f.n));
@@ -33,7 +34,7 @@ export default async function Transactions({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <PageTitle lead="Uzavreté obchody a ich provízia. Sumy zapisuje admin v Províziách, tu sa len zobrazujú.">Transakcie</PageTitle>
+      <PageTitle lead="Uzavreté obchody a ich provízia. Vidíte vlastné obchody, manažér a admin všetky. Sumy zapisuje admin v Províziách, tu sa len zobrazujú.">Transakcie</PageTitle>
       {error && <p role="alert" className="mb-4 text-danger">Transakcie sa nepodarilo načítať.</p>}
 
       <form method="get" action="/crm/transakcie/" role="search" className="rounded-2xl border border-subtle bg-white p-5 shadow-card">
@@ -43,7 +44,7 @@ export default async function Transactions({ searchParams }: { searchParams: Pro
             <select name="typ" defaultValue={f.typ} className={inputStyles}>
               <option value="">Typ transakcie</option><option value="predaj">Predaj</option><option value="prenajom">Prenájom</option>
             </select></label>
-          {isAdmin && (
+          {seesAll && (
             <label className="block"><span className="sr-only">Maklér</span>
               <select name="makler" defaultValue={f.makler} className={inputStyles}>
                 <option value="">Maklér</option>
@@ -93,7 +94,7 @@ export default async function Transactions({ searchParams }: { searchParams: Pro
               <tr key={r.id} className="border-t border-subtle">
                 <td className="px-3 py-3">{r.typ}</td>
                 <td className="px-3 py-3"><Link href={`/crm/nabory/${r.id}/`} className="font-semibold underline-offset-4 hover:underline">{r.title}</Link></td>
-                <td className="px-3 py-3">{isAdmin ? staff.get(r.brokerId) ?? '–' : me.fullName}</td>
+                <td className="px-3 py-3">{r.brokerName}</td>
                 <td className="px-3 py-3">{r.branchId ? branchName.get(r.branchId) ?? '–' : '–'}</td>
                 <td className="px-3 py-3">{eur2(r.gross)}</td>
                 <td className="px-3 py-3">{r.share == null ? <span className="text-muted">čaká na zaúčtovanie</span> : pctLabel(r.share)}</td>
