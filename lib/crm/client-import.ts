@@ -11,7 +11,7 @@ export type ImportStatus = 'new' | 'own' | 'other' | 'file' | 'invalid';
 
 export const STATUS_LABEL: Record<ImportStatus, string> = {
   new: 'Nový klient',
-  own: 'Už ho máte, preskočí sa',
+  own: 'Už je v Rozii a máte naň prístup, preskočí sa',
   other: 'Kontakt už v Rozii existuje, preskočí sa',
   file: 'Duplicita v súbore, preskočí sa',
   invalid: 'Chýba meno alebo kontakt, preskočí sa',

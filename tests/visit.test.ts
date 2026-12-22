@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
-import { dueFromDays, sanitizeVisit, VISIT_SYSTEM } from '../lib/crm/visit';
+import { dueFromDays, sanitizeVisit, todayLine, visitPrompt, VISIT_SYSTEM } from '../lib/crm/visit';
 
 describe('záznam z obhliadky', () => {
   it('očistí zhrnutie od kontaktov a čísel, dni len 0 až 60', () => {
@@ -15,6 +15,12 @@ describe('záznam z obhliadky', () => {
   it('zlý vstup nič nerozbije', () => {
     expect(sanitizeVisit(null)).toEqual({ summary: '', next_step: '', next_days: '0' });
     expect(sanitizeVisit({ summary: 'x'.repeat(5000) }).summary.length).toBe(1500);
+  });
+  it('prompt nesie dnešný dátum a deň v týždni v čase Bratislavy', () => {
+    const now = new Date('2026-12-22T07:30:00Z');
+    expect(todayLine(now)).toContain('utorok 2026-12-22');
+    expect(visitPrompt('poznámky', now)).toContain('<zaznam>\npoznámky\n</zaznam>');
+    expect(todayLine(new Date('2026-12-22T23:30:00Z'))).toContain('streda 2026-12-23');
   });
   it('termín z počtu dní', () => {
     expect(dueFromDays('2026-12-22', '3')).toBe('2026-12-25');
