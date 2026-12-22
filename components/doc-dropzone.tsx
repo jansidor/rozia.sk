@@ -5,7 +5,7 @@ import { AlertCircle, CheckCircle2, Loader2, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { inputStyles } from '@/components/ui/field';
 import { LvAutoRead } from '@/components/lv-autoread';
-import { FILE_KIND_LABEL, MAX_FILE_BYTES, fileExtFromName, formatSize, type FileKind } from '@/lib/crm/legal';
+import { FILE_KIND_LABEL, MAX_FILE_BYTES, MAX_FORM_FILE_BYTES, fileExtFromName, formatSize, type FileKind } from '@/lib/crm/legal';
 
 type Phase = 'idle' | 'uploading' | 'ready' | 'saving' | 'error';
 
@@ -36,6 +36,15 @@ export function DocDropzone({ id, mandateId, backTo, kinds, defaultKind, withLv,
 
   const fail = (message: string) => { setError(message); setPhase('error'); setPath(''); if (inputRef.current) inputRef.current.value = ''; };
 
+  // Záloha: ak priame nahratie zlyhá (úložisko, spojenie) a súbor má do 4 MB, pošle sa cez formulár ako doteraz.
+  const fallback = (file: File, message: string) => {
+    if (file.size > MAX_FORM_FILE_BYTES || !formRef.current) return fail(message);
+    setPath(''); setPhase('saving');
+    const form = formRef.current;
+    form.enctype = 'multipart/form-data';
+    setTimeout(() => form.requestSubmit(), 0);
+  };
+
   const start = async (file: File) => {
     setError(''); setPath(''); setName(file.name); setSize(file.size); setPercent(0);
     if (file.size === 0) return fail('Súbor je prázdny.');
@@ -49,9 +58,12 @@ export function DocDropzone({ id, mandateId, backTo, kinds, defaultKind, withLv,
         body: JSON.stringify({ mandate: mandateId, kind: confirmStep ? kind : defaultKind, name: file.name, size: file.size }),
       });
       prep = await res.json().catch(() => ({}));
-      if (!res.ok || !prep.path || !prep.url) return fail(prep.chyba ?? 'Nahrávanie sa nepodarilo pripraviť. Skúste to znova.');
+      if (!res.ok || !prep.path || !prep.url) {
+        const msg = prep.chyba ?? 'Nahrávanie sa nepodarilo pripraviť. Skúste to znova.';
+        return res.status >= 500 ? fallback(file, msg) : fail(msg);
+      }
     } catch {
-      return fail('Nie je spojenie so serverom. Skúste to znova.');
+      return fallback(file, 'Nie je spojenie so serverom. Skúste to znova.');
     }
     const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '';
     const body = new FormData();
@@ -63,11 +75,12 @@ export function DocDropzone({ id, mandateId, backTo, kinds, defaultKind, withLv,
     if (key.startsWith('eyJ')) xhr.setRequestHeader('Authorization', `Bearer ${key}`);
     xhr.setRequestHeader('x-upsert', 'false');
     xhr.upload.onprogress = (e) => { if (e.lengthComputable) setPercent(Math.round((e.loaded / e.total) * 100)); };
-    xhr.onerror = () => fail('Nahrávanie prerušilo spojenie. Skúste to znova.');
+    xhr.onerror = () => fallback(file, 'Nahrávanie prerušilo spojenie. Skúste to znova.');
     xhr.ontimeout = () => fail('Nahrávanie trvalo príliš dlho. Skúste to znova.');
     xhr.onload = () => {
       if (xhr.status >= 200 && xhr.status < 300) { setPercent(100); setPath(prep.path ?? ''); setPhase('ready'); }
-      else fail(xhr.status === 413 ? 'Súbor je väčší ako 20 MB.' : 'Súbor sa nepodarilo uložiť. Skúste to znova.');
+      else if (xhr.status === 413) fail('Súbor je väčší ako 20 MB.');
+      else fallback(file, 'Súbor sa nepodarilo uložiť. Skúste to znova.');
     };
     xhr.send(body);
   };
@@ -95,7 +108,7 @@ export function DocDropzone({ id, mandateId, backTo, kinds, defaultKind, withLv,
       {confirmStep ? (
         <div>
           <label htmlFor={`kind-${id}`} className="mb-1.5 block text-base font-medium">Druh dokumentu</label>
-          <select id={`kind-${id}`} name="kind" value={kind} onChange={(e) => setKind(e.target.value as FileKind)} disabled={busy} className={inputStyles}>
+          <select id={`kind-${id}`} name="kind" value={kind} onChange={(e) => setKind(e.target.value as FileKind)} disabled={phase === 'uploading'} className={inputStyles}>
             {kinds.map((k) => <option key={k} value={k}>{FILE_KIND_LABEL[k]}</option>)}
           </select>
         </div>
@@ -109,7 +122,7 @@ export function DocDropzone({ id, mandateId, backTo, kinds, defaultKind, withLv,
         <span className="flex size-10 items-center justify-center rounded-lg bg-surface text-muted"><Upload aria-hidden className="size-5" /></span>
         <span className="text-lg font-semibold">Presuňte súbor sem alebo kliknite pre nahranie</span>
         <span className="text-base text-muted">PDF, Word, JPG alebo PNG. Maximálna veľkosť súboru: 20 MB</span>
-        <input ref={inputRef} id={`file-${id}`} name="file" type="file" className="sr-only" disabled={busy}
+        <input ref={inputRef} id={`file-${id}`} name="file" type="file" className="sr-only" disabled={phase === 'uploading'}
           accept=".pdf,.docx,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={onPick} />
       </label>
 
