@@ -68,9 +68,11 @@ function fold(line: string): string {
 const nextDay = (date: string): string => { const d = new Date(`${date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); return iso(d).replace(/-/g, ''); };
 
 /** Nesplnené úlohy s termínom ako udalosti (.ics): bez času celodenné, s časom jednohodinové v pásme Bratislava. Poznámka sa nepridáva: súbor putuje do cudzieho kalendára. */
-export function buildIcs(tasks: CalTask[], now: Date = new Date(), deadlines: CalDeadline[] = []): string {
+export function buildIcs(tasks: CalTask[], now: Date = new Date(), deadlines: CalDeadline[] = [], opts: { subscribe?: boolean } = {}): string {
   const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Rozia//CRM kalendar//SK', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Rozia'];
+  // Odber: kalendáre sa podľa týchto údajov (nie vždy) obnovujú častejšie; Google si interval určuje sám.
+  if (opts.subscribe) lines.push('METHOD:PUBLISH', 'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H');
   for (const t of tasks) {
     if (!t.due_date || t.done_at) continue;
     const day = t.due_date.replace(/-/g, '');
