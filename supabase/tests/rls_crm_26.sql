@@ -80,8 +80,8 @@ begin
   assert failed, 'C3 maklér nenahrá do cudzieho náboru';
   failed := false; begin perform register_mandate_file(m1, 'lv', m1 || '/' || gen_random_uuid() || '.exe', 'x.exe', 'application/x-msdownload', 1000); exception when others then failed := true; end;
   assert failed, 'C4 nepodporovaný typ súboru';
-  failed := false; begin perform register_mandate_file(m1, 'lv', m1 || '/' || gen_random_uuid() || '.pdf', 'x.pdf', pdf, 4194305); exception when others then failed := true; end;
-  assert failed, 'C5 príliš veľký súbor';
+  failed := false; begin perform register_mandate_file(m1, 'lv', m1 || '/' || gen_random_uuid() || '.pdf', 'x.pdf', pdf, 20971521); exception when others then failed := true; end;
+  assert failed, 'C5 príliš veľký súbor (nad 20 MB)';
   failed := false; begin perform register_mandate_file(m1, 'lv', m2 || '/' || gen_random_uuid() || '.pdf', 'x.pdf', pdf, 100); exception when others then failed := true; end;
   assert failed, 'C6 cesta musí patriť do náboru';
   failed := false; begin perform register_mandate_file(m1, 'lv', m1 || '/' || gen_random_uuid() || '.docx', 'x.docx', pdf, 100); exception when others then failed := true; end;
