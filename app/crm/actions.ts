@@ -402,6 +402,17 @@ export async function removeStaffPhoto(data: FormData): Promise<void> {
   redirect(back(target, { ok: 'Fotka je zmazaná.' }));
 }
 
+/** Admin určí, či je maklér manažér (vidí všetky transakcie). */
+export async function setStaffManager(data: FormData): Promise<void> {
+  await requireStaff('admin');
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(back(TEAM, { chyba: GENERIC }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('admin_set_staff_manager', { p_staff: id, p_manager: text(data, 'manager') === '1' });
+  if (error) redirect(back(TEAM, { chyba: friendlyError(error.message) }));
+  redirect(back(TEAM, { ok: 'Zmena je uložená.' }));
+}
+
 /** Admin doplní kartu používateľa vrátane pozície v hierarchii, nadriadeného a percenta. */
 export async function saveStaffProfile(data: FormData): Promise<void> {
   await requireStaff('admin');

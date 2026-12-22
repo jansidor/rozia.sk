@@ -4,7 +4,7 @@ import { Empty, Flash, PageTitle, mailHref } from '@/components/crm-ui';
 import { Button } from '@/components/ui/button';
 import { inputStyles } from '@/components/ui/field';
 import { AVAILABILITY_LABEL, ROLE_LABEL, isRole } from '@/lib/crm/nav';
-import { inviteStaff, removeStaffPhoto, saveStaffProfile, updateStaff } from '../../actions';
+import { inviteStaff, removeStaffPhoto, saveStaffProfile, setStaffManager, updateStaff } from '../../actions';
 import { StaffPhoto } from '@/components/staff-photo';
 import { signedUrls } from '@/lib/crm/service';
 import { STAFF_PHOTO_BUCKET } from '@/lib/crm/profile';
@@ -20,7 +20,7 @@ interface Member {
 interface Branch { id: string; name: string }
 interface Profile {
   staff_id: string; phone: string | null; birth_date: string | null; billing_name: string | null; ico: string | null; dic: string | null;
-  ic_dph: string | null; address: string | null; zip: string | null; city: string | null; past_closed_cases: number;
+  ic_dph: string | null; address: string | null; zip: string | null; city: string | null; past_closed_cases: number; is_manager: boolean;
   photo_path: string | null; position: string | null; supervisor_id: string | null; commission_pct: number | null;
 }
 
@@ -51,7 +51,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ o
     supa.from('staff').select('id, full_name, email, role, branch_id, availability, away_until, active').order('active', { ascending: false }).order('full_name'),
     supa.from('branches').select('id, name').eq('active', true).order('name'),
     supa.from('mandates').select('broker_id').eq('status', 'aktivny'),
-    supa.from('staff_profiles').select('staff_id, phone, birth_date, billing_name, ico, dic, ic_dph, address, zip, city, past_closed_cases, photo_path, position, supervisor_id, commission_pct'),
+    supa.from('staff_profiles').select('staff_id, phone, birth_date, billing_name, ico, dic, ic_dph, address, zip, city, past_closed_cases, is_manager, photo_path, position, supervisor_id, commission_pct'),
   ]);
   const profiles = new Map(((profileRows ?? []) as Profile[]).map((p) => [p.staff_id, p]));
   const photoPaths = [...profiles.values()].flatMap((p) => (p.photo_path ? [p.photo_path] : []));
@@ -133,6 +133,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ o
                   Pozícia: {prof?.position ?? 'nezadaná'}
                   {prof?.supervisor_id ? ` · nadriadený: ${nameOf.get(prof.supervisor_id) ?? '?'}` : ''}
                   {prof?.commission_pct != null ? ` · percento: ${String(prof.commission_pct).replace('.', ',')} %` : ''}
+                  {prof?.is_manager ? ' · manažér' : ''}
                 </p>
                 <details className="mt-2">
                   <summary className="min-h-11 cursor-pointer content-center font-medium text-green-700">Upraviť</summary>
@@ -172,6 +173,16 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ o
                 <details className="mt-1">
                   <summary className="min-h-11 cursor-pointer content-center font-medium text-green-700">Karta používateľa: hierarchia, osobné a fakturačné údaje</summary>
                   <div className="mt-3 grid gap-4 sm:grid-cols-2"><StaffPhoto id={m.id} name={m.full_name} url={prof?.photo_path ? photoUrls.get(prof.photo_path) ?? null : null} removeAction={removeStaffPhoto} /></div>
+                  {m.role === 'broker' && (
+                    <form action={setStaffManager} className="mt-3 flex flex-wrap items-center gap-4">
+                      <input type="hidden" name="id" value={m.id} />
+                      <label className="flex min-h-11 items-center gap-3">
+                        <input type="checkbox" name="manager" value="1" defaultChecked={prof?.is_manager ?? false} className="size-5 shrink-0" />
+                        Manažér, vidí všetky transakcie
+                      </label>
+                      <Button type="submit" variant="secondary">Uložiť</Button>
+                    </form>
+                  )}
                   <form action={saveStaffProfile} className="mt-3 grid gap-4 sm:grid-cols-2">
                     <input type="hidden" name="id" value={m.id} />
                     <div>
