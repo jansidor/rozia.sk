@@ -29,6 +29,7 @@ import { parseGoalForm, quarterOf } from '@/lib/crm/goals';
 import { isDeadlineKind, isoDateOrNull } from '@/lib/crm/deadlines';
 import { TEST_PUSH, parseSubscription } from '@/lib/crm/push-payload';
 import { pushTo } from '@/lib/crm/push';
+import { normalizeDriveFolderUrl } from '@/lib/crm/drive';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = (data: FormData, key: string) => String(data.get(key) ?? '').trim();
@@ -1081,6 +1082,18 @@ export async function sendTestPush(): Promise<PushResult> {
   return sent > 0 ? { ok: true } : { ok: false, error: 'Skúšobné upozornenie sa nepodarilo odoslať. Zapnite upozornenia na tomto zariadení a skúste znova.' };
 }
 
+/** Admin uloží (alebo zmaže) odkaz na priečinok makléra vo firemnom Google Disku. */
+export async function setDriveFolder(data: FormData): Promise<void> {
+  const { supa } = await requireStaff('admin');
+  const id = text(data, 'id');
+  const raw = text(data, 'url');
+  const url = raw ? normalizeDriveFolderUrl(raw) : null;
+  if (!UUID.test(id) || (raw && !url)) redirect(back('/crm/disk/', { chyba: 'Vložte odkaz na priečinok z Google Disku (drive.google.com/drive/folders/…).' }));
+  const { error } = await supa.from('staff').update({ drive_folder_url: url }).eq('id', id);
+  if (error) redirect(back('/crm/disk/', { chyba: friendlyError(error.message) }));
+  revalidatePath('/crm/disk/');
+  redirect(back('/crm/disk/', { ok: url ? 'Odkaz na priečinok je uložený.' : 'Odkaz na priečinok je odstránený.' }));
+}
 /** Odber kalendára (0055): zapnúť, vymeniť adresu alebo vypnúť. Adresu ukazuje len Môj účet. */
 async function calendarFeedAction(fn: 'enable_calendar_feed' | 'rotate_calendar_feed' | 'disable_calendar_feed', ok: string): Promise<void> {
   const supa = await crmClient();

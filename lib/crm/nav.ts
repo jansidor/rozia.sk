@@ -30,6 +30,7 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/aml/', label: 'AML / KYC' },
         { href: '/crm/doklady/', label: 'Kontrola dokladov' },
         { href: '/crm/sablony/', label: 'Šablóny' },
+        { href: '/crm/disk/', label: 'Google Disk' },
         { href: '/crm/notifikacie/', label: 'Notifikácie' },
         { href: '/crm/pomoc/', label: 'Pomoc' },
       ];
@@ -55,6 +56,7 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/doklady/', label: 'Kontrola dokladov' },
         { href: '/crm/pravnik/', label: 'Žiadosti o zmluvy' },
         { href: '/crm/sablony/', label: 'Šablóny' },
+        { href: '/crm/disk/', label: 'Google Disk' },
         { href: '/crm/tim/', label: 'Používatelia' },
         { href: '/crm/nastavenia/', label: 'Nastavenia' },
         { href: '/crm/notifikacie/', label: 'Notifikácie' },
@@ -91,7 +93,7 @@ export const isNavActive = (pathname: string, href: string): boolean => pathname
 export type NavIcon =
   | 'kpi' | 'academy' | 'overview' | 'pipeline' | 'valuation' | 'unassigned' | 'property' | 'listing' | 'clients' | 'contracts' | 'tasks' | 'calendar' | 'deadlines'
   | 'team' | 'financing' | 'commission' | 'statement' | 'revenue' | 'ledger' | 'invoice' | 'credit'
-  | 'aml' | 'docs-check' | 'bell' | 'settings' | 'help' | 'web-leads' | 'legal';
+  | 'aml' | 'docs-check' | 'bell' | 'settings' | 'help' | 'web-leads' | 'legal' | 'drive';
 
 export interface SidebarItem { label: string; icon: NavIcon; href?: string; badge?: number }
 /** `collapsible`: skupina sa dá zložiť a predvolene je zložená, kým v nej nie je aktívna stránka (menej položiek naraz pre nového makléra). */
@@ -120,7 +122,8 @@ export function sidebarFor(role: StaffRole, unread = 0, urgentDeadlines = 0): Si
     ...link('/crm/kalendar/', 'calendar'),
   ];
   const documents: SidebarItem[] = [
-    ...link('/crm/sablony/', 'contracts', 'Zmluvy a šablóny'),
+    ...link('/crm/sablony/', 'contracts', 'Vzory dokumentov'),
+    ...link('/crm/disk/', 'drive'),
     ...link('/crm/doklady/', 'docs-check'),
     ...link('/crm/aml/', 'aml'),
     ...link('/crm/pravnik/', 'legal'),

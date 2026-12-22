@@ -13,7 +13,7 @@ export default async function Templates({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <PageTitle lead="Prázdne šablóny dokumentov z knižnice NajBývania. Stiahnutím sa nič nevypĺňa ani neukladá ku klientovi.">Šablóny</PageTitle>
+      <PageTitle lead="Prázdne vzory dokumentov z knižnice NajBývania. Stiahnutím sa nič nevypĺňa ani neukladá ku klientovi.">Vzory dokumentov</PageTitle>
       <Flash error={chyba ?? (error ? 'Knižnicu sa nepodarilo načítať.' : undefined)} />
       {(data ?? []).length === 0 ? <Empty>Knižnica šablón je zatiaľ prázdna.</Empty> : <TemplateLibrary rows={(data ?? []) as TemplateRow[]} />}
     </>

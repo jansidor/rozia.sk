@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  Banknote, BarChart3, ChevronDown, Bell, BookOpen, Building2, CalendarDays, Hourglass, ClipboardList, Coins, FileCheck2, FileMinus, FileSpreadsheet, FileText,
+  Banknote, BarChart3, ChevronDown, Bell, BookOpen, Building2, CalendarDays, Hourglass, ClipboardList, Coins, FileCheck2, FileMinus, FileSpreadsheet, FileText, FolderOpen,
   HelpCircle, Inbox, KanbanSquare, LayoutDashboard, ListChecks, Mail, Megaphone, Menu, NotebookPen, ReceiptText, Settings,
   Scale, ShieldCheck, TrendingUp, Users, UserRound, X, type LucideIcon,
 } from 'lucide-react';
@@ -18,7 +18,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   team: Users, financing: Banknote, commission: Coins, statement: FileSpreadsheet, revenue: TrendingUp, ledger: NotebookPen,
   invoice: ReceiptText, credit: FileMinus, aml: ShieldCheck, 'docs-check': FileCheck2, bell: Bell, settings: Settings, help: HelpCircle,
   'web-leads': Mail,
-  legal: Scale,
+  legal: Scale, drive: FolderOpen,
 };
 
 function Brand() {
