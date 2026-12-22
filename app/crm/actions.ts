@@ -16,7 +16,9 @@ import { parseCommissionForm } from '@/lib/crm/commission';
 import { parseEntityForm } from '@/lib/crm/invoice';
 import { parseAmount } from '@/lib/crm/commission';
 import { isSettable } from '@/lib/crm/documents';
+import { sendFinanceMail } from '@/lib/crm/finance-mail';
 import { isDecision, isMethod, isParty, isRisk } from '@/lib/crm/aml';
+import { parseDue } from '@/lib/crm/tasks';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = (data: FormData, key: string) => String(data.get(key) ?? '').trim();
@@ -31,6 +33,17 @@ export async function signIn(data: FormData): Promise<void> {
   const { error } = await supa.auth.signInWithPassword({ email, password });
   if (error) redirect(back(CRM_LOGIN, { chyba: '1' }));
   redirect(CRM_HOME);
+}
+
+/** Prihlásenie pre formulár s animáciou: vráti stav namiesto presmerovania (presmeruje až klient po rozsvietení ulice). */
+export async function signInAnimated(_prev: { ok?: boolean; error?: string }, data: FormData): Promise<{ ok?: boolean; error?: string }> {
+  const email = text(data, 'email').toLowerCase();
+  const password = String(data.get('password') ?? '');
+  const fail = { error: 'Prihlásenie sa nepodarilo. Skontrolujte e-mail a heslo.' };
+  if (!email || !password || email.length > 254 || password.length > 200) return fail;
+  const supa = await crmClient();
+  const { error } = await supa.auth.signInWithPassword({ email, password });
+  return error ? fail : { ok: true };
 }
 
 export async function signOut(): Promise<void> {
@@ -81,9 +94,34 @@ export async function setFinancingWanted(data: FormData): Promise<void> {
   const wanted = text(data, 'wanted');
   if (!UUID.test(id) || (wanted !== '1' && wanted !== '0')) redirect(back('/crm/nabory/', { chyba: GENERIC }));
   const supa = await crmClient();
+  const { data: before } = await supa.from('mandates').select('financing_wanted').eq('id', id).maybeSingle();
   const { error } = await supa.rpc('set_financing_wanted', { p_mandate: id, p_wanted: wanted === '1' });
   if (error) redirect(back(mandatePage(id), { chyba: friendlyError(error.message) }));
-  redirect(back(mandatePage(id), { ok: wanted === '1' ? 'Financie uvidia, že klient chce financovanie cez nás.' : 'Označenie financovania je zrušené.' }));
+  // E-mail Financiám len pri skutočnej zmene na „chce“ (opakované kliknutie nič nerobí). Chyba odoslania označenie nezruší.
+  let mailed = 0;
+  if (wanted === '1' && (before as { financing_wanted?: boolean } | null)?.financing_wanted !== true) {
+    const { data: m } = await supa
+      .from('mandates')
+      .select('title, property_type, address, area_m2, asking_price, branch:branches(name), client:clients(full_name, phone, email), broker:staff(full_name)')
+      .eq('id', id)
+      .maybeSingle();
+    if (m) {
+      const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? (v[0] ?? null) : (v ?? null));
+      const r = m as unknown as {
+        title: string; property_type: string | null; address: string | null; area_m2: number | null; asking_price: number | null;
+        branch: { name: string } | { name: string }[] | null;
+        client: { full_name: string; phone: string | null; email: string | null } | { full_name: string; phone: string | null; email: string | null }[] | null;
+        broker: { full_name: string } | { full_name: string }[] | null;
+      };
+      const c = one(r.client);
+      mailed = await sendFinanceMail({
+        mandateId: id, title: r.title, propertyType: r.property_type, address: r.address, areaM2: r.area_m2, askingPrice: r.asking_price,
+        branch: one(r.branch)?.name ?? null, brokerName: one(r.broker)?.full_name ?? null, brokerPhone: null,
+        clientName: c?.full_name ?? null, clientPhone: c?.phone ?? null, clientEmail: c?.email ?? null,
+      });
+    }
+  }
+  redirect(back(mandatePage(id), { ok: wanted === '1' ? (mailed > 0 ? 'Financie uvidia označenie a dostali e-mail.' : 'Financie uvidia, že klient chce financovanie cez nás.') : 'Označenie financovania je zrušené.' }));
 }
 
 /** Poznámka k financovaniu (len Financie a admin; RLS to vynucuje aj v databáze). */
@@ -438,13 +476,15 @@ export async function saveBillingEntity(data: FormData): Promise<void> {
   redirect(`${INVOICES}?${new URLSearchParams({ ok: 'Vystavovateľ je uložený.' }).toString()}#vystavovatel`);
 }
 
-/** Admin vystaví faktúru za províziu uzavretého obchodu. Číslo, sumy a DPH určí databáza (issue_invoice, 0022). */
+/** Admin vystaví faktúru za províziu uzavretého obchodu od vybraného vystavovateľa (platí ich viac naraz, 0041). Číslo, sumy a DPH určí databáza (issue_invoice). */
 export async function issueInvoice(data: FormData): Promise<void> {
   const id = text(data, 'id');
   if (!UUID.test(id)) redirect(back(INVOICES, { chyba: GENERIC }));
   const description = text(data, 'description') || null;
+  const entity = text(data, 'entity') || null;
+  if (entity && !UUID.test(entity)) redirect(back(INVOICES, { chyba: GENERIC }));
   const supa = await crmClient();
-  const { data: invoice, error } = await supa.rpc('issue_invoice', { p_mandate: id, p_description: description });
+  const { data: invoice, error } = await supa.rpc('issue_invoice', { p_mandate: id, p_description: description, p_entity: entity });
   if (error) redirect(`${INVOICES}?${new URLSearchParams({ chyba: friendlyError(error.message) }).toString()}#na-vystavenie`);
   revalidatePath(INVOICES);
   redirect(`${INVOICES}${String(invoice)}/?${new URLSearchParams({ ok: 'Faktúra je vystavená. Stiahnite ju ako PDF a pošlite klientovi.' }).toString()}`);
@@ -677,4 +717,46 @@ export async function legalStep(data: FormData): Promise<void> {
   if (error) redirect(`${back(target, { chyba: friendlyError(error.message) })}#dokumentacia`);
   const ok = { take: 'Žiadosť je prevzatá.', return: 'Žiadosť je vrátená makléravi.', complete: 'Zmluva je označená ako vypracovaná.', resubmit: 'Žiadosť je odoslaná znova.', cancel: 'Žiadosť je zrušená.' }[action];
   redirect(`${back(target, { ok: ok ?? 'Hotovo.' })}#dokumentacia`);
+}
+
+const TASKS = '/crm/ulohy/';
+
+/** Pridá úlohu (add_crm_task, 0045). Maklér si ju pridá sám, admin môže zadať makléra. */
+export async function addTask(data: FormData): Promise<void> {
+  const due = parseDue(text(data, 'due'));
+  if (due === undefined) redirect(back(TASKS, { chyba: 'Termín zadajte ako dátum.' }));
+  const client = text(data, 'client');
+  const mandate = text(data, 'mandate');
+  const owner = text(data, 'owner');
+  if ((client && !UUID.test(client)) || (mandate && !UUID.test(mandate)) || (owner && !UUID.test(owner))) redirect(back(TASKS, { chyba: GENERIC }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('add_crm_task', {
+    p_title: text(data, 'title'), p_due: due, p_note: text(data, 'note') || null,
+    p_client: client || null, p_mandate: mandate || null, p_owner: owner || null,
+  });
+  if (error) redirect(back(TASKS, { chyba: friendlyError(error.message) }));
+  revalidatePath('/crm', 'layout');
+  redirect(back(TASKS, { ok: 'Úloha je uložená.' }));
+}
+
+/** Splní alebo znovu otvorí úlohu (set_crm_task_done, 0045). */
+export async function setTaskDone(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(back(TASKS, { chyba: GENERIC }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('set_crm_task_done', { p_id: id, p_done: text(data, 'done') === '1' });
+  if (error) redirect(back(TASKS, { chyba: friendlyError(error.message) }));
+  revalidatePath('/crm', 'layout');
+  redirect(TASKS);
+}
+
+/** Zmaže úlohu (delete_crm_task, 0045). */
+export async function deleteTask(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(back(TASKS, { chyba: GENERIC }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('delete_crm_task', { p_id: id });
+  if (error) redirect(back(TASKS, { chyba: friendlyError(error.message) }));
+  revalidatePath('/crm', 'layout');
+  redirect(back(TASKS, { ok: 'Úloha je zmazaná.' }));
 }

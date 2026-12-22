@@ -18,8 +18,10 @@ interface ClientRow {
   is_company: boolean | null; company_name: string | null; created_at: string; anonymized_at: string | null; gdpr_purpose_financing: boolean;
 }
 interface MandateRow { id: string; title: string; status: string; transaction: string; created_at: string }
+interface InquiryRow { id: string; status: string; state_label: string | null; categories: string[]; broker_id: string | null; created_at: string }
 interface NoteRow { id: string; author_id: string | null; body: string; created_at: string }
 
+const CATEGORY: Record<string, string> = { byty: 'Byty', domy: 'Domy', pozemky: 'Pozemky', komercnepriestory: 'Komerčné priestory', stavby: 'Stavby' };
 const STATUS: Record<string, string> = { aktivny: 'Aktívny', predany: 'Uzavretý', nedohodnuty: 'Nedohodnutý', archiv: 'Archív' };
 
 export default async function ClientDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; chyba?: string }> }) {
@@ -34,11 +36,13 @@ export default async function ClientDetail({ params, searchParams }: { params: P
     .eq('id', id).maybeSingle();
   if (!c) notFound();
   const client = c as ClientRow;
-  const [{ data: mData }, { data: nData }, { data: staffData }] = await Promise.all([
+  const [{ data: mData }, { data: nData }, { data: staffData }, { data: iData }] = await Promise.all([
     supa.from('mandates').select('id, title, status, transaction, created_at').eq('client_id', id).order('created_at', { ascending: false }).limit(50),
     supa.from('client_notes').select('id, author_id, body, created_at').eq('client_id', id).order('created_at', { ascending: false }).limit(100),
     supa.from('staff').select('id, full_name, role, active').limit(500),
+    supa.from('buyer_inquiries').select('id, status, state_label, categories, broker_id, created_at').eq('client_id', id).order('created_at', { ascending: false }).limit(50),
   ]);
+  const inquiries = (iData ?? []) as InquiryRow[];
   const mandates = (mData ?? []) as MandateRow[];
   const notes = (nData ?? []) as NoteRow[];
   const staff = ((staffData ?? []) as { id: string; full_name: string; role: string; active: boolean }[]);
@@ -96,6 +100,20 @@ export default async function ClientDetail({ params, searchParams }: { params: P
           </ul>
         )}
       </section>
+
+      {inquiries.length > 0 && (
+        <section className="mb-6" aria-labelledby="dopyty-kupujucich">
+          <h2 id="dopyty-kupujucich" className="mb-2 text-xl font-semibold">Dopyty kupujúceho</h2>
+          <ul className="space-y-2">
+            {inquiries.map((q) => (
+              <li key={q.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-subtle bg-white p-3 shadow-card">
+                <span className="font-semibold">{q.categories.length > 0 ? q.categories.map((k) => CATEGORY[k] ?? k).join(', ') : 'Bez určenej kategórie'}</span>
+                <span className="text-muted">{q.state_label ?? q.status}{q.broker_id ? ' · ' + (names.get(q.broker_id) ?? 'Maklér') : ''} · {dateTime(q.created_at)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section aria-labelledby="poznamky">
         <h2 id="poznamky" className="mb-2 text-xl font-semibold">Poznámky</h2>

@@ -5,7 +5,7 @@ import { AlertTriangle, CheckCircle2, FileUp, Loader2, RotateCcw } from 'lucide-
 import { MandateFields } from '@/components/mandate-fields';
 import { Button } from '@/components/ui/button';
 import { GuardedForm } from '@/components/guarded-form';
-import { MAX_LV_BYTES, htmlToText, mandateDraftFromLv, mergeLv, parseLvText, toStoredLv, type LvData } from '@/lib/crm/lv';
+import { MAX_LV_BYTES, htmlToText, mandateDraftFromLv, mergeLv, parseLvText, suggestPropertyType, toStoredLv, toStoredOwners, unitKey, type LvData } from '@/lib/crm/lv';
 
 type State =
   | { step: 'idle'; error?: string }
@@ -13,10 +13,6 @@ type State =
   | { step: 'done'; names: string[]; parts: LvData[]; lv: LvData };
 
 const MAX_FILES = 6;
-
-/** Typ podľa obsahu LV, ak ho maklér ešte nevybral: byt/NP → byt, stavba → dom, inak pozemok. */
-const guessType = (lv: LvData): string | undefined =>
-  lv.units.length ? 'byty' : lv.buildings.length ? 'domy' : lv.parcels.length ? 'pozemky' : undefined;
 
 const isPdf = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
 const isHtml = (f: File) => f.type === 'text/html' || /\.html?$/i.test(f.name);
@@ -26,6 +22,12 @@ const isHtml = (f: File) => f.type === 'text/html' || /\.html?$/i.test(f.name);
  * na server ide až formulár, ktorý maklér skontroloval (rovnaký ako pri ručnom nábore + LV, parcela, výmera, poznámka)
  * a údaje o nehnuteľnosti z LV bez vlastníkov (toStoredLv, mandate_lv z migrácie 0015).
  */
+/** Pri LV celého bytového domu: „· byt č. 12, vchod 25“ pri vlastníkovi. */
+const unitLabel = (lv: LvData, key: string | null | undefined) => {
+  const u = key ? lv.units.find((x) => unitKey(x) === key) : null;
+  return u ? ` · byt č. ${u.number}${u.entrance ? `, vchod ${u.entrance}` : ''}` : '';
+};
+
 export function LvIntake({ type, transaction }: { type?: string | undefined; transaction?: string | undefined }) {
   const [state, setState] = useState<State>({ step: 'idle' });
   const [owner, setOwner] = useState(0);
@@ -52,7 +54,7 @@ export function LvIntake({ type, transaction }: { type?: string | undefined; tra
       }
       const lv = mergeLv(parts, names);
       setOwner(0);
-      setPtype((t) => t ?? guessType(lv));
+      setPtype((t) => t ?? suggestPropertyType(lv));
       setState({ step: 'done', names, parts, lv });
     } catch {
       setState({ step: 'idle', error: 'Súbor sa nepodarilo prečítať. Skúste iný výpis alebo prepnite na Ručne.' });
@@ -96,7 +98,7 @@ export function LvIntake({ type, transaction }: { type?: string | undefined; tra
   const { lv, names, parts } = state;
   const name = names.join(', ');
   const chosen = lv.owners[owner];
-  const draft = mandateDraftFromLv(lv, ptype ?? null);
+  const draft = mandateDraftFromLv(lv, ptype ?? null, owner);
   const found = [
     lv.lvNo && `LV č. ${lv.lvNo}`,
     lv.cadastralArea && `k. ú. ${lv.cadastralArea}`,
@@ -138,7 +140,7 @@ export function LvIntake({ type, transaction }: { type?: string | undefined; tra
                 <label key={`${o.order}-${o.name}`} className="flex cursor-pointer items-start gap-3 rounded-xl border-2 border-subtle p-3 has-[:checked]:border-green-950 has-[:checked]:bg-green-50">
                   <input type="radio" name="lv_owner" checked={owner === i} onChange={() => setOwner(i)} className="mt-1 size-5 shrink-0" />
                   <span>
-                    <span className="block font-semibold">{o.name} <span className="font-normal text-muted">· podiel {o.share}</span></span>
+                    <span className="block font-semibold">{o.name} <span className="font-normal text-muted">· podiel {o.share}{unitLabel(lv, o.unit)}</span></span>
                     <span className="block text-muted">{[o.birthDate && `nar. ${o.birthDate}`, o.detail].filter(Boolean).join(' · ')}</span>
                   </span>
                 </label>
@@ -162,6 +164,21 @@ export function LvIntake({ type, transaction }: { type?: string | undefined; tra
           onTypeChange={setPtype}
           d={{ type: ptype, transaction, fullName: chosen?.name ?? '', address: draft.address, lvNo: draft.lvNo, parcelNo: draft.parcelNo, areaM2: draft.areaM2, lvNote: draft.note }}
         />
+        {lv.owners.length > 0 && (
+          <fieldset className="rounded-xl border-2 border-subtle p-3">
+            <input type="hidden" name="owners_data" value={JSON.stringify(toStoredOwners(lv, owner))} />
+            <label className="flex cursor-pointer items-start gap-3">
+              <input type="checkbox" name="owners_consent" value="1" className="mt-1 size-5 shrink-0" />
+              <span>
+                <span className="block font-semibold">Uložiť údaje vlastníkov na vyplnenie zmlúv</span>
+                <span className="block text-muted">
+                  Klient súhlasil, že meno, adresu trvalého pobytu, dátum narodenia a podiel {lv.owners.length > 1 ? `všetkých ${lv.owners.length} vlastníkov` : 'vlastníka'} z LV
+                  uložíme k náboru a doplníme do zmlúv. Vidí ich len zodpovedný maklér a správca, zmažú sa pri anonymizácii náboru. Rodné číslo sa neukladá nikdy.
+                </span>
+              </span>
+            </label>
+          </fieldset>
+        )}
         <p className="rounded-xl bg-info-bg p-3 text-info">Údaje z LV sú návrh. Pred vytvorením náboru ich porovnajte s výpisom.</p>
         <Button type="submit" size="lg">Vytvoriť nábor a otvoriť pracovný list</Button>
       </GuardedForm>

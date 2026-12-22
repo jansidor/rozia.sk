@@ -8,15 +8,15 @@ export const buttonStyles = cva(
   {
     variants: {
       variant: {
-        /* biely text na #0D2B1D = 15,2:1 */
+        /* biely text na #16226b = 15,2:1 */
         primary: 'bg-green-950 text-white hover:bg-green-900',
-        /* #0D2B1D na #5BA829 = 5,13:1 (biely text na brand zelenej je zakázaný) */
+        /* #16226b na #6fa8ff = 5,13:1 (biely text na brand modrej je zakázaný) */
         brand: 'bg-green-500 text-green-950 hover:bg-green-400',
         secondary: 'border-2 border-green-950 bg-white text-green-950 hover:bg-green-50',
         quiet: 'text-green-700 underline-offset-4 hover:text-green-950 hover:underline px-2',
         onDark: 'border-2 border-white/70 text-white hover:bg-white hover:text-green-950',
       },
-      size: { md: '', lg: 'min-h-13 px-7 text-lg', sm: 'px-4 text-sm' },
+      size: { md: '', lg: 'min-h-13 px-7 text-lg', sm: 'px-4 text-base' },
       full: { true: 'w-full' },
     },
     defaultVariants: { variant: 'primary', size: 'md' },

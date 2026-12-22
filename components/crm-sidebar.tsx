@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  Banknote, Bell, BookOpen, Building2, ClipboardList, Coins, FileCheck2, FileMinus, FileSpreadsheet, FileText,
+  Banknote, BarChart3, Bell, BookOpen, Building2, ClipboardList, Coins, FileCheck2, FileMinus, FileSpreadsheet, FileText,
   HelpCircle, Inbox, KanbanSquare, LayoutDashboard, ListChecks, Mail, Megaphone, Menu, NotebookPen, ReceiptText, Settings,
   Scale, ShieldCheck, TrendingUp, Users, UserRound, X, type LucideIcon,
 } from 'lucide-react';
@@ -13,7 +13,7 @@ import mark from '@/public/logo-mark.png';
 import { activeSidebarHref, type NavIcon, type SidebarGroup } from '@/lib/crm/nav';
 
 const ICONS: Record<NavIcon, LucideIcon> = {
-  academy: BookOpen, overview: LayoutDashboard, pipeline: KanbanSquare, valuation: ClipboardList, unassigned: Inbox,
+  kpi: BarChart3, academy: BookOpen, overview: LayoutDashboard, pipeline: KanbanSquare, valuation: ClipboardList, unassigned: Inbox,
   property: Building2, listing: Megaphone, clients: UserRound, contracts: FileText, tasks: ListChecks,
   team: Users, financing: Banknote, commission: Coins, statement: FileSpreadsheet, revenue: TrendingUp, ledger: NotebookPen,
   invoice: ReceiptText, credit: FileMinus, aml: ShieldCheck, 'docs-check': FileCheck2, bell: Bell, settings: Settings, help: HelpCircle,
@@ -39,16 +39,16 @@ function Groups({ groups, pathname }: { groups: SidebarGroup[]; pathname: string
       {/* najkonkrétnejšia zhoda, aby pri podstránke nesvietili dve položky */}
       {groups.map((g, gi) => (
         <div key={g.title ?? gi}>
-          {g.title && <p className="mb-1.5 px-3 text-xs font-semibold uppercase tracking-[0.08em] text-green-400">{g.title}</p>}
+          {g.title && <p className="mb-1.5 px-3 text-base font-semibold uppercase tracking-[0.08em] text-green-400">{g.title}</p>}
           <ul className="flex flex-col gap-0.5">
             {g.items.map((i) => {
               const Icon = ICONS[i.icon];
               if (!i.href) {
                 return (
-                  <li key={i.label} className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-[15px] text-white/55" aria-disabled="true">
+                  <li key={i.label} className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-base text-white/55" aria-disabled="true">
                     <Icon aria-hidden className="size-[18px] shrink-0" />
                     <span className="flex-1">{i.label}</span>
-                    <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs font-medium text-white/70">Čoskoro</span>
+                    <span className="rounded-full bg-white/10 px-2 py-0.5 text-base font-medium text-white/70">Čoskoro</span>
                   </li>
                 );
               }
@@ -67,7 +67,7 @@ function Groups({ groups, pathname }: { groups: SidebarGroup[]; pathname: string
                   >
                     <Icon aria-hidden className={'size-[18px] shrink-0 ' + (active ? 'text-green-400' : '')} />
                     <span className="flex-1">{i.label}</span>
-                    {i.badge ? <span className="rounded-full bg-green-400 px-2 py-0.5 text-xs font-bold text-green-950" aria-label={`${i.badge} neprečítaných`}>{i.badge > 99 ? '99+' : i.badge}</span> : null}
+                    {i.badge ? <span className="rounded-full bg-green-400 px-2 py-0.5 text-base font-bold text-green-950" aria-label={`${i.badge} neprečítaných`}>{i.badge > 99 ? '99+' : i.badge}</span> : null}
                   </Link>
                 </li>
               );
@@ -94,11 +94,27 @@ export function CrmSidebar({ groups, account, action }: { groups: SidebarGroup[]
     menuButton.current?.focus();
   };
 
+  const panel = useRef<HTMLElement>(null);
+  const firstPath = useRef(true);
+
   useEffect(() => setOpen(false), [pathname]);
+  // Po prechode na inú stránku ide fokus na hlavný obsah (čítačka ohlási novú stránku, klávesnica nezostane v menu).
+  useEffect(() => {
+    if (firstPath.current) { firstPath.current = false; return; }
+    document.getElementById('crm-obsah')?.focus({ preventScroll: true });
+  }, [pathname]);
   useEffect(() => {
     if (!open) return;
     closeButton.current?.focus();
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Tab') {
+        const items = Array.from(panel.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') ?? []);
+        const first = items[0], last = items[items.length - 1];
+        if (!first || !last) return;
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        return;
+      }
       if (e.key !== 'Escape') return;
       setOpen(false);
       menuButton.current?.focus();
@@ -134,6 +150,7 @@ export function CrmSidebar({ groups, account, action }: { groups: SidebarGroup[]
       {open && <div className="crm-scrim fixed inset-0 z-40 bg-green-950/50 lg:hidden" onClick={close} aria-hidden />}
 
       <aside
+        ref={panel}
         id="crm-sidebar"
         className={
           'on-dark fixed inset-y-0 left-0 z-50 flex w-72 no-print flex-col bg-green-950 text-white transition-transform duration-200 lg:z-20 lg:translate-x-0 ' +

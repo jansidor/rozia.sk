@@ -1,22 +1,16 @@
 import { ArrowRight, MapPin } from 'lucide-react';
-import { Button, ButtonLink } from './ui/button';
-
-function Ridges() {
-  return (
-    <svg aria-hidden viewBox="0 0 1440 320" preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 bottom-0 h-40 w-full sm:h-56 lg:h-72">
-      <path fill="#EEF6E8" d="M0 210 120 150l90 50 130-110 110 90 70-40 140 100 120-130 100 80 90-60 130 110 110-90 130 70 100-50v170H0Z" />
-      <path fill="#5BA829" fillOpacity=".22" d="M0 260 160 200l120 50 150-90 130 80 180-110 150 100 140-70 170 90 120-60 120 50v80H0Z" />
-      <path fill="#5BA829" fillOpacity=".38" d="M0 300 200 250l180 40 220-60 200 50 240-70 200 60 200-40v90H0Z" />
-    </svg>
-  );
-}
+import Image from 'next/image';
+import heroPhoto from '@/public/img/hero.webp';
+import { ButtonLink } from './ui/button';
 
 export function Hero() {
   return (
     <section className="relative overflow-hidden bg-surface">
-      <Ridges />
-      <div className="container-page relative pt-12 pb-40 sm:pt-20 sm:pb-56 lg:pt-24 lg:pb-72">
-        <div className="max-w-3xl">
+      <div aria-hidden className="pointer-events-none absolute inset-0">
+        <Image src={heroPhoto} alt="" priority placeholder="blur" sizes="100vw" className="hero-photo absolute inset-0 size-full object-cover object-[70%_center] [mask-image:linear-gradient(to_bottom,rgb(0_0_0/.7)_0%,transparent_50%)] lg:object-center lg:[mask-image:linear-gradient(to_right,transparent_28%,rgb(0_0_0/.5)_52%,#000_82%)]" />
+      </div>
+      <div className="container-page relative pt-12 pb-28 sm:pt-20 sm:pb-40 lg:pt-28 lg:pb-44">
+        <div className="hero-in max-w-3xl lg:max-w-[50%]">
           <p className="inline-flex items-center gap-2 rounded-full border border-subtle bg-white px-3 py-1.5 text-sm font-medium">
             <MapPin aria-hidden className="size-4 text-green-700" />
             Ružomberok · Liptovský Mikuláš · Jasná · Liptovská Mara
@@ -25,27 +19,14 @@ export function Hero() {
             Koľko dnes stojí váš byt na&nbsp;Liptove?
           </h1>
           <p className="mt-5 max-w-2xl text-lg text-muted sm:text-xl">
-            Zadajte adresu. Rozsah ceny uvidíte hneď, presné ocenenie od makléra z vašej lokality do 24 hodín. Bez záväzku.
+            Na nacenime.sk zadáte adresu. Rozsah ceny uvidíte hneď, presné ocenenie od makléra z vašej lokality do 24 hodín. Bez záväzku.
           </p>
-          <form action="/predat-nehnutelnost/ocenenie/" method="get" className="mt-8 rounded-2xl border border-subtle bg-white p-2.5 shadow-lift sm:flex sm:items-end sm:gap-2.5">
-            <div className="flex-1">
-              <label htmlFor="hero-adresa" className="block px-3 pt-1.5 text-sm font-medium">Adresa nehnuteľnosti</label>
-              <input
-                id="hero-adresa"
-                name="adresa"
-                type="text"
-                required
-                minLength={3}
-                autoComplete="street-address"
-                placeholder="Ulica a číslo, obec"
-                className="block min-h-11 w-full rounded-xl bg-transparent px-3 text-lg placeholder:text-muted"
-              />
-            </div>
-            <Button type="submit" size="lg" className="mt-2 w-full sm:mt-0 sm:w-auto">
-              Zistiť cenu
+          <div className="mt-8">
+            <ButtonLink href="https://nacenime.sk/" variant="brand" size="lg">
+              Zistiť cenu na nacenime.sk
               <ArrowRight aria-hidden className="size-5" />
-            </Button>
-          </form>
+            </ButtonLink>
+          </div>
           <div className="mt-5 flex flex-wrap gap-3">
             <ButtonLink href="/predaj/" variant="secondary">Hľadám bývanie</ButtonLink>
             <ButtonLink href="/kariera/" variant="secondary">Som maklér</ButtonLink>

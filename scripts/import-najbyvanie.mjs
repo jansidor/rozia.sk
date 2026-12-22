@@ -13,6 +13,7 @@
 //   --staff <staff.txt>       e-maily zamestnancov rozia (jeden na riadok) na kontrolu párovania maklérov
 // Voľby:
 //   --with-company            prevezme aj firemné údaje klienta (IČO, DIČ, IČ DPH). PREDVOLENE VYPNUTÉ (čaká na rozhodnutie majiteľa).
+//   --inquiries-only          SQL len s dopytmi (buyer_inquiries), bez klientov a náborov; klienti už musia byť v databáze.
 //   --no-properties           nehnuteľnosti ani pri prítomnom n_properties.csv nezahrnie do SQL (len rozbor).
 //   --sql <súbor>             zapíše import ako SQL. Súbor musí byť MIMO repa alebo v priečinku import-data/ (je v .gitignore).
 //   --batch <uuid>            id dávky (predvolene náhodné); podľa neho sa dá import vrátiť.
@@ -22,7 +23,7 @@ import { randomUUID } from 'node:crypto';
 import { dirname, join, resolve, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { analyzeClients, buildSql, parseCsv } from './lib/najbyvanie-clients.mjs';
-import { analyzeInquiries, analyzeProperties, buildMandatesSql } from './lib/najbyvanie-properties.mjs';
+import { analyzeInquiries, analyzeProperties, buildInquiriesSql, buildMandatesSql } from './lib/najbyvanie-properties.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
@@ -76,12 +77,15 @@ if (properties) {
 
 const inquiries = csv('--inquiries', 'inquiries.csv');
 let inquiryReport = null;
+let inquiryRecords = [];
 if (inquiries) {
-  inquiryReport = analyzeInquiries({
-    inquiries, users, importedClients,
+  const inq = analyzeInquiries({
+    inquiries, users, importedClients, categories: csv('--categories', 'n_categories.csv'),
     inquiryCategories: csv('--inquiry-categories', 'inquiry_categories.csv'),
     states: csv('--inquiry-states', 'inquiry_states.csv'),
-  }).report;
+  });
+  inquiryReport = inq.report;
+  inquiryRecords = inq.records;
   if (inquiryReport.missing_columns.length > 0) fail(`V inquiries.csv chýbajú stĺpce: ${inquiryReport.missing_columns.join(', ')}`);
 }
 
@@ -92,7 +96,7 @@ if (!withCompany) console.log('Firemné údaje (IČO, DIČ, IČ DPH) sa NEPREBER
 if (propertyResult && propertyResult.report.client_link_source === 'žiadna') {
   console.log('Upozornenie: nehnuteľnosti nemajú väzbu na klienta (ani client_id, ani property_clients.csv), do rozia nepôjde žiadna.');
 }
-if (inquiryReport) console.log('Dopyty sa len spočítali: rozia pre dopyty kupujúcich zatiaľ nemá tabuľku, do SQL nejdú.');
+if (inquiryReport) console.log('Dopyty idú do buyer_inquiries (migrácia 0037). --inquiries-only vygeneruje SQL len s dopytmi (klienti už musia byť v databáze).');
 
 const sqlPath = value('--sql');
 if (sqlPath) {
@@ -103,8 +107,13 @@ if (sqlPath) {
   if (insideRepo && !rel.startsWith(`import-data${sep}`)) fail('Výstupný súbor obsahuje osobné údaje a nesmie byť v repe. Použite priečinok import-data/ alebo cestu mimo repa.');
   if (existsSync(out) && !flag('--force')) fail(`Súbor už existuje: ${out} (použite --force na prepísanie)`);
   const batchId = value('--batch') ?? randomUUID();
-  let sql = buildSql(records, { batchId, withCompany });
-  if (propertyResult && !flag('--no-properties')) {
+  let sql = flag('--inquiries-only')
+    ? `-- Dopyty z crm2. OBSAHUJE väzby na klientov: nepatrí do repa ani do chatu, po použití zmazať.\nbegin;\n${buildInquiriesSql(inquiryRecords, { batchId })}commit;\n`
+    : buildSql(records, { batchId, withCompany });
+  if (!flag('--inquiries-only') && inquiryRecords.length > 0) {
+    sql = sql.replace(/commit;\n$/, `${buildInquiriesSql(inquiryRecords, { batchId })}commit;\n`);
+  }
+  if (!flag('--inquiries-only') && propertyResult && !flag('--no-properties')) {
     sql = sql.replace(/commit;\n$/, `${buildMandatesSql(propertyResult.records, { batchId })}commit;\n`);
   }
   mkdirSync(dirname(out), { recursive: true });

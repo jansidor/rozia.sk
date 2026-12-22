@@ -31,6 +31,17 @@ export const HELP_SECTIONS: HelpSection[] = [
     link: { href: '/crm/ucet/', label: 'Môj účet' },
   },
   {
+    id: 'inzeraty', title: 'Inzeráty a portály', roles: ['broker', 'admin'],
+    steps: [
+      'Inzerát vytvoríte v detaile náboru tlačidlom Vytvoriť inzerát. Názov, typ, cena a plocha sa prevezmú z náboru.',
+      'Doplňte obec, popis a parametre, nahrajte fotky a zmeňte stav na Aktívny. Prvá fotka je hlavná.',
+      'Pri portáli kliknite na Potvrdiť zverejnenie. Kým portál nie je napojený, stiahnite balík inzerátu (text a fotky), vložte ho na portál ručne a zapíšte odkaz a počet zobrazení.',
+      'Keď obchod uzavriete alebo sa s klientom nedohodnete, inzerát v Rozii sa označí sám. Na portáli ho treba stiahnuť.',
+      'Rozia každé ráno skontroluje realitynb.sk. Keď sa tam zmení cena alebo stav, inzerát sa označí a v jeho detaile zmenu prevezmete, alebo ponecháte údaje v Rozii.',
+    ],
+    link: { href: '/crm/inzeraty/', label: 'Inzeráty' },
+  },
+  {
     id: 'dokumentacia', title: 'Dokumentácia a zmluvy od právnika', roles: ['broker', 'admin'],
     steps: [
       'V detaile náboru nájdete sekciu Dokumentácia. Nahrajte dokumenty a podklady (LV, totožnosť, plnomocenstvo): PDF, Word, JPG alebo PNG do 4 MB.',
@@ -112,6 +123,15 @@ export const HELP_SECTIONS: HelpSection[] = [
       'Klientov z importu bez makléra vidí admin v zobrazení Nepridelení a v detaile im pridelí makléra.',
     ],
     link: { href: '/crm/klienti/', label: 'Klienti' },
+  },
+  {
+    id: 'ulohy', title: 'Úlohy a pipeline', roles: ['broker', 'admin'],
+    steps: [
+      'V Úlohách si zapíšete, čo treba spraviť a dokedy. Zoznam je zoradený: po termíne, dnes, najbližších 7 dní, neskôr. Fajkou úlohu splníte, košom zmažete.',
+      'Admin môže úlohu zadať konkrétnemu maklérovi a prepnúť zobrazenie na všetky úlohy. Do úloh nepíšte rodné čísla ani čísla dokladov.',
+      'Pipeline obchodov ukazuje vaše aktívne obchody podľa 7 krokov. Červený počet dní znamená, že obchod stojí v kroku viac ako 14 dní. Očakávaná provízia je len odhad (cena × %), skutočná je v Provízie.',
+    ],
+    link: { href: '/crm/ulohy/', label: 'Úlohy' },
   },
   {
     id: 'aml', title: 'AML / KYC', roles: ['broker', 'admin'],

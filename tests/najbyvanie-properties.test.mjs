@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { analyzeClients, parseCsv } from '../scripts/lib/najbyvanie-clients.mjs';
 import {
-  analyzeInquiries, analyzeProperties, buildMandatesSql, propertyTypeFrom, statusFrom, transactionFrom,
+  analyzeInquiries, analyzeProperties, buildInquiriesSql, buildMandatesSql, propertyTypeFrom, statusFrom, transactionFrom,
 } from '../scripts/lib/najbyvanie-properties.mjs';
 
 // Vymyslené údaje: tests/fixtures/crm2 (žiadne skutočné osoby).
@@ -97,16 +97,35 @@ describe('analyzeProperties', () => {
   });
 });
 
+const run = () => analyzeInquiries({
+  inquiries: load('inquiries.csv'), inquiryCategories: load('inquiry_categories.csv'), states: load('inquiry_states.csv'),
+  categories: load('n_categories.csv'), users, importedClients,
+});
+
 describe('analyzeInquiries', () => {
-  it('len počty, bez cieľovej tabuľky', () => {
-    const { report } = analyzeInquiries({
-      inquiries: load('inquiries.csv'), inquiryCategories: load('inquiry_categories.csv'), states: load('inquiry_states.csv'), users, importedClients,
-    });
+  it('počty, väzby a cieľová tabuľka', () => {
+    const { report } = run();
     expect(report).toMatchObject({
       rows_total: 4, skipped_deleted: 1, usable: 3, client_imported: 2, client_not_imported: 1,
-      broker_ok: 2, broker_unknown: 1, with_categories: 2, categories_total: 3, target_table: null,
+      broker_ok: 2, broker_unknown: 1, with_categories: 2, categories_total: 3, to_import: 2, skipped_no_client: 1, target_table: 'buyer_inquiries',
     });
     expect(report.by_state).toEqual({ Aktívny: 2, Uzavretý: 1 });
+  });
+});
+
+describe('buildInquiriesSql', () => {
+  it('záznamy: kategórie na typy, stav, maklér podľa e-mailu; neimportovaný klient a zmazaný dopyt sa preskočia', () => {
+    const { records } = run();
+    expect(records.map((r) => r.source_id)).toEqual(['301', '302']);
+    expect(records[0]).toMatchObject({ client_source_id: '101', status: 'aktivny', categories: ['byty', 'domy'] });
+    expect(records[1]).toMatchObject({ status: 'uzavrety', categories: ['byty'] });
+  });
+  it('idempotentné SQL s vrátením dávky, bez osobných údajov', () => {
+    const sql = buildInquiriesSql(run().records, { batchId: '11111111-2222-3333-4444-555555555555' });
+    expect(sql).toContain('on conflict (source, source_id) do nothing');
+    expect(sql).toContain("delete from buyer_inquiries where import_batch_id = '11111111-2222-3333-4444-555555555555'");
+    expect(buildInquiriesSql([])).toContain('nič na vloženie');
+    expect(() => buildInquiriesSql(run().records, { batchId: "x'; drop" })).toThrow();
   });
 });
 

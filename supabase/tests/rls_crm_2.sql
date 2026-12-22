@@ -86,14 +86,16 @@ begin
                            'returning_client_check', 'link_returning_client', 'assign_valuation', 'suggest_documents',
                            'branch_for_municipality', 'create_mandate_from_valuation', 'set_assignment_mode',
                            'admin_add_staff', 'admin_set_staff', 'create_mandate_manual', 'set_mandate_type', 'save_worksheet',
-                           'set_deal_step', 'set_deal_check', 'save_mandate_lv', 'log_contract_generated', 'log_document_generated', 'contract_broker',
+                           'set_deal_step', 'set_deal_check', 'save_mandate_lv', 'save_mandate_owners', 'looks_like_birth_no', 'log_contract_generated', 'log_document_generated', 'contract_broker',
                            'close_deal', 'reopen_deal', 'record_commission', 'set_commission_paid', 'set_financing_wanted',
                            'save_billing_entity', 'issue_invoice', 'mark_invoice_paid', 'request_credit', 'decide_credit',
                            'register_broker_invoice', 'review_broker_invoice',
                            'mandate_documents_state', 'set_mandate_document', 'check_mandate_document', 'documents_overview',
                            'save_aml_check', 'delete_aml_check', 'review_aml_check', 'aml_overview',
                            'unread_notifications', 'mark_notifications_read',
-                           'add_client_note', 'delete_client_note', 'assign_client',
+                           'create_listing_from_mandate', 'save_listing', 'set_listing_status', 'assign_listing', 'can_add_listing_photo', 'add_listing_photo',
+                           'change_listing_photo', 'set_listing_portal', 'import_listing', 'resolve_web_change',
+                           'add_client_note', 'delete_client_note', 'assign_client', 'add_crm_task', 'set_crm_task_done', 'delete_crm_task',
                            'app_is_lawyer', 'legal_can_access', 'mandate_file_visible', 'register_mandate_file', 'delete_mandate_file', 'open_mandate_file',
                            'send_to_legal', 'legal_step', 'legal_inbox', 'legal_detail', 'voice_quota', 'voice_quota_new');
   assert txt is null, format('N9b prihlásený smie volať aj: %s (ak je to zámer, pridaj do zoznamu v teste)', txt);

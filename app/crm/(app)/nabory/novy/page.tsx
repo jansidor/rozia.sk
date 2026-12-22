@@ -45,7 +45,7 @@ export default async function NewMandate({ searchParams }: { searchParams: Promi
               <Icon aria-hidden className={'size-5 shrink-0 ' + (active ? 'text-green-400' : 'text-green-700')} />
               <span>
                 <span className="block font-semibold">{label}</span>
-                <span className={'block text-sm ' + (active ? 'text-white/75' : 'text-muted')}>{hint}</span>
+                <span className={'block text-base ' + (active ? 'text-white/75' : 'text-muted')}>{hint}</span>
               </span>
             </Link>
           );

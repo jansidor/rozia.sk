@@ -1,4 +1,5 @@
 import { requireStaff } from '@/lib/crm/session';
+import { isSameOrigin } from '@/lib/crm/same-origin';
 import { friendlyError } from '@/lib/crm/errors';
 import { removePrivateFile, uploadPrivateFile } from '@/lib/crm/service';
 import { BROKER_INVOICE_BUCKET, MAX_PDF_BYTES, cleanFileName, isPdf, parseUploadForm, storagePath } from '@/lib/crm/broker-invoice';
@@ -15,8 +16,7 @@ const done = (params: Record<string, string>) =>
  * ktorá znovu overí vlastníka obchodu a tvar cesty. Ak zápis zlyhá, súbor sa zmaže. Požiadavka musí prísť zo stránky CRM (kontrola Origin).
  */
 export async function POST(request: Request): Promise<Response> {
-  const origin = request.headers.get('origin');
-  if (!origin || new URL(origin).host !== new URL(request.url).host) return new Response('Neplatná požiadavka.', { status: 403 });
+  if (!isSameOrigin(request)) return new Response('Neplatná požiadavka.', { status: 403 });
   const { supa, me } = await requireStaff('broker');
 
   const form = await request.formData().catch(() => null);

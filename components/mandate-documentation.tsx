@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button';
+import { LvAutoRead } from '@/components/lv-autoread';
 import { inputStyles } from '@/components/ui/field';
 import { dateTime } from '@/components/crm-ui';
 import { deleteMandateFile, legalStep, sendToLegal } from '@/app/crm/actions';
@@ -20,7 +21,7 @@ export function FileList({ files, names, backTo, canDelete, me }: { files: FileR
         <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
           <div className="min-w-0">
             <a href={`/crm/dokumentacia/${f.id}/`} className="font-medium text-green-700 underline hover:text-green-950">{f.original_name}</a>
-            <span className="block text-sm text-muted">
+            <span className="block text-base text-muted">
               {FILE_KIND_LABEL[f.kind] ?? f.kind} · {formatSize(f.size_bytes)} · {dateTime(f.created_at)} · {f.uploaded_by === me ? 'vy' : names.get(f.uploaded_by) ?? (f.kind === 'navrh_zmluvy' ? 'právnik' : 'iný používateľ')}
               {f.note ? ` · ${f.note}` : ''}
             </span>
@@ -41,23 +42,24 @@ export function FileList({ files, names, backTo, canDelete, me }: { files: FileR
 export function UploadForm({ mandateId, backTo, lawyer }: { mandateId: string; backTo: string; lawyer?: boolean }) {
   const kinds = lawyer ? LAWYER_KINDS : BROKER_KINDS;
   return (
-    <form method="post" action="/crm/dokumentacia/nahrat/" encType="multipart/form-data" className="mt-4 grid gap-3 sm:grid-cols-2">
+    <form id={`upload-${lawyer ? 'l' : 'b'}`} method="post" action="/crm/dokumentacia/nahrat/" encType="multipart/form-data" className="mt-4 grid gap-3 sm:grid-cols-2">
       <input type="hidden" name="mandate" value={mandateId} />
       <input type="hidden" name="back" value={backTo} />
       <div>
-        <label htmlFor={`kind-${lawyer ? 'l' : 'b'}`} className="mb-1.5 block text-sm font-medium">Druh dokumentu</label>
+        <label htmlFor={`kind-${lawyer ? 'l' : 'b'}`} className="mb-1.5 block text-base font-medium">Druh dokumentu</label>
         <select id={`kind-${lawyer ? 'l' : 'b'}`} name="kind" required defaultValue={kinds[0]} className={inputStyles}>
           {kinds.map((k) => <option key={k} value={k}>{FILE_KIND_LABEL[k]}</option>)}
         </select>
       </div>
       <div>
-        <label htmlFor={`file-${lawyer ? 'l' : 'b'}`} className="mb-1.5 block text-sm font-medium">Súbor (PDF, Word, JPG, PNG, do 4 MB)</label>
+        <label htmlFor={`file-${lawyer ? 'l' : 'b'}`} className="mb-1.5 block text-base font-medium">Súbor (PDF, Word, JPG, PNG, do 4 MB)</label>
         <input id={`file-${lawyer ? 'l' : 'b'}`} name="file" type="file" required accept=".pdf,.docx,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" className={inputStyles} />
       </div>
       <div className="sm:col-span-2">
-        <label htmlFor={`note-${lawyer ? 'l' : 'b'}`} className="mb-1.5 block text-sm font-medium">Poznámka (nepovinné, bez rodných čísel)</label>
+        <label htmlFor={`note-${lawyer ? 'l' : 'b'}`} className="mb-1.5 block text-base font-medium">Poznámka (nepovinné, bez rodných čísel)</label>
         <input id={`note-${lawyer ? 'l' : 'b'}`} name="note" maxLength={300} className={inputStyles} />
       </div>
+      {!lawyer && <LvAutoRead formId="upload-b" />}
       <div className="sm:col-span-2"><Button type="submit" variant="secondary">Nahrať dokument</Button></div>
     </form>
   );
@@ -86,13 +88,13 @@ export function MandateDocumentation({ mandateId, files, requests, names, me, ca
         {requests.map((r) => (
           <li key={r.id} className="rounded-xl border border-subtle p-3">
             <p><strong>{CONTRACT_KIND_LABEL[r.contract_kind] ?? r.contract_kind}</strong> · <span className={r.status === 'vratene' ? 'font-semibold text-danger' : r.status === 'vypracovane' ? 'font-semibold text-green-700' : ''}>{LEGAL_STATUS_LABEL[r.status]}</span>
-              <span className="text-sm text-muted"> · {dateTime(r.updated_at)}</span></p>
-            {r.instructions && <p className="mt-1 whitespace-pre-wrap text-sm text-muted">Pokyny: {r.instructions}</p>}
-            {r.lawyer_note && <p className="mt-1 whitespace-pre-wrap rounded-lg bg-info-bg px-3 py-2 text-sm">Právnik: {r.lawyer_note}</p>}
+              <span className="text-base text-muted"> · {dateTime(r.updated_at)}</span></p>
+            {r.instructions && <p className="mt-1 whitespace-pre-wrap text-base text-muted">Pokyny: {r.instructions}</p>}
+            {r.lawyer_note && <p className="mt-1 whitespace-pre-wrap rounded-lg bg-info-bg px-3 py-2 text-base">Právnik: {r.lawyer_note}</p>}
             {canEdit && r.status === 'vratene' && (
               <form action={legalStep} className="mt-3 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
                 <input type="hidden" name="id" value={r.id} /><input type="hidden" name="action" value="resubmit" /><input type="hidden" name="back" value={backTo} />
-                <div><label htmlFor={`re-${r.id}`} className="mb-1.5 block text-sm font-medium">Doplnenie pre právnika (nepovinné)</label><input id={`re-${r.id}`} name="note" maxLength={2000} className={inputStyles} /></div>
+                <div><label htmlFor={`re-${r.id}`} className="mb-1.5 block text-base font-medium">Doplnenie pre právnika (nepovinné)</label><input id={`re-${r.id}`} name="note" maxLength={2000} className={inputStyles} /></div>
                 <Button type="submit">Odoslať znova</Button>
               </form>
             )}
@@ -110,17 +112,17 @@ export function MandateDocumentation({ mandateId, files, requests, names, me, ca
         <form action={sendToLegal} className="mt-4 grid gap-3 sm:grid-cols-[1fr_2fr_auto] sm:items-end">
           <input type="hidden" name="id" value={mandateId} />
           <div>
-            <label htmlFor="legal-kind" className="mb-1.5 block text-sm font-medium">Druh zmluvy</label>
+            <label htmlFor="legal-kind" className="mb-1.5 block text-base font-medium">Druh zmluvy</label>
             <select id="legal-kind" name="kind" required defaultValue="kupna" className={inputStyles}>
               {(Object.keys(CONTRACT_KIND_LABEL) as ContractKind[]).map((k) => <option key={k} value={k}>{CONTRACT_KIND_LABEL[k]}</option>)}
             </select>
           </div>
           <div>
-            <label htmlFor="legal-instr" className="mb-1.5 block text-sm font-medium">Pokyny na vypracovanie (strany, cena, podmienky; bez rodných čísel)</label>
+            <label htmlFor="legal-instr" className="mb-1.5 block text-base font-medium">Pokyny na vypracovanie (strany, cena, podmienky; bez rodných čísel)</label>
             <textarea id="legal-instr" name="instructions" rows={2} maxLength={2000} className={inputStyles} />
           </div>
           <Button type="submit" disabled={!hasBase}>Odoslať právnikovi</Button>
-          {!hasBase && <p className="text-sm text-muted sm:col-span-3">Najprv nahrajte aspoň jeden podklad.</p>}
+          {!hasBase && <p className="text-base text-muted sm:col-span-3">Najprv nahrajte aspoň jeden podklad.</p>}
         </form>
       )}
     </section>

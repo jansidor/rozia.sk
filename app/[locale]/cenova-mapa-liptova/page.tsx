@@ -36,7 +36,7 @@ export default async function PriceMapPage() {
 
       {stats.length === 0 ? (
         <Section>
-          <EmptyState title="Zatiaľ nemáme dosť dát" action={<ButtonLink href="/predat-nehnutelnost/ocenenie/">Ocenenie maklérom do 24 hodín</ButtonLink>}>
+          <EmptyState title="Zatiaľ nemáme dosť dát" action={<ButtonLink href="https://nacenime.sk/">Ocenenie maklérom do 24 hodín</ButtonLink>}>
             Cenovú mapu zverejníme, keď budeme mať pre každú lokalitu dosť ponúk a predajov na spoľahlivý medián. Odhadnuté ani vymyslené čísla neuvádzame.
           </EmptyState>
         </Section>
@@ -55,7 +55,7 @@ export default async function PriceMapPage() {
             </div>
           </Section>
           <Section tone="surface" title="Koľko stojí práve váš byt?" lead="Mapa ukazuje medián lokality. Cenu konkrétneho bytu ovplyvní stav, poschodie aj dispozícia.">
-            <ButtonLink href="/predat-nehnutelnost/ocenenie/" className="no-print">Zistiť cenu môjho bytu</ButtonLink>
+            <ButtonLink href="https://nacenime.sk/" className="no-print">Zistiť cenu môjho bytu</ButtonLink>
           </Section>
         </>
       )}

@@ -17,7 +17,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const listingsUpdated = latest(listings.map((l) => l.updatedAt));
   const statsUpdated = latest(stats.map((s) => s.updatedAt));
 
-  const statics = ['/predat-nehnutelnost/', '/predat-nehnutelnost/ocenenie/', '/kupujem/', '/kariera/', '/kariera/kalkulacka-prijmu/', '/kariera/model-spoluprace/', '/o-nas/', '/kontakt/', '/cookies/', '/vyhlasenie-o-pristupnosti/', '/lokality/'];
+  const statics = ['/predat-nehnutelnost/', '/kupujem/', '/kariera/', '/kariera/kalkulacka-prijmu/', '/kariera/model-spoluprace/', '/o-nas/', '/kontakt/', '/cookies/', '/vyhlasenie-o-pristupnosti/', '/lokality/'];
   if (legalReady && approvedDocuments.terms) statics.push('/obchodne-podmienky/');
   if (legalReady && approvedDocuments.privacy) statics.push('/ochrana-osobnych-udajov/');
 

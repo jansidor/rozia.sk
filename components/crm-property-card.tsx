@@ -24,7 +24,7 @@ export function PropertyCard({ p }: { p: PropertyCardData }) {
   // Uzavretý obchod (7. krok potvrdený, stav Predaný): veľká zelená fajka namiesto ikony typu.
   const closed = p.status === 'predany';
   return (
-    <article className="group relative flex flex-col overflow-hidden rounded-2xl border border-subtle bg-white shadow-card transition-shadow hover:shadow-lift">
+    <article className="lift group relative flex flex-col overflow-hidden rounded-2xl border border-subtle bg-white shadow-card transition-shadow hover:shadow-lift">
       <div className={`relative flex h-28 items-end justify-between bg-gradient-to-br p-3 ${b.cls}`}>
         {closed ? (
           <span className="absolute left-1/2 top-3 grid size-16 -translate-x-1/2 place-items-center rounded-full bg-white text-green-700 shadow-lift ring-4 ring-green-500" title="Obchod uzavretý">
@@ -35,10 +35,10 @@ export function PropertyCard({ p }: { p: PropertyCardData }) {
           <b.Icon aria-hidden className="absolute right-3 top-3 size-14 text-white/15" strokeWidth={1.25} />
         )}
         <StatusBadge status={p.status} className="ring-0" />
-        <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-sm font-medium text-white">{transactionLabel(p.transaction)}</span>
+        <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-base font-medium text-white">{transactionLabel(p.transaction)}</span>
       </div>
       <div className="flex flex-1 flex-col gap-1.5 p-4">
-        <p className="text-sm font-medium uppercase tracking-[0.06em] text-green-700">{propertyTypeLabel(p.property_type)}</p>
+        <p className="text-base font-medium uppercase tracking-[0.06em] text-green-700">{propertyTypeLabel(p.property_type)}</p>
         <ViewTransition name={`nabor-${p.id}`} share="crm-morph" default="none">
           <h2 className="text-lg font-semibold leading-snug">
             <Link href={`/crm/nabory/${p.id}/`} transitionTypes={['nav-forward']} className="card-link hover:underline">{p.title}</Link>
@@ -50,10 +50,10 @@ export function PropertyCard({ p }: { p: PropertyCardData }) {
         </p>
         <div className="mt-auto flex items-end justify-between gap-3 border-t border-subtle pt-3">
           <span className="tabular text-xl font-bold">{p.asking_price != null ? eur(p.asking_price) : <span className="text-base font-medium text-muted">Cena nezadaná</span>}</span>
-          <span className="tabular text-sm text-muted">{p.area_m2 != null ? `${new Intl.NumberFormat('sk-SK').format(p.area_m2)} m²` : ''}{p.lv_no ? `${p.area_m2 != null ? ' · ' : ''}LV ${p.lv_no}` : ''}</span>
+          <span className="tabular text-base text-muted">{p.area_m2 != null ? `${new Intl.NumberFormat('sk-SK').format(p.area_m2)} m²` : ''}{p.lv_no ? `${p.area_m2 != null ? ' · ' : ''}LV ${p.lv_no}` : ''}</span>
         </div>
         {p.clientName && (
-          <p className="flex items-center gap-1.5 text-sm text-muted"><UserRound aria-hidden className="size-4" /> {p.clientName}</p>
+          <p className="flex items-center gap-1.5 text-base text-muted"><UserRound aria-hidden className="size-4" /> {p.clientName}</p>
         )}
       </div>
     </article>

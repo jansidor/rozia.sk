@@ -39,17 +39,17 @@
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-display: 'Plus Jakarta Sans Variable', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
 
-  --color-green-950: #0d2b1d;
-  --color-green-900: #113322;
-  --color-green-700: #3f7a1c;
-  --color-green-600: #478320;
-  --color-green-500: #5ba829;
-  --color-green-400: #78be20;
-  --color-green-50: #eef6e8;
-  --color-surface: #f5f7f2;
-  --color-muted: #5b6b62;
-  --color-control: #7a8a80;
-  --color-subtle: #dde3dc;
+  --color-green-950: #16226b;
+  --color-green-900: #1e3191;
+  --color-green-700: #2a3fa8;
+  --color-green-600: #3347b8;
+  --color-green-500: #6fa8ff;
+  --color-green-400: #8fbdff;
+  --color-green-50: #eef2ff;
+  --color-surface: #f4f6fb;
+  --color-muted: #5a6480;
+  --color-control: #7a84a0;
+  --color-subtle: #dce1ee;
   --color-success: #2f6b1a;
   --color-warning: #b54708;
   --color-warning-bg: #fffaeb;
@@ -57,7 +57,7 @@
   --color-danger-bg: #fef3f2;
   --color-info: #1d4ed8;
   --color-info-bg: #eff4ff;
-  --color-disabled: #8c9a91;
+  --color-disabled: #8e97b0;
 
   --text-xs: 12px;
   --text-sm: 14px;
@@ -70,8 +70,8 @@
   --text-5xl: 48px;
   --text-6xl: 60px;
 
-  --shadow-card: 0 1px 2px rgb(13 43 29 / 0.05), 0 8px 24px -12px rgb(13 43 29 / 0.14);
-  --shadow-lift: 0 2px 4px rgb(13 43 29 / 0.06), 0 20px 40px -16px rgb(13 43 29 / 0.22);
+  --shadow-card: 0 1px 2px rgb(22 34 107 / 0.05), 0 8px 24px -12px rgb(22 34 107 / 0.14);
+  --shadow-lift: 0 2px 4px rgb(22 34 107 / 0.06), 0 20px 40px -16px rgb(22 34 107 / 0.22);
 }
 
 @layer base {
@@ -111,6 +111,13 @@
     outline-offset: 2px;
     border-radius: 4px;
   }
+  .skip-link {
+    position: fixed; left: 0.75rem; top: 0.75rem; z-index: 100;
+    transform: translateY(-200%);
+    padding: 0.75rem 1rem; border-radius: 0.5rem;
+    background: var(--color-green-950); color: #fff; font-weight: 600; font-size: 1rem;
+  }
+  .skip-link:focus { transform: none; outline: 2px solid var(--color-green-400); outline-offset: 2px; }
   .on-dark :focus-visible { outline-color: var(--color-green-400); }
   ::selection { background: var(--color-green-500); color: var(--color-green-950); }
   input[type='range'] { accent-color: var(--color-green-700); }
@@ -153,3 +160,39 @@
 /* Pole vyplnené z hlasového záznamu: zvýraznené, kým ho maklér neskontroluje a neuloží list. */
 input[data-voice='1'], textarea[data-voice='1'] { box-shadow: 0 0 0 3px var(--color-green-500); }
 label[data-voice='1'] { outline: 3px dashed var(--color-green-500); outline-offset: 2px; }
+
+/*
+ * Pohyb verejného webu (21. 12. 2026): len transform a opacity, bez JavaScriptu a bez knižníc.
+ * Odkrytie pri scrollovaní beží cez animation-timeline: view(); prehliadač bez podpory obsah len ukáže.
+ * Pri „obmedziť pohyb“ sa nič nespustí.
+ */
+@keyframes web-rise { from { opacity: 0; transform: translateY(18px); } }
+@keyframes web-settle { from { transform: scale(1.07); } }
+@keyframes web-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Hero: fotka sa ustáli, text vojde po riadkoch. */
+  .hero-photo { animation: web-settle 1400ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+  .hero-in > * { animation: web-rise 600ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+  .hero-in > :nth-child(2) { animation-delay: 80ms; }
+  .hero-in > :nth-child(3) { animation-delay: 160ms; }
+  .hero-in > :nth-child(4) { animation-delay: 240ms; }
+  .hero-in > :nth-child(5) { animation-delay: 320ms; }
+
+  /* Karty: jemné nadvihnutie pod kurzorom. */
+  .lift { transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 220ms; }
+  .lift:hover { transform: translateY(-4px); }
+
+  /* Šípka v tlačidle sa pri hoveri posunie. */
+  .btn-press > svg:last-child { transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .btn-press:hover > svg:last-child { transform: translateX(4px); }
+
+  /* Sekcie sa odkryjú pri vstupe do obrazovky (okrem prvej, ktorá je hneď vidieť). */
+  @supports (animation-timeline: view()) {
+    main > section:not(:first-child) > .container-page {
+      animation: web-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 35%;
+    }
+  }
+}

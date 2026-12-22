@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import {
-  DEFAULT_BROKER, TemplateError, contractKind, skDate, contractTemplateCode, fillContractDocx, fillContractXml, fillParagraphXml, formatNumber, numberToWordsSk,
+  DEFAULT_BROKER, TemplateError, contractKind, skDate, contractTemplateCode, fillContractDocx, fillContractXml, skBirthDate, fillParagraphXml, formatNumber, numberToWordsSk,
   type ContractData,
 } from '../lib/crm/contract';
 import { parseStoredLv, toStoredLv, parseLvText } from '../lib/crm/lv';
@@ -97,19 +97,20 @@ describe('vyplnenie zmluvy', () => {
     expect(t).toContain('Hlavná 1, Liptovská Teplá');
     expect(t).toContain('+421 900 000 000');
     expect(t).toContain('maria@example.sk');
-    expect(t).toContain('bytu č. 7 na 2. poschodí bytového domu so súp. č. 88 na ulici ......., číslo vchodu 1 v (obci/meste) Liptovská Teplá, v mestskej časti ...., v okrese Ružomberok v katastrálnom území Liptovská Teplá, pozemku s par. č. 501/4, v podiele 5512/100000, tak ako je zapísané na LV č. 2471 vedený Okresným úradom Ružomberok');
+    expect(t).toContain('bytu č. 7 na 2. poschodí bytového domu so súp. č. 88 na ulici ......., číslo vchodu 1 v obci Liptovská Teplá, v okrese Ružomberok v katastrálnom území Liptovská Teplá, pozemku s par. č. 501/4, v podiele 5512/100000, tak ako je zapísané na LV č. 2471 vedenom Okresným úradom Ružomberok');
     expect(t).not.toContain('rodinného domu');
     expect(t).not.toContain('pozemku s parcelným');
     expect(t).not.toMatch(/alebo/);
     expect(t).toContain('cenu vo výške 149 900 EUR');
-    expect(t).toContain('je ........ EUR (slovom: ...... eur) / 3,5% (slovom: tri celé päť percent)');
-    expect(t).toContain('na dobu určitú do 31. 5. 2027 .');
+    expect(t).toContain('provízie je 3,5% (slovom: tri celé päť percenta) z ceny');
+    expect(t).not.toContain('pozn.');
+    expect(t).toContain('na dobu určitú do 31. 5. 2027.');
     expect(t).toContain('V Ružomberku dňa 4. 12. 2026');
     expect(t).toContain('......................................................'); // podpisové riadky ostanú
     expect(t).toContain('Firma, s.r.o.'); // sprostredkovateľ bez zmeny
     expect(t).toContain('0900111222');
     expect(filled).toEqual(expect.arrayContaining(['meno záujemcu', 'opis bytu', 'cena', 'provízia v %', 'doba platnosti', 'miesto a dátum podpisu']));
-    expect(warnings.some((w) => w.includes('jeden spôsob'))).toBe(true);
+    expect(warnings.some((w) => w.includes('jeden spôsob'))).toBe(false);
     expect(xml).toContain('<w:sectPr/>');
   });
 
@@ -119,15 +120,24 @@ describe('vyplnenie zmluvy', () => {
     expect(text(birthRow)).toBe('dátum nar.:');
   });
 
+  it('ulica, číslo a poschodie z pracovného listu sa doplnia', () => {
+    const d = base({ kind: 'dom', ws: { street: 'Vzorová', number: '12', floor: null } });
+    expect(text(fillContractXml(doc(), d).xml)).toContain('na ul. Vzorová č. 12, v Liptovskej Teplej');
+    const b = base({ kind: 'byt', lv: { ...lv, units: [{ entrance: '1', floor: null as never, number: '7', commonShare: '5512/100000' }] }, ws: { street: 'Vzorová', number: '12', floor: '3' } });
+    const t = text(fillContractXml(doc(), b).xml);
+    expect(t).toContain('na 3. poschodí');
+    expect(t).toContain('na ulici Vzorová 12,');
+  });
   it('dom: parcely okrem zastavanej, obec v 6. páde nechá na ručné doplnenie', () => {
     const t = text(fillContractXml(doc(), base({ kind: 'dom' })).xml);
-    expect(t).toContain('rodinného domu – stavby so súpisným č. 88, na ul. ...... č. ..., v ......, ktorý je postavený na pozemku s parc. č. 501/4 a zároveň pozemku s parc. č. 501/5 o výmere 1 200,5 m2 a pozemku s parc. č. ...... o výmere ...... m2');
+    expect(t).toContain('rodinného domu – stavby so súpisným č. 88, na ul. ...... č. ..., v Liptovskej Teplej, ktorý je postavený na pozemku s parc. č. 501/4 a zároveň pozemku s parc. č. 501/5 o výmere 1 200,5 m2, v katastrálnom území');
+    expect(t).not.toContain('a pozemku s parc. č. ......');
     expect(t).not.toContain('bytu č.');
   });
 
   it('pozemok: všetky parcely, výmery a druhy', () => {
     const t = text(fillContractXml(doc(), base({ kind: 'pozemok' })).xml);
-    expect(t).toContain('pozemku s parcelným číslom: 501/4, 501/5 o výmere 612, 1 200,5 m2, druh pozemku zastavaná plocha a nádvorie, záhrada');
+    expect(t).toContain('pozemkov s parcelnými číslami: 501/4 a 501/5 o výmere 612 m2 a 1 200,5 m2, druhy pozemkov zastavaná plocha a nádvorie, záhrada, ktoré sa nachádzajú');
   });
 
   it('bez LV použije údaje z karty náboru, neznáme ostane bodkované', () => {
@@ -206,6 +216,52 @@ describe('hlavička: sprostredkovateľ', () => {
   it('zápis v registri sa pripojí k menu', () => {
     const res = fillContractXml(xml, { ...base, broker: { ...DEFAULT_BROKER, registerNote: 'zapísaný v živnostenskom registri Okresného úradu Ružomberok, č. 570-14641' } });
     expect(res.xml).toContain('Ján Sidor, zapísaný v živnostenskom registri Okresného úradu Ružomberok, č. 570-14641');
+  });
+
+  it('predvyplnené staré s.r.o. v šablóne sa prepíše vystavovateľom', () => {
+    const pre = (label: string, v: string) => row(label, p(r(v)));
+    const table = `<w:tbl>${pre('názov spoločnosti:', 'NAjBývanie, s.r.o. ')}${pre('sídlo/miesto podnikania:', 'Družstevná 345, Likavka')}${pre('IČO:', '52027775')}${pre('tel.:', '0908920680')}${pre('e-mail:', 'stary@example.sk')}${pre('IBAN:', 'SK65 8330 0000 0026 0202 1692')}${pre('spoločnosť zastupuje:', 'Ján Černák')}</w:tbl>`;
+    const x = `<w:document><w:body>${p(r('Sprostredkovateľom:'))}${table}${p(r('Záujemcom:'))}${clientTable()}</w:body></w:document>`;
+    const res = fillContractXml(x, { ...base, broker: { ...DEFAULT_BROKER, ico: '50569104', street: 'K. Sidora 737/49', zip: '03401', city: 'Ružomberok', iban: 'SK3112000000198742637541' } });
+    for (const t of ['Ján Sidor', '50 569 104', 'K. Sidora 737/49, 03401 Ružomberok', 'SK31 1200 0000 1987 4263 7541']) expect(res.xml).toContain(t);
+    for (const t of ['NAjBývanie', '52027775', '0908920680', 'stary@example.sk', 'Ján Černák', 'Likavka']) expect(res.xml).not.toContain(t);
+  });
+
+  it('viac vlastníkov: prázdne tabuľky a podpisy pre spoluvlastníkov', () => {
+    const cell3 = (t: string) => `<w:tc>${p(r(t))}</w:tc>`;
+    const sign = `<w:tbl><w:tr>${cell3('...')}${cell3('')}${cell3('...')}</w:tr><w:tr>${cell3('Sprostredkovateľ')}${cell3('')}${cell3('Záujemca')}</w:tr></w:tbl>`;
+    const x = `<w:document><w:body>${p(r('Záujemcom:'))}${clientTable()}${sign}</w:body></w:document>`;
+    const lv = { lvNo: '1', district: null, municipality: null, cadastralArea: null, parcels: [], buildings: [], units: [], ownerShare: '1/2', ownerCount: 2 };
+    const res = fillContractXml(x, { ...base, lv });
+    expect(res.xml.match(/meno a.priezvisko:/gi)).toHaveLength(2);
+    expect(res.xml).toContain('Ďalší spoluvlastník č. 2');
+    expect(res.xml).toContain('Záujemca (spoluvlastník č. 2)');
+    expect(res.warnings.join(' ')).toMatch(/2 vlastníci/);
+    expect(fillContractXml(x, { ...base, lv: { ...lv, ownerCount: 1 } }).xml).not.toContain('spoluvlastník');
+  });
+
+  it('dátum narodenia klienta a údaje spoluvlastníkov z LV sa doplnia', () => {
+    const cell3 = (t: string) => `<w:tc>${p(r(t))}</w:tc>`;
+    const sign = `<w:tbl><w:tr>${cell3('...')}${cell3('')}${cell3('...')}</w:tr><w:tr>${cell3('Sprostredkovateľ')}${cell3('')}${cell3('Záujemca')}</w:tr></w:tbl>`;
+    const x = `<w:document><w:body>${p(r('Záujemcom:'))}${clientTable()}${sign}</w:body></w:document>`;
+    const lv = { lvNo: '1', district: null, municipality: null, cadastralArea: null, parcels: [], buildings: [], units: [], ownerShare: '1/2', ownerCount: 2 };
+    const res = fillContractXml(x, {
+      ...base, lv, client: { name: 'Vzorová Eva', address: 'Hlavná 1, 034 01 Ružomberok', phone: null, email: null, birthDate: skBirthDate('1970-01-02') },
+      coOwners: [{ name: 'Vzorový Jozef', address: 'Hlavná 1, 034 01 Ružomberok', birthDate: '1968-12-31' }],
+    });
+    for (const t of ['2. 1. 1970', 'Vzorový Jozef', '31. 12. 1968', 'Záujemca (Vzorový Jozef)', 'Ďalší spoluvlastník č. 2:']) expect(res.xml).toContain(t);
+    expect(res.xml).not.toContain('údaje doplňte ručne');
+    expect(res.warnings.join(' ')).toMatch(/Údaje spoluvlastníkov sú z LV/);
+    expect(skBirthDate('1970-13-01')).toBe('1. 13. 1970');
+    expect(skBirthDate(null)).toBeNull();
+  });
+
+  it('vlastníci nie sú uložení: upozornenie odkáže na „Doplniť vlastníkov z LV“', () => {
+    const x = `<w:document><w:body>${p(r('Záujemcom:'))}${clientTable()}</w:body></w:document>`;
+    const lv = { lvNo: '1', district: null, municipality: null, cadastralArea: null, parcels: [], buildings: [], units: [], ownerShare: '3/4', ownerCount: 2 };
+    const res = fillContractXml(x, { ...base, lv });
+    expect(res.xml).toContain('údaje doplňte ručne');
+    expect(res.warnings.join(' ')).toMatch(/Doplniť vlastníkov z LV/);
   });
 
   it('bez broker sa tabuľka nemení', () => {

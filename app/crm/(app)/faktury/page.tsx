@@ -6,7 +6,7 @@ import { Empty, Flash, PageTitle, one } from '@/components/crm-ui';
 import { inputStyles } from '@/components/ui/field';
 import { Button } from '@/components/ui/button';
 import {
-  INVOICE_KIND_LABEL, INVOICE_STATUS_LABEL, awaitingInvoice, currentEntity, dateLabel, entityGaps, formatIban, money,
+  INVOICE_KIND_LABEL, INVOICE_STATUS_LABEL, awaitingInvoice, currentEntities, dateLabel, entityGaps, formatIban, money,
   type BillingEntity, type InvoiceRow,
 } from '@/lib/crm/invoice';
 
@@ -83,13 +83,15 @@ export default async function Invoices({ searchParams }: { searchParams: Promise
   ]);
   const rows = (inv.data ?? []) as unknown as ListRow[];
   const entities = (ent.data ?? []) as unknown as (BillingEntity & { active: boolean })[];
-  const current = currentEntity(entities, today());
-  const gaps = entityGaps(current);
+  const valid = currentEntities(entities, today());
+  const current = valid[0] ?? null;
+  const ready = valid.filter((x) => entityGaps(x).length === 0);
+  const incomplete = valid.filter((x) => entityGaps(x).length > 0);
   const pending = awaitingInvoice((com.data ?? []) as unknown as PendingRow[], rows);
   const names = new Map(((staff.data ?? []) as { id: string; full_name: string }[]).map((s) => [s.id, s.full_name]));
   const numberOf = new Map(rows.map((r) => [r.id, r.number]));
   const editing = editId ? entities.find((x) => x.id === editId) ?? null : null;
-  const canIssue = gaps.length === 0;
+  const canIssue = ready.length > 0;
 
   return (
     <>
@@ -100,24 +102,29 @@ export default async function Invoices({ searchParams }: { searchParams: Promise
       {isAdmin && (
         <section aria-labelledby="vystavovatel-nadpis" id="vystavovatel" className="mb-8 rounded-2xl border border-subtle bg-white p-4 shadow-card">
           <h2 id="vystavovatel-nadpis" className="text-xl font-semibold">Vystavovateľ</h2>
-          {current ? (
-            <p className="mt-1">
-              Teraz vystavuje <strong>{current.name}</strong>{current.trade_name ? ` (${current.trade_name})` : ''}, IČO {current.ico}
-              {current.dic ? `, DIČ ${current.dic}` : ''}. {current.ic_dph && current.vat_payer_from ? `Platiteľ DPH od ${dateLabel(current.vat_payer_from)}.` : 'Neplatiteľ DPH: faktúry sú bez DPH.'}
-            </p>
+          {valid.length > 0 ? (
+            <>
+              <p className="mt-1 text-muted">Vystavovateľov môže platiť viac naraz. Pri každej faktúre vyberiete, kto ju vystavuje. Každý má vlastný číselný rad faktúr (FA) a dobropisov (DB).</p>
+              <ul className="mt-2 space-y-2">
+                {valid.map((x) => {
+                  const g = entityGaps(x);
+                  return (
+                    <li key={x.id}>
+                      <strong>{x.name}</strong>{x.trade_name ? ` (${x.trade_name})` : ''}, IČO {x.ico}{x.dic ? `, DIČ ${x.dic}` : ''}. {x.ic_dph && x.vat_payer_from ? `Platiteľ DPH od ${dateLabel(x.vat_payer_from)}.` : 'Neplatiteľ DPH: faktúry sú bez DPH.'}
+                      {g.length > 0 && <span role="status" className="mt-1 block rounded-xl border border-warning bg-warning-bg px-3 py-2 font-medium text-warning">Ostrú faktúru zatiaľ nevystavíte, chýba: {g.join(', ')}.</span>}
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
           ) : (
             <p className="mt-1 text-muted">Zatiaľ nie je nastavený žiadny vystavovateľ.</p>
           )}
-          {gaps.length > 0 && current && (
-            <p role="status" className="mt-2 rounded-xl border border-warning bg-warning-bg px-3 py-2 font-medium text-warning">
-              Ostrú faktúru zatiaľ nevystavíte, chýba: {gaps.join(', ')}.
-            </p>
-          )}
-          <details className="mt-3" open={!current || Boolean(editing) || gaps.length > 0}>
-            <summary className="min-h-11 cursor-pointer py-2 font-semibold text-green-700">{current || editing ? 'Upraviť údaje vystavovateľa' : 'Nastaviť vystavovateľa'}</summary>
-            <p className="mb-3 text-muted">Staré faktúry ostanú s pôvodnými údajmi. Pri zmene subjektu (napr. späť na s. r. o.) pridajte nový záznam s inou platnosťou.</p>
-            <EntityForm e={editing ?? current} />
-            {entities.length > 1 && (
+          <details className="mt-3" open={!current || Boolean(editing) || incomplete.length > 0}>
+            <summary className="min-h-11 cursor-pointer py-2 font-semibold text-green-700">{current || editing ? 'Upraviť alebo pridať vystavovateľa' : 'Nastaviť vystavovateľa'}</summary>
+            <p className="mb-3 text-muted">Staré faktúry ostanú s pôvodnými údajmi. Ďalšieho vystavovateľa pridáte novým záznamom s iným IČO. Pri zmene údajov toho istého IČO s novou platnosťou pridajte nový záznam s inou platnosťou.</p>
+            <EntityForm e={editing} key={editing?.id ?? 'novy'} />
+            {entities.length > 0 && (
               <ul className="mt-4 space-y-1">
                 {entities.map((x) => (
                   <li key={x.id}>
@@ -134,7 +141,7 @@ export default async function Invoices({ searchParams }: { searchParams: Promise
       {isAdmin && pending.length > 0 && (
         <section aria-labelledby="na-vystavenie-nadpis" id="na-vystavenie" className="mb-8">
           <h2 id="na-vystavenie-nadpis" className="mb-3 text-xl font-semibold">Na vystavenie</h2>
-          {!canIssue && <p className="mb-3 text-muted">Najprv doplňte údaje vystavovateľa vyššie.</p>}
+          {!canIssue && <p className="mb-3 text-muted">Najprv doplňte údaje vystavovateľa vyššie (DIČ a IBAN).</p>}
           <ul className="space-y-3">
             {pending.map((c) => {
               const m = one(c.mandate);
@@ -142,11 +149,20 @@ export default async function Invoices({ searchParams }: { searchParams: Promise
                 <li key={c.mandate_id} className="rounded-2xl border border-subtle bg-white p-4 shadow-card">
                   <Link href={`/crm/nabory/${c.mandate_id}/`} className="text-lg font-semibold underline-offset-4 hover:underline">{m?.title ?? 'Nábor'}</Link>
                   <span className="block text-muted">{[names.get(c.broker_id), m?.address].filter(Boolean).join(' · ')}</span>
-                  <form action={issueInvoice} className="mt-3 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+                  <form action={issueInvoice} className={`mt-3 grid gap-3 sm:items-end ${ready.length > 1 ? 'sm:grid-cols-[1fr_16rem_auto]' : 'sm:grid-cols-[1fr_auto]'}`}>
                     <input type="hidden" name="id" value={c.mandate_id} />
                     <Field id={`d-${c.mandate_id}`} label="Popis na faktúre" hint={`(nepovinné, suma ${money(c.gross)} bez DPH)`}>
                       <input id={`d-${c.mandate_id}`} name="description" maxLength={300} className={inputStyles} />
                     </Field>
+                    {ready.length > 1 && (
+                      <Field id={`v-${c.mandate_id}`} label="Vystavovateľ">
+                        <select id={`v-${c.mandate_id}`} name="entity" required defaultValue="" className={inputStyles}>
+                          <option value="" disabled>Vyberte vystavovateľa</option>
+                          {ready.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                        </select>
+                      </Field>
+                    )}
+                    {ready.length === 1 && <input type="hidden" name="entity" value={ready[0]?.id} />}
                     <Button type="submit" disabled={!canIssue}>Vystaviť faktúru</Button>
                   </form>
                 </li>

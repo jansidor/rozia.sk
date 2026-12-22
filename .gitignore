@@ -10,3 +10,9 @@ next-env.d.ts
 # Exporty z crm2 a vygenerované importy obsahujú osobné údaje: nikdy do repa
 /import-data/
 *.najbyvanie.sql
+
+# tajomstvá a prístupy (nikdy necommitovať)
+ucty-*.csv
+odkazy-heslo-*.csv
+nove-odkazy*
+*.env.prod

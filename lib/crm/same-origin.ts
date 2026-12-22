@@ -1,4 +1,4 @@
-/** Safari/iOS pri formulári posiela `Origin: null`; vtedy rozhodne Sec-Fetch-Site alebo hlavička Referer. Neplatná hodnota nikdy nevyhodí výnimku. */
+/** CRM má Referrer-Policy: no-referrer, preto prehliadač pri odoslaní formulára posiela `Origin: null`; vtedy rozhodne Sec-Fetch-Site alebo hlavička Referer. Neplatná hodnota nikdy nevyhodí výnimku. */
 export function isSameOrigin(request: Request): boolean {
   const host = (v: string | null) => { try { return v ? new URL(v).host : null; } catch { return null; } };
   const mine = host(request.url);

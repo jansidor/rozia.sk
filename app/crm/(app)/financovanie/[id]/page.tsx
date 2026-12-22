@@ -68,7 +68,7 @@ export default async function FinancingDetail({ params, searchParams }: { params
         ) : (
           <p className="mt-1 text-danger">{contactError ? friendlyError(contactError.message) : 'Kontakt sa nepodarilo načítať.'}</p>
         )}
-        <p className="mt-1 text-sm text-muted">Zobrazenie kontaktu sa zapisuje do záznamu o prístupe.</p>
+        <p className="mt-1 text-base text-muted">Zobrazenie kontaktu sa zapisuje do záznamu o prístupe.</p>
         <p className="mt-3 text-muted">{mandate.property_type ?? 'Nehnuteľnosť'}{mandate.address ? `, ${mandate.address}` : ''}{mandate.area_m2 ? ` · ${mandate.area_m2} m²` : ''}{mandate.asking_price ? ` · ${eur(mandate.asking_price)}` : ''}</p>
       </section>
 
@@ -78,13 +78,13 @@ export default async function FinancingDetail({ params, searchParams }: { params
         <form action={setFinancing} className="mt-3 grid gap-3 sm:grid-cols-[14rem_1fr_auto] sm:items-end">
           <input type="hidden" name="id" value={mandate.id} />
           <div>
-            <label htmlFor="status" className="mb-1.5 block text-sm font-medium">Nový stav</label>
+            <label htmlFor="status" className="mb-1.5 block text-base font-medium">Nový stav</label>
             <select id="status" name="status" defaultValue={mandate.financing_status} className={inputStyles}>
               {Object.entries(FINANCING_SK).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </div>
           <div>
-            <label htmlFor="reason" className="mb-1.5 block text-sm font-medium">Dôvod (povinný pri „Nerieši sa“)</label>
+            <label htmlFor="reason" className="mb-1.5 block text-base font-medium">Dôvod (povinný pri „Nerieši sa“)</label>
             <input id="reason" name="reason" maxLength={300} className={inputStyles} />
           </div>
           <Button type="submit">Uložiť stav</Button>
@@ -95,14 +95,14 @@ export default async function FinancingDetail({ params, searchParams }: { params
         <h2 id="poznamky" className="text-lg font-semibold">Poznámky k financovaniu</h2>
         <form action={addFinancingNote} className="mt-3 space-y-3">
           <input type="hidden" name="id" value={mandate.id} />
-          <label htmlFor="body" className="block text-sm font-medium">Nová poznámka</label>
+          <label htmlFor="body" className="block text-base font-medium">Nová poznámka</label>
           <textarea id="body" name="body" rows={3} required maxLength={2000} className={inputStyles} />
           <Button type="submit" variant="secondary">Pridať poznámku</Button>
         </form>
         {(notes ?? []).length > 0 && (
           <ul className="mt-4 space-y-2">
             {(notes as { id: string; body: string; created_at: string }[]).map((n) => (
-              <li key={n.id} className="rounded-xl bg-surface px-3 py-2"><span className="block text-sm text-muted">{dateTime(n.created_at)}</span><span className="whitespace-pre-wrap">{n.body}</span></li>
+              <li key={n.id} className="rounded-xl bg-surface px-3 py-2"><span className="block text-base text-muted">{dateTime(n.created_at)}</span><span className="whitespace-pre-wrap">{n.body}</span></li>
             ))}
           </ul>
         )}
@@ -111,7 +111,7 @@ export default async function FinancingDetail({ params, searchParams }: { params
       {(history ?? []).length > 0 && (
         <section aria-labelledby="historia">
           <h2 id="historia" className="mb-2 text-lg font-semibold">História stavu</h2>
-          <ul className="space-y-1 text-sm">
+          <ul className="space-y-1 text-base">
             {(history as { id: number; from_status: string; to_status: string; reason: string | null; changed_at: string }[]).map((h) => (
               <li key={h.id}>{dateTime(h.changed_at)}: {FINANCING_SK[h.from_status] ?? h.from_status} → {FINANCING_SK[h.to_status] ?? h.to_status}{h.reason ? ` (${h.reason})` : ''}</li>
             ))}

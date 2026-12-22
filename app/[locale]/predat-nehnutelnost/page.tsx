@@ -20,7 +20,7 @@ export default async function SellPage() {
   return (
     <>
       <PageHeader crumbs={[{ name: 'Predať nehnuteľnosť', path: '/predat-nehnutelnost/' }]} title="Predaj, ktorý vidíte krok po kroku" lead="Od ocenenia po zápis do katastra. Províziu platíte len vtedy, keď predáme.">
-        <ButtonLink href="/predat-nehnutelnost/ocenenie/" size="lg">
+        <ButtonLink href="https://nacenime.sk/" size="lg">
           Zistiť cenu
           <ArrowRight aria-hidden className="size-5" />
         </ButtonLink>

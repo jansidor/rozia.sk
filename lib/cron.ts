@@ -5,6 +5,8 @@ export interface CronDeps {
   secret: string;
   /** Spustí dennú údržbu (databázová funkcia run_retention servisným kľúčom) a vráti počty bez osobných údajov. */
   run: () => Promise<Record<string, unknown>>;
+  /** Kód chyby v odpovedi (predvolene denná údržba). */
+  failure?: string;
 }
 
 function json(body: Record<string, unknown>, status: number): Response {
@@ -25,7 +27,9 @@ export async function handleRetention(request: Request, deps: CronDeps): Promise
   if (!sameSecret(token, deps.secret)) return json({ error: 'unauthorized' }, 401);
   try {
     return json({ ok: true, result: await deps.run() }, 200);
-  } catch {
-    return json({ error: 'retention_failed' }, 500);
+  } catch (e) {
+    // Podrobnosti len do logu servera, do odpovede nie.
+    console.error(`[cron:${deps.failure ?? 'retention_failed'}] ${e instanceof Error ? e.message : 'chyba'}`);
+    return json({ error: deps.failure ?? 'retention_failed' }, 500);
   }
 }

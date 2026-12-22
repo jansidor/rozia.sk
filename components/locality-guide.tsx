@@ -36,7 +36,7 @@ export async function LocalityGuide({ city, part }: { city: City; part: Part | n
   const headline = stats.find((s) => s.rooms === null && s.condition === null) ?? null;
   const medianDays = median(sales.map((s) => s.daysOnMarket));
   const updated = headline?.updatedAt ?? info?.updatedAt ?? null;
-  const valuationHref = `/predat-nehnutelnost/ocenenie/?lokalita=${part ? `${city.slug}/${part.slug}` : city.slug}`;
+  const valuationHref = 'https://nacenime.sk/';
   const lifeBlocks = [
     { Icon: GraduationCap, title: 'Školy a škôlky', text: info?.schools },
     { Icon: Bus, title: 'Doprava a MHD', text: info?.transport },

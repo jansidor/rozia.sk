@@ -1,0 +1,91 @@
+'use server';
+
+import { redirect } from 'next/navigation';
+import { revalidatePath } from 'next/cache';
+import { requireStaff } from '@/lib/crm/session';
+import { friendlyError } from '@/lib/crm/errors';
+import { isAdStatus, isPortal, isPortalAction, parseAdForm, readAdForm, type AdFormState } from '@/lib/crm/ads';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const text = (data: FormData, key: string) => String(data.get(key) ?? '').trim();
+const LIST = '/crm/inzeraty/';
+const page = (id: string) => `${LIST}${id}/`;
+const go = (path: string, params: Record<string, string>, hash = ''): never => redirect(`${path}?${new URLSearchParams(params).toString()}${hash}`);
+
+/** Oprávnenia vynucujú databázové funkcie (0042); requireStaff je len prvá brána. */
+function idOrLeave(data: FormData, key = 'id'): string {
+  const id = text(data, key);
+  if (!UUID.test(id)) go(LIST, { chyba: friendlyError('') });
+  return id;
+}
+
+export async function createListing(data: FormData): Promise<void> {
+  const mandate = idOrLeave(data, 'mandate');
+  const { supa } = await requireStaff('broker', 'admin');
+  const { data: id, error } = await supa.rpc('create_listing_from_mandate', { p_mandate: mandate });
+  if (error || typeof id !== 'string') go(`/crm/nabory/${mandate}/`, { chyba: friendlyError(error?.message) });
+  redirect(page(id as string));
+}
+
+export async function saveListing(prev: AdFormState, data: FormData): Promise<AdFormState> {
+  const id = idOrLeave(data);
+  const values = readAdForm((k) => String(data.get(k) ?? ''));
+  const fail = (error: string): AdFormState => ({ error, ok: null, values, seq: prev.seq + 1 });
+  const parsed = parseAdForm(values);
+  if ('error' in parsed) return fail(parsed.error);
+  const { supa } = await requireStaff('broker', 'admin');
+  const { error } = await supa.rpc('save_listing', { p_id: id, p_data: parsed.data });
+  if (error) return fail(friendlyError(error.message));
+  revalidatePath(page(id));
+  return { error: null, ok: 'Inzerát je uložený.', values: null, seq: prev.seq + 1 };
+}
+
+export async function setListingStatus(data: FormData): Promise<void> {
+  const id = idOrLeave(data);
+  const status = text(data, 'status');
+  if (!isAdStatus(status)) go(page(id), { chyba: friendlyError('') });
+  const { supa } = await requireStaff('broker', 'admin');
+  const { error } = await supa.rpc('set_listing_status', { p_id: id, p_status: status });
+  go(page(id), error ? { chyba: friendlyError(error.message) } : { ok: 'Stav inzerátu je zmenený.' });
+}
+
+export async function assignListing(data: FormData): Promise<void> {
+  const id = idOrLeave(data);
+  const broker = text(data, 'broker');
+  if (!UUID.test(broker)) go(page(id), { chyba: 'Vyberte makléra' });
+  const { supa } = await requireStaff('admin');
+  const { error } = await supa.rpc('assign_listing', { p_id: id, p_broker: broker });
+  go(page(id), error ? { chyba: friendlyError(error.message) } : { ok: 'Maklér je priradený.' });
+}
+
+export async function changeListingPhoto(data: FormData): Promise<void> {
+  const id = idOrLeave(data);
+  const photo = idOrLeave(data, 'photo');
+  const { supa } = await requireStaff('broker', 'admin');
+  const { error } = await supa.rpc('change_listing_photo', { p_photo: photo, p_action: text(data, 'action') });
+  go(page(id), error ? { chyba: friendlyError(error.message) } : { ok: 'Fotky sú upravené.' }, '#fotky');
+}
+
+export async function resolveWebChange(data: FormData): Promise<void> {
+  const id = idOrLeave(data);
+  const take = text(data, 'take') === '1';
+  const { supa } = await requireStaff('broker', 'admin');
+  const { error } = await supa.rpc('resolve_web_change', { p_id: id, p_take: take });
+  go(page(id), error ? { chyba: friendlyError(error.message) } : { ok: take ? 'Údaje z webu sú prevzaté.' : 'Údaje v Rozii ostávajú.' });
+}
+
+const PORTAL_OK = { potvrdit: 'Zverejnenie je potvrdené.', zrusit: 'Zverejnenie je zrušené.', zapisat: 'Údaje z portálu sú uložené.', stiahnut: 'Inzerát je označený ako stiahnutý z portálu.' };
+
+export async function setListingPortal(data: FormData): Promise<void> {
+  const id = idOrLeave(data);
+  const portal = text(data, 'portal');
+  const action = text(data, 'action');
+  if (!isPortal(portal) || !isPortalAction(action)) return go(page(id), { chyba: friendlyError('') });
+  const rawViews = text(data, 'views').replace(/\s/g, '');
+  if (rawViews && !/^\d{1,9}$/.test(rawViews)) return go(page(id), { chyba: 'Neplatný počet zobrazení' }, '#portaly');
+  const { supa } = await requireStaff('broker', 'admin');
+  const { error } = await supa.rpc('set_listing_portal', {
+    p_id: id, p_portal: portal, p_action: action, p_url: text(data, 'url') || null, p_views: rawViews ? Number(rawViews) : null,
+  });
+  go(page(id), error ? { chyba: friendlyError(error.message) } : { ok: PORTAL_OK[action] }, '#portaly');
+}

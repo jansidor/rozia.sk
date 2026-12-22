@@ -52,7 +52,7 @@ export default async function ArticlePage({ params }: Props) {
       <div className="mt-12 rounded-2xl bg-surface p-6 sm:p-8">
         <h2 className="text-2xl">Koľko stojí vaša nehnuteľnosť?</h2>
         <p className="mt-2 text-muted">Rozsah ceny hneď, presné ocenenie od makléra do 24 hodín.</p>
-        <ButtonLink href="/predat-nehnutelnost/ocenenie/" className="mt-5">Zistiť cenu</ButtonLink>
+        <ButtonLink href="https://nacenime.sk/" className="mt-5">Zistiť cenu</ButtonLink>
       </div>
     </article>
   );

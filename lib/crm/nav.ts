@@ -14,7 +14,11 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/ocenenia/', label: 'Moje ocenenia' },
         { href: '/crm/nepridelene/', label: 'Nepridelené' },
         { href: '/crm/nabory/', label: 'Moje nábory' },
+        { href: '/crm/pipeline/', label: 'Pipeline obchodov' },
+        { href: '/crm/ulohy/', label: 'Úlohy' },
+        { href: '/crm/inzeraty/', label: 'Inzeráty' },
         { href: '/crm/klienti/', label: 'Klienti' },
+        { href: '/crm/vykon/', label: 'Výkon' },
         { href: '/crm/provizie/', label: 'Provízie' },
         { href: '/crm/faktury/', label: 'Faktúry' },
         { href: '/crm/dobropisy/', label: 'Dobropisy' },
@@ -30,8 +34,12 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/pridelenie/', label: 'Na pridelenie' },
         { href: '/crm/dopyty/', label: 'Dopyty z webu' },
         { href: '/crm/nabory/', label: 'Nábory' },
+        { href: '/crm/pipeline/', label: 'Pipeline obchodov' },
+        { href: '/crm/ulohy/', label: 'Úlohy' },
+        { href: '/crm/inzeraty/', label: 'Inzeráty' },
         { href: '/crm/klienti/', label: 'Klienti' },
         { href: '/crm/financovanie/', label: 'Financovanie' },
+        { href: '/crm/vykon/', label: 'Výkon' },
         { href: '/crm/provizie/', label: 'Provízie' },
         { href: '/crm/faktury/', label: 'Faktúry' },
         { href: '/crm/dobropisy/', label: 'Dobropisy' },
@@ -75,7 +83,7 @@ export const isNavActive = (pathname: string, href: string): boolean => pathname
  * `icon` je názov ikony z lucide-react (mapuje ho components/crm-sidebar.tsx).
  */
 export type NavIcon =
-  | 'academy' | 'overview' | 'pipeline' | 'valuation' | 'unassigned' | 'property' | 'listing' | 'clients' | 'contracts' | 'tasks'
+  | 'kpi' | 'academy' | 'overview' | 'pipeline' | 'valuation' | 'unassigned' | 'property' | 'listing' | 'clients' | 'contracts' | 'tasks'
   | 'team' | 'financing' | 'commission' | 'statement' | 'revenue' | 'ledger' | 'invoice' | 'credit'
   | 'aml' | 'docs-check' | 'bell' | 'settings' | 'help' | 'web-leads' | 'legal';
 
@@ -91,20 +99,21 @@ export function sidebarFor(role: StaffRole, unread = 0): SidebarGroup[] {
   const main: SidebarItem[] = [
     soon('Akadémia', 'academy'),
     { href: '/crm/', label: 'Prehľad', icon: 'overview' },
-    soon('Pipeline obchodov', 'pipeline'),
+    ...(real.has('/crm/pipeline/') ? link('/crm/pipeline/', 'pipeline') : [soon('Pipeline obchodov', 'pipeline')]),
     ...link('/crm/pridelenie/', 'unassigned'),
     ...link('/crm/dopyty/', 'web-leads'),
     ...link('/crm/ocenenia/', 'valuation'),
     ...link('/crm/nepridelene/', 'unassigned'),
     ...(real.has('/crm/nabory/') ? [{ href: '/crm/nabory/', label: 'Nehnuteľnosti', icon: 'property' as const }] : []),
-    soon('Inzeráty', 'listing'),
+    ...(real.has('/crm/inzeraty/') ? link('/crm/inzeraty/', 'listing') : [soon('Inzeráty', 'listing')]),
     ...(real.has('/crm/klienti/') ? link('/crm/klienti/', 'clients') : [soon('Klienti', 'clients')]),
     ...(real.has('/crm/sablony/') ? [{ href: '/crm/sablony/', label: 'Zmluvy a šablóny', icon: 'contracts' as const }] : []),
-    soon('Úlohy', 'tasks'),
+    ...(real.has('/crm/ulohy/') ? link('/crm/ulohy/', 'tasks') : [soon('Úlohy', 'tasks')]),
   ];
   const money: SidebarItem[] = [
     ...link('/crm/tim/', 'team'),
     ...link('/crm/financovanie/', 'financing'),
+    ...link('/crm/vykon/', 'kpi'),
     ...link('/crm/provizie/', 'commission'),
     real.has('/crm/provizie/') ? { href: '/crm/provizie/vypis/', label: 'Výpis provízií', icon: 'statement' } : soon('Výpis provízií', 'statement'),
     soon('Revenue Share', 'revenue'),

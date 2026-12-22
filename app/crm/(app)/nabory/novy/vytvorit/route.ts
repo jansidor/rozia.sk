@@ -1,7 +1,7 @@
 import { crmClient, requireStaff } from '@/lib/crm/session';
 import { friendlyError } from '@/lib/crm/errors';
 import { parseNewMandate } from '@/lib/crm/mandate';
-import { parseStoredLv } from '@/lib/crm/lv';
+import { parseStoredLv, parseStoredOwners } from '@/lib/crm/lv';
 import { isSameOrigin } from '@/lib/crm/same-origin';
 
 export const dynamic = 'force-dynamic';
@@ -64,7 +64,9 @@ export async function POST(request: Request): Promise<Response> {
     const area = numberOrNull(text(data, 'area_m2'), 0.01, 999_999);
     const note = text(data, 'lv_note').slice(0, 2000);
     const stored = parseStoredLv(text(data, 'lv_data'));
-    const [e1, e2, e3] = await Promise.all([
+    // Vlastníci z LV (meno, adresa, dátum narodenia) sa ukladajú len so súhlasom klienta, ktorý maklér potvrdil vo formulári.
+    const owners = text(data, 'owners_consent') === '1' ? parseStoredOwners(text(data, 'owners_data')) : null;
+    const [e1, e2, e3, e4] = await Promise.all([
       supa.from('mandates').update({
         lv_no: text(data, 'lv_no').slice(0, 60) || null,
         parcel_no: text(data, 'parcel_no').slice(0, 60) || null,
@@ -75,8 +77,9 @@ export async function POST(request: Request): Promise<Response> {
         ? supa.auth.getUser().then(({ data: auth }) => (auth.user ? supa.from('mandate_notes').insert({ mandate_id: mandateId, author: auth.user.id, body: note }).then((r) => r.error) : null))
         : Promise.resolve(null),
       stored ? supa.rpc('save_mandate_lv', { p_mandate: mandateId, p_data: stored }).then((r) => r.error) : Promise.resolve(null),
+      owners ? supa.rpc('save_mandate_owners', { p_mandate: mandateId, p_owners: owners, p_consent: true }).then((r) => r.error) : Promise.resolve(null),
     ]);
-    lvOk = !e1 && !e2 && !e3 && area !== 'bad';
+    lvOk = !e1 && !e2 && !e3 && !e4 && area !== 'bad';
   }
   const cookie = cookieName ? `${cookieName}=${mandateId}; Path=${COOKIE_PATH}; Max-Age=900; HttpOnly; SameSite=Lax${process.env.NODE_ENV === 'production' ? '; Secure' : ''}` : undefined;
   return see(`/crm/nabory/${mandateId}/pracovny-list/`, { ok: okMessage(lvOk) }, cookie);

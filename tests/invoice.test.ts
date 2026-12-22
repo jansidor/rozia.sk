@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
-  awaitingInvoice, chargesVat, creditedNet, currentEntity, dateLabel, entityGaps, formatIban, money, parseEntityForm,
+  awaitingInvoice, chargesVat, creditedNet, currentEntities, currentEntity, dateLabel, entityGaps, formatIban, money, parseEntityForm,
 } from '../lib/crm/invoice';
 import { navFor, sidebarFor } from '../lib/crm/nav';
 
@@ -44,6 +44,17 @@ describe('vystavovateľ', () => {
     expect(currentEntity(list, '2026-12-08')?.name).toBe('FO');
     expect(currentEntity(list, '2027-03-01')?.name).toBe('sro');
     expect(currentEntity(list, '2025-01-01')).toBeNull();
+  });
+  it('viac vystavovateľov môže platiť naraz, každý s vlastným IČO', () => {
+    const many = [
+      { valid_from: '2026-01-01', valid_to: null, name: 'NajBývanie s. r. o.' },
+      { valid_from: '2026-01-01', valid_to: null, name: 'NajBývanie Ružomberok s. r. o.' },
+      { valid_from: '2026-12-11', valid_to: null, name: 'Ján Sidor' },
+      { valid_from: '2025-01-01', valid_to: '2025-12-31', name: 'Starý' },
+      { valid_from: '2026-01-01', valid_to: null, name: 'Vypnutý', active: false },
+    ];
+    expect(currentEntities(many, '2026-12-20').map((e) => e.name)).toEqual(['Ján Sidor', 'NajBývanie Ružomberok s. r. o.', 'NajBývanie s. r. o.']);
+    expect(currentEntities(many, '2026-06-01')).toHaveLength(2);
   });
   it('chýbajúce DIČ a IBAN blokujú vystavenie', () => {
     expect(entityGaps(null)).toEqual(['Nie je nastavený vystavovateľ']);

@@ -40,7 +40,7 @@ export default async function AboutPage() {
       <Section tone={agents.length > 0 ? 'surface' : 'white'} title="Poďme sa porozprávať">
         <div className="flex flex-wrap gap-3">
           <ButtonLink href="/kontakt/">Kontakt</ButtonLink>
-          <ButtonLink href="/predat-nehnutelnost/ocenenie/" variant="secondary">Zistiť cenu nehnuteľnosti</ButtonLink>
+          <ButtonLink href="https://nacenime.sk/" variant="secondary">Zistiť cenu nehnuteľnosti</ButtonLink>
         </div>
       </Section>
     </>
