@@ -4,6 +4,7 @@
  * Test (tests/crm.test.ts) kontroluje, že každé hlásenie v migráciách je tu alebo v INTERNAL, takže nové hlásenie sa nedá zabudnúť zaradiť.
  */
 export const KNOWN: readonly string[] = [
+  'Manažér môže byť len maklér',
   'Hierarchia nesmie tvoriť kruh',
   'Nadriadený neexistuje',
   'Používateľ nemôže byť sám sebe nadriadený',
