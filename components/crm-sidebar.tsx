@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  Banknote, Bell, BookOpen, Building2, ClipboardList, Coins, FileCheck2, FileMinus, FileSpreadsheet, FileText,
+  Banknote, BarChart3, Bell, BookOpen, Building2, ClipboardList, Coins, FileCheck2, FileMinus, FileSpreadsheet, FileText,
   HelpCircle, Inbox, KanbanSquare, LayoutDashboard, ListChecks, Mail, Megaphone, Menu, NotebookPen, ReceiptText, Settings,
   Scale, ShieldCheck, TrendingUp, Users, UserRound, X, type LucideIcon,
 } from 'lucide-react';
@@ -13,7 +13,7 @@ import mark from '@/public/logo-mark.png';
 import { activeSidebarHref, type NavIcon, type SidebarGroup } from '@/lib/crm/nav';
 
 const ICONS: Record<NavIcon, LucideIcon> = {
-  academy: BookOpen, overview: LayoutDashboard, pipeline: KanbanSquare, valuation: ClipboardList, unassigned: Inbox,
+  kpi: BarChart3, academy: BookOpen, overview: LayoutDashboard, pipeline: KanbanSquare, valuation: ClipboardList, unassigned: Inbox,
   property: Building2, listing: Megaphone, clients: UserRound, contracts: FileText, tasks: ListChecks,
   team: Users, financing: Banknote, commission: Coins, statement: FileSpreadsheet, revenue: TrendingUp, ledger: NotebookPen,
   invoice: ReceiptText, credit: FileMinus, aml: ShieldCheck, 'docs-check': FileCheck2, bell: Bell, settings: Settings, help: HelpCircle,
