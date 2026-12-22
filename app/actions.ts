@@ -4,6 +4,7 @@ import { headers } from 'next/headers';
 import { createClient } from '@supabase/supabase-js';
 import { contactSchema, fieldErrors, GDPR_TEXT, HONEYPOT_FIELD, GDPR_TEXT_CONTACT, type FieldErrors } from '@/lib/schemas';
 import { demoMode } from '@/lib/data';
+import { sendLeadAck } from '@/lib/lead-mail';
 import { clientIp, FORM_LIMIT_PER_10_MIN, FORM_LIMIT_PER_DAY, throttleKey, TOO_MANY } from '@/lib/throttle';
 
 export type FormState =
@@ -65,5 +66,7 @@ export async function submitContact(_prev: FormState, data: FormData): Promise<F
     kind, name, phone, email: email || null, message, payload: context ? { context } : {},
     gdpr_consent: gdpr, gdpr_consent_text: GDPR_TEXT_CONTACT, marketing_consent: false,
   });
+  // Potvrdenie klientovi (kontakt a dopyt). Chyba odoslania nikdy nezhodí uloženie dopytu.
+  if (saved === 'ok') await sendLeadAck({ kind, name, email: email || null, gdpr });
   return result(saved);
 }
