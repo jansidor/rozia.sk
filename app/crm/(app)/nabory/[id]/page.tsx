@@ -327,21 +327,8 @@ export default async function MandateDetail({ params, searchParams }: { params: 
           <p className="mt-1"><Link href={`/crm/aml/${m.id}/`} className="font-semibold text-green-700 underline-offset-4 hover:underline">AML / KYC: dotazník a overenie totožnosti →</Link></p>
           </>
         )}
-        {documents.length === 0 ? <p className="mt-3 text-muted">Pre tento nábor zatiaľ nie sú pravidlá dokumentov.</p> : (
-          <ul className="mt-3 space-y-1">
-            {documents.map((d) => (
-              <li key={d.template_code}>
-                {d.template_missing
-                  ? <span className="font-medium">{d.title ?? d.template_code}</span>
-                  : <a href={`/crm/sablony/${d.template_code}/`} className="font-medium text-green-700 underline hover:text-green-950" download>{d.title ?? d.template_code}</a>}{' '}
-                <span className={d.requirement === 'povinna' ? 'font-semibold text-danger' : 'text-muted'}>{d.requirement === 'povinna' ? '(povinný)' : '(odporúčaný)'}</span>
-                {d.template_missing && <span className="text-base text-muted"> · šablóna zatiaľ nie je v knižnici</span>}
-              </li>
-            ))}
-          </ul>
-        )}
-        {active && <p className="mt-2 text-base text-muted">LV nahraté nižšie v Dokumentácii sa len ukladá. Do zmlúv sa údaje z LV načítajú v časti <Link href="?krok=1#obchod" className="text-green-700 underline">Obchod, krok 1: Načítať údaje z LV do zmlúv</Link>.</p>}
-        <p className="mt-2 text-base text-muted">Kliknutím stiahnete prázdnu šablónu. Celá knižnica je v menu Šablóny; vypĺňanie dokumentov pribudne neskôr.</p>
+        <p className="mt-3"><Link href={`/crm/sablony/?typ=${encodeURIComponent(m.property_type ?? '')}&transakcia=${encodeURIComponent(m.transaction ?? 'predaj')}#povinne`} className="font-semibold text-green-700 underline-offset-4 hover:underline">Povinné a odporúčané vzory dokumentov pre tento nábor →</Link></p>
+        {!m.anonymized_at && <p className="mt-2 text-base text-muted">LV nahraté nižšie v Dokumentácii sa po nahratí prečíta v prehliadači: údaje o nehnuteľnosti sa uložia do zmlúv, vlastníci len so súhlasom klienta. Zmluvy z LV sa generujú v časti <Link href="?krok=1#obchod" className="text-green-700 underline">Obchod, krok 1</Link>.</p>}
       </section>
 
       {!m.anonymized_at && fileRows != null && (
