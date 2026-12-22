@@ -3,6 +3,10 @@
 -- Percento je len evidencia: výpočet provízií (0018, pásma 60/70 %) sa tu nemení.
 begin;
 
+-- Súkromný bucket na fotky používateľov (max 2 MB, len JPEG). Bez politík: súbory nahráva a podpisuje server po kontrole prístupu.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('crm-staff-photos', 'crm-staff-photos', false, 2097152, array['image/jpeg']) on conflict (id) do nothing;
+
 create table staff_profiles (
   staff_id uuid primary key references staff (id) on delete cascade,
   phone text check (phone is null or char_length(phone) <= 40),
@@ -15,6 +19,7 @@ create table staff_profiles (
   zip text check (zip is null or char_length(zip) <= 12),
   city text check (city is null or char_length(city) <= 100),
   past_closed_cases int not null default 0 check (past_closed_cases between 0 and 100000),
+  photo_path text check (photo_path is null or photo_path ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}\.jpg$'), -- fotka v buckete crm-staff-photos
   position text check (position is null or char_length(position) <= 80),   -- pozícia v hierarchii (admin)
   supervisor_id uuid references staff (id) on delete set null,               -- nadriadený (admin)
   commission_pct numeric(5, 2) check (commission_pct is null or commission_pct between 0 and 100), -- percento (admin), len evidencia
@@ -93,5 +98,25 @@ begin
 end $$;
 revoke all on function admin_set_staff_profile(uuid, text, text, date, text, text, text, text, text, text, text, int, text, uuid, numeric) from public, anon;
 grant execute on function admin_set_staff_profile(uuid, text, text, date, text, text, text, text, text, text, text, int, text, uuid, numeric) to authenticated;
+
+-- Fotka: používateľ svoju, admin ktorúkoľvek. Predchádzajúci súbor ide do fronty na zmazanie (0029). NULL fotku odstráni.
+create function set_staff_photo(p_staff uuid, p_path text) returns void language plpgsql security definer set search_path = public as
+$$
+declare old text;
+begin
+  if not exists (select 1 from staff where id = auth.uid() and active) then raise exception 'Nedostatočné oprávnenie'; end if;
+  if p_staff <> auth.uid() and not app_is_admin() then raise exception 'Nedostatočné oprávnenie'; end if;
+  if not exists (select 1 from staff where id = p_staff) then raise exception 'Zamestnanec neexistuje'; end if;
+  if p_path is not null and p_path !~ ('^' || p_staff::text || '/[0-9a-f-]{36}\.jpg$') then raise exception 'Neplatná fotka'; end if;
+  select photo_path into old from staff_profiles where staff_id = p_staff;
+  insert into staff_profiles (staff_id, photo_path) values (p_staff, p_path)
+    on conflict (staff_id) do update set photo_path = excluded.photo_path, updated_at = now();
+  if old is not null and old is distinct from p_path then
+    insert into file_purge_queue (bucket, path) values ('crm-staff-photos', old);
+  end if;
+  perform audit('staff.photo', 'staff', p_staff::text, jsonb_build_object('removed', p_path is null));
+end $$;
+revoke all on function set_staff_photo(uuid, text) from public, anon;
+grant execute on function set_staff_photo(uuid, text) to authenticated;
 
 commit;

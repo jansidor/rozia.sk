@@ -52,6 +52,18 @@ begin
   perform pg_temp.login(b2);
   select count(*) into n from staff_profiles where staff_id = b1; assert n = 0, 'C1 cudzia karta je skrytá';
 
+  -- fotka
+  perform pg_temp.login(b1);
+  perform set_staff_photo(b1, b1::text || '/11111111-1111-1111-1111-111111111111.jpg');
+  perform set_staff_photo(b1, b1::text || '/22222222-2222-2222-2222-222222222222.jpg');
+  perform pg_temp.logout();
+  select count(*) into n from file_purge_queue where bucket = 'crm-staff-photos'; assert n = 1, 'D1 stará fotka ide na zmazanie';
+  perform pg_temp.login(b2);
+  failed := false; begin perform set_staff_photo(b1, null); exception when others then failed := true; end;
+  assert failed, 'D2 cudziu fotku nemožno meniť';
+  failed := false; begin perform set_staff_photo(b2, b1::text || '/33333333-3333-3333-3333-333333333333.jpg'); exception when others then failed := true; end;
+  assert failed, 'D3 cesta musí patriť používateľovi';
+
   perform pg_temp.logout();
   raise notice 'VŠETKY TESTY 0058 PRESLI';
 end $$;

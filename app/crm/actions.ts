@@ -387,6 +387,18 @@ export async function saveMyProfile(data: FormData): Promise<void> {
   redirect(back(CRM_ACCOUNT, { ok: 'Údaje sú uložené.' }));
 }
 
+/** Zmazanie fotky používateľa (svojej, admin ktorejkoľvek). Súbor sa zmaže v dennej údržbe. */
+export async function removeStaffPhoto(data: FormData): Promise<void> {
+  const { me } = await requireStaff();
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(back(CRM_HOME, { chyba: GENERIC }));
+  const target = id === me.id ? CRM_ACCOUNT : TEAM;
+  const supa = await crmClient();
+  const { error } = await supa.rpc('set_staff_photo', { p_staff: id, p_path: null });
+  if (error) redirect(back(target, { chyba: friendlyError(error.message) }));
+  redirect(back(target, { ok: 'Fotka je zmazaná.' }));
+}
+
 /** Admin doplní kartu používateľa vrátane pozície v hierarchii, nadriadeného a percenta. */
 export async function saveStaffProfile(data: FormData): Promise<void> {
   await requireStaff('admin');

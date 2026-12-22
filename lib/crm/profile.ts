@@ -70,3 +70,6 @@ export function hierarchyDepth(id: string, supervisorOf: Map<string, string | nu
   while (cur && depth < 50) { depth += 1; cur = supervisorOf.get(cur) ?? null; }
   return depth;
 }
+
+export const STAFF_PHOTO_BUCKET = 'crm-staff-photos';
+export const STAFF_PHOTO_MAX_BYTES = 2 * 1024 * 1024;

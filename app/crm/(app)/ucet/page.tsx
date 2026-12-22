@@ -4,10 +4,13 @@ import { Flash, PageTitle } from '@/components/crm-ui';
 import { Button } from '@/components/ui/button';
 import { inputStyles } from '@/components/ui/field';
 import { AVAILABILITY_LABEL, ROLE_LABEL } from '@/lib/crm/nav';
-import { saveMyProfile, setMyAvailability, setPassword } from '../../actions';
+import { removeStaffPhoto, saveMyProfile, setMyAvailability, setPassword } from '../../actions';
 import { StaffProfileFields, type ProfileValues } from '@/components/staff-profile-fields';
 import { PushSettings, type PushSub } from '@/components/push-settings';
 import { pushPublicKey } from '@/lib/crm/push';
+import { StaffPhoto } from '@/components/staff-photo';
+import { signedUrls } from '@/lib/crm/service';
+import { STAFF_PHOTO_BUCKET } from '@/lib/crm/profile';
 
 export const metadata: Metadata = { title: 'Môj účet' };
 
@@ -19,9 +22,11 @@ export default async function Account({ searchParams }: { searchParams: Promise<
   const { data } = await supa.from('staff').select('away_until, branch:branches(name)').eq('id', me.id).maybeSingle();
   const { data: prof } = await supa
     .from('staff_profiles')
-    .select('phone, birth_date, billing_name, ico, dic, ic_dph, address, zip, city, past_closed_cases, position, supervisor_id, commission_pct')
+    .select('phone, birth_date, billing_name, ico, dic, ic_dph, address, zip, city, past_closed_cases, position, supervisor_id, commission_pct, photo_path')
     .eq('staff_id', me.id)
     .maybeSingle();
+  const photoPath = (prof?.photo_path as string | null) ?? null;
+  const photoUrl = photoPath ? (await signedUrls(STAFF_PHOTO_BUCKET, [photoPath])).get(photoPath) ?? null : null;
   let supervisorName: string | null = null;
   if (prof?.supervisor_id) {
     const { data: sup } = await supa.from('staff').select('full_name').eq('id', prof.supervisor_id).maybeSingle();
@@ -84,6 +89,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
             {prof?.commission_pct != null ? ` · percento: ${String(prof.commission_pct).replace('.', ',')} %` : ''}.
             {' '}Pozíciu, nadriadeného a percento nastavuje admin. Osobné a fakturačné údaje vidíte len vy a admin.
           </p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2"><StaffPhoto id={me.id} name={me.fullName} url={photoUrl} removeAction={removeStaffPhoto} /></div>
           <form action={saveMyProfile} className="mt-4 grid gap-4 sm:grid-cols-2">
             <StaffProfileFields prefix="me" v={{ full_name: me.fullName, email: me.email, ...(prof as Partial<ProfileValues> | null) }} />
             <div className="sm:col-span-2"><Button type="submit">Uložiť údaje</Button></div>

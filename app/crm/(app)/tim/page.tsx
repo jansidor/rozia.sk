@@ -4,7 +4,10 @@ import { Empty, Flash, PageTitle, mailHref } from '@/components/crm-ui';
 import { Button } from '@/components/ui/button';
 import { inputStyles } from '@/components/ui/field';
 import { AVAILABILITY_LABEL, ROLE_LABEL, isRole } from '@/lib/crm/nav';
-import { inviteStaff, saveStaffProfile, updateStaff } from '../../actions';
+import { inviteStaff, removeStaffPhoto, saveStaffProfile, updateStaff } from '../../actions';
+import { StaffPhoto } from '@/components/staff-photo';
+import { signedUrls } from '@/lib/crm/service';
+import { STAFF_PHOTO_BUCKET } from '@/lib/crm/profile';
 import { StaffProfileFields } from '@/components/staff-profile-fields';
 import { hierarchyDepth, supervisorChoices } from '@/lib/crm/profile';
 
@@ -18,7 +21,7 @@ interface Branch { id: string; name: string }
 interface Profile {
   staff_id: string; phone: string | null; birth_date: string | null; billing_name: string | null; ico: string | null; dic: string | null;
   ic_dph: string | null; address: string | null; zip: string | null; city: string | null; past_closed_cases: number;
-  position: string | null; supervisor_id: string | null; commission_pct: number | null;
+  photo_path: string | null; position: string | null; supervisor_id: string | null; commission_pct: number | null;
 }
 
 function RoleSelect({ id, value }: { id: string; value?: string }) {
@@ -48,9 +51,11 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ o
     supa.from('staff').select('id, full_name, email, role, branch_id, availability, away_until, active').order('active', { ascending: false }).order('full_name'),
     supa.from('branches').select('id, name').eq('active', true).order('name'),
     supa.from('mandates').select('broker_id').eq('status', 'aktivny'),
-    supa.from('staff_profiles').select('staff_id, phone, birth_date, billing_name, ico, dic, ic_dph, address, zip, city, past_closed_cases, position, supervisor_id, commission_pct'),
+    supa.from('staff_profiles').select('staff_id, phone, birth_date, billing_name, ico, dic, ic_dph, address, zip, city, past_closed_cases, photo_path, position, supervisor_id, commission_pct'),
   ]);
   const profiles = new Map(((profileRows ?? []) as Profile[]).map((p) => [p.staff_id, p]));
+  const photoPaths = [...profiles.values()].flatMap((p) => (p.photo_path ? [p.photo_path] : []));
+  const photoUrls = await signedUrls(STAFF_PHOTO_BUCKET, photoPaths);
   const supervisorOf = new Map<string, string | null>([...profiles].map(([id, p]) => [id, p.supervisor_id]));
   // Poradie podľa hierarchie: najprv tí bez nadriadeného, potom podriadení pod svojím nadriadeným.
   const raw = (staff ?? []) as Member[];
@@ -166,6 +171,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ o
                 </details>
                 <details className="mt-1">
                   <summary className="min-h-11 cursor-pointer content-center font-medium text-green-700">Karta používateľa: hierarchia, osobné a fakturačné údaje</summary>
+                  <div className="mt-3 grid gap-4 sm:grid-cols-2"><StaffPhoto id={m.id} name={m.full_name} url={prof?.photo_path ? photoUrls.get(prof.photo_path) ?? null : null} removeAction={removeStaffPhoto} /></div>
                   <form action={saveStaffProfile} className="mt-3 grid gap-4 sm:grid-cols-2">
                     <input type="hidden" name="id" value={m.id} />
                     <div>

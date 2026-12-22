@@ -8,6 +8,7 @@ export const KNOWN: readonly string[] = [
   'Nadriadený neexistuje',
   'Používateľ nemôže byť sám sebe nadriadený',
   'Meno je príliš dlhé',
+  'Neplatná fotka',
   'Len maklér môže vrátiť ocenenie',
   'Ocenenie nie je vaše',
   'Ocenenie už má nábor a vrátiť sa nedá',

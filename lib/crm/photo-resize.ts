@@ -46,3 +46,13 @@ export async function uploadPhoto(listingId: string, file: Blob, position?: numb
     return 'Fotku sa nepodarilo odoslať. Skontrolujte pripojenie.';
   }
 }
+
+/** Fotka používateľa: jedna veľkosť, najviac 512 px, JPEG (prekreslením sa zahodí EXIF). */
+export async function resizeAvatar(file: Blob): Promise<Blob> {
+  const img = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  try {
+    return await draw(img, 512, 0.85);
+  } finally {
+    img.close();
+  }
+}
