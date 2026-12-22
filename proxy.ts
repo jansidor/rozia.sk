@@ -49,6 +49,8 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const first = pathname.split('/')[1] ?? '';
   if (first === 'crm') return crmProxy(request);
+  // Verejný stav obchodu pre klienta (/stav/<kód>/): bez prefixu jazyka, vlastný layout.
+  if (first === 'stav') return NextResponse.next();
   const url = request.nextUrl.clone();
 
   if (first === defaultLocale) {

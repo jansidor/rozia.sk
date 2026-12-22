@@ -423,6 +423,25 @@ export async function closeDeal(data: FormData): Promise<void> {
   redirect(`${mandatePage(id)}?${new URLSearchParams({ ok: 'Obchod je uzavretý a označený zelenou fajkou v zozname.' }).toString()}#obchod`);
 }
 
+/** Odkaz pre klienta na stav obchodu (create_deal_share, 0052). Kód sa ukazuje len v detaile náboru. */
+export async function createDealShare(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(back('/crm/nabory/', { chyba: GENERIC }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('create_deal_share', { p_mandate: id });
+  if (error) redirect(`${mandatePage(id)}?${new URLSearchParams({ chyba: friendlyError(error.message) }).toString()}#odkaz-klient`);
+  redirect(`${mandatePage(id)}?${new URLSearchParams({ ok: 'Odkaz pre klienta je vytvorený.' }).toString()}#odkaz-klient`);
+}
+
+export async function revokeDealShare(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(back('/crm/nabory/', { chyba: GENERIC }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('revoke_deal_share', { p_mandate: id });
+  if (error) redirect(`${mandatePage(id)}?${new URLSearchParams({ chyba: friendlyError(error.message) }).toString()}#odkaz-klient`);
+  redirect(`${mandatePage(id)}?${new URLSearchParams({ ok: 'Odkaz pre klienta je zrušený, prestal fungovať.' }).toString()}#odkaz-klient`);
+}
+
 /** Omylom uzavretý obchod vráti do aktívnych len admin (reopen_deal, 0016). */
 export async function reopenDeal(data: FormData): Promise<void> {
   const id = text(data, 'id');
