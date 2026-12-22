@@ -830,3 +830,24 @@ export async function setBrokerGoal(data: FormData): Promise<void> {
   revalidatePath(page);
   redirect(back(page, { ok: parsed.payout === null && parsed.deals === null ? 'Cieľ je zrušený.' : 'Cieľ je uložený.' }));
 }
+
+/** Uloží záznam z hovoru ako poznámku ku klientovi (add_client_note) a voliteľne úlohu (add_crm_task). */
+export async function saveCall(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  const summary = text(data, 'summary');
+  const step = text(data, 'next_step');
+  const due = parseDue(text(data, 'due'));
+  const time = parseTime(text(data, 'time'));
+  if (!UUID.test(id) || summary.length === 0 || summary.length > 1500 || step.length > 200 || due === undefined || time === undefined || (time !== null && due === null)) redirect(back(CLIENTS, { chyba: GENERIC }));
+  const page = `${CLIENTS}${id}/`;
+  const supa = await crmClient();
+  const { error } = await supa.rpc('add_client_note', { p_client: id, p_body: `Hovor: ${summary}` });
+  if (error) redirect(back(page, { chyba: friendlyError(error.message) }));
+  if (step) {
+    const { error: taskError } = await supa.rpc('add_crm_task', { p_title: step, p_due: due, p_client: id, p_time: time });
+    if (taskError) redirect(back(page, { chyba: `Poznámka je uložená, ale úlohu sa nepodarilo vytvoriť: ${friendlyError(taskError.message)}` }));
+    revalidatePath('/crm', 'layout');
+  }
+  revalidatePath(page);
+  redirect(back(page, { ok: step ? 'Poznámka z hovoru a úloha sú uložené.' : 'Poznámka z hovoru je uložená.' }));
+}
