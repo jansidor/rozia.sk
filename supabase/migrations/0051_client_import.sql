@@ -6,11 +6,7 @@ begin;
 create or replace function norm_email(p text) returns text language sql immutable as
 $$ select case when position('@' in btrim(coalesce(p, ''))) > 1 then lower(btrim(p)) end $$;
 
--- Telefón: len číslice, bez predvoľby 00/421 a úvodnej 0; platné je aspoň 7 číslic.
-create or replace function norm_phone(p text) returns text language sql immutable as
-$$ select case when length(d) >= 7 then d end
-   from (select regexp_replace(regexp_replace(regexp_replace(regexp_replace(coalesce(p, ''), '[^0-9]', '', 'g'),
-         '^00', ''), '^421', ''), '^0', '') as d) s $$;
+-- Telefón sa porovnáva existujúcou norm_phone() (0005): posledných 9 číslic, bez predvoľby.
 
 create index if not exists clients_norm_email on clients (norm_email(email)) where anonymized_at is null;
 create index if not exists clients_norm_phone on clients (norm_phone(phone)) where anonymized_at is null;
