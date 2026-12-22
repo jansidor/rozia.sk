@@ -42,3 +42,31 @@ describe('knižnica šablón v CRM', () => {
     expect(g[1]!.items[0]!.version).toBe(2);
   });
 });
+
+import { groupBySection, sectionOf } from '../lib/crm/templates';
+describe('sekcie a hľadanie v knižnici šablón', () => {
+  const t = (code: string, title: string, category: string | null = null) => ({ code, title, category, version: 1, format: 'docx' });
+  it('zaradí podľa zmyslu', () => {
+    expect(sectionOf(t('a', 'Dohoda o sprostredkovani kupy - spotrebitel'))).toBe('Dohody o sprostredkovaní kúpy');
+    expect(sectionOf(t('a', 'Dohoda o sprostredkovani predaja - v priestoroch'))).toBe('Dohody o sprostredkovaní predaja');
+    expect(sectionOf(t('a', 'Dohoda o sprostredkovani nájmu N+', 'Nájom plus'))).toBe('Dohody o sprostredkovaní nájmu');
+    expect(sectionOf(t('trojdohoda-byt', 'Rezervačná trojdohoda byt'))).toBe('Rezervácie');
+    expect(sectionOf(t('x', 'ziadost o vydanie upi'))).toBe('Kataster a vecné bremená');
+    expect(sectionOf(t('x', 'dohoda o zruseni vecneho bremena'))).toBe('Kataster a vecné bremená');
+    expect(sectionOf(t('x', 'urgencia zapisu do katastra'))).toBe('Kataster a vecné bremená');
+    expect(sectionOf(t('x', 'Žiadosť o zmenu odberateľa elektriny'))).toBe('Žiadosti');
+    expect(sectionOf(t('x', 'Elektronická sprostredkovateľská zmluva 3 PRILOHY'))).toBe('Ostatné');
+    expect(sectionOf(t('x', 'Prihláška odberu vody'))).toBe('Prihlášky a odhlášky');
+    expect(sectionOf(t('x', 'Odhláška odberu vody'))).toBe('Prihlášky a odhlášky');
+    expect(sectionOf(t('x', 'Plnomocenstvo prevod domu'))).toBe('Plnomocenstvá');
+    expect(sectionOf(t('x', 'Pracovný list byt'))).toBe('Protokoly a pracovné listy');
+    expect(sectionOf(t('x', 'Dodatok Zmena nájomného', 'Nájom plus'))).toBe('Nájom plus');
+    expect(sectionOf(t('x', 'AML dotazník'))).toBe('Ostatné');
+  });
+  it('hľadá bez diakritiky a vo všetkých slovách', () => {
+    const rows = [t('a', 'Rezervačná trojdohoda byt'), t('b', 'Rezervačná trojdohoda dom'), t('c', 'Pracovný list byt')];
+    expect(groupBySection(rows, 'rezervacna BYT').flatMap((g) => g.items.map((i) => i.code))).toEqual(['a']);
+    expect(groupBySection(rows, 'protokoly')).toHaveLength(1);
+    expect(groupBySection(rows, 'zzz')).toEqual([]);
+  });
+});
