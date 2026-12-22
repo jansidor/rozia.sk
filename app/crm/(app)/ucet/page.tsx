@@ -76,6 +76,12 @@ export default async function Account({ searchParams }: { searchParams: Promise<
             <Button type="submit">Uložiť heslo</Button>
           </form>
         </section>
+
+        <section className="rounded-2xl border border-subtle bg-white p-5 shadow-card md:col-span-2" aria-labelledby="export">
+          <h2 id="export" className="text-xl font-semibold">Export mojich dát</h2>
+          <p className="mt-1 text-muted">Jeden ZIP s tabuľkami (CSV): vaši klienti, poznámky, dopyty, nábory a obchody, termíny, inzeráty, úlohy a pohyby provízií. Len to, čo patrí vám. Obsahuje osobné údaje klientov, uložte ho bezpečne.</p>
+          <a href="/crm/ucet/export/" download className="mt-4 inline-flex min-h-11 items-center rounded-xl border-2 border-green-950 bg-white px-4 font-semibold hover:bg-green-50">Stiahnuť export (ZIP)</a>
+        </section>
       </div>
     </>
   );
