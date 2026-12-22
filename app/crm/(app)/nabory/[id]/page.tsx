@@ -255,7 +255,7 @@ export default async function MandateDetail({ params, searchParams }: { params: 
 
       {deadlineRows != null && !m.anonymized_at && <MandateDeadlines mandateId={m.id} deadlines={deadlineRows as DeadlineRow[]} today={todayBratislava()} canEdit={active} />}
 
-      {active && !m.anonymized_at && <VisitNote mandateId={m.id} today={todayBratislava()} />}
+      {active && !m.anonymized_at && <VisitNote mandateId={m.id} today={todayBratislava()} clientPhone={client?.phone} clientEmail={client?.email} />}
 
       <section className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="poznamky">
         <h2 id="poznamky" className="text-lg font-semibold">Poznámky</h2>
