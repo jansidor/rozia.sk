@@ -21,4 +21,12 @@ describe('klienti', () => {
     expect(clientDisplayName({ full_name: 'Jana Nováková', is_company: true, company_name: 'Firma s.r.o.' })).toBe('Firma s.r.o. (Jana Nováková)');
     expect(clientDisplayName({ full_name: 'Jana Nováková', is_company: false, company_name: 'X' })).toBe('Jana Nováková');
   });
+
+  it('stránkovanie: n a p sa overujú, predvolené sa do URL nepíšu', () => {
+    const f = parseClientFilters({ n: '25', p: '3' }, true);
+    expect([f.n, f.p]).toEqual([25, 3]);
+    expect(parseClientFilters({ n: '7', p: '-1' }, true)).toMatchObject({ n: 10, p: 1 });
+    expect(clientsHref(f, { p: 4 })).toBe('/crm/klienti/?n=25&p=4');
+    expect(clientsHref(f, { n: 10, p: 1 }, '/crm/klienti/csv/')).toBe('/crm/klienti/csv/');
+  });
 });

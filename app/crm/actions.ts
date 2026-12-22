@@ -760,6 +760,48 @@ export async function deleteClientNote(data: FormData): Promise<void> {
   redirect(back(page, { ok: 'Poznámka je zmazaná.' }));
 }
 
+/** Upraví údaje klienta (update_client, 0061); duplicitu kontroluje databáza v celej kancelárii. */
+export async function updateClient(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(back(CLIENTS, { chyba: GENERIC }));
+  const edit = `${CLIENTS}${id}/upravit/`;
+  const supa = await crmClient();
+  const isCompany = text(data, 'is_company') === '1';
+  const { error } = await supa.rpc('update_client', {
+    p_client: id, p_name: text(data, 'full_name'), p_phone: text(data, 'phone'), p_email: text(data, 'email'),
+    p_address: text(data, 'address'), p_is_company: isCompany, p_company: text(data, 'company_name'),
+  });
+  if (error) redirect(back(edit, { chyba: friendlyError(error.message) }));
+  revalidatePath(CLIENTS);
+  redirect(back(`${CLIENTS}${id}/`, { ok: 'Klient je uložený.' }));
+}
+
+/** Zmaže klienta (delete_client, 0061). Vyžaduje potvrdenie; klienta s náborom, dokumentom, faktúrou alebo ocenením databáza nezmaže. */
+export async function deleteClient(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(back(CLIENTS, { chyba: GENERIC }));
+  const edit = `${CLIENTS}${id}/upravit/`;
+  if (text(data, 'confirm') !== '1') redirect(back(edit, { chyba: 'Potvrďte, že klienta naozaj chcete zmazať.' }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('delete_client', { p_client: id });
+  if (error) redirect(back(edit, { chyba: friendlyError(error.message) }));
+  revalidatePath(CLIENTS);
+  redirect(back(CLIENTS, { ok: 'Klient je zmazaný.' }));
+}
+
+/** Anonymizuje klienta na žiadosť (anonymize_client, 0061); údaje sa nevratne zmažú. */
+export async function anonymizeClient(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(back(CLIENTS, { chyba: GENERIC }));
+  const edit = `${CLIENTS}${id}/upravit/`;
+  if (text(data, 'confirm') !== '1') redirect(back(edit, { chyba: 'Potvrďte, že klienta naozaj chcete anonymizovať.' }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('anonymize_client', { p_client: id });
+  if (error) redirect(back(edit, { chyba: friendlyError(error.message) }));
+  revalidatePath(CLIENTS);
+  redirect(back(CLIENTS, { ok: 'Klient je anonymizovaný.' }));
+}
+
 /** Admin pridelí klienta maklérovi (assign_client, 0027). */
 export async function assignClient(data: FormData): Promise<void> {
   const id = text(data, 'id');
