@@ -72,3 +72,31 @@ describe('termíny náboru v kalendári', () => {
     expect(ics).toContain('SUMMARY:Koniec rezervácie: Byt');
   });
 });
+
+describe('odber kalendára', () => {
+  it('odber pridá obnovenie a vynechá poznámku, bez odberu hlavičky nie sú', () => {
+    const tk = { id: '1', title: 'Obhliadka', note: 'tajné', due_date: '2026-12-31', done_at: null };
+    const sub = buildIcs([tk], new Date('2026-12-22T10:00:00Z'), [], { subscribe: true });
+    expect(sub).toContain('REFRESH-INTERVAL;VALUE=DURATION:PT1H');
+    expect(sub).toContain('X-PUBLISHED-TTL:PT1H');
+    expect(sub).not.toContain('tajné');
+    expect(buildIcs([tk])).not.toContain('REFRESH-INTERVAL');
+  });
+  it('adresa odberu a tvar kódu', async () => {
+    const { feedUrl, isFeedToken } = await import('../lib/crm/calendar-url');
+    const tok = 'a'.repeat(48);
+    expect(feedUrl('https://rozia.najbyvanie.sk/', tok)).toBe(`https://rozia.najbyvanie.sk/api/kalendar/${tok}/rozia.ics`);
+    expect(feedUrl('https://rozia.najbyvanie.sk', tok, 'webcal')).toBe(`webcal://rozia.najbyvanie.sk/api/kalendar/${tok}/rozia.ics`);
+    expect(isFeedToken(tok)).toBe(true);
+    expect(isFeedToken('abc')).toBe(false);
+    expect(isFeedToken(`${tok}x`)).toBe(false);
+  });
+  it('migrácia 0055: funkcie podľa kódu len pre server, žiadny grant pre anon', async () => {
+    const { readFileSync } = await import('node:fs');
+    const sql = readFileSync(new URL('../supabase/migrations/0055_calendar_feeds.sql', import.meta.url), 'utf8');
+    expect(sql).toMatch(/revoke all on function calendar_feed_tasks\(text\) from public, anon, authenticated;\ngrant execute on function calendar_feed_tasks\(text\) to service_role;/);
+    expect(sql).toMatch(/revoke all on function calendar_feed_deadlines\(text\) from public, anon, authenticated;\ngrant execute on function calendar_feed_deadlines\(text\) to service_role;/);
+    expect(sql).not.toMatch(/to anon/);
+    expect(sql).not.toMatch(/\bnote\b.*from crm_tasks/);
+  });
+});

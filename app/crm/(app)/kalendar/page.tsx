@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
+import { ChevronLeft, CalendarSync, ChevronRight, Download } from 'lucide-react';
 import { requireStaff } from '@/lib/crm/session';
 import { PageTitle } from '@/components/crm-ui';
 import { monthGrid, monthKey, monthLabel, parseMonth, shiftMonth, type CalTask } from '@/lib/crm/calendar';
@@ -38,7 +38,10 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           <Link href={`/crm/kalendar/?m=${monthKey(next.year, next.month)}`} className={navLink} aria-label="Nasledujúci mesiac"><ChevronRight aria-hidden className="size-4" /></Link>
           <Link href="/crm/kalendar/" className={navLink}>Dnes</Link>
         </div>
-        <a href="/crm/kalendar/ics/" className={navLink}><Download aria-hidden className="size-4" /> Stiahnuť .ics</a>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/crm/ucet/#kalendar" className={navLink}><CalendarSync aria-hidden className="size-4" /> Prepojiť s mojím kalendárom</Link>
+          <a href="/crm/kalendar/ics/" className={navLink}><Download aria-hidden className="size-4" /> Stiahnuť .ics</a>
+        </div>
       </div>
 
       <div className="hidden grid-cols-7 gap-px overflow-hidden rounded-2xl bg-subtle ring-1 ring-subtle md:grid">
