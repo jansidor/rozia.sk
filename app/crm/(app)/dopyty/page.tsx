@@ -1,71 +1,107 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Plus } from 'lucide-react';
+import { ButtonLink } from '@/components/ui/button';
 import { requireStaff } from '@/lib/crm/session';
 import { webLeads, type WebLead, type WebLeadKind } from '@/lib/crm/service';
-import { Empty, PageTitle, dateTime, mailHref } from '@/components/crm-ui';
+import { Empty, Flash, PageTitle, dateTime, mailHref, one } from '@/components/crm-ui';
+import { propertyTypeLabel } from '@/lib/crm/mandate';
+import { describeWish, type Wish } from '@/lib/crm/wishes';
 
-export const metadata: Metadata = { title: 'Dopyty z webu' };
+export const metadata: Metadata = { title: 'Dopyty' };
 export const dynamic = 'force-dynamic';
 
 const KIND_SK: Record<WebLeadKind, string> = { kariera: 'Kariéra', kontakt: 'Kontakt', dopyt: 'Dopyt k inzerátu', ocenenie: 'Ocenenie' };
-const isKind = (v: unknown): v is WebLeadKind => typeof v === 'string' && Object.hasOwn(KIND_SK, v);
+type Source = 'vsetky' | 'crm' | 'web';
+const SOURCES: { value: Source; label: string }[] = [{ value: 'vsetky', label: 'Všetky' }, { value: 'crm', label: 'Z CRM' }, { value: 'web', label: 'Z webu' }];
 
-function detail(l: WebLead): string | null {
+interface WishRow extends Wish { client_id: string; created_at: string; client: { full_name: string } | { full_name: string }[] | null }
+
+/** Jednotný riadok: dopyt zapísaný v CRM aj dopyt z webového formulára majú rovnaké stĺpce. */
+interface Item { key: string; at: string; source: 'CRM' | 'Web'; who: string; href: string | null; contact: Contact; place: string; type: string; note: string | null }
+type Contact = { phone: string | null; email: string | null };
+
+function webItem(l: WebLead): Item {
   const p = l.payload ?? {};
-  if (typeof p.context === 'string' && p.context) return p.context;
-  if (l.kind === 'ocenenie') {
-    const parts = [p.address, p.locality, p.areaM2 ? `${p.areaM2} m²` : null, p.estimate ? `odhad ${p.estimate}` : null].filter((x) => typeof x === 'string' || typeof x === 'number');
-    return parts.length ? parts.join(' · ') : null;
-  }
-  return null;
+  const place = [p.locality, p.address].find((x) => typeof x === 'string' && x) as string | undefined;
+  const context = typeof p.context === 'string' && p.context ? p.context : null;
+  return {
+    key: `w-${l.id}`, at: l.created_at, source: 'Web', who: l.name, href: null, contact: { phone: l.phone, email: l.email },
+    place: place ?? '–', type: KIND_SK[l.kind] ?? l.kind, note: [context, l.message].filter(Boolean).join(' · ') || null,
+  };
 }
 
-export default async function WebLeads({ searchParams }: { searchParams: Promise<{ typ?: string }> }) {
-  const { typ } = await searchParams;
-  await requireStaff('admin');
-  const kind = isKind(typ) ? typ : null;
-  const rows = await webLeads(kind);
-  const tab = (active: boolean) =>
-    `min-h-11 content-center rounded-xl border px-4 text-base font-medium ${active ? 'border-green-950 bg-green-950 text-white' : 'border-control bg-white'}`;
+export default async function Inquiries({ searchParams }: { searchParams: Promise<{ zdroj?: string; ok?: string; chyba?: string }> }) {
+  const sp = await searchParams;
+  const { supa, me } = await requireStaff('broker', 'admin');
+  const isAdmin = me.role === 'admin';
+  const source: Source = SOURCES.find((s) => s.value === sp.zdroj)?.value ?? 'vsetky';
+
+  const [{ data: wData, error: wErr }, leads] = await Promise.all([
+    source === 'web'
+      ? Promise.resolve({ data: [] as unknown[], error: null })
+      : supa.from('client_wishes').select('id, client_id, transaction, property_type, localities, price_min, price_max, area_min, rooms_min, created_at, client:clients(full_name)').order('created_at', { ascending: false }).limit(300),
+    isAdmin && source !== 'crm' ? webLeads(null) : Promise.resolve([] as WebLead[]),
+  ]);
+  const wishes = (wData ?? []) as unknown as WishRow[];
+  const items: Item[] = [
+    ...wishes.map<Item>((w) => ({
+      key: `c-${w.id}`, at: w.created_at, source: 'CRM', who: one(w.client)?.full_name ?? 'Klient', href: `/crm/klienti/${w.client_id}/`, contact: { phone: null, email: null },
+      place: w.localities.length ? w.localities.join(', ') : '–', type: w.property_type ? propertyTypeLabel(w.property_type) : 'Akýkoľvek typ',
+      note: describeWish(w),
+    })),
+    ...(leads ?? []).map(webItem),
+  ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+
+  const tab = (active: boolean) => `inline-flex min-h-10 items-center rounded-lg px-3 text-base font-medium ${active ? 'bg-green-950 text-white' : 'text-green-950 hover:bg-green-50'}`;
+  const th = 'whitespace-nowrap px-3 py-3 text-left text-base font-semibold uppercase text-muted';
 
   return (
     <>
-      <PageTitle lead="Správy z formulárov na webe rozia.sk (kariéra, kontakt, dopyt k inzerátu, ocenenie). Najnovšie hore, mažú sa po lehote z Nastavení.">Dopyty z webu</PageTitle>
-      <nav aria-label="Filter typu" className="mb-4 flex flex-wrap gap-2">
-        <Link href="/crm/dopyty/" className={tab(!kind)}>Všetky</Link>
-        {Object.entries(KIND_SK).map(([key, label]) => (
-          <Link key={key} href={`/crm/dopyty/?typ=${key}`} className={tab(kind === key)}>{label}</Link>
-        ))}
-      </nav>
-      {rows === null ? (
-        <p role="alert" className="mb-4 text-danger">Dopyty sa nepodarilo načítať. Skontrolujte, či má server nastavený servisný kľúč Supabase.</p>
-      ) : rows.length === 0 ? (
+      <PageTitle lead="Čo klienti hľadajú: dopyty zapísané v CRM aj správy z formulárov na webe rozia.sk, v rovnakom zozname.">Dopyty</PageTitle>
+      <Flash ok={sp.ok} error={sp.chyba ?? (wErr ? 'Dopyty sa nepodarilo načítať.' : undefined)} />
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        {isAdmin ? (
+          <nav aria-label="Zdroj dopytov">
+            <ul className="flex w-max gap-1 rounded-xl bg-white p-1 shadow-card ring-1 ring-subtle">
+              {SOURCES.map((s) => (
+                <li key={s.value}><Link href={s.value === 'vsetky' ? '/crm/dopyty/' : `/crm/dopyty/?zdroj=${s.value}`} aria-current={source === s.value ? 'page' : undefined} className={tab(source === s.value)}>{s.label}</Link></li>
+              ))}
+            </ul>
+          </nav>
+        ) : <span />}
+        <ButtonLink href="/crm/dopyty/novy/"><Plus aria-hidden className="size-5" /> Pridať dopyt</ButtonLink>
+      </div>
+      {isAdmin && leads === null && source !== 'crm' && (
+        <p role="alert" className="mb-4 text-danger">Dopyty z webu sa nepodarilo načítať. Skontrolujte, či má server nastavený servisný kľúč Supabase.</p>
+      )}
+      {items.length === 0 ? (
         <Empty>Zatiaľ žiadne dopyty.</Empty>
       ) : (
-        <ul className="space-y-3">
-          {rows.map((l) => {
-            const d = detail(l);
-            return (
-              <li key={l.id} className="rounded-2xl border border-subtle bg-white p-4 shadow-card">
-                <span className="block text-lg font-semibold">{l.name}</span>
-                <span className="block text-muted">{KIND_SK[l.kind] ?? l.kind} · {dateTime(l.created_at)}</span>
-                <span className="mt-1 block">
-                  {l.phone && <a className="text-green-700 underline" href={`tel:${l.phone.replace(/\s/g, '')}`}>{l.phone}</a>}
-                  {l.phone && l.email && ' · '}
-                  {l.email && <a className="text-green-700 underline" href={mailHref(l.email)}>{l.email}</a>}
-                </span>
-                {(l.phone || l.email) && (
-                  <span className="mt-2 flex flex-wrap gap-2">
-                    {l.phone && <a className="inline-flex min-h-11 items-center rounded-xl border-2 border-green-950 px-4 font-semibold hover:bg-green-50" href={`tel:${l.phone.replace(/\s/g, '')}`}>Zavolať</a>}
-                    {l.email && <a className="inline-flex min-h-11 items-center rounded-xl border-2 border-green-950 px-4 font-semibold hover:bg-green-50" href={mailHref(l.email)}>Odpísať</a>}
-                  </span>
-                )}
-                {d && <span className="mt-1 block text-muted">{d}</span>}
-                {l.message && <p className="mt-2 whitespace-pre-line">{l.message}</p>}
-              </li>
-            );
-          })}
-        </ul>
+        <div className="overflow-x-auto rounded-2xl border border-subtle bg-white shadow-card">
+          <table className="tabular w-full min-w-[52rem] text-left">
+            <thead className="border-b border-subtle">
+              <tr><th scope="col" className={th}>Klient</th><th scope="col" className={th}>Lokalita</th><th scope="col" className={th}>Typ nehnuteľnosti</th><th scope="col" className={th}>Zdroj</th><th scope="col" className={th}>Pridané</th><th scope="col" className={th}>Kontakt a poznámka</th></tr>
+            </thead>
+            <tbody>
+              {items.map((i) => (
+                <tr key={i.key} className="border-t border-subtle align-top">
+                  <td className="px-3 py-3 font-semibold">{i.href ? <Link href={i.href} className="underline-offset-4 hover:underline">{i.who}</Link> : i.who}</td>
+                  <td className="px-3 py-3">{i.place}</td>
+                  <td className="px-3 py-3">{i.type}</td>
+                  <td className="px-3 py-3">{i.source}</td>
+                  <td className="whitespace-nowrap px-3 py-3">{dateTime(i.at)}</td>
+                  <td className="px-3 py-3">
+                    {i.contact.phone && <a className="text-green-700 underline" href={`tel:${i.contact.phone.replace(/\s/g, '')}`}>{i.contact.phone}</a>}
+                    {i.contact.phone && i.contact.email && ' · '}
+                    {i.contact.email && <a className="text-green-700 underline" href={mailHref(i.contact.email)}>{i.contact.email}</a>}
+                    {i.note && <span className="block text-muted">{i.note}</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </>
   );

@@ -836,7 +836,8 @@ export async function saveVisit(data: FormData): Promise<void> {
 export async function saveClientWish(data: FormData): Promise<void> {
   const id = text(data, 'id');
   if (!UUID.test(id)) redirect(back(CLIENTS, { chyba: GENERIC }));
-  const page = `${CLIENTS}${id}/`;
+  // Z formulára Pridať dopyt (/crm/dopyty/novy/) sa vraciame do zoznamu Dopyty, z detailu klienta na klienta.
+  const page = text(data, 'from') === 'dopyty' ? '/crm/dopyty/' : `${CLIENTS}${id}/`;
   const parsed = parseWishForm({
     transaction: text(data, 'transaction'), type: text(data, 'type'), localities: text(data, 'localities'),
     price_min: text(data, 'price_min'), price_max: text(data, 'price_max'), area_min: text(data, 'area_min'), rooms_min: text(data, 'rooms_min'),
@@ -849,7 +850,7 @@ export async function saveClientWish(data: FormData): Promise<void> {
   });
   if (error) redirect(back(page, { chyba: friendlyError(error.message) }));
   revalidatePath(page);
-  redirect(back(page, { ok: 'Kritérium je uložené.' }));
+  redirect(back(page, { ok: page === '/crm/dopyty/' ? 'Dopyt je uložený.' : 'Kritérium je uložené.' }));
 }
 
 /** Zmaže kritérium (delete_client_wish, 0046). */
@@ -983,6 +984,28 @@ export async function importClients(rows: unknown): Promise<ClientImportDone> {
   if (error) return { error: friendlyError(error.message) };
   revalidatePath(CLIENTS);
   return { done: data as { imported: number; own: number; other: number; file: number; invalid: number } };
+}
+
+/**
+ * Pridá jedného klienta (formulár Pridať nového klienta pri dopyte). Ide cez import_clients (0050), takže duplicity sa hľadajú
+ * v celej kancelárii a cudzieho klienta nezobrazí. Potom sa vráti na formulár dopytu s vybraným klientom.
+ */
+export async function createClient(data: FormData): Promise<void> {
+  const { supa } = await requireStaff('broker', 'admin');
+  const row = [{ full_name: text(data, 'full_name'), phone: text(data, 'phone'), email: text(data, 'email'), address: '' }];
+  const fail = (m: string) => redirect(back('/crm/klienti/novy/', { chyba: m }));
+  if (!row[0]!.full_name.trim()) fail('Zadajte meno klienta.');
+  if (!row[0]!.phone.trim() && !row[0]!.email.trim()) fail('Zadajte telefón alebo e-mail klienta.');
+  const { data: res, error } = await supa.rpc('import_clients', { p_rows: sanitizeImportRows(row) });
+  if (error) fail(friendlyError(error.message));
+  const done = res as { other: number; invalid: number };
+  if (done.invalid > 0) fail('Klienta sa nepodarilo uložiť, skontrolujte meno a kontakt.');
+  if (done.other > 0) fail('Tento kontakt už v kancelárii eviduje iný maklér. Požiadajte admina o pridelenie klienta.');
+  const { data: prev, error: prevError } = await supa.rpc('preview_client_import', { p_rows: sanitizeImportRows(row) });
+  const found = Array.isArray(prev) ? (prev as { status: string; client_id: string | null }[])[0] : undefined;
+  if (prevError || !found?.client_id) fail('Klient je uložený, vyberte ho v zozname klientov.');
+  revalidatePath(CLIENTS);
+  redirect(back('/crm/dopyty/novy/', { klient: found!.client_id! }));
 }
 
 function sanitizeImportRows(rows: unknown): { full_name: string; phone: string; email: string; address: string }[] {

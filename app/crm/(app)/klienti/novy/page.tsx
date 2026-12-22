@@ -1,0 +1,33 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { ArrowLeft, Plus } from 'lucide-react';
+import { requireStaff } from '@/lib/crm/session';
+import { Flash, PageTitle } from '@/components/crm-ui';
+import { Button } from '@/components/ui/button';
+import { inputStyles } from '@/components/ui/field';
+import { createClient } from '@/app/crm/actions';
+
+export const metadata: Metadata = { title: 'Pridať klienta' };
+export const dynamic = 'force-dynamic';
+
+export default async function NewClient({ searchParams }: { searchParams: Promise<{ chyba?: string }> }) {
+  const sp = await searchParams;
+  await requireStaff('broker', 'admin');
+  const label = 'mb-1.5 block text-base font-medium';
+  return (
+    <>
+      <div className="mb-2"><Link href="/crm/dopyty/novy/" className="inline-flex min-h-11 items-center gap-2 font-medium text-green-700 hover:underline"><ArrowLeft aria-hidden className="size-5" /> Späť na pridanie dopytu</Link></div>
+      <PageTitle lead="Po uložení sa vrátite k dopytu s vybraným klientom. Viac klientov naraz pridáte importom z CSV.">Pridať klienta</PageTitle>
+      <Flash error={sp.chyba} />
+      <form action={createClient} className="max-w-3xl space-y-5 rounded-2xl border border-subtle bg-white p-6 shadow-card">
+        <div><label htmlFor="full_name" className={label}>Meno a priezvisko</label><input id="full_name" name="full_name" required maxLength={200} autoComplete="off" className={inputStyles} /></div>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div><label htmlFor="phone" className={label}>Telefón</label><input id="phone" name="phone" type="tel" maxLength={40} autoComplete="off" className={inputStyles} /></div>
+          <div><label htmlFor="email" className={label}>E-mail</label><input id="email" name="email" type="email" maxLength={254} autoComplete="off" className={inputStyles} /></div>
+        </div>
+        <p className="text-base text-muted">Stačí telefón alebo e-mail. Rozia skontroluje, či klient v kancelárii už nie je.</p>
+        <div className="flex justify-end"><Button type="submit"><Plus aria-hidden className="size-5" /> Pridať klienta</Button></div>
+      </form>
+    </>
+  );
+}

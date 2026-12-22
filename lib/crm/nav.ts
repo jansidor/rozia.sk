@@ -11,6 +11,8 @@ export function navFor(role: StaffRole): NavItem[] {
   switch (role) {
     case 'broker':
       return [
+        { href: '/crm/transakcie/', label: 'Transakcie' },
+        { href: '/crm/dopyty/', label: 'Dopyty' },
         { href: '/crm/ocenenia/', label: 'Moje ocenenia' },
         { href: '/crm/nepridelene/', label: 'Nepridelené' },
         { href: '/crm/nabory/', label: 'Moje nábory' },
@@ -34,7 +36,8 @@ export function navFor(role: StaffRole): NavItem[] {
     case 'admin':
       return [
         { href: '/crm/pridelenie/', label: 'Na pridelenie' },
-        { href: '/crm/dopyty/', label: 'Dopyty z webu' },
+        { href: '/crm/transakcie/', label: 'Transakcie' },
+        { href: '/crm/dopyty/', label: 'Dopyty' },
         { href: '/crm/nabory/', label: 'Nábory' },
         { href: '/crm/pipeline/', label: 'Pipeline obchodov' },
         { href: '/crm/ulohy/', label: 'Úlohy' },
@@ -52,7 +55,7 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/doklady/', label: 'Kontrola dokladov' },
         { href: '/crm/pravnik/', label: 'Žiadosti o zmluvy' },
         { href: '/crm/sablony/', label: 'Šablóny' },
-        { href: '/crm/tim/', label: 'Tím' },
+        { href: '/crm/tim/', label: 'Používatelia' },
         { href: '/crm/nastavenia/', label: 'Nastavenia' },
         { href: '/crm/notifikacie/', label: 'Notifikácie' },
         { href: '/crm/pomoc/', label: 'Pomoc' },
@@ -106,22 +109,34 @@ export function sidebarFor(role: StaffRole, unread = 0, urgentDeadlines = 0): Si
   if (role === 'lawyer') {
     return [{ title: null, items: [...link('/crm/pravnik/', 'legal'), ...bell, ...link('/crm/pomoc/', 'help')] }];
   }
-  const daily: SidebarItem[] = [
-    { href: '/crm/', label: 'Prehľad', icon: 'overview' },
-    ...link('/crm/ulohy/', 'tasks'),
-    ...link('/crm/kalendar/', 'calendar'),
-    ...link('/crm/terminy/', 'deadlines').map((i) => (urgentDeadlines > 0 ? { ...i, badge: urgentDeadlines } : i)),
-  ];
-  const deals: SidebarItem[] = [
-    ...link('/crm/pridelenie/', 'unassigned'),
+  // Poradie a názvy podľa pôvodného CRM NajBývania (Dashboard, Transakcie, Nehnuteľnosti, Dopyty, Klienti, Kalendár, Dokumenty,
+  // Používatelia, Nastavenia). Funkcie, ktoré pôvodné CRM nemá (Úlohy, Pipeline, Provízie…), ostávajú v skupinách pod ním.
+  const main: SidebarItem[] = [
+    { href: '/crm/', label: 'Dashboard', icon: 'overview' },
+    ...link('/crm/transakcie/', 'revenue'),
+    ...link('/crm/nabory/', 'property', 'Nehnuteľnosti'),
     ...link('/crm/dopyty/', 'web-leads'),
+    ...link('/crm/klienti/', 'clients'),
+    ...link('/crm/kalendar/', 'calendar'),
+  ];
+  const documents: SidebarItem[] = [
+    ...link('/crm/sablony/', 'contracts', 'Zmluvy a šablóny'),
+    ...link('/crm/doklady/', 'docs-check'),
+    ...link('/crm/aml/', 'aml'),
+    ...link('/crm/pravnik/', 'legal'),
+  ];
+  const admin: SidebarItem[] = [
+    ...link('/crm/tim/', 'team'),
+    ...link('/crm/nastavenia/', 'settings'),
+  ];
+  const work: SidebarItem[] = [
+    ...link('/crm/pridelenie/', 'unassigned'),
     ...link('/crm/ocenenia/', 'valuation'),
     ...link('/crm/nepridelene/', 'unassigned'),
-    ...link('/crm/nabory/', 'property', 'Nehnuteľnosti'),
+    ...link('/crm/ulohy/', 'tasks'),
+    ...link('/crm/terminy/', 'deadlines').map((i) => (urgentDeadlines > 0 ? { ...i, badge: urgentDeadlines } : i)),
     ...link('/crm/pipeline/', 'pipeline'),
     ...link('/crm/inzeraty/', 'listing'),
-    ...link('/crm/klienti/', 'clients'),
-    ...link('/crm/sablony/', 'contracts', 'Zmluvy a šablóny'),
   ];
   const money: SidebarItem[] = [
     ...link('/crm/financovanie/', 'financing'),
@@ -132,22 +147,16 @@ export function sidebarFor(role: StaffRole, unread = 0, urgentDeadlines = 0): Si
     ...link('/crm/dobropisy/', 'credit'),
     ...link('/crm/dennik/', 'ledger'),
   ];
-  const more: SidebarItem[] = [
-    ...link('/crm/tim/', 'team'),
-    ...link('/crm/aml/', 'aml'),
-    ...link('/crm/doklady/', 'docs-check'),
-    ...link('/crm/pravnik/', 'legal'),
-    ...bell,
-    ...link('/crm/nastavenia/', 'settings'),
-    ...link('/crm/pomoc/', 'help'),
-  ];
+  const more: SidebarItem[] = [...bell, ...link('/crm/pomoc/', 'help')];
   // Finance a právnik majú málo položiek, tam skladanie nemá zmysel.
   const fold = role === 'broker' || role === 'admin';
   const groups: SidebarGroup[] = [
-    { title: null, items: daily },
-    { title: 'Obchody a klienti', items: deals },
+    { title: null, items: main },
+    { title: 'Dokumenty', items: documents, ...(fold ? { collapsible: true } : {}) },
+    { title: null, items: admin },
+    { title: 'Práca v Rozii', items: work },
     { title: 'Peniaze', items: money, ...(fold ? { collapsible: true } : {}) },
-    { title: 'Ďalšie', items: more, ...(fold ? { collapsible: true } : {}) },
+    { title: 'Ďalšie', items: more },
   ];
   return groups.filter((g) => g.items.length > 0);
 }

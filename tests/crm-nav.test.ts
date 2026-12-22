@@ -19,10 +19,10 @@ describe('menu CRM: aktívna položka', () => {
   });
 });
 
-describe('menu CRM: Dopyty z webu', () => {
-  it('vidí len admin', () => {
+describe('menu CRM: Dopyty', () => {
+  it('vidí maklér aj admin, finance nie', () => {
     expect(navFor('admin').some((i) => i.href === '/crm/dopyty/')).toBe(true);
-    expect(navFor('broker').some((i) => i.href === '/crm/dopyty/')).toBe(false);
+    expect(navFor('broker').some((i) => i.href === '/crm/dopyty/')).toBe(true);
     expect(navFor('finance').some((i) => i.href === '/crm/dopyty/')).toBe(false);
   });
 });
@@ -49,11 +49,11 @@ describe('menu CRM: prvý deň makléra', () => {
       for (const g of sidebarFor(role)) for (const i of g.items) expect(i.href).toBeTruthy();
     }
   });
-  it('maklér vidí hore len denné veci a Peniaze s Ďalšie sú zložené', () => {
+  it('hore je menu ako v pôvodnom CRM (Dashboard, Transakcie, Nehnuteľnosti, Dopyty, Klienti, Kalendár), Dokumenty a Peniaze sú zložené', () => {
     const groups = sidebarFor('broker');
-    expect(groups[0]!.items.map((i) => i.href)).toEqual(['/crm/', '/crm/ulohy/', '/crm/kalendar/', '/crm/terminy/']);
+    expect(groups[0]!.items.map((i) => i.label)).toEqual(['Dashboard', 'Transakcie', 'Nehnuteľnosti', 'Dopyty', 'Klienti', 'Kalendár']);
     const folded = groups.filter((g) => g.collapsible).map((g) => g.title);
-    expect(folded).toEqual(['Peniaze', 'Ďalšie']);
+    expect(folded).toEqual(['Dokumenty', 'Peniaze']);
   });
   it('žiadna funkcia nezmizla: každá položka navFor je v menu', () => {
     for (const role of ['broker', 'admin', 'finance'] as const) {
