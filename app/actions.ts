@@ -1,10 +1,13 @@
 'use server';
 
 import { headers } from 'next/headers';
+import { after } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { contactSchema, fieldErrors, GDPR_TEXT, HONEYPOT_FIELD, GDPR_TEXT_CONTACT, type FieldErrors } from '@/lib/schemas';
 import { demoMode } from '@/lib/data';
 import { sendLeadAck } from '@/lib/lead-mail';
+import { pushTo } from '@/lib/crm/push';
+import { leadPush } from '@/lib/crm/push-payload';
 import { clientIp, FORM_LIMIT_PER_10_MIN, FORM_LIMIT_PER_DAY, throttleKey, TOO_MANY } from '@/lib/throttle';
 
 export type FormState =
@@ -46,6 +49,11 @@ async function saveLead(row: Record<string, unknown>): Promise<SaveResult> {
   }
   const { error } = await db.from('leads').insert(full);
   if (error) console.error(`[lead] ${error.message}`);
+  // Upozornenie do telefónu správcom (0054) po odoslaní odpovede; bez osobných údajov, chyba nikdy nezhodí formulár.
+  if (!error) {
+    const notify = () => pushTo('lead', { roles: ['admin'] }, leadPush(String(row.kind ?? '')));
+    try { after(notify); } catch { void notify(); }
+  }
   return error ? 'error' : 'ok';
 }
 

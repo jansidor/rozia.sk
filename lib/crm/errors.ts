@@ -187,6 +187,7 @@ export const KNOWN: readonly string[] = [
   'Minimálna cena je vyššia ako maximálna',
   'Neplatná hodnota kritéria',
   'Klient môže mať najviac 5 kritérií',
+  'Upozornenia môžete mať najviac na 5 zariadeniach',
   'Kritérium neexistuje',
   'Neplatný spôsob odoslania',
   'Vyberte aspoň jednu ponuku',

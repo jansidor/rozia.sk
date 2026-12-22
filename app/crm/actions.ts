@@ -25,6 +25,8 @@ import { parseWishForm } from '@/lib/crm/wishes';
 import { sendOfferMail, type OfferMailItem } from '@/lib/crm/offer-mail';
 import { parseGoalForm, quarterOf } from '@/lib/crm/goals';
 import { isDeadlineKind, isoDateOrNull } from '@/lib/crm/deadlines';
+import { TEST_PUSH, parseSubscription } from '@/lib/crm/push-payload';
+import { pushTo } from '@/lib/crm/push';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = (data: FormData, key: string) => String(data.get(key) ?? '').trim();
@@ -983,4 +985,41 @@ export async function hideStart(): Promise<void> {
   await requireStaff();
   (await cookies()).set(START_HIDDEN_COOKIE, '1', { path: '/crm/', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax', httpOnly: true, secure: true });
   revalidatePath('/crm/');
+}
+
+// ───────── Upozornenia do telefónu (0054) ─────────
+export type PushResult = { ok: true } | { ok: false; error: string };
+
+/** Uloží predplatné tohto zariadenia (z prehliadača po povolení upozornení). */
+export async function savePushSubscription(raw: unknown): Promise<PushResult> {
+  const sub = parseSubscription(raw);
+  if (!sub) return { ok: false, error: 'Zariadenie nepodporuje upozornenia alebo ich neposlalo správne.' };
+  const { supa } = await requireStaff();
+  const { error } = await supa.rpc('save_push_subscription', { p_endpoint: sub.endpoint, p_p256dh: sub.p256dh, p_auth: sub.auth });
+  return error ? { ok: false, error: friendlyError(error.message) } : { ok: true };
+}
+
+/** Ktoré druhy upozornení chce toto zariadenie (nový dopyt, nová zhoda s klientom). */
+export async function setPushKinds(endpoint: string, lead: boolean, match: boolean): Promise<PushResult> {
+  const { supa } = await requireStaff();
+  const { error } = await supa.rpc('set_push_kinds', { p_endpoint: String(endpoint).slice(0, 1000), p_lead: lead === true, p_match: match === true });
+  if (error) return { ok: false, error: friendlyError(error.message) };
+  revalidatePath(CRM_ACCOUNT);
+  return { ok: true };
+}
+
+/** Vypne upozornenia na tomto zariadení. */
+export async function removePushSubscription(endpoint: string): Promise<PushResult> {
+  const { supa } = await requireStaff();
+  const { error } = await supa.rpc('delete_push_subscription', { p_endpoint: String(endpoint).slice(0, 1000) });
+  if (error) return { ok: false, error: friendlyError(error.message) };
+  revalidatePath(CRM_ACCOUNT);
+  return { ok: true };
+}
+
+/** Skúšobné upozornenie len prihlásenému (všetkým jeho zariadeniam). */
+export async function sendTestPush(): Promise<PushResult> {
+  const { me } = await requireStaff();
+  const sent = await pushTo('lead', { staffIds: [me.id] }, TEST_PUSH, true);
+  return sent > 0 ? { ok: true } : { ok: false, error: 'Skúšobné upozornenie sa nepodarilo odoslať. Zapnite upozornenia na tomto zariadení a skúste znova.' };
 }
