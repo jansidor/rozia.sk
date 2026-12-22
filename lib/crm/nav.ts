@@ -14,6 +14,8 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/ocenenia/', label: 'Moje ocenenia' },
         { href: '/crm/nepridelene/', label: 'Nepridelené' },
         { href: '/crm/nabory/', label: 'Moje nábory' },
+        { href: '/crm/pipeline/', label: 'Pipeline obchodov' },
+        { href: '/crm/ulohy/', label: 'Úlohy' },
         { href: '/crm/inzeraty/', label: 'Inzeráty' },
         { href: '/crm/klienti/', label: 'Klienti' },
         { href: '/crm/vykon/', label: 'Výkon' },
@@ -32,6 +34,8 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/pridelenie/', label: 'Na pridelenie' },
         { href: '/crm/dopyty/', label: 'Dopyty z webu' },
         { href: '/crm/nabory/', label: 'Nábory' },
+        { href: '/crm/pipeline/', label: 'Pipeline obchodov' },
+        { href: '/crm/ulohy/', label: 'Úlohy' },
         { href: '/crm/inzeraty/', label: 'Inzeráty' },
         { href: '/crm/klienti/', label: 'Klienti' },
         { href: '/crm/financovanie/', label: 'Financovanie' },
@@ -95,7 +99,7 @@ export function sidebarFor(role: StaffRole, unread = 0): SidebarGroup[] {
   const main: SidebarItem[] = [
     soon('Akadémia', 'academy'),
     { href: '/crm/', label: 'Prehľad', icon: 'overview' },
-    soon('Pipeline obchodov', 'pipeline'),
+    ...(real.has('/crm/pipeline/') ? link('/crm/pipeline/', 'pipeline') : [soon('Pipeline obchodov', 'pipeline')]),
     ...link('/crm/pridelenie/', 'unassigned'),
     ...link('/crm/dopyty/', 'web-leads'),
     ...link('/crm/ocenenia/', 'valuation'),
@@ -104,7 +108,7 @@ export function sidebarFor(role: StaffRole, unread = 0): SidebarGroup[] {
     ...(real.has('/crm/inzeraty/') ? link('/crm/inzeraty/', 'listing') : [soon('Inzeráty', 'listing')]),
     ...(real.has('/crm/klienti/') ? link('/crm/klienti/', 'clients') : [soon('Klienti', 'clients')]),
     ...(real.has('/crm/sablony/') ? [{ href: '/crm/sablony/', label: 'Zmluvy a šablóny', icon: 'contracts' as const }] : []),
-    soon('Úlohy', 'tasks'),
+    ...(real.has('/crm/ulohy/') ? link('/crm/ulohy/', 'tasks') : [soon('Úlohy', 'tasks')]),
   ];
   const money: SidebarItem[] = [
     ...link('/crm/tim/', 'team'),
