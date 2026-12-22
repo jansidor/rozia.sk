@@ -6,7 +6,7 @@ import { Flash, PageTitle, dateTime } from '@/components/crm-ui';
 import { Button } from '@/components/ui/button';
 import { inputStyles } from '@/components/ui/field';
 import { clientDisplayName, clientSource } from '@/lib/crm/clients';
-import { addClientNote, assignClient, deleteClientNote, deleteClientWish, saveClientWish } from '@/app/crm/actions';
+import { addClientNote, assignClient, deleteClientNote, deleteClientWish, saveClientWish, sendOfferSelection } from '@/app/crm/actions';
 import { describeWish, matchOffers, type OfferRow, type Wish } from '@/lib/crm/wishes';
 import { PROPERTY_TYPES } from '@/lib/crm/mandate';
 import { eur } from '@/components/crm-ui';
@@ -52,7 +52,10 @@ export default async function ClientDetail({ params, searchParams }: { params: P
   const { data: oData } = wishes.length > 0
     ? await supa.from('crm_listings').select('id, title, transaction, property_type, locality, price, price_on_request, area_m2, rooms').eq('status', 'aktivny').limit(1000)
     : { data: [] };
-  const offers = matchOffers(wishes, (oData ?? []) as OfferRow[]);
+  const { data: sData } = wishes.length > 0 ? await supa.from('client_offer_sends').select('listing_id, sent_at').eq('client_id', id).limit(500) : { data: [] };
+  const sentAt = new Map(((sData ?? []) as { listing_id: string; sent_at: string }[]).map((r) => [r.listing_id, r.sent_at]));
+  const offers = matchOffers(wishes, (oData ?? []) as OfferRow[], 20, new Set(sentAt.keys()));
+  const hasNew = offers.some((o) => !sentAt.has(o.id));
   const inquiries = (iData ?? []) as InquiryRow[];
   const mandates = (mData ?? []) as MandateRow[];
   const notes = (nData ?? []) as NoteRow[];
@@ -163,14 +166,31 @@ export default async function ClientDetail({ params, searchParams }: { params: P
           <div className="mt-4">
             <h3 className="mb-2 font-semibold">Zodpovedajúce ponuky ({offers.length})</h3>
             {offers.length === 0 ? <p className="text-muted">Teraz žiadny aktívny inzerát nezodpovedá. Zodpovedajúce ponuky sa ukážu tu, keď pribudnú.</p> : (
-              <ul className="space-y-2">
-                {offers.map((o) => (
-                  <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-subtle bg-white p-3 shadow-card">
-                    <Link href={`/crm/inzeraty/${o.id}/`} className="font-semibold underline-offset-4 hover:underline">{o.title}</Link>
-                    <span className="tabular text-muted">{[o.locality, o.area_m2 ? `${o.area_m2} m²` : null, o.rooms ? `${o.rooms} izby` : null].filter(Boolean).join(' · ')}{' · '}{o.price_on_request ? 'cena dohodou' : eur(o.price)}</span>
-                  </li>
-                ))}
-              </ul>
+              <form action={sendOfferSelection}>
+                <input type="hidden" name="id" value={client.id} />
+                <ul className="space-y-2">
+                  {offers.map((o) => {
+                    const sent = sentAt.get(o.id);
+                    return (
+                      <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-subtle bg-white p-3 shadow-card">
+                        <span className="flex items-center gap-3">
+                          {canNote && !sent && <input type="checkbox" name="listing" value={o.id} defaultChecked aria-label={`Poslať: ${o.title}`} className="h-5 w-5" />}
+                          <Link href={`/crm/inzeraty/${o.id}/`} className="font-semibold underline-offset-4 hover:underline">{o.title}</Link>
+                          {sent && <span className="rounded-full bg-green-50 px-2 py-0.5 text-base text-green-700">Odoslané {dateTime(sent)}</span>}
+                        </span>
+                        <span className="tabular text-muted">{[o.locality, o.area_m2 ? `${o.area_m2} m²` : null, o.rooms ? `${o.rooms} izby` : null].filter(Boolean).join(' · ')}{' · '}{o.price_on_request ? 'cena dohodou' : eur(o.price)}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {canNote && hasNew && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {client.email && <Button type="submit" name="channel" value="email">Poslať výber klientovi e-mailom</Button>}
+                    <Button type="submit" name="channel" value="rucne" variant="quiet">Označiť ako odoslané (poslal som inak)</Button>
+                  </div>
+                )}
+                {canNote && hasNew && !client.email && <p className="mt-2 text-muted">Klient nemá e-mail, výber môžete poslať inak a označiť ho.</p>}
+              </form>
             )}
           </div>
         )}

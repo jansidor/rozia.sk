@@ -33,9 +33,10 @@ export function matchesWish(w: Wish, o: OfferRow): boolean {
 }
 
 /** Ponuky, ktoré zodpovedajú aspoň jednému kritériu, od najlacnejšej (bez ceny nakoniec). Každá ponuka najviac raz. */
-export function matchOffers(wishes: Wish[], offers: OfferRow[], limit = 20): OfferRow[] {
+export function matchOffers(wishes: Wish[], offers: OfferRow[], limit = 20, sent: ReadonlySet<string> = new Set()): OfferRow[] {
   const hit = offers.filter((o) => wishes.some((w) => matchesWish(w, o)));
-  hit.sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity) || a.title.localeCompare(b.title, 'sk'));
+  // Ešte neodoslané ponuky najprv, v rámci skupiny od najlacnejšej.
+  hit.sort((a, b) => Number(sent.has(a.id)) - Number(sent.has(b.id)) || (a.price ?? Infinity) - (b.price ?? Infinity) || a.title.localeCompare(b.title, 'sk'));
   return hit.slice(0, limit);
 }
 
