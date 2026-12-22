@@ -19,6 +19,8 @@ import { WORKSHEETS, isWorksheetKind, progress, type WorksheetData } from '@/lib
 import { createListing } from '../../../listing-actions';
 import { AdStatusBadge } from '@/components/ad-status';
 import type { AdStatus } from '@/lib/crm/ads';
+import { VisitNote } from '@/components/visit-note';
+import { todayBratislava } from '@/lib/crm/tasks';
 import { addMandateNote, closeMandate, handoffMandate, restoreMandate, setFinancingWanted, setMandateType } from '../../../actions';
 
 export const metadata: Metadata = { title: 'Nábor' };
@@ -238,6 +240,8 @@ export default async function MandateDetail({ params, searchParams }: { params: 
           canEdit={active || (me.role === 'admin' && m.status === 'predany')}
         />
       )}
+
+      {active && !m.anonymized_at && <VisitNote mandateId={m.id} today={todayBratislava()} />}
 
       <section className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="poznamky">
         <h2 id="poznamky" className="text-lg font-semibold">Poznámky</h2>
