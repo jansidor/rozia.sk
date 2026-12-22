@@ -36,7 +36,11 @@ export function LvAutoRead({ formId }: { formId: string }) {
       }
       setBusy(false);
     };
-    const onChange = () => void run();
+    // Len zmena druhu dokumentu alebo súboru; zaškrtnutie súhlasu (tiež „change“ vo formulári) nesmie LV načítať znova.
+    const onChange = (e: Event) => {
+      const name = (e.target as HTMLInputElement | null)?.name;
+      if (name === 'kind' || name === 'file') void run();
+    };
     form.addEventListener('change', onChange);
     return () => form.removeEventListener('change', onChange);
   }, [formId]);
