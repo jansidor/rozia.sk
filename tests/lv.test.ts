@@ -367,3 +367,33 @@ describe('LV: PDF výpis ESKN, pozemky registra E (vymyslené údaje)', () => {
     expect(toStoredOwners(lv, 0)[0]!.address).toBe('Ukážková 7/2, 034 01 Ružomberok');
   });
 });
+
+describe('LV: nový výpis (ESKN) – byt v bytovom dome s ťarchami v tabuľke časti C (anonymizovaná vzorka skutočného výpisu)', () => {
+  const lv = parseLvText(fx('lv-eskn-byt-tarchy.txt'));
+  it('byt je v časti B („Počet bytov“) vrátane podielu na spoločných častiach', () => {
+    expect(lv.units).toEqual([{ entrance: '1', floor: '1', number: '1', commonShare: '867/52034' }]);
+    expect(lv.buildings[0]).toMatchObject({ supisne: '1500', parcel: '2000' });
+  });
+  it('ťarchy bez poradových čísel („Vlastník poradové číslo 17“, „Pre všetkých vlastníkov“)', () => {
+    expect(lv.encumbrances).toHaveLength(6);
+    expect(lv.encumbrances[0]).toMatch(/^Všetci vlastníci: Záložné právo k bytu/);
+    expect(lv.encumbrances[1]).toMatch(/^Vlastník č\. 17: Záložné právo v prospech Banka/);
+    expect(lv.encumbrances.at(-1)).toMatch(/Exekučný príkaz/);
+    expect(lv.warnings.join(' ')).toMatch(/ťarchy \(6\)/);
+  });
+  it('vlastník a chýbajúci pozemok', () => {
+    expect(lv.lvNo).toBe('9999');
+    expect(lv.owners).toHaveLength(1);
+    expect(lv.owners[0]).toMatchObject({ share: '1/1', birthDate: '01.01.1970' });
+    expect(lv.warnings.join(' ')).toMatch(/Pozemok pod stavbou/);
+  });
+});
+
+describe('LV: nový výpis (ESKN) – pozemok, dvaja vlastníci po 1/2 s titulom, bez ťarchy (anonymizovaná vzorka)', () => {
+  const lv = parseLvText(fx('lv-eskn-pozemok-2-vlastnici.txt'));
+  it('parcela, vlastníci a bez ťarchy', () => {
+    expect(lv.parcels).toEqual([{ register: 'C', number: '2000/3', areaM2: 365, kind: 'Zastavaná plocha a nádvorie' }]);
+    expect(lv.owners.map((o) => [o.share, o.birthDate])).toEqual([['1/2', '01.01.1970'], ['1/2', '02.02.1980']]);
+    expect(lv.encumbrances).toEqual([]);
+  });
+});
