@@ -62,7 +62,7 @@ export default async function Commissions({ searchParams }: { searchParams: Prom
   const isAdmin = me.role === 'admin';
   const editId = sp.upravit && UUID.test(sp.upravit) ? sp.upravit : null;
 
-  const [{ data: cData, error: cErr }, { data: mData, error: mErr }, { data: staffData }] = await Promise.all([
+  const [{ data: cData, error: cErr }, { data: mData, error: mErr }, { data: staffData }, { data: profData }] = await Promise.all([
     supa
       .from('deal_commissions')
       .select('mandate_id, broker_id, closed_at, sale_price, gross, gci_12m, share, broker_amount, company_amount, status, paid_at, note, mandate:mandates(id, title, address, broker_id, closed_at, asking_price, commission_pct)')
@@ -75,7 +75,9 @@ export default async function Commissions({ searchParams }: { searchParams: Prom
       .order('closed_at', { ascending: false })
       .limit(1000),
     isAdmin ? supa.from('staff').select('id, full_name').limit(500) : Promise.resolve({ data: null }),
+    supa.from('staff_profiles').select('staff_id, commission_pct').not('commission_pct', 'is', null),
   ]);
+  const manualPct = new Map(((profData ?? []) as { staff_id: string; commission_pct: number }[]).map((p) => [p.staff_id, Number(p.commission_pct)]));
   const rows = (cData ?? []) as unknown as Row[];
   const booked = new Set(rows.map((r) => r.mandate_id));
   const pending = ((mData ?? []) as MandateRef[]).filter((m) => !booked.has(m.id));
@@ -83,7 +85,7 @@ export default async function Commissions({ searchParams }: { searchParams: Prom
   const now = new Date();
 
   const mine = isAdmin ? [] : rows;
-  const summary = brokerSummary(mine, now);
+  const summary = brokerSummary(mine, now, manualPct.get(me.id) ?? null);
   const year = now.getFullYear();
   const unpaidAll = rows.filter((r) => r.status === 'schvalena').reduce((s, r) => s + Number(r.broker_amount), 0);
   const paidYear = rows.filter((r) => r.status === 'vyplatena' && r.paid_at && new Date(r.paid_at).getFullYear() === year).reduce((s, r) => s + Number(r.broker_amount), 0);
@@ -94,7 +96,7 @@ export default async function Commissions({ searchParams }: { searchParams: Prom
     ? [...new Set(rows.map((r) => r.broker_id))]
         .map((id) => {
           const own = rows.filter((r) => r.broker_id === id);
-          return { id, name: names.get(id) ?? 'Maklér', ...brokerSummary(own, now) };
+          return { id, name: names.get(id) ?? 'Maklér', ...brokerSummary(own, now, manualPct.get(id) ?? null) };
         })
         .sort((a, b) => b.gci12m - a.gci12m)
     : [];
@@ -126,7 +128,7 @@ export default async function Commissions({ searchParams }: { searchParams: Prom
             <Stat
               label="Váš podiel pri ďalšom obchode"
               value={pctLabel(summary.shareNow)}
-              hint={summary.toTopTier > 0 ? `Do ${pctLabel(high!.share)} chýba ${eur(summary.toTopTier)}` : 'Najvyššie pásmo'}
+              hint={summary.manual ? 'určil admin' : summary.toTopTier > 0 ? `Do ${pctLabel(high!.share)} chýba ${eur(summary.toTopTier)}` : 'Najvyššie pásmo'}
             />
             <Stat label="Na vyplatenie" value={eur(summary.unpaid)} />
             <Stat label={`Vyplatené v roku ${year}`} value={eur(summary.paidThisYear)} />
@@ -178,7 +180,7 @@ export default async function Commissions({ searchParams }: { searchParams: Prom
                   <tr key={b.id} className="border-t border-subtle">
                     <th scope="row" className="px-4 py-2 font-semibold">{b.name}</th>
                     <td className="px-4 py-2">{eur(b.gci12m)}</td>
-                    <td className="px-4 py-2">{pctLabel(b.shareNow)}</td>
+                    <td className="px-4 py-2">{pctLabel(b.shareNow)}{b.manual ? ' (určené)' : ''}</td>
                     <td className="px-4 py-2">{b.toTopTier > 0 ? eur(b.toTopTier) : '–'}</td>
                     <td className="px-4 py-2">{eur(b.unpaid)}</td>
                   </tr>

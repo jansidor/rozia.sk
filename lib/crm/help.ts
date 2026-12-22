@@ -188,7 +188,7 @@ export const HELP_SECTIONS: HelpSection[] = [
     body: [
       'V Tíme pozývate ľudí, nastavujete roly, pobočky a dostupnosť. Každá zmena ide do auditu. Nastavenia riadia prideľovanie ocenení a lehoty uchovávania údajov.',
     ],
-    link: { href: '/crm/tim/', label: 'Tím' },
+    link: { href: '/crm/tim/', label: 'Používatelia' },
   },
   {
     id: 'udaje', title: 'Ochrana osobných údajov',

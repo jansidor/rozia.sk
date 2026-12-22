@@ -85,7 +85,7 @@ begin
                            'handoff_valuation', 'list_colleagues', 'close_mandate_unagreed', 'restore_mandate',
                            'returning_client_check', 'link_returning_client', 'assign_valuation', 'suggest_documents',
                            'branch_for_municipality', 'create_mandate_from_valuation', 'set_assignment_mode',
-                           'admin_add_staff', 'admin_set_staff', 'create_mandate_manual', 'set_mandate_type', 'save_worksheet',
+                           'admin_add_staff', 'admin_set_staff', 'admin_set_staff_profile', 'set_my_profile', 'set_staff_photo', 'create_mandate_manual', 'set_mandate_type', 'save_worksheet',
                            'set_deal_step', 'set_deal_check', 'save_mandate_lv', 'save_mandate_owners', 'looks_like_birth_no', 'log_contract_generated', 'log_document_generated', 'contract_broker',
                            'close_deal', 'reopen_deal', 'record_commission', 'set_commission_paid', 'set_financing_wanted',
                            'save_billing_entity', 'issue_invoice', 'mark_invoice_paid', 'request_credit', 'decide_credit',

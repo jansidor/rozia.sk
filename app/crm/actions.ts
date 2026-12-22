@@ -8,6 +8,7 @@ import { revalidatePath } from 'next/cache';
 import { crmClient, crmConfigured, requireStaff } from '@/lib/crm/session';
 import { CRM_ACCOUNT, CRM_FORGOT, CRM_HOME, CRM_LOGIN, isEmailLinkType, isTokenHash, needsNewPassword, passwordProblem } from '@/lib/crm/guard';
 import { friendlyError } from '@/lib/crm/errors';
+import { parseHierarchy, parseProfile } from '@/lib/crm/profile';
 import { authAdmin, removePrivateFile } from '@/lib/crm/service';
 import { MANDATE_FILE_BUCKET, isContractKind } from '@/lib/crm/legal';
 import { safeBack } from '@/lib/crm/legal-paths';
@@ -372,6 +373,53 @@ export async function updateStaff(data: FormData): Promise<void> {
   });
   if (error) redirect(back(TEAM, { chyba: friendlyError(error.message) }));
   redirect(back(TEAM, { ok: 'Zmeny sú uložené.' }));
+}
+
+/** Karta používateľa: každý si vyplní svoje osobné a fakturačné údaje (hierarchiu a percento nemení). */
+export async function saveMyProfile(data: FormData): Promise<void> {
+  await requireStaff();
+  const p = parseProfile(data);
+  if (!p.ok) redirect(back(CRM_ACCOUNT, { chyba: p.error }));
+  const v = p.value;
+  const supa = await crmClient();
+  const { error } = await supa.rpc('set_my_profile', {
+    p_full_name: v.full_name, p_phone: v.phone, p_birth: v.birth || null, p_billing_name: v.billing_name, p_ico: v.ico, p_dic: v.dic,
+    p_ic_dph: v.ic_dph, p_address: v.address, p_zip: v.zip, p_city: v.city, p_past: v.past,
+  });
+  if (error) redirect(back(CRM_ACCOUNT, { chyba: friendlyError(error.message) }));
+  redirect(back(CRM_ACCOUNT, { ok: 'Údaje sú uložené.' }));
+}
+
+/** Zmazanie fotky používateľa (svojej, admin ktorejkoľvek). Súbor sa zmaže v dennej údržbe. */
+export async function removeStaffPhoto(data: FormData): Promise<void> {
+  const { me } = await requireStaff();
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(back(CRM_HOME, { chyba: GENERIC }));
+  const target = id === me.id ? CRM_ACCOUNT : TEAM;
+  const supa = await crmClient();
+  const { error } = await supa.rpc('set_staff_photo', { p_staff: id, p_path: null });
+  if (error) redirect(back(target, { chyba: friendlyError(error.message) }));
+  redirect(back(target, { ok: 'Fotka je zmazaná.' }));
+}
+
+/** Admin doplní kartu používateľa vrátane pozície v hierarchii, nadriadeného a percenta. */
+export async function saveStaffProfile(data: FormData): Promise<void> {
+  await requireStaff('admin');
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(back(TEAM, { chyba: GENERIC }));
+  const p = parseProfile(data);
+  const h = parseHierarchy(data);
+  if (!p.ok) redirect(back(TEAM, { chyba: p.error }));
+  if (!h.ok) redirect(back(TEAM, { chyba: h.error }));
+  const v = p.value;
+  const supa = await crmClient();
+  const { error } = await supa.rpc('admin_set_staff_profile', {
+    p_staff: id, p_full_name: v.full_name, p_phone: v.phone, p_birth: v.birth || null, p_billing_name: v.billing_name, p_ico: v.ico,
+    p_dic: v.dic, p_ic_dph: v.ic_dph, p_address: v.address, p_zip: v.zip, p_city: v.city, p_past: v.past,
+    p_position: h.value.position, p_supervisor: h.value.supervisor, p_pct: h.value.pct,
+  });
+  if (error) redirect(back(TEAM, { chyba: friendlyError(error.message) }));
+  redirect(back(TEAM, { ok: 'Karta používateľa je uložená.' }));
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
