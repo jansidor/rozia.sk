@@ -4,15 +4,22 @@ import { Empty, Flash, PageTitle, mailHref } from '@/components/crm-ui';
 import { Button } from '@/components/ui/button';
 import { inputStyles } from '@/components/ui/field';
 import { AVAILABILITY_LABEL, ROLE_LABEL, isRole } from '@/lib/crm/nav';
-import { inviteStaff, updateStaff } from '../../actions';
+import { inviteStaff, saveStaffProfile, updateStaff } from '../../actions';
+import { StaffProfileFields } from '@/components/staff-profile-fields';
+import { hierarchyDepth, supervisorChoices } from '@/lib/crm/profile';
 
-export const metadata: Metadata = { title: 'Tím' };
+export const metadata: Metadata = { title: 'Používatelia' };
 
 interface Member {
   id: string; full_name: string; email: string; role: string; branch_id: string | null;
   availability: string; away_until: string | null; active: boolean;
 }
 interface Branch { id: string; name: string }
+interface Profile {
+  staff_id: string; phone: string | null; birth_date: string | null; billing_name: string | null; ico: string | null; dic: string | null;
+  ic_dph: string | null; address: string | null; zip: string | null; city: string | null; past_closed_cases: number;
+  position: string | null; supervisor_id: string | null; commission_pct: number | null;
+}
 
 function RoleSelect({ id, value }: { id: string; value?: string }) {
   return (
@@ -37,12 +44,28 @@ function BranchSelect({ id, value, branches }: { id: string; value?: string | nu
 export default async function Team({ searchParams }: { searchParams: Promise<{ ok?: string; chyba?: string }> }) {
   const { ok, chyba } = await searchParams;
   const { supa, me } = await requireStaff('admin');
-  const [{ data: staff, error }, { data: branchRows }, { data: open }] = await Promise.all([
+  const [{ data: staff, error }, { data: branchRows }, { data: open }, { data: profileRows }] = await Promise.all([
     supa.from('staff').select('id, full_name, email, role, branch_id, availability, away_until, active').order('active', { ascending: false }).order('full_name'),
     supa.from('branches').select('id, name').eq('active', true).order('name'),
     supa.from('mandates').select('broker_id').eq('status', 'aktivny'),
+    supa.from('staff_profiles').select('staff_id, phone, birth_date, billing_name, ico, dic, ic_dph, address, zip, city, past_closed_cases, position, supervisor_id, commission_pct'),
   ]);
-  const members = (staff ?? []) as Member[];
+  const profiles = new Map(((profileRows ?? []) as Profile[]).map((p) => [p.staff_id, p]));
+  const supervisorOf = new Map<string, string | null>([...profiles].map(([id, p]) => [id, p.supervisor_id]));
+  // Poradie podľa hierarchie: najprv tí bez nadriadeného, potom podriadení pod svojím nadriadeným.
+  const raw = (staff ?? []) as Member[];
+  const members: Member[] = [];
+  const placed = new Set<string>();
+  const place = (parent: string | null, guard = 0) => {
+    for (const m of raw) {
+      if (placed.has(m.id) || (supervisorOf.get(m.id) ?? null) !== parent) continue;
+      placed.add(m.id); members.push(m);
+      if (guard < 20) place(m.id, guard + 1);
+    }
+  };
+  place(null);
+  for (const m of raw) if (!placed.has(m.id)) members.push(m);
+  const nameOf = new Map(raw.map((m) => [m.id, m.full_name]));
   const branches = (branchRows ?? []) as Branch[];
   const branchName = new Map(branches.map((b) => [b.id, b.name]));
   const openCount = new Map<string, number>();
@@ -50,7 +73,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ o
 
   return (
     <>
-      <PageTitle lead="Pozvánky, role, pobočky a dostupnosť. Každá zmena sa zapíše do auditu.">Tím</PageTitle>
+      <PageTitle lead="Používatelia s pozíciou v hierarchii, nadriadeným a percentom. Pozvánky, role, pobočky a dostupnosť. Každá zmena sa zapíše do auditu.">Používatelia</PageTitle>
       <Flash ok={ok} error={chyba ?? (error ? 'Zoznam sa nepodarilo načítať.' : undefined)} />
 
       <details className="mb-6 rounded-2xl border border-subtle bg-white p-5 shadow-card">
@@ -80,14 +103,16 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ o
       </details>
 
       {members.length === 0 ? (
-        <Empty>V tíme zatiaľ nikto nie je.</Empty>
+        <Empty>Zatiaľ tu nie je žiadny používateľ.</Empty>
       ) : (
         <ul className="space-y-3">
           {members.map((m) => {
             const busy = openCount.get(m.id) ?? 0;
             const self = m.id === me.id;
+            const prof = profiles.get(m.id);
+            const depth = hierarchyDepth(m.id, supervisorOf);
             return (
-              <li key={m.id} className={`rounded-2xl border border-subtle bg-white p-4 shadow-card ${m.active ? '' : 'opacity-75'}`}>
+              <li key={m.id} style={{ marginLeft: `${Math.min(depth, 4) * 1.25}rem` }} className={`rounded-2xl border border-subtle bg-white p-4 shadow-card ${m.active ? '' : 'opacity-75'}`}>
                 <p className="text-lg font-semibold">
                   {m.full_name}{self ? ' (vy)' : ''}
                   {!m.active && <span className="ml-2 text-base font-medium text-danger">vypnutý účet</span>}
@@ -98,6 +123,11 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ o
                   {' · '}{AVAILABILITY_LABEL[m.availability] ?? m.availability}{m.availability === 'away' && m.away_until ? ` do ${m.away_until}` : ''}
                   {m.role === 'broker' ? ` · aktívne nábory: ${busy}` : ''}
                   {' · '}<a href={mailHref(m.email)} className="text-green-700 underline">{m.email}</a>
+                </p>
+                <p className="text-muted">
+                  Pozícia: {prof?.position ?? 'nezadaná'}
+                  {prof?.supervisor_id ? ` · nadriadený: ${nameOf.get(prof.supervisor_id) ?? '?'}` : ''}
+                  {prof?.commission_pct != null ? ` · percento: ${String(prof.commission_pct).replace('.', ',')} %` : ''}
                 </p>
                 <details className="mt-2">
                   <summary className="min-h-11 cursor-pointer content-center font-medium text-green-700">Upraviť</summary>
@@ -132,6 +162,30 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ o
                       <p className="text-base text-muted sm:col-span-2">Pred vypnutím účtu alebo zmenou pobočky odovzdajte jeho aktívne nábory ({busy}) kolegovi: Nábory, detail náboru, Odovzdať.</p>
                     )}
                     <div className="sm:col-span-2"><Button type="submit" variant="secondary">Uložiť zmeny</Button></div>
+                  </form>
+                </details>
+                <details className="mt-1">
+                  <summary className="min-h-11 cursor-pointer content-center font-medium text-green-700">Karta používateľa: hierarchia, osobné a fakturačné údaje</summary>
+                  <form action={saveStaffProfile} className="mt-3 grid gap-4 sm:grid-cols-2">
+                    <input type="hidden" name="id" value={m.id} />
+                    <div>
+                      <label htmlFor={`pos-${m.id}`} className="mb-1.5 block text-base font-medium">Pozícia v hierarchii</label>
+                      <input id={`pos-${m.id}`} name="position" defaultValue={prof?.position ?? ''} maxLength={80} placeholder="napr. Riaditeľ pobočky, Senior maklér" className={inputStyles} />
+                    </div>
+                    <div>
+                      <label htmlFor={`sup-${m.id}`} className="mb-1.5 block text-base font-medium">Nadriadený</label>
+                      <select id={`sup-${m.id}`} name="supervisor" defaultValue={prof?.supervisor_id ?? ''} className={inputStyles}>
+                        <option value="">-- Bez nadriadeného --</option>
+                        {supervisorChoices(raw.filter((s) => s.active), supervisorOf, m.id).map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor={`pct-${m.id}`} className="mb-1.5 block text-base font-medium">Percento (%)</label>
+                      <input id={`pct-${m.id}`} name="pct" inputMode="decimal" defaultValue={prof?.commission_pct != null ? String(prof.commission_pct).replace('.', ',') : ''} placeholder="napr. 60" className={inputStyles} />
+                    </div>
+                    <p className="self-end text-base text-muted">Percento je zatiaľ len evidencia, výpočet provízií v Provízie sa podľa neho nemení.</p>
+                    <StaffProfileFields prefix={`p-${m.id}`} v={{ full_name: m.full_name, email: m.email, ...prof }} />
+                    <div className="sm:col-span-2"><Button type="submit" variant="secondary">Uložiť kartu</Button></div>
                   </form>
                 </details>
               </li>

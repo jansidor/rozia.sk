@@ -4,7 +4,8 @@ import { Flash, PageTitle } from '@/components/crm-ui';
 import { Button } from '@/components/ui/button';
 import { inputStyles } from '@/components/ui/field';
 import { AVAILABILITY_LABEL, ROLE_LABEL } from '@/lib/crm/nav';
-import { setMyAvailability, setPassword } from '../../actions';
+import { saveMyProfile, setMyAvailability, setPassword } from '../../actions';
+import { StaffProfileFields, type ProfileValues } from '@/components/staff-profile-fields';
 import { PushSettings, type PushSub } from '@/components/push-settings';
 import { pushPublicKey } from '@/lib/crm/push';
 
@@ -16,6 +17,16 @@ export default async function Account({ searchParams }: { searchParams: Promise<
   const { ok, chyba, heslo } = await searchParams;
   const { supa, me } = await requireStaff();
   const { data } = await supa.from('staff').select('away_until, branch:branches(name)').eq('id', me.id).maybeSingle();
+  const { data: prof } = await supa
+    .from('staff_profiles')
+    .select('phone, birth_date, billing_name, ico, dic, ic_dph, address, zip, city, past_closed_cases, position, supervisor_id, commission_pct')
+    .eq('staff_id', me.id)
+    .maybeSingle();
+  let supervisorName: string | null = null;
+  if (prof?.supervisor_id) {
+    const { data: sup } = await supa.from('staff').select('full_name').eq('id', prof.supervisor_id).maybeSingle();
+    supervisorName = (sup?.full_name as string | undefined) ?? null;
+  }
   const { data: pushRows } = await supa.from('push_subscriptions').select('endpoint, on_lead, on_match').order('created_at');
   const awayUntil = (data?.away_until as string | null) ?? null;
   const branch = data?.branch as { name: string } | { name: string }[] | null | undefined;
@@ -64,6 +75,20 @@ export default async function Account({ searchParams }: { searchParams: Promise<
             <p className="mt-4 text-base text-muted">Rozpracované nábory pred neprítomnosťou odovzdajte kolegovi v detaile náboru.</p>
           </section>
         )}
+
+        <section className="rounded-2xl border border-subtle bg-white p-5 shadow-card md:col-span-2" aria-labelledby="udaje">
+          <h2 id="udaje" className="text-xl font-semibold">Moje údaje</h2>
+          <p className="mt-1 text-muted">
+            Pozícia: <strong className="text-green-950">{(prof?.position as string | null) ?? 'zatiaľ nezadaná'}</strong>
+            {supervisorName ? ` · nadriadený: ${supervisorName}` : ''}
+            {prof?.commission_pct != null ? ` · percento: ${String(prof.commission_pct).replace('.', ',')} %` : ''}.
+            {' '}Pozíciu, nadriadeného a percento nastavuje admin. Osobné a fakturačné údaje vidíte len vy a admin.
+          </p>
+          <form action={saveMyProfile} className="mt-4 grid gap-4 sm:grid-cols-2">
+            <StaffProfileFields prefix="me" v={{ full_name: me.fullName, email: me.email, ...(prof as Partial<ProfileValues> | null) }} />
+            <div className="sm:col-span-2"><Button type="submit">Uložiť údaje</Button></div>
+          </form>
+        </section>
 
         <section className="rounded-2xl border border-subtle bg-white p-5 shadow-card" aria-labelledby="heslo">
           <h2 id="heslo" className="text-xl font-semibold">{heslo ? 'Nastaviť heslo' : 'Zmeniť heslo'}</h2>
