@@ -352,6 +352,11 @@ export async function setAssignmentMode(data: FormData): Promise<void> {
 }
 
 const TEAM = '/crm/tim/';
+/** Po úprave sa vraciame na kartu používateľa, z ktorej formulár prišiel (len /crm/tim/<id>/), inak na zoznam. */
+const teamPath = (data: FormData): string => {
+  const b = text(data, 'back');
+  return /^\/crm\/tim\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/$/i.test(b) ? b : TEAM;
+};
 const AVAILABILITY = ['available', 'away', 'inactive'] as const;
 
 /** Admin zmení rolu, pobočku, dostupnosť alebo aktívnosť zamestnanca (funkcia v databáze, so záznamom v audite). */
@@ -363,16 +368,16 @@ export async function updateStaff(data: FormData): Promise<void> {
   const until = text(data, 'away_until');
   const active = text(data, 'active') === '1';
   if (!UUID.test(id) || !isRole(role) || (branch && !UUID.test(branch)) || !(AVAILABILITY as readonly string[]).includes(availability)) {
-    redirect(back(TEAM, { chyba: GENERIC }));
+    redirect(back(teamPath(data), { chyba: GENERIC }));
   }
-  if (availability === 'away' && !DATE.test(until)) redirect(back(TEAM, { chyba: 'Pri neprítomnosti zadajte dátum návratu.' }));
+  if (availability === 'away' && !DATE.test(until)) redirect(back(teamPath(data), { chyba: 'Pri neprítomnosti zadajte dátum návratu.' }));
   const supa = await crmClient();
   const { error } = await supa.rpc('admin_set_staff', {
     p_staff: id, p_role: role, p_branch: branch || null, p_active: active, p_availability: availability,
     p_away_until: availability === 'away' ? until : null,
   });
-  if (error) redirect(back(TEAM, { chyba: friendlyError(error.message) }));
-  redirect(back(TEAM, { ok: 'Zmeny sú uložené.' }));
+  if (error) redirect(back(teamPath(data), { chyba: friendlyError(error.message) }));
+  redirect(back(teamPath(data), { ok: 'Zmeny sú uložené.' }));
 }
 
 /** Karta používateľa: každý si vyplní svoje osobné a fakturačné údaje (hierarchiu a percento nemení). */
@@ -395,33 +400,49 @@ export async function removeStaffPhoto(data: FormData): Promise<void> {
   const { me } = await requireStaff();
   const id = text(data, 'id');
   if (!UUID.test(id)) redirect(back(CRM_HOME, { chyba: GENERIC }));
-  const target = id === me.id ? CRM_ACCOUNT : TEAM;
+  const target = id === me.id && text(data, 'back') === '' ? CRM_ACCOUNT : teamPath(data);
   const supa = await crmClient();
   const { error } = await supa.rpc('set_staff_photo', { p_staff: id, p_path: null });
   if (error) redirect(back(target, { chyba: friendlyError(error.message) }));
   redirect(back(target, { ok: 'Fotka je zmazaná.' }));
 }
 
-/** Admin určí, či je maklér manažér (vidí všetky transakcie). */
-export async function setStaffManager(data: FormData): Promise<void> {
+/** „Odstrániť“ používateľa = vypnúť účet (história, nábory a provízie ostanú). Sám seba ani posledného admina vypnúť nemožno (stráži databáza). */
+export async function deactivateStaff(data: FormData): Promise<void> {
   await requireStaff('admin');
   const id = text(data, 'id');
   if (!UUID.test(id)) redirect(back(TEAM, { chyba: GENERIC }));
   const supa = await crmClient();
-  const { error } = await supa.rpc('admin_set_staff_manager', { p_staff: id, p_manager: text(data, 'manager') === '1' });
+  const { data: s } = await supa.from('staff').select('role, branch_id, availability, away_until').eq('id', id).maybeSingle();
+  if (!s) redirect(back(TEAM, { chyba: GENERIC }));
+  const { error } = await supa.rpc('admin_set_staff', {
+    p_staff: id, p_role: s.role, p_branch: s.branch_id, p_active: false, p_availability: s.availability,
+    p_away_until: s.availability === 'away' ? s.away_until : null,
+  });
   if (error) redirect(back(TEAM, { chyba: friendlyError(error.message) }));
-  redirect(back(TEAM, { ok: 'Zmena je uložená.' }));
+  redirect(back(TEAM, { ok: 'Účet je vypnutý. Používateľ sa už neprihlási, jeho história a provízie ostali.' }));
+}
+
+/** Admin určí, či je maklér manažér (vidí všetky transakcie). */
+export async function setStaffManager(data: FormData): Promise<void> {
+  await requireStaff('admin');
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(back(teamPath(data), { chyba: GENERIC }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('admin_set_staff_manager', { p_staff: id, p_manager: text(data, 'manager') === '1' });
+  if (error) redirect(back(teamPath(data), { chyba: friendlyError(error.message) }));
+  redirect(back(teamPath(data), { ok: 'Zmena je uložená.' }));
 }
 
 /** Admin doplní kartu používateľa vrátane pozície v hierarchii, nadriadeného a percenta. */
 export async function saveStaffProfile(data: FormData): Promise<void> {
   await requireStaff('admin');
   const id = text(data, 'id');
-  if (!UUID.test(id)) redirect(back(TEAM, { chyba: GENERIC }));
+  if (!UUID.test(id)) redirect(back(teamPath(data), { chyba: GENERIC }));
   const p = parseProfile(data);
   const h = parseHierarchy(data);
-  if (!p.ok) redirect(back(TEAM, { chyba: p.error }));
-  if (!h.ok) redirect(back(TEAM, { chyba: h.error }));
+  if (!p.ok) redirect(back(teamPath(data), { chyba: p.error }));
+  if (!h.ok) redirect(back(teamPath(data), { chyba: h.error }));
   const v = p.value;
   const supa = await crmClient();
   const { error } = await supa.rpc('admin_set_staff_profile', {
@@ -429,8 +450,8 @@ export async function saveStaffProfile(data: FormData): Promise<void> {
     p_dic: v.dic, p_ic_dph: v.ic_dph, p_address: v.address, p_zip: v.zip, p_city: v.city, p_past: v.past,
     p_position: h.value.position, p_supervisor: h.value.supervisor, p_pct: h.value.pct,
   });
-  if (error) redirect(back(TEAM, { chyba: friendlyError(error.message) }));
-  redirect(back(TEAM, { ok: 'Karta používateľa je uložená.' }));
+  if (error) redirect(back(teamPath(data), { chyba: friendlyError(error.message) }));
+  redirect(back(teamPath(data), { ok: 'Karta používateľa je uložená.' }));
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

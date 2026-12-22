@@ -1,88 +1,165 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
+import { Download, Pencil, ScanSearch, Search, Trash2, UserPlus } from 'lucide-react';
 import { requireStaff } from '@/lib/crm/session';
-import { Empty, Flash, PageTitle, mailHref } from '@/components/crm-ui';
+import { Empty, Flash, PageTitle } from '@/components/crm-ui';
 import { Button } from '@/components/ui/button';
 import { inputStyles } from '@/components/ui/field';
-import { AVAILABILITY_LABEL, ROLE_LABEL, isRole } from '@/lib/crm/nav';
-import { inviteStaff, removeStaffPhoto, saveStaffProfile, setStaffManager, updateStaff } from '../../actions';
-import { StaffPhoto } from '@/components/staff-photo';
+import { ConfirmSubmit } from '@/components/confirm-submit';
+import { ROLE_LABEL } from '@/lib/crm/nav';
+import { deactivateStaff, inviteStaff } from '../../actions';
 import { signedUrls } from '@/lib/crm/service';
 import { STAFF_PHOTO_BUCKET } from '@/lib/crm/profile';
-import { StaffProfileFields } from '@/components/staff-profile-fields';
-import { hierarchyDepth, supervisorChoices } from '@/lib/crm/profile';
+import {
+  USER_PAGE_SIZES, USER_STATUS_LABEL, buildUserRows, filterUsers, parseUserFilters, usersHref, type ProfileRaw, type StaffRaw, type UserStatus,
+} from '@/lib/crm/users';
 
 export const metadata: Metadata = { title: 'Používatelia' };
+export const dynamic = 'force-dynamic';
 
-interface Member {
-  id: string; full_name: string; email: string; role: string; branch_id: string | null;
-  availability: string; away_until: string | null; active: boolean;
-}
 interface Branch { id: string; name: string }
-interface Profile {
-  staff_id: string; phone: string | null; birth_date: string | null; billing_name: string | null; ico: string | null; dic: string | null;
-  ic_dph: string | null; address: string | null; zip: string | null; city: string | null; past_closed_cases: number; is_manager: boolean;
-  photo_path: string | null; position: string | null; supervisor_id: string | null; commission_pct: number | null;
-}
 
-function RoleSelect({ id, value }: { id: string; value?: string }) {
-  return (
-    <select id={id} name="role" required defaultValue={value ?? 'broker'} className={inputStyles}>
-      <option value="broker">Maklér</option>
-      <option value="admin">Admin</option>
-      <option value="finance">Financie</option>
-      <option value="lawyer">Právnik</option>
-    </select>
-  );
-}
+const STATUS_STYLE: Record<UserStatus, string> = {
+  aktivny: 'bg-success-bg text-success ring-success/30', nepritomny: 'bg-warning-bg text-warning ring-warning/30',
+  neaktivny: 'bg-surface text-muted ring-subtle', vypnuty: 'bg-danger-bg text-danger ring-danger/30',
+};
 
-function BranchSelect({ id, value, branches }: { id: string; value?: string | null; branches: Branch[] }) {
-  return (
-    <select id={id} name="branch" defaultValue={value ?? ''} className={inputStyles}>
-      <option value="">Bez pobočky (admin, financie, právnik)</option>
-      {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-    </select>
-  );
-}
-
-export default async function Team({ searchParams }: { searchParams: Promise<{ ok?: string; chyba?: string }> }) {
-  const { ok, chyba } = await searchParams;
+export default async function Team({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const sp = await searchParams;
+  const f = parseUserFilters(sp);
   const { supa, me } = await requireStaff('admin');
-  const [{ data: staff, error }, { data: branchRows }, { data: open }, { data: profileRows }] = await Promise.all([
-    supa.from('staff').select('id, full_name, email, role, branch_id, availability, away_until, active').order('active', { ascending: false }).order('full_name'),
+  const yearAgo = new Date(Date.now() - 365 * 86_400_000).toISOString();
+  const [{ data: staff, error }, { data: profileRows }, { data: branchRows }, { data: gciRows }] = await Promise.all([
+    supa.from('staff').select('id, full_name, email, role, branch_id, availability, away_until, active, created_at').order('full_name').limit(1000),
+    supa.from('staff_profiles').select('staff_id, phone, billing_name, photo_path, position, supervisor_id, commission_pct, is_manager'),
     supa.from('branches').select('id, name').eq('active', true).order('name'),
-    supa.from('mandates').select('broker_id').eq('status', 'aktivny'),
-    supa.from('staff_profiles').select('staff_id, phone, birth_date, billing_name, ico, dic, ic_dph, address, zip, city, past_closed_cases, is_manager, photo_path, position, supervisor_id, commission_pct'),
+    supa.from('deal_commissions').select('broker_id, gross').gte('closed_at', yearAgo).limit(5000),
   ]);
-  const profiles = new Map(((profileRows ?? []) as Profile[]).map((p) => [p.staff_id, p]));
-  const photoPaths = [...profiles.values()].flatMap((p) => (p.photo_path ? [p.photo_path] : []));
-  const photoUrls = await signedUrls(STAFF_PHOTO_BUCKET, photoPaths);
-  const supervisorOf = new Map<string, string | null>([...profiles].map(([id, p]) => [id, p.supervisor_id]));
-  // Poradie podľa hierarchie: najprv tí bez nadriadeného, potom podriadení pod svojím nadriadeným.
-  const raw = (staff ?? []) as Member[];
-  const members: Member[] = [];
-  const placed = new Set<string>();
-  const place = (parent: string | null, guard = 0) => {
-    for (const m of raw) {
-      if (placed.has(m.id) || (supervisorOf.get(m.id) ?? null) !== parent) continue;
-      placed.add(m.id); members.push(m);
-      if (guard < 20) place(m.id, guard + 1);
-    }
-  };
-  place(null);
-  for (const m of raw) if (!placed.has(m.id)) members.push(m);
-  const nameOf = new Map(raw.map((m) => [m.id, m.full_name]));
+  const gci = new Map<string, number>();
+  for (const r of (gciRows ?? []) as { broker_id: string; gross: number }[]) gci.set(r.broker_id, (gci.get(r.broker_id) ?? 0) + Number(r.gross));
+  const all = buildUserRows((staff ?? []) as StaffRaw[], (profileRows ?? []) as ProfileRaw[], gci);
   const branches = (branchRows ?? []) as Branch[];
   const branchName = new Map(branches.map((b) => [b.id, b.name]));
-  const openCount = new Map<string, number>();
-  for (const m of (open ?? []) as { broker_id: string | null }[]) if (m.broker_id) openCount.set(m.broker_id, (openCount.get(m.broker_id) ?? 0) + 1);
+  const positions = [...new Set(all.map((r) => r.position))].sort((a, b) => a.localeCompare(b, 'sk'));
+  const rows = filterUsers(all, f);
+  const pages = Math.max(1, Math.ceil(rows.length / f.n));
+  const page = Math.min(f.p, pages);
+  const shown = rows.slice((page - 1) * f.n, page * f.n);
+  const thumbs = await signedUrls(STAFF_PHOTO_BUCKET, shown.flatMap((r) => (r.photoPath ? [r.photoPath] : [])));
+  const th = 'px-3 py-3 text-left text-base font-semibold uppercase text-muted';
+  const icon = 'grid size-11 place-items-center rounded-full text-green-950 hover:bg-green-50';
 
   return (
     <>
-      <PageTitle lead="Používatelia s pozíciou v hierarchii, nadriadeným a percentom. Pozvánky, role, pobočky a dostupnosť. Každá zmena sa zapíše do auditu.">Používatelia</PageTitle>
-      <Flash ok={ok} error={chyba ?? (error ? 'Zoznam sa nepodarilo načítať.' : undefined)} />
+      <PageTitle lead="Všetci používatelia Rozie: pozícia, pobočka, percento a kontakt. Každá zmena sa zapíše do auditu.">Používatelia</PageTitle>
+      <Flash ok={sp.ok} error={sp.chyba ?? (error ? 'Zoznam sa nepodarilo načítať.' : undefined)} />
 
-      <details className="mb-6 rounded-2xl border border-subtle bg-white p-5 shadow-card">
-        <summary className="min-h-11 cursor-pointer content-center text-lg font-semibold">Pozvať nového kolegu</summary>
+      <form method="get" action="/crm/tim/" role="search" className="rounded-2xl border border-subtle bg-white p-5 shadow-card">
+        <h2 className="mb-3 text-xl font-semibold">Filter záznamov</h2>
+        <div className="grid gap-3 md:grid-cols-3">
+          <label className="block"><span className="sr-only">Pozícia</span>
+            <select name="pozicia" defaultValue={f.pozicia} className={inputStyles}>
+              <option value="">Pozícia</option>
+              {positions.map((p) => <option key={p} value={p}>{p}</option>)}
+            </select></label>
+          <label className="block"><span className="sr-only">Pobočka</span>
+            <select name="pobocka" defaultValue={f.pobocka} className={inputStyles}>
+              <option value="">Pobočka</option>
+              {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select></label>
+          <label className="block"><span className="sr-only">Stav</span>
+            <select name="stav" defaultValue={f.stav} className={inputStyles}>
+              <option value="">Stav</option>
+              {(Object.keys(USER_STATUS_LABEL) as UserStatus[]).map((s) => <option key={s} value={s}>{USER_STATUS_LABEL[s]}</option>)}
+            </select></label>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <label className="block"><span className="sr-only">Počet záznamov</span>
+            <select name="n" defaultValue={String(f.n)} className={`${inputStyles} !w-24`}>{USER_PAGE_SIZES.map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
+          <label className="relative w-full sm:w-72">
+            <span className="sr-only">Hľadať používateľa</span>
+            <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted" />
+            <input name="q" defaultValue={f.q} placeholder="Hľadať používateľa" className={`${inputStyles} pl-10`} />
+          </label>
+          <button type="submit" className="min-h-11 rounded-xl border-2 border-green-950 bg-white px-4 font-semibold hover:bg-green-50">Použiť</button>
+          <Link href={usersHref(f, { n: 10, p: 1 }, '/crm/tim/csv/')} className="ml-auto inline-flex min-h-11 items-center gap-2 rounded-xl border border-control bg-white px-4 font-medium hover:bg-green-50">
+            <Download aria-hidden className="size-5" /> Export
+          </Link>
+          <a href="#pridat" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-green-950 px-4 font-semibold text-white hover:bg-green-900">
+            <UserPlus aria-hidden className="size-5" /> Pridať používateľa
+          </a>
+        </div>
+      </form>
+
+      <div className="mt-4 overflow-x-auto rounded-2xl border border-subtle bg-white shadow-card">
+        <table className="tabular w-full min-w-[60rem] text-left">
+          <thead className="border-b border-subtle">
+            <tr>
+              <th scope="col" className={th}>Meno</th><th scope="col" className={th}>Názov firmy / SZČO</th><th scope="col" className={th}>Pobočka</th>
+              <th scope="col" className={th}>Pozícia</th><th scope="col" className={th}>Úroveň</th><th scope="col" className={th}>Kontakt</th>
+              <th scope="col" className={th}>Stav</th><th scope="col" className={th}>Akcie</th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.length === 0 ? (
+              <tr><td colSpan={8} className="px-4 py-6 text-center text-muted">
+                {f.q || f.pozicia || f.pobocka || f.stav ? <>Pre tento filter nič nemáme. <Link className="text-green-700 underline" href="/crm/tim/">Zrušiť filter</Link></> : 'Zatiaľ tu nie je žiadny používateľ.'}
+              </td></tr>
+            ) : shown.map((r) => {
+              const thumb = r.photoPath ? thumbs.get(r.photoPath) : undefined;
+              const self = r.id === me.id;
+              return (
+                <tr key={r.id} className={`border-t border-subtle align-middle ${r.status === 'vypnuty' ? 'opacity-75' : ''}`}>
+                  <td className="px-3 py-3">
+                    <div className="flex items-center gap-3">
+                      {thumb
+                        // eslint-disable-next-line @next/next/no-img-element
+                        ? <img src={thumb} alt="" loading="lazy" className="size-11 shrink-0 rounded-full object-cover" />
+                        : <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-green-500 font-bold text-green-950">{r.name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('')}</span>}
+                      <div>
+                        <Link href={`/crm/tim/${r.id}/`} className="font-semibold underline-offset-4 hover:underline">{r.name}{self ? ' (vy)' : ''}</Link>
+                        <span className="mt-0.5 flex flex-wrap gap-1.5">
+                          <span className="rounded-md bg-green-50 px-1.5 text-base font-semibold text-green-950">{r.code}</span>
+                          {r.isAdmin && <span className="rounded-md bg-info-bg px-1.5 text-base font-semibold text-info">Admin</span>}
+                          {r.isManager && <span className="rounded-md bg-info-bg px-1.5 text-base font-semibold text-info">Manažér</span>}
+                        </span>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-3 py-3">{r.company ?? ''}</td>
+                  <td className="px-3 py-3">{r.branchId ? branchName.get(r.branchId) ?? '–' : '–'}</td>
+                  <td className="px-3 py-3">{r.position}{r.position !== r.roleLabel && r.role !== 'broker' ? <span className="block text-muted">{ROLE_LABEL[r.role as keyof typeof ROLE_LABEL] ?? r.role}</span> : null}</td>
+                  <td className="px-3 py-3">{r.level ? <span className="whitespace-nowrap rounded-md bg-warning-bg px-1.5 text-base font-semibold text-warning" title={r.level.manual ? 'Percento určil admin' : 'Pásmo podľa hrubej provízie za 12 mesiacov'}>{r.level.pct} %{r.level.manual ? ' (určené)' : ''}</span> : '–'}</td>
+                  <td className="px-3 py-3"><a href={`mailto:${r.email}`} className="block text-green-700 underline">{r.email}</a>{r.phone ? <span className="block">{r.phone}</span> : null}</td>
+                  <td className="px-3 py-3"><span className={`inline-flex rounded-full px-2.5 py-0.5 text-base font-semibold ring-1 ring-inset ${STATUS_STYLE[r.status]}`}>{USER_STATUS_LABEL[r.status]}</span></td>
+                  <td className="px-3 py-3">
+                    <span className="flex">
+                      <Link href={`/crm/tim/${r.id}/`} aria-label={`Detail: ${r.name}`} title="Detail" className={icon}><ScanSearch aria-hidden className="size-5" /></Link>
+                      <Link href={`/crm/tim/${r.id}/#karta`} aria-label={`Upraviť: ${r.name}`} title="Upraviť" className={icon}><Pencil aria-hidden className="size-5" /></Link>
+                      {r.status !== 'vypnuty' && !self && (
+                        <form action={deactivateStaff}>
+                          <input type="hidden" name="id" value={r.id} />
+                          <ConfirmSubmit label={`Odstrániť: ${r.name}`} message={`Vypnúť účet ${r.name}? Neprihlási sa, história a provízie ostanú.`} className={icon}><Trash2 aria-hidden className="size-5" /></ConfirmSubmit>
+                        </form>
+                      )}
+                    </span>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-subtle px-4 py-3 text-muted">
+          <span>Záznamy {rows.length === 0 ? 0 : (page - 1) * f.n + 1} až {Math.min(page * f.n, rows.length)} z celkom {rows.length}</span>
+          <span className="flex gap-2">
+            {page > 1 && <Link href={usersHref(f, { p: page - 1 })} className="inline-flex min-h-11 items-center rounded-xl border border-control px-4 font-medium text-green-950">Predchádzajúca</Link>}
+            {page < pages && <Link href={usersHref(f, { p: page + 1 })} className="inline-flex min-h-11 items-center rounded-xl border border-control px-4 font-medium text-green-950">Ďalšia</Link>}
+          </span>
+        </div>
+      </div>
+
+      <section id="pridat" className="mt-6 rounded-2xl border border-subtle bg-white p-5 shadow-card" aria-labelledby="pridat-h">
+        <h2 id="pridat-h" className="text-xl font-semibold">Pridať používateľa</h2>
         <form action={inviteStaff} className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="inv-name" className="mb-1.5 block text-base font-medium">Meno a priezvisko</label>
@@ -94,122 +171,24 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ o
           </div>
           <div>
             <label htmlFor="inv-role" className="mb-1.5 block text-base font-medium">Rola</label>
-            <RoleSelect id="inv-role" />
+            <select id="inv-role" name="role" required defaultValue="broker" className={inputStyles}>
+              <option value="broker">Maklér</option><option value="admin">Admin</option><option value="finance">Financie</option><option value="lawyer">Právnik</option>
+            </select>
           </div>
           <div>
             <label htmlFor="inv-branch" className="mb-1.5 block text-base font-medium">Pobočka (maklér ju musí mať)</label>
-            <BranchSelect id="inv-branch" branches={branches} />
+            <select id="inv-branch" name="branch" defaultValue="" className={inputStyles}>
+              <option value="">Bez pobočky (admin, financie, právnik)</option>
+              {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
           </div>
           <div className="sm:col-span-2">
             <Button type="submit">Poslať pozvánku</Button>
             <p className="mt-2 text-base text-muted">Kolega dostane e-mail s odkazom, cez ktorý si nastaví heslo. Odkaz platí obmedzený čas.</p>
           </div>
         </form>
-      </details>
-
-      {members.length === 0 ? (
-        <Empty>Zatiaľ tu nie je žiadny používateľ.</Empty>
-      ) : (
-        <ul className="space-y-3">
-          {members.map((m) => {
-            const busy = openCount.get(m.id) ?? 0;
-            const self = m.id === me.id;
-            const prof = profiles.get(m.id);
-            const depth = hierarchyDepth(m.id, supervisorOf);
-            return (
-              <li key={m.id} style={{ marginLeft: `${Math.min(depth, 4) * 1.25}rem` }} className={`rounded-2xl border border-subtle bg-white p-4 shadow-card ${m.active ? '' : 'opacity-75'}`}>
-                <p className="text-lg font-semibold">
-                  {m.full_name}{self ? ' (vy)' : ''}
-                  {!m.active && <span className="ml-2 text-base font-medium text-danger">vypnutý účet</span>}
-                </p>
-                <p className="text-muted">
-                  {isRole(m.role) ? ROLE_LABEL[m.role] : m.role}
-                  {m.branch_id ? ` · ${branchName.get(m.branch_id) ?? 'pobočka'}` : ''}
-                  {' · '}{AVAILABILITY_LABEL[m.availability] ?? m.availability}{m.availability === 'away' && m.away_until ? ` do ${m.away_until}` : ''}
-                  {m.role === 'broker' ? ` · aktívne nábory: ${busy}` : ''}
-                  {' · '}<a href={mailHref(m.email)} className="text-green-700 underline">{m.email}</a>
-                </p>
-                <p className="text-muted">
-                  Pozícia: {prof?.position ?? 'nezadaná'}
-                  {prof?.supervisor_id ? ` · nadriadený: ${nameOf.get(prof.supervisor_id) ?? '?'}` : ''}
-                  {prof?.commission_pct != null ? ` · percento: ${String(prof.commission_pct).replace('.', ',')} %` : ''}
-                  {prof?.is_manager ? ' · manažér' : ''}
-                </p>
-                <details className="mt-2">
-                  <summary className="min-h-11 cursor-pointer content-center font-medium text-green-700">Upraviť</summary>
-                  <form action={updateStaff} className="mt-3 grid gap-4 sm:grid-cols-2">
-                    <input type="hidden" name="id" value={m.id} />
-                    <div>
-                      <label htmlFor={`role-${m.id}`} className="mb-1.5 block text-base font-medium">Rola</label>
-                      <RoleSelect id={`role-${m.id}`} value={m.role} />
-                    </div>
-                    <div>
-                      <label htmlFor={`branch-${m.id}`} className="mb-1.5 block text-base font-medium">Pobočka</label>
-                      <BranchSelect id={`branch-${m.id}`} value={m.branch_id} branches={branches} />
-                    </div>
-                    <div>
-                      <label htmlFor={`av-${m.id}`} className="mb-1.5 block text-base font-medium">Dostupnosť</label>
-                      <select id={`av-${m.id}`} name="availability" defaultValue={m.availability} className={inputStyles}>
-                        <option value="available">Dostupný (dostáva ocenenia)</option>
-                        <option value="away">Neprítomný do dátumu</option>
-                        <option value="inactive">Neaktívny (dlhodobo mimo, nedostáva ocenenia)</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label htmlFor={`until-${m.id}`} className="mb-1.5 block text-base font-medium">Návrat (pri neprítomnosti)</label>
-                      <input id={`until-${m.id}`} name="away_until" type="date" defaultValue={m.away_until ?? ''} className={inputStyles} />
-                    </div>
-                    <label className="flex min-h-11 items-center gap-3 sm:col-span-2">
-                      <input type="checkbox" name="active" value="1" defaultChecked={m.active} disabled={self} className="size-5 shrink-0" />
-                      Účet je aktívny (vypnutý účet sa do CRM neprihlási)
-                      {self && <input type="hidden" name="active" value="1" />}
-                    </label>
-                    {busy > 0 && (
-                      <p className="text-base text-muted sm:col-span-2">Pred vypnutím účtu alebo zmenou pobočky odovzdajte jeho aktívne nábory ({busy}) kolegovi: Nábory, detail náboru, Odovzdať.</p>
-                    )}
-                    <div className="sm:col-span-2"><Button type="submit" variant="secondary">Uložiť zmeny</Button></div>
-                  </form>
-                </details>
-                <details className="mt-1">
-                  <summary className="min-h-11 cursor-pointer content-center font-medium text-green-700">Karta používateľa: hierarchia, osobné a fakturačné údaje</summary>
-                  <div className="mt-3 grid gap-4 sm:grid-cols-2"><StaffPhoto id={m.id} name={m.full_name} url={prof?.photo_path ? photoUrls.get(prof.photo_path) ?? null : null} removeAction={removeStaffPhoto} /></div>
-                  {m.role === 'broker' && (
-                    <form action={setStaffManager} className="mt-3 flex flex-wrap items-center gap-4">
-                      <input type="hidden" name="id" value={m.id} />
-                      <label className="flex min-h-11 items-center gap-3">
-                        <input type="checkbox" name="manager" value="1" defaultChecked={prof?.is_manager ?? false} className="size-5 shrink-0" />
-                        Manažér, vidí všetky transakcie
-                      </label>
-                      <Button type="submit" variant="secondary">Uložiť</Button>
-                    </form>
-                  )}
-                  <form action={saveStaffProfile} className="mt-3 grid gap-4 sm:grid-cols-2">
-                    <input type="hidden" name="id" value={m.id} />
-                    <div>
-                      <label htmlFor={`pos-${m.id}`} className="mb-1.5 block text-base font-medium">Pozícia v hierarchii</label>
-                      <input id={`pos-${m.id}`} name="position" defaultValue={prof?.position ?? ''} maxLength={80} placeholder="napr. Riaditeľ pobočky, Senior maklér" className={inputStyles} />
-                    </div>
-                    <div>
-                      <label htmlFor={`sup-${m.id}`} className="mb-1.5 block text-base font-medium">Nadriadený</label>
-                      <select id={`sup-${m.id}`} name="supervisor" defaultValue={prof?.supervisor_id ?? ''} className={inputStyles}>
-                        <option value="">-- Bez nadriadeného --</option>
-                        {supervisorChoices(raw.filter((s) => s.active), supervisorOf, m.id).map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}
-                      </select>
-                    </div>
-                    <div>
-                      <label htmlFor={`pct-${m.id}`} className="mb-1.5 block text-base font-medium">Percento makléra (%)</label>
-                      <input id={`pct-${m.id}`} name="pct" inputMode="decimal" defaultValue={prof?.commission_pct != null ? String(prof.commission_pct).replace('.', ',') : ''} placeholder="napr. 60" className={inputStyles} />
-                    </div>
-                    <p className="self-end text-base text-muted">Ak je percento vyplnené (1 až 70), použije sa namiesto pásma 60/70 % pri novom zaúčtovaní provízie. Už zaúčtované sa nemenia.</p>
-                    <StaffProfileFields prefix={`p-${m.id}`} v={{ full_name: m.full_name, email: m.email, ...prof }} />
-                    <div className="sm:col-span-2"><Button type="submit" variant="secondary">Uložiť kartu</Button></div>
-                  </form>
-                </details>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      </section>
+      {all.length === 0 && <Empty>Zatiaľ tu nie je žiadny používateľ.</Empty>}
     </>
   );
 }
