@@ -1,4 +1,4 @@
 {
   "regions": ["fra1"],
-  "crons": [{ "path": "/api/cron/retention/", "schedule": "17 3 * * *" }, { "path": "/api/cron/offer/", "schedule": "20 4 * * *" }]
+  "crons": [{ "path": "/api/cron/retention/", "schedule": "17 3 * * *" }, { "path": "/api/cron/offer/", "schedule": "20 4 * * *" }, { "path": "/api/cron/deadlines/", "schedule": "40 5 * * *" }]
 }

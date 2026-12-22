@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  Banknote, BarChart3, Bell, BookOpen, Building2, CalendarDays, ClipboardList, Coins, FileCheck2, FileMinus, FileSpreadsheet, FileText,
+  Banknote, BarChart3, Bell, BookOpen, Building2, CalendarDays, Hourglass, ClipboardList, Coins, FileCheck2, FileMinus, FileSpreadsheet, FileText,
   HelpCircle, Inbox, KanbanSquare, LayoutDashboard, ListChecks, Mail, Megaphone, Menu, NotebookPen, ReceiptText, Settings,
   Scale, ShieldCheck, TrendingUp, Users, UserRound, X, type LucideIcon,
 } from 'lucide-react';
@@ -14,7 +14,7 @@ import { activeSidebarHref, type NavIcon, type SidebarGroup } from '@/lib/crm/na
 
 const ICONS: Record<NavIcon, LucideIcon> = {
   kpi: BarChart3, academy: BookOpen, overview: LayoutDashboard, pipeline: KanbanSquare, valuation: ClipboardList, unassigned: Inbox,
-  property: Building2, listing: Megaphone, clients: UserRound, contracts: FileText, tasks: ListChecks, calendar: CalendarDays,
+  property: Building2, listing: Megaphone, clients: UserRound, contracts: FileText, tasks: ListChecks, calendar: CalendarDays, deadlines: Hourglass,
   team: Users, financing: Banknote, commission: Coins, statement: FileSpreadsheet, revenue: TrendingUp, ledger: NotebookPen,
   invoice: ReceiptText, credit: FileMinus, aml: ShieldCheck, 'docs-check': FileCheck2, bell: Bell, settings: Settings, help: HelpCircle,
   'web-leads': Mail,
@@ -67,7 +67,7 @@ function Groups({ groups, pathname }: { groups: SidebarGroup[]; pathname: string
                   >
                     <Icon aria-hidden className={'size-[18px] shrink-0 ' + (active ? 'text-green-400' : '')} />
                     <span className="flex-1">{i.label}</span>
-                    {i.badge ? <span className="rounded-full bg-green-400 px-2 py-0.5 text-base font-bold text-green-950" aria-label={`${i.badge} neprečítaných`}>{i.badge > 99 ? '99+' : i.badge}</span> : null}
+                    {i.badge ? <span className="rounded-full bg-green-400 px-2 py-0.5 text-base font-bold text-green-950" aria-label={i.icon === 'deadlines' ? `${i.badge} naliehavých` : `${i.badge} neprečítaných`}>{i.badge > 99 ? '99+' : i.badge}</span> : null}
                   </Link>
                 </li>
               );

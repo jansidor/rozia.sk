@@ -16,6 +16,7 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/nabory/', label: 'Moje nábory' },
         { href: '/crm/pipeline/', label: 'Pipeline obchodov' },
         { href: '/crm/ulohy/', label: 'Úlohy' },
+        { href: '/crm/terminy/', label: 'Termíny a lehoty' },
         { href: '/crm/kalendar/', label: 'Kalendár' },
         { href: '/crm/inzeraty/', label: 'Inzeráty' },
         { href: '/crm/klienti/', label: 'Klienti' },
@@ -37,6 +38,7 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/nabory/', label: 'Nábory' },
         { href: '/crm/pipeline/', label: 'Pipeline obchodov' },
         { href: '/crm/ulohy/', label: 'Úlohy' },
+        { href: '/crm/terminy/', label: 'Termíny a lehoty' },
         { href: '/crm/kalendar/', label: 'Kalendár' },
         { href: '/crm/inzeraty/', label: 'Inzeráty' },
         { href: '/crm/klienti/', label: 'Klienti' },
@@ -85,7 +87,7 @@ export const isNavActive = (pathname: string, href: string): boolean => pathname
  * `icon` je názov ikony z lucide-react (mapuje ho components/crm-sidebar.tsx).
  */
 export type NavIcon =
-  | 'kpi' | 'academy' | 'overview' | 'pipeline' | 'valuation' | 'unassigned' | 'property' | 'listing' | 'clients' | 'contracts' | 'tasks' | 'calendar'
+  | 'kpi' | 'academy' | 'overview' | 'pipeline' | 'valuation' | 'unassigned' | 'property' | 'listing' | 'clients' | 'contracts' | 'tasks' | 'calendar' | 'deadlines'
   | 'team' | 'financing' | 'commission' | 'statement' | 'revenue' | 'ledger' | 'invoice' | 'credit'
   | 'aml' | 'docs-check' | 'bell' | 'settings' | 'help' | 'web-leads' | 'legal';
 
@@ -94,7 +96,7 @@ export interface SidebarGroup { title: string | null; items: SidebarItem[] }
 
 const soon = (label: string, icon: NavIcon): SidebarItem => ({ label, icon });
 
-export function sidebarFor(role: StaffRole, unread = 0): SidebarGroup[] {
+export function sidebarFor(role: StaffRole, unread = 0, urgentDeadlines = 0): SidebarGroup[] {
   const real = new Map(navFor(role).map((i) => [i.href, i.label]));
   const link = (href: string, icon: NavIcon): SidebarItem[] => (real.has(href) ? [{ href, label: real.get(href)!, icon }] : []);
 
@@ -111,6 +113,7 @@ export function sidebarFor(role: StaffRole, unread = 0): SidebarGroup[] {
     ...(real.has('/crm/klienti/') ? link('/crm/klienti/', 'clients') : [soon('Klienti', 'clients')]),
     ...(real.has('/crm/sablony/') ? [{ href: '/crm/sablony/', label: 'Zmluvy a šablóny', icon: 'contracts' as const }] : []),
     ...(real.has('/crm/ulohy/') ? link('/crm/ulohy/', 'tasks') : [soon('Úlohy', 'tasks')]),
+    ...link('/crm/terminy/', 'deadlines').map((i) => (urgentDeadlines > 0 ? { ...i, badge: urgentDeadlines } : i)),
     ...link('/crm/kalendar/', 'calendar'),
   ];
   const money: SidebarItem[] = [
