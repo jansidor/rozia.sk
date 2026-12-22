@@ -13,7 +13,8 @@ describe('potvrdenie dopytu klientovi', () => {
     expect(m.subject).toBe('Prijali sme vašu správu');
     expect(m.html).not.toContain('<script>');
     expect(m.text).not.toMatch(/\d+\s*(hodín|h\b)/);
-    expect(m.text).toContain('info@rozia.sk');
+    expect(m.text).toContain('odpovedzte na tento e-mail');
+    expect(m.text).not.toContain('@');
   });
   it('posiela sa len pre kontakt a dopyt', () => {
     expect(ACK_KINDS).toEqual(['kontakt', 'dopyt']);

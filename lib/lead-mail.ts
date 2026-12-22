@@ -21,7 +21,7 @@ export function buildLeadAck(name: string): { subject: string; text: string; htm
   const hello = greeting(name);
   const lines = [
     'ďakujeme za vašu správu, prijali sme ju. Ozve sa vám maklér Rozie, čo najskôr to bude možné.',
-    `Ak by ste chceli niečo doplniť, odpovedzte na tento e-mail alebo nám napíšte na ${site.email}.`,
+    'Ak by ste chceli niečo doplniť, jednoducho odpovedzte na tento e-mail.',
   ];
   const foot = 'Správu ste nám poslali cez formulár na webe. Ak ste ju neposielali vy, tento e-mail ignorujte.';
   const subject = 'Prijali sme vašu správu';
@@ -54,7 +54,7 @@ export async function sendLeadAck(row: { kind: string; name: string; email: stri
       method: 'POST',
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        from: process.env.MAIL_FROM ?? 'Rozia <rozia@rozia.najbyvanie.sk>', to: [row.email], reply_to: site.email,
+        from: process.env.MAIL_FROM ?? 'Rozia <rozia@rozia.najbyvanie.sk>', to: [row.email], reply_to: process.env.LEAD_REPLY_TO || site.email,
         subject: mail.subject, text: mail.text, html: mail.html,
       }),
       signal: AbortSignal.timeout(8000),
