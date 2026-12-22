@@ -10,6 +10,8 @@ import { addClientNote, assignClient, deleteClientNote, deleteClientWish, saveCl
 import { describeWish, matchOffers, type OfferRow, type Wish } from '@/lib/crm/wishes';
 import { PROPERTY_TYPES } from '@/lib/crm/mandate';
 import { eur } from '@/components/crm-ui';
+import { CallNote } from '@/components/call-note';
+import { todayBratislava } from '@/lib/crm/tasks';
 
 export const metadata: Metadata = { title: 'Klient' };
 export const dynamic = 'force-dynamic';
@@ -173,6 +175,8 @@ export default async function ClientDetail({ params, searchParams }: { params: P
           </div>
         )}
       </section>
+
+      {canNote && <CallNote clientId={client.id} today={todayBratislava()} />}
 
       <section aria-labelledby="poznamky">
         <h2 id="poznamky" className="mb-2 text-xl font-semibold">Poznámky</h2>

@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('server-only', () => ({}));
 import { dueFromDays, sanitizeVisit, VISIT_SYSTEM } from '../lib/crm/visit';
 
 describe('záznam z obhliadky', () => {
@@ -22,5 +24,26 @@ describe('záznam z obhliadky', () => {
   it('prompt zakazuje vymýšľať a písať kontakty', () => {
     expect(VISIT_SYSTEM).toMatch(/Nič si nevymýšľaj/);
     expect(VISIT_SYSTEM).toMatch(/rodné čísla/);
+  });
+});
+
+import { CALL_SYSTEM, CALL_TOOL } from '../lib/crm/call';
+describe('záznam z hovoru', () => {
+  it('prompt a nástroj majú rovnaký tvar ako pri obhliadke', () => {
+    expect(CALL_SYSTEM).toMatch(/Nič si nevymýšľaj/);
+    expect(CALL_SYSTEM).toMatch(/call_note/);
+    expect(CALL_TOOL.input_schema.required).toEqual(['summary', 'next_step', 'next_days']);
+  });
+  it('summarizeVisit s call spec volá nástroj call_note', async () => {
+    const { summarizeVisit } = await import('../lib/crm/visit-api');
+    let sent: { tool_choice?: { name?: string }; system?: string } = {};
+    const fake = (async (_u: string, init: { body: string }) => {
+      sent = JSON.parse(init.body);
+      return new Response(JSON.stringify({ content: [{ type: 'tool_use', name: 'call_note', input: { summary: 'Klient chce 2-izbový byt.', next_step: 'Poslať ponuky', next_days: 2 } }] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const v = await summarizeVisit('poznámky', 'k', fake, { system: CALL_SYSTEM, tool: CALL_TOOL });
+    expect(sent.tool_choice?.name).toBe('call_note');
+    expect(sent.system).toBe(CALL_SYSTEM);
+    expect(v).toEqual({ summary: 'Klient chce 2-izbový byt.', next_step: 'Poslať ponuky', next_days: '2' });
   });
 });
