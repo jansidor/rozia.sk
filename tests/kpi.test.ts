@@ -82,3 +82,37 @@ describe('KPI makléra', () => {
     expect(t[0]).toMatchObject({ mandates: 0, deals: 0, gross: 0 });
   });
 });
+
+import { delta, resolveRange } from '../lib/crm/kpi';
+
+describe('KPI: rozsah a porovnanie', () => {
+  it('vlastný rozsah od–do vrátane posledného dňa a predošlé obdobie rovnakej dĺžky', () => {
+    const r = resolveRange({ od: '2026-11-01', do: '2026-11-30' }, now);
+    expect(r.key).toBe('vlastne');
+    expect(r.from.toISOString()).toBe('2026-11-01T00:00:00.000Z');
+    expect(r.to.toISOString()).toBe('2026-11-30T23:59:59.999Z');
+    expect(r.prevTo.toISOString()).toBe('2026-10-31T23:59:59.999Z');
+    expect(r.prevFrom.toISOString()).toBe('2026-10-02T00:00:00.000Z');
+    expect(r.file).toBe('2026-11-01_2026-11-30');
+  });
+  it('neplatný rozsah padne na predvolené obdobie', () => {
+    for (const sp of [{ od: '2026-12-01', do: '2026-11-01' }, { od: 'x', do: 'y' }, { od: '2020-01-01', do: '2026-12-01' }, { od: '2026-13-40', do: '2026-12-01' }]) {
+      expect(resolveRange(sp, now).key).toBe('90');
+    }
+    expect(resolveRange({ obdobie: '30' }, now).key).toBe('30');
+  });
+  it('predošlé obdobie predvoleb nadväzuje bez medzery', () => {
+    const r = resolveRange({ obdobie: '30' }, now);
+    expect(r.prevTo.getTime()).toBe(r.from.getTime() - 1);
+    expect(r.from.getTime() - r.prevFrom.getTime()).toBe(now.getTime() - r.from.getTime());
+  });
+  it('delta', () => {
+    expect(delta(5, 3)).toEqual({ text: '+2', dir: 'up' });
+    expect(delta(1, 4)).toEqual({ text: '−3', dir: 'down' });
+    expect(delta(2, 2)).toEqual({ text: 'bez zmeny', dir: 'same' });
+    expect(delta(0, 0)).toBeNull();
+    expect(delta(null, 3)).toBeNull();
+    expect(delta(0.8, 0.5, 'pct')).toEqual({ text: '+30 p. b.', dir: 'up' });
+    expect(delta(6000, 4500, 'eur')?.text).toMatch(/^\+1\s?500 €$/);
+  });
+});
