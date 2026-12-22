@@ -34,6 +34,7 @@ export const HELP_SECTIONS: HelpSection[] = [
     id: 'inzeraty', title: 'Inzeráty a portály', roles: ['broker', 'admin'],
     steps: [
       'Inzerát vytvoríte v detaile náboru tlačidlom Vytvoriť inzerát. Názov, typ, cena a plocha sa prevezmú z náboru.',
+      'Popis vám pomôže napísať tlačidlo Navrhnúť popis (AI): z údajov vo formulári napíše návrh. Skontrolujte ho a použite alebo zahoďte, nič sa neukladá samo.',
       'Doplňte obec, popis a parametre, nahrajte fotky a zmeňte stav na Aktívny. Prvá fotka je hlavná.',
       'Pri portáli kliknite na Potvrdiť zverejnenie. Kým portál nie je napojený, stiahnite balík inzerátu (text a fotky), vložte ho na portál ručne a zapíšte odkaz a počet zobrazení.',
       'Keď obchod uzavriete alebo sa s klientom nedohodnete, inzerát v Rozii sa označí sám. Na portáli ho treba stiahnuť.',

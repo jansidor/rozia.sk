@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useRef, useState } from 'react';
 import { saveListing } from '@/app/crm/listing-actions';
 import { Flash } from '@/components/crm-ui';
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,24 @@ import { AD_FORM_INITIAL, CONDITIONS, ENERGY_CLASSES, transactionOptions, typeOp
 export function AdForm({ id, saved }: { id: string; saved: AdValues }) {
   const [state, action, pending] = useActionState<AdFormState, FormData>(saveListing, AD_FORM_INITIAL);
   const v = state.values ?? saved;
+  const formRef = useRef<HTMLFormElement>(null);
+  const [draft, setDraft] = useState<{ busy: boolean; text: string; error: string }>({ busy: false, text: '', error: '' });
+  async function suggest() {
+    if (!formRef.current) return;
+    setDraft({ busy: true, text: '', error: '' });
+    try {
+      const res = await fetch(`/crm/inzeraty/${id}/popis/`, { method: 'POST', body: new FormData(formRef.current) });
+      const j = (await res.json().catch(() => ({}))) as { text?: string; error?: string };
+      setDraft({ busy: false, text: res.ok ? (j.text ?? '') : '', error: res.ok ? '' : (j.error ?? 'Návrh sa nepodaril.') });
+    } catch {
+      setDraft({ busy: false, text: '', error: 'Návrh sa nepodaril. Skúste to znova.' });
+    }
+  }
+  function useDraft() {
+    const el = formRef.current?.elements.namedItem('description');
+    if (el instanceof HTMLTextAreaElement) el.value = draft.text;
+    setDraft({ busy: false, text: '', error: '' });
+  }
   const label = (name: keyof AdValues, text: string) => <label htmlFor={name} className="mb-1.5 block text-base font-medium">{text}</label>;
   const input = (name: keyof AdValues, text: string, extra: { cls?: string; max?: number; mode?: 'decimal' | 'numeric'; required?: boolean } = {}) => (
     <div className={extra.cls}>
@@ -28,7 +46,7 @@ export function AdForm({ id, saved }: { id: string; saved: AdValues }) {
     </div>
   );
   return (
-    <form key={state.seq} action={action} className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+    <form ref={formRef} key={state.seq} action={action} className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
       {(state.error || state.ok) && <div className="col-span-full"><Flash error={state.error ?? undefined} ok={state.ok ?? undefined} /></div>}
       <input type="hidden" name="id" value={id} />
       {input('title', 'Názov inzerátu', { cls: 'col-span-full', max: 200, required: true })}
@@ -49,6 +67,23 @@ export function AdForm({ id, saved }: { id: string; saved: AdValues }) {
       <div className="col-span-full">
         {label('description', 'Popis')}
         <textarea id="description" name="description" rows={12} maxLength={10000} defaultValue={v.description} className={inputStyles} />
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          <button type="button" onClick={suggest} disabled={draft.busy} className="min-h-11 rounded-xl border-2 border-green-950 bg-white px-4 font-semibold hover:bg-green-50 disabled:opacity-60">
+            {draft.busy ? 'Píšem návrh…' : 'Navrhnúť popis (AI)'}
+          </button>
+          <span className="text-base text-muted">Z údajov vyššie, aj neuložených. Návrh vždy skontrolujte.</span>
+        </div>
+        {draft.error && <p role="alert" className="mt-2 text-base font-medium text-danger">{draft.error}</p>}
+        {draft.text && (
+          <div className="mt-3 rounded-xl border border-subtle bg-surface p-4" role="status">
+            <p className="mb-1 text-base font-semibold">Návrh popisu</p>
+            <p className="whitespace-pre-line">{draft.text}</p>
+            <div className="mt-3 flex flex-wrap gap-3">
+              <button type="button" onClick={useDraft} className="min-h-11 rounded-xl bg-green-950 px-4 font-semibold text-white hover:bg-green-900">Použiť návrh</button>
+              <button type="button" onClick={() => setDraft({ busy: false, text: '', error: '' })} className="min-h-11 rounded-xl border-2 border-green-950 bg-white px-4 font-semibold hover:bg-green-50">Zahodiť</button>
+            </div>
+          </div>
+        )}
       </div>
       <div className="col-span-full"><Button type="submit" disabled={pending}>{pending ? 'Ukladám…' : 'Uložiť inzerát'}</Button></div>
     </form>

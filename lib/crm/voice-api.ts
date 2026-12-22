@@ -15,7 +15,7 @@ export const voiceConfigured = (needAudio: boolean): boolean =>
   Boolean(process.env.ANTHROPIC_API_KEY) && (!needAudio || Boolean(process.env.OPENAI_API_KEY));
 
 const TRANSCRIBE_MODEL = () => process.env.OPENAI_TRANSCRIBE_MODEL || 'gpt-4o-transcribe';
-const EXTRACT_MODEL = () => process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5';
+export const EXTRACT_MODEL = () => process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5';
 
 /** Prepis reči na text (OpenAI, slovenčina). Vráti prepis s vymazanými rodnými číslami. */
 export async function transcribe(bytes: Uint8Array, ext: string, mime: string, key: string, doFetch: Fetch = fetch): Promise<string> {
@@ -40,7 +40,7 @@ export async function transcribe(bytes: Uint8Array, ext: string, mime: string, k
 }
 
 /** Hlavičky Anthropic; kľúč nepriradený k jednému workspace vyžaduje ANTHROPIC_WORKSPACE_ID (wrkspc_..., nie je tajný). */
-function anthropicHeaders(key: string): Record<string, string> {
+export function anthropicHeaders(key: string): Record<string, string> {
   const h: Record<string, string> = { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' };
   const ws = process.env.ANTHROPIC_WORKSPACE_ID?.trim();
   if (ws) h['anthropic-workspace-id'] = ws;
