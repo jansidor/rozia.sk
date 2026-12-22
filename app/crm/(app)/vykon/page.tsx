@@ -33,7 +33,7 @@ export default async function Performance({ searchParams }: { searchParams: Prom
     supa.from('mandates').select('broker_id, status, created_at, closed_at, valuation_id').limit(5000),
     supa.from('valuations').select('assigned_to, status, assigned_at').not('assigned_to', 'is', null).limit(5000),
     supa.from('deal_commissions').select('broker_id, closed_at, gross, broker_amount, company_amount').limit(5000),
-    isAdmin ? supa.from('staff').select('id, full_name, role').eq('role', 'broker').limit(500) : Promise.resolve({ data: null }),
+    isAdmin ? supa.from('staff').select('id, full_name, role').in('role', ['broker', 'admin']).limit(500) : Promise.resolve({ data: null }),
   ]);
   const mine = <T extends { broker_id?: string; assigned_to?: string | null }>(r: T) => isAdmin || (r.broker_id ?? r.assigned_to) === me.id;
   const data = {
@@ -44,9 +44,12 @@ export default async function Performance({ searchParams }: { searchParams: Prom
   const failed = Boolean(mErr || vErr || cErr);
   const kpi = computeKpi(data, from, now);
   const trend = monthlyTrend(data, now);
-  const names = new Map(((staffData ?? []) as { id: string; full_name: string }[]).map((s) => [s.id, s.full_name]));
+  const staffRows = (staffData ?? []) as { id: string; full_name: string; role: string }[];
+  const names = new Map(staffRows.map((s) => [s.id, s.full_name]));
+  // Makléri vždy; admin (ktorí tiež robia obchody) len ak majú nábory, ocenenia alebo provízie.
+  const active = new Set([...data.mandates.map((m) => m.broker_id), ...data.valuations.map((v) => v.assigned_to), ...data.commissions.map((c) => c.broker_id)]);
   const brokers = isAdmin
-    ? kpiByBroker([...names.keys()], data, from, now)
+    ? kpiByBroker(staffRows.filter((s) => s.role === 'broker' || active.has(s.id)).map((s) => s.id), data, from, now)
     : [];
   const periodLabel = period === 'rok' ? `od 1. januára ${now.getUTCFullYear()}` : `posledných ${PERIODS.find((p) => p.key === period)!.label}`;
 
