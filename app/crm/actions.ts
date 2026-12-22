@@ -18,6 +18,7 @@ import { parseAmount } from '@/lib/crm/commission';
 import { isSettable } from '@/lib/crm/documents';
 import { sendFinanceMail } from '@/lib/crm/finance-mail';
 import { isDecision, isMethod, isParty, isRisk } from '@/lib/crm/aml';
+import { parseDue } from '@/lib/crm/tasks';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = (data: FormData, key: string) => String(data.get(key) ?? '').trim();
@@ -716,4 +717,46 @@ export async function legalStep(data: FormData): Promise<void> {
   if (error) redirect(`${back(target, { chyba: friendlyError(error.message) })}#dokumentacia`);
   const ok = { take: 'Žiadosť je prevzatá.', return: 'Žiadosť je vrátená makléravi.', complete: 'Zmluva je označená ako vypracovaná.', resubmit: 'Žiadosť je odoslaná znova.', cancel: 'Žiadosť je zrušená.' }[action];
   redirect(`${back(target, { ok: ok ?? 'Hotovo.' })}#dokumentacia`);
+}
+
+const TASKS = '/crm/ulohy/';
+
+/** Pridá úlohu (add_crm_task, 0045). Maklér si ju pridá sám, admin môže zadať makléra. */
+export async function addTask(data: FormData): Promise<void> {
+  const due = parseDue(text(data, 'due'));
+  if (due === undefined) redirect(back(TASKS, { chyba: 'Termín zadajte ako dátum.' }));
+  const client = text(data, 'client');
+  const mandate = text(data, 'mandate');
+  const owner = text(data, 'owner');
+  if ((client && !UUID.test(client)) || (mandate && !UUID.test(mandate)) || (owner && !UUID.test(owner))) redirect(back(TASKS, { chyba: GENERIC }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('add_crm_task', {
+    p_title: text(data, 'title'), p_due: due, p_note: text(data, 'note') || null,
+    p_client: client || null, p_mandate: mandate || null, p_owner: owner || null,
+  });
+  if (error) redirect(back(TASKS, { chyba: friendlyError(error.message) }));
+  revalidatePath('/crm', 'layout');
+  redirect(back(TASKS, { ok: 'Úloha je uložená.' }));
+}
+
+/** Splní alebo znovu otvorí úlohu (set_crm_task_done, 0045). */
+export async function setTaskDone(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(back(TASKS, { chyba: GENERIC }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('set_crm_task_done', { p_id: id, p_done: text(data, 'done') === '1' });
+  if (error) redirect(back(TASKS, { chyba: friendlyError(error.message) }));
+  revalidatePath('/crm', 'layout');
+  redirect(TASKS);
+}
+
+/** Zmaže úlohu (delete_crm_task, 0045). */
+export async function deleteTask(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(back(TASKS, { chyba: GENERIC }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('delete_crm_task', { p_id: id });
+  if (error) redirect(back(TASKS, { chyba: friendlyError(error.message) }));
+  revalidatePath('/crm', 'layout');
+  redirect(back(TASKS, { ok: 'Úloha je zmazaná.' }));
 }

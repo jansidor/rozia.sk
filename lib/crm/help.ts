@@ -125,6 +125,15 @@ export const HELP_SECTIONS: HelpSection[] = [
     link: { href: '/crm/klienti/', label: 'Klienti' },
   },
   {
+    id: 'ulohy', title: 'Úlohy a pipeline', roles: ['broker', 'admin'],
+    steps: [
+      'V Úlohách si zapíšete, čo treba spraviť a dokedy. Zoznam je zoradený: po termíne, dnes, najbližších 7 dní, neskôr. Fajkou úlohu splníte, košom zmažete.',
+      'Admin môže úlohu zadať konkrétnemu maklérovi a prepnúť zobrazenie na všetky úlohy. Do úloh nepíšte rodné čísla ani čísla dokladov.',
+      'Pipeline obchodov ukazuje vaše aktívne obchody podľa 7 krokov. Červený počet dní znamená, že obchod stojí v kroku viac ako 14 dní. Očakávaná provízia je len odhad (cena × %), skutočná je v Provízie.',
+    ],
+    link: { href: '/crm/ulohy/', label: 'Úlohy' },
+  },
+  {
     id: 'aml', title: 'AML / KYC', roles: ['broker', 'admin'],
     steps: [
       'Pri každom nábore zapíšte predávajúceho (a kupujúceho, keď je známy): kto je označený (napr. „Predávajúci 1“), či máte AML dotazník a či ste overili totožnosť.',
