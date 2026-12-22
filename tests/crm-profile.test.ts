@@ -17,10 +17,11 @@ describe('parseProfile', () => {
 });
 
 describe('parseHierarchy', () => {
-  it('percento s čiarkou, rozsah 0 až 100', () => {
+  it('percento s čiarkou, rozsah 1 až 70', () => {
     expect(parseHierarchy(form({ pct: '62,5' }))).toMatchObject({ ok: true, value: { pct: 62.5 } });
     expect(parseHierarchy(form({ pct: '' }))).toMatchObject({ ok: true, value: { pct: null } });
-    expect(parseHierarchy(form({ pct: '101' }))).toMatchObject({ ok: false });
+    expect(parseHierarchy(form({ pct: '71' }))).toMatchObject({ ok: false });
+    expect(parseHierarchy(form({ pct: '0' }))).toMatchObject({ ok: false });
     expect(parseHierarchy(form({ pct: 'x' }))).toMatchObject({ ok: false });
   });
   it('nadriadený musí byť UUID', () => {

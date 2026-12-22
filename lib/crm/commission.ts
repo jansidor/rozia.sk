@@ -56,6 +56,8 @@ export interface BrokerSummary {
   gci12m: number;
   /** Podiel, ktorý by dostal obchod uzavretý teraz. */
   shareNow: number;
+  /** Podiel určil admin percentom na karte používateľa (nie pásmo). */
+  manual: boolean;
   /** Koľko hrubej provízie chýba do 70 % (0, ak už má 70 %). */
   toTopTier: number;
   unpaid: number;
@@ -63,13 +65,14 @@ export interface BrokerSummary {
   count: number;
 }
 
-export function brokerSummary(rows: readonly CommissionRow[], now: Date = new Date()): BrokerSummary {
+export function brokerSummary(rows: readonly CommissionRow[], now: Date = new Date(), manualPct: number | null = null): BrokerSummary {
   const gci12m = gciBefore(rows, new Date(now.getTime() + 1));
   const year = now.getFullYear();
   return {
     gci12m,
-    shareNow: commissionShare(gci12m),
-    toTopTier: Math.max(0, TOP_TIER_FROM - gci12m),
+    shareNow: manualPct != null ? manualPct / 100 : commissionShare(gci12m),
+    manual: manualPct != null,
+    toTopTier: manualPct != null ? 0 : Math.max(0, TOP_TIER_FROM - gci12m),
     unpaid: rows.filter((r) => r.status === 'schvalena').reduce((s, r) => s + Number(r.broker_amount), 0),
     paidThisYear: rows
       .filter((r) => r.status === 'vyplatena' && r.paid_at && new Date(r.paid_at).getFullYear() === year)

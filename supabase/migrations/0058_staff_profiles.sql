@@ -1,6 +1,7 @@
 -- Používatelia: karta zamestnanca ako v pôvodnom CRM (osobné a fakturačné údaje) + pozícia v hierarchii, nadriadený a percento.
 -- Osobné a fakturačné údaje si vyplní používateľ sám (alebo admin), pozíciu, nadriadeného a percento mení len admin.
--- Percento je len evidencia: výpočet provízií (0018, pásma 60/70 %) sa tu nemení.
+-- Percento (1 až 70 %): ak je vyplnené, nahrádza pásma 60/70 % (0018) pri NOVOM zaúčtovaní provízie. Zaúčtované a vyplatené provízie sa
+-- nemenia; riadok zaúčtovaný s percentom je označený share_manual a prepočet pásma (recalc_commissions) ho preskočí.
 begin;
 
 -- Fotky ležia v súkromnom buckete crm-staff-photos (JPEG, max 2 MB, bez politík: súbory nahráva a podpisuje server po kontrole prístupu).
@@ -21,7 +22,7 @@ create table staff_profiles (
   photo_path text check (photo_path is null or photo_path ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}\.jpg$'), -- fotka v buckete crm-staff-photos
   position text check (position is null or char_length(position) <= 80),   -- pozícia v hierarchii (admin)
   supervisor_id uuid references staff (id) on delete set null,               -- nadriadený (admin)
-  commission_pct numeric(5, 2) check (commission_pct is null or commission_pct between 0 and 100), -- percento (admin), len evidencia
+  commission_pct numeric(5, 2) check (commission_pct is null or commission_pct between 1 and 70), -- percento makléra (admin); ak je vyplnené, nahrádza pásma 60/70 % pri NOVOM zaúčtovaní provízie (max 70 % ako v 0018)
   updated_at timestamptz not null default now(),
   check (supervisor_id is null or supervisor_id <> staff_id)
 );
@@ -97,6 +98,64 @@ begin
 end $$;
 revoke all on function admin_set_staff_profile(uuid, text, text, date, text, text, text, text, text, text, text, int, text, uuid, numeric) from public, anon;
 grant execute on function admin_set_staff_profile(uuid, text, text, date, text, text, text, text, text, text, text, int, text, uuid, numeric) to authenticated;
+
+-- ───────── Percento makléra do výpočtu provízie ─────────
+alter table deal_commissions add column if not exists share_manual boolean not null default false;
+
+create or replace function recalc_commissions(p_broker uuid, p_from timestamptz) returns int
+  language plpgsql security definer set search_path = public as
+$$
+declare c deal_commissions; g numeric; s numeric; b numeric; n int := 0;
+begin
+  for c in select * from deal_commissions where broker_id = p_broker and closed_at >= p_from and status = 'schvalena' and not share_manual
+             order by closed_at, mandate_id for update loop
+    select coalesce(sum(x.gross), 0) into g from deal_commissions x
+      where x.broker_id = p_broker and x.mandate_id <> c.mandate_id
+        and x.closed_at < c.closed_at and x.closed_at >= c.closed_at - interval '365 days';
+    s := commission_share(g);
+    b := round(c.gross * s, 2);
+    if g is distinct from c.gci_12m or s is distinct from c.share then
+      update deal_commissions set gci_12m = g, share = s, broker_amount = b, company_amount = c.gross - b, updated_at = now()
+        where mandate_id = c.mandate_id;
+      n := n + 1;
+    end if;
+  end loop;
+  return n;
+end $$;
+
+create or replace function record_commission(p_mandate uuid, p_sale_price numeric, p_gross numeric, p_note text default null)
+  returns numeric language plpgsql security definer set search_path = public as
+$$
+declare m mandates; prev deal_commissions; g numeric; s numeric; b numeric; manual numeric; nt text := nullif(btrim(coalesce(p_note, '')), '');
+begin
+  if not coalesce(app_is_admin(), false) then raise exception 'Nedostatočné oprávnenie'; end if;
+  if p_gross is null or p_gross <= 0 or p_gross > 10000000 then raise exception 'Zadajte hrubú províziu'; end if;
+  if p_sale_price is not null and (p_sale_price <= 0 or p_sale_price > 1000000000) then raise exception 'Skontrolujte predajnú cenu'; end if;
+  if p_sale_price is not null and p_gross > p_sale_price then raise exception 'Provízia je vyššia ako predajná cena'; end if;
+  if nt is not null and char_length(nt) > 500 then raise exception 'Poznámka je príliš dlhá'; end if;
+  select * into m from mandates where id = p_mandate for share;
+  if not found then raise exception 'Nábor neexistuje'; end if;
+  if m.status <> 'predany' or m.closed_at is null then raise exception 'Obchod nie je uzavretý'; end if;
+  select * into prev from deal_commissions where mandate_id = p_mandate for update;
+  if found and prev.status = 'vyplatena' then raise exception 'Vyplatená provízia sa už nemení'; end if;
+
+  select coalesce(sum(x.gross), 0) into g from deal_commissions x
+    where x.broker_id = m.broker_id and x.mandate_id <> p_mandate
+      and x.closed_at < m.closed_at and x.closed_at >= m.closed_at - interval '365 days';
+  select commission_pct into manual from staff_profiles where staff_id = m.broker_id;
+  s := coalesce(manual / 100, commission_share(g));
+  b := round(p_gross * s, 2);
+  insert into deal_commissions (mandate_id, broker_id, closed_at, sale_price, gross, gci_12m, share, share_manual, broker_amount, company_amount, note, created_by)
+    values (p_mandate, m.broker_id, m.closed_at, p_sale_price, p_gross, g, s, manual is not null, b, p_gross - b, nt, auth.uid())
+  on conflict (mandate_id) do update set
+    broker_id = excluded.broker_id, closed_at = excluded.closed_at, sale_price = excluded.sale_price, gross = excluded.gross,
+    gci_12m = excluded.gci_12m, share = excluded.share, share_manual = excluded.share_manual, broker_amount = excluded.broker_amount,
+    company_amount = excluded.company_amount, note = excluded.note, updated_at = now();
+  perform recalc_commissions(m.broker_id, m.closed_at);
+  perform audit(case when prev.mandate_id is null then 'commission.recorded' else 'commission.updated' end, 'mandates', p_mandate::text,
+    jsonb_build_object('gross', p_gross, 'share', s, 'manual', manual is not null, 'old_gross', prev.gross));
+  return s;
+end $$;
 
 -- Fotka: používateľ svoju, admin ktorúkoľvek. Predchádzajúci súbor ide do fronty na zmazanie (0029). NULL fotku odstráni.
 create function set_staff_photo(p_staff uuid, p_path text) returns void language plpgsql security definer set search_path = public as

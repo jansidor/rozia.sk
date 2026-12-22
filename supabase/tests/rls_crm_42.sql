@@ -45,8 +45,8 @@ begin
   assert failed, 'B3 kruh v hierarchii sa odmietne';
   failed := false; begin perform admin_set_staff_profile(b1, 'Maklér Jeden', '', null, '', '', '', '', '', '', '', 0, null, b1, null); exception when others then failed := true; end;
   assert failed, 'B4 sám sebe nadriadený sa odmietne';
-  failed := false; begin perform admin_set_staff_profile(b1, 'Maklér Jeden', '', null, '', '', '', '', '', '', '', 0, null, null, 101); exception when check_violation then failed := true; end;
-  assert failed, 'B5 percento nad 100 sa odmietne';
+  failed := false; begin perform admin_set_staff_profile(b1, 'Maklér Jeden', '', null, '', '', '', '', '', '', '', 0, null, null, 71); exception when check_violation then failed := true; end;
+  assert failed, 'B5 percento nad 70 sa odmietne';
 
   -- maklér 2 nevidí kartu makléra 1
   perform pg_temp.login(b2);

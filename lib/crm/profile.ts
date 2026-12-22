@@ -35,7 +35,7 @@ export function parseProfile(data: FormData): { ok: true; value: ProfileInput } 
   return { ok: true, value: v };
 }
 
-/** Pozícia, nadriadený a percento (len admin). Percento prijme aj čiarku (60,5). */
+/** Pozícia, nadriadený a percento (len admin). Percento prijme aj čiarku (60,5), platí 1 až 70 % ako najvyšší podiel makléra v provízii. */
 export function parseHierarchy(data: FormData): { ok: true; value: { position: string; supervisor: string | null; pct: number | null } } | { ok: false; error: string } {
   const position = clean(data.get('position'));
   const sup = clean(data.get('supervisor'));
@@ -44,7 +44,7 @@ export function parseHierarchy(data: FormData): { ok: true; value: { position: s
   if (sup && !UUID.test(sup)) return { ok: false, error: 'Neplatný nadriadený.' };
   let pct: number | null = null;
   if (pctRaw) {
-    if (!/^\d{1,3}(\.\d{1,2})?$/.test(pctRaw) || Number(pctRaw) > 100) return { ok: false, error: 'Percento musí byť od 0 do 100.' };
+    if (!/^\d{1,3}(\.\d{1,2})?$/.test(pctRaw) || Number(pctRaw) > 70 || Number(pctRaw) < 1) return { ok: false, error: 'Percento musí byť od 1 do 70 (najvyšší podiel makléra v provízii).' };
     pct = Number(pctRaw);
   }
   return { ok: true, value: { position, supervisor: sup || null, pct } };
