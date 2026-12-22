@@ -45,9 +45,9 @@ export const HELP_SECTIONS: HelpSection[] = [
   {
     id: 'dokumentacia', title: 'Dokumentácia a zmluvy od právnika', roles: ['broker', 'admin'],
     steps: [
-      'V detaile náboru nájdete sekciu Dokumentácia. Nahrajte dokumenty a podklady (LV, totožnosť, plnomocenstvo): PDF, Word, JPG alebo PNG do 4 MB.',
+      'V detaile náboru otvorte záložku Dokumentácia. Má štyri bloky: Podklady k právnej požiadavke, Vypracovaná právna požiadavka, Podklady k uplatneniu realitného obchodu a Podklady k vyplateniu odmeny. Súbor presuňte na plochu vpravo alebo naň kliknite, nahrá sa hneď: PDF, Word, JPG alebo PNG do 20 MB.',
       'Vyberte druh zmluvy, napíšte pokyny (strany, cena, podmienky) a kliknite na Odoslať právnikovi. Rodné čísla do pokynov nezadávajte.',
-      'Právnik žiadosť prevezme a nahrá návrh zmluvy, ktorý uvidíte v tej istej sekcii. Ak mu niečo chýba, vráti ju s dôvodom: doplňte podklady a odošlite znova.',
+      'Právnik žiadosť prevezme a nahrá návrh zmluvy, ktorý uvidíte v bloku Vypracovaná právna požiadavka. Ak mu niečo chýba, vráti ju s dôvodom: doplňte podklady a odošlite znova.',
       'Počas spracovania právnikom dokumenty zmazať nemôžete. Pri uzavretí náboru ako nedohodnutého sa dokumenty zmažú.',
     ],
   },

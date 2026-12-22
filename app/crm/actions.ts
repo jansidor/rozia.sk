@@ -822,7 +822,7 @@ export async function sendToLegal(data: FormData): Promise<void> {
   const id = text(data, 'id');
   const kind = text(data, 'kind');
   const instructions = text(data, 'instructions');
-  const page = mandatePage(id);
+  const page = mandatePage(id, 'dokumentacia');
   if (!UUID.test(id) || !isContractKind(kind)) redirect(back('/crm/nabory/', { chyba: GENERIC }));
   if (instructions.length > 2000) redirect(`${back(page, { chyba: 'Pokyny sú príliš dlhé.' })}#dokumentacia`);
   const { supa } = await requireStaff('broker', 'admin');

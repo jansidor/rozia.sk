@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectFileType, formatSize, isOpenRequest, mandateFilePath } from '../lib/crm/legal';
+import { DOC_BLOCKS, FILE_KIND_LABEL, blockOfKind, detectFileType, fileExtFromName, formatSize, isOpenRequest, mandateFilePath } from '../lib/crm/legal';
 import { safeBack } from '../lib/crm/legal-paths';
 
 const bytes = (...v: number[]) => new Uint8Array([...v, 0, 0, 0, 0]);
@@ -30,6 +30,8 @@ describe('cesty a popisy', () => {
   it('návrat po akcii je len detail náboru alebo žiadosti', () => {
     expect(safeBack(`/crm/nabory/${ID}/`, '/crm/')).toBe(`/crm/nabory/${ID}/`);
     expect(safeBack(`/crm/pravnik/${ID}/`, '/crm/')).toBe(`/crm/pravnik/${ID}/`);
+    expect(safeBack(`/crm/nabory/${ID}/?zalozka=dokumentacia`, '/crm/')).toBe(`/crm/nabory/${ID}/?zalozka=dokumentacia`);
+    expect(safeBack(`/crm/nabory/${ID}/?zalozka=iba`, '/crm/')).toBe('/crm/');
     for (const bad of ['https://evil.sk/', '//evil.sk', '/crm/nabory/', `/crm/provizie/${ID}/`, `/crm/nabory/${ID}/../../x`, undefined, 5]) {
       expect(safeBack(bad, '/crm/')).toBe('/crm/');
     }
@@ -39,5 +41,25 @@ describe('cesty a popisy', () => {
     expect(formatSize(2.5 * 1024 * 1024)).toBe('2,5 MB');
     expect(isOpenRequest('vratene')).toBe(true);
     expect(isOpenRequest('vypracovane')).toBe(false);
+  });
+});
+
+describe('bloky Dokumentácie', () => {
+  it('každý druh súboru patrí do práve jedného bloku, v poradí ako v pôvodnom CRM', () => {
+    expect(DOC_BLOCKS.map((b) => b.id)).toEqual(['pravna_poziadavka', 'vypracovana', 'obchod', 'odmena']);
+    for (const kind of Object.keys(FILE_KIND_LABEL)) expect(DOC_BLOCKS.filter((b) => (b.kinds as string[]).includes(kind))).toHaveLength(1);
+  });
+  it('už nahrané súbory sa zaradia do zodpovedajúceho bloku', () => {
+    expect(blockOfKind('lv')).toBe('pravna_poziadavka');
+    expect(blockOfKind('ine')).toBe('pravna_poziadavka');
+    expect(blockOfKind('navrh_zmluvy')).toBe('vypracovana');
+    expect(blockOfKind('podpisana_zmluva')).toBe('obchod');
+    expect(blockOfKind('odmena')).toBe('odmena');
+  });
+  it('prípona z názvu súboru', () => {
+    expect(fileExtFromName('Zmluva.PDF')).toBe('pdf');
+    expect(fileExtFromName('foto.jpeg')).toBe('jpg');
+    expect(fileExtFromName('skript.exe')).toBeNull();
+    expect(fileExtFromName('bez-pripony')).toBeNull();
   });
 });
