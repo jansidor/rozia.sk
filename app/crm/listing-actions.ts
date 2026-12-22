@@ -91,5 +91,8 @@ export async function setListingPortal(data: FormData): Promise<void> {
   const { error } = await supa.rpc('set_listing_portal', {
     p_id: id, p_portal: portal, p_action: action, p_url: text(data, 'url') || null, p_views: rawViews ? Number(rawViews) : null,
   });
+  // Z karty Obchodný prípad nehnuteľnosti (pole mandate) sa vraciame na nehnuteľnosť, nie do inzerátu.
+  const mandate = text(data, 'mandate');
+  if (UUID.test(mandate)) go(`/crm/nabory/${mandate}/`, error ? { chyba: friendlyError(error.message) } : { ok: PORTAL_OK[action] });
   go(page(id), error ? { chyba: friendlyError(error.message) } : { ok: PORTAL_OK[action] }, '#portaly');
 }

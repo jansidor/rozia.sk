@@ -24,12 +24,25 @@ import { DealShare } from '@/components/deal-share';
 import { MandateDeadlines } from '@/components/mandate-deadlines';
 import type { DeadlineRow } from '@/lib/crm/deadlines';
 import { todayBratislava } from '@/lib/crm/tasks';
+import { CaseTerms } from '@/components/case-terms';
+import { caseLabel } from '@/lib/crm/case';
+import { brokerSummary, type CommissionRow } from '@/lib/crm/commission';
+import { matchesWish, describeWish, type OfferRow, type Wish } from '@/lib/crm/wishes';
 import { addMandateNote, closeMandate, handoffMandate, restoreMandate, setFinancingWanted, setMandateType } from '../../../actions';
 
 export const metadata: Metadata = { title: 'Nábor' };
 
 /** Dnešok v Bratislave (YYYY-MM-DD) pre predvolený dátum podpisu. */
 const todayIso = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Bratislava' }).format(new Date());
+
+type Tab = 'pripad' | 'dokumentacia' | 'komunikacia' | 'strany' | 'zhoda' | 'detail';
+const TABS: { value: Tab; label: string; icon: string }[] = [
+  { value: 'pripad', label: 'Obchodný prípad', icon: 'home' },
+  { value: 'dokumentacia', label: 'Dokumentácia', icon: 'folder' },
+  { value: 'komunikacia', label: 'Komunikácia', icon: 'chat' },
+  { value: 'strany', label: 'Kupujúci / Predávajúci', icon: 'people' },
+  { value: 'zhoda', label: 'Zhoda s dopytmi', icon: 'mail' },
+];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -38,20 +51,22 @@ interface Mandate {
   asking_price: number | null; commission_pct: number | null; financing_status: string; financing_reason: string | null; created_at: string;
   archived_at: string | null; archive_reason: string | null; anonymized_at: string | null; valuation_id: string | null;
   deal_step: number | null; closed_at: string | null; financing_wanted: boolean | null;
+  broker_id: string; branch_id: string | null; case_no: number; updated_at: string; cooperation: boolean; cooperation_share: number; tip: boolean; tip_pct: number;
   client: { full_name: string; phone: string | null; email: string | null } | { full_name: string; phone: string | null; email: string | null }[] | null;
 }
 interface Doc { template_code: string; requirement: string; title: string | null; template_missing: boolean }
 interface Colleague { id: string; full_name: string; branch_name: string | null; availability: string; away_until: string | null }
 
-export default async function MandateDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; chyba?: string; krok?: string }> }) {
+export default async function MandateDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; chyba?: string; krok?: string; zalozka?: string }> }) {
   const { id } = await params;
-  const { ok, chyba, krok } = await searchParams;
+  const { ok, chyba, krok, zalozka } = await searchParams;
+  const tab: Tab = zalozka === 'detail' ? 'detail' : (TABS.find((t) => t.value === zalozka)?.value ?? 'pripad');
   if (!UUID.test(id)) notFound();
   const { supa, me } = await requireStaff('broker', 'admin');
 
   const { data } = await supa
     .from('mandates')
-    .select('id, title, status, property_type, transaction, address, parcel_no, lv_no, area_m2, asking_price, commission_pct, financing_status, financing_reason, created_at, archived_at, archive_reason, anonymized_at, valuation_id, deal_step, closed_at, financing_wanted, client:clients(full_name, phone, email)')
+    .select('id, title, status, property_type, transaction, address, parcel_no, lv_no, area_m2, asking_price, commission_pct, financing_status, financing_reason, created_at, archived_at, archive_reason, anonymized_at, valuation_id, deal_step, closed_at, financing_wanted, broker_id, branch_id, case_no, updated_at, cooperation, cooperation_share, tip, tip_pct, client:clients(full_name, phone, email)')
     .eq('id', id)
     .maybeSingle();
   if (!data) notFound();
@@ -66,6 +81,31 @@ export default async function MandateDetail({ params, searchParams }: { params: 
   // Odkaz pre klienta na stav obchodu (migrácia 0052); kým migrácia nebeží, sekcia sa neukáže.
   const { data: shareRows, error: shareError } = await supa.from('deal_share_links').select('token').eq('mandate_id', id).is('revoked_at', null).gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }).limit(1);
   const shareToken = ((shareRows ?? [])[0] as { token: string } | undefined)?.token ?? null;
+
+  // Obchodný prípad: maklér, pobočka, zaúčtovaná provízia, podiel makléra, URL z portálu a (na záložke Zhoda) dopyty klientov.
+  const [{ data: commissionRow }, { data: brokerCommissions }, { data: brokerRow }, { data: branchRow }, { data: portalRow }] = await Promise.all([
+    supa.from('deal_commissions').select('sale_price, gross, status').eq('mandate_id', id).maybeSingle(),
+    supa.from('deal_commissions').select('mandate_id, broker_id, closed_at, sale_price, gross, gci_12m, share, broker_amount, company_amount, status, paid_at, note').eq('broker_id', m.broker_id).limit(1000),
+    me.role === 'admin' || m.broker_id === me.id ? supa.from('staff').select('full_name').eq('id', m.broker_id).maybeSingle() : Promise.resolve({ data: null }),
+    m.branch_id ? supa.from('branches').select('name').eq('id', m.branch_id).maybeSingle() : Promise.resolve({ data: null }),
+    supa.from('crm_listings').select('id, portals:crm_listing_portals(portal, external_url)').eq('mandate_id', id).maybeSingle(),
+  ]);
+  const portals = ((portalRow as { portals?: { portal: string; external_url: string | null }[] | null } | null)?.portals ?? []);
+  const portalUrl = portals.find((p) => p.portal === 'nehnutelnosti')?.external_url ?? null;
+  const commission = commissionRow as { sale_price: number | null; gross: number; status: string } | null;
+  const brokerShare = brokerSummary((brokerCommissions ?? []) as CommissionRow[]).shareNow;
+  const deadlineList = (deadlineRows ?? []) as DeadlineRow[];
+  const deadlineOf = (kind: string) => deadlineList.find((d) => d.kind === kind)?.due_date ?? null;
+
+  // Zhoda s dopytmi: kritériá klientov, ktorým táto nehnuteľnosť zodpovedá (len čo vidí prihlásený, RLS).
+  let matchedWishes: { id: string; client_id: string; name: string; text: string }[] = [];
+  if (tab === 'zhoda') {
+    const offer: OfferRow = { id: m.id, title: m.title, transaction: m.transaction, property_type: m.property_type, locality: m.address, price: m.asking_price == null ? null : Number(m.asking_price), price_on_request: m.asking_price == null, area_m2: m.area_m2 == null ? null : Number(m.area_m2), rooms: null };
+    const { data: wAll } = await supa.from('client_wishes').select('id, client_id, transaction, property_type, localities, price_min, price_max, area_min, rooms_min, client:clients(full_name)').limit(1000);
+    matchedWishes = ((wAll ?? []) as unknown as (Wish & { client_id: string; client: { full_name: string } | { full_name: string }[] | null })[])
+      .filter((w) => w.client_id !== undefined && matchesWish(w, offer))
+      .map((w) => ({ id: w.id, client_id: w.client_id, name: one(w.client)?.full_name ?? 'Klient', text: describeWish(w) }));
+  }
 
   const wsKind = m.property_type === 'chaty' ? 'domy' : m.property_type;
   const [{ data: docs }, { data: fileRows }, { data: legalRows }, { data: notes }, { data: fnotes }, { data: colleagues }, { data: ws }, { data: checks, error: dealError }, { data: adRow, error: adError }] = await Promise.all([
@@ -101,12 +141,47 @@ export default async function MandateDetail({ params, searchParams }: { params: 
   return (
     <ViewTransition {...NAV_SLIDE}>
     <div>
-      <p className="mb-2"><Link href="/crm/nabory/" transitionTypes={['nav-back']} className="text-green-700 underline">← Nehnuteľnosti</Link></p>
       <ViewTransition name={`nabor-${m.id}`} share="crm-morph" default="none">
-        <div><PageTitle lead={`${STATUS_SK[m.status] ?? m.status} · vytvorený ${dateTime(m.created_at)}`}>{m.title}</PageTitle></div>
+        <div>
+          <PageTitle lead={<>ID: <strong>{caseLabel(m.case_no)}</strong> · {STATUS_SK[m.status] ?? m.status} · vytvorený {dateTime(m.created_at)}</>}>{tab === 'detail' ? `Detail nehnuteľnosti: ${m.title}` : `Obchodný prípad: ${m.title}`}</PageTitle>
+        </div>
       </ViewTransition>
+      <nav aria-label="Záložky nehnuteľnosti" className="-mx-4 mb-5 flex flex-wrap items-center gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
+        {TABS.map((t) => (
+          <Link key={t.value} href={t.value === 'pripad' ? `/crm/nabory/${m.id}/` : `/crm/nabory/${m.id}/?zalozka=${t.value}`} aria-current={tab === t.value ? 'page' : undefined}
+            className={'inline-flex min-h-11 items-center rounded-xl px-4 font-semibold ' + (tab === t.value ? 'bg-green-950 text-white shadow-card' : 'text-green-950 hover:bg-green-50')}>{t.label}</Link>
+        ))}
+        <span className="ml-auto flex flex-wrap gap-2">
+          <Link href={`/crm/nabory/${m.id}/?zalozka=detail`} aria-current={tab === 'detail' ? 'page' : undefined}
+            className={'inline-flex min-h-11 items-center rounded-xl border-2 border-green-950 px-4 font-semibold ' + (tab === 'detail' ? 'bg-green-950 text-white' : 'hover:bg-green-50')}>Detail nehnuteľnosti</Link>
+          <Link href="/crm/nabory/" transitionTypes={['nav-back']} className="inline-flex min-h-11 items-center rounded-xl border border-control bg-white px-4 font-medium hover:bg-green-50">← Späť na zoznam</Link>
+        </span>
+      </nav>
       <Flash ok={ok} error={chyba} />
 
+      {tab === 'pripad' && !m.anonymized_at && (
+        <CaseTerms d={{
+          mandateId: m.id, brokerName: (brokerRow as { full_name: string } | null)?.full_name ?? null, branchName: (branchRow as { name: string } | null)?.name ?? null, share: brokerShare,
+          cooperation: m.cooperation, cooperationShare: Number(m.cooperation_share), tip: m.tip, tipPct: Number(m.tip_pct),
+          salePrice: commission?.sale_price == null ? (m.asking_price == null ? null : Number(m.asking_price)) : Number(commission.sale_price),
+          gross: commission ? Number(commission.gross) : null,
+          portalUrl, listingId: listing?.id ?? null, canEdit: active || me.role === 'admin', canBook: me.role === 'admin',
+          commissionPaid: commission?.status === 'vyplatena', closed: m.status === 'predany', canDates: active, canPortal: active || me.role === 'admin', deadlineKinds: { rezervacia: deadlineOf('rezervacia'), sprostredkovanie: deadlineOf('sprostredkovanie') },
+        }} />
+      )}
+      {tab === 'pripad' && !m.anonymized_at && (active || me.role === 'admin') && (
+        <section className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="cena-udaje">
+          <h2 id="cena-udaje" className="text-lg font-semibold">Cena, provízia a údaje nehnuteľnosti</h2>
+          <p className="text-base text-muted">Predajná cena a dohodnuté % provízie sa ukladajú do údajov náboru, rovnako ako v Detaile nehnuteľnosti.</p>
+          <MandateDataForm id={id} saved={{
+            title: m.title, address: m.address ?? '', parcel_no: m.parcel_no ?? '', lv_no: m.lv_no ?? '',
+            area_m2: m.area_m2 == null ? '' : String(m.area_m2), asking_price: m.asking_price == null ? '' : String(m.asking_price),
+            commission_pct: m.commission_pct == null ? '' : String(m.commission_pct),
+          }} />
+        </section>
+      )}
+      {tab === 'pripad' && (
+<>
       {dealReady && m.status !== 'nedohodnuty' && !m.anonymized_at && (
         <DealTimeline
           id={m.id} current={current} view={view} done={doneChecks} editable={active} mandatePath={`/crm/nabory/${m.id}/`}
@@ -116,8 +191,11 @@ export default async function MandateDetail({ params, searchParams }: { params: 
         />
       )}
 
-      {!shareError && !m.anonymized_at && (active || shareToken) && <DealShare mandateId={m.id} token={shareToken} canCreate={active} />}
+</>
+)}
 
+{tab === 'strany' && (
+<>
       <section className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="klient">
         <h2 id="klient" className="text-lg font-semibold">Klient</h2>
         {client ? (
@@ -143,6 +221,11 @@ export default async function MandateDetail({ params, searchParams }: { params: 
         {m.valuation_id && <p className="mt-1 text-base"><Link className="text-green-700 underline" href={`/crm/ocenenia/${m.valuation_id}/`}>Pôvodné ocenenie</Link></p>}
       </section>
 
+</>
+)}
+
+{tab === 'detail' && (
+<>
       {sheet && wsProgress && !m.anonymized_at && (
         <section className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-green-950 bg-white p-4 shadow-card" aria-labelledby="pracovny-list">
           <div>
@@ -165,6 +248,11 @@ export default async function MandateDetail({ params, searchParams }: { params: 
         </section>
       )}
 
+</>
+)}
+
+{tab === 'pripad' && (
+<>
       {archived && (
         <section className="mb-6 rounded-2xl border-2 border-warning bg-warning-bg p-4" aria-labelledby="archiv">
           <h2 id="archiv" className="text-lg font-semibold">Nábor je v archíve</h2>
@@ -177,6 +265,11 @@ export default async function MandateDetail({ params, searchParams }: { params: 
         </section>
       )}
 
+</>
+)}
+
+{tab === 'detail' && (
+<>
       {!m.anonymized_at && !active && me.role !== 'admin' && (
         <section className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="udaje">
           <h2 id="udaje" className="text-lg font-semibold">Údaje náboru</h2>
@@ -205,6 +298,11 @@ export default async function MandateDetail({ params, searchParams }: { params: 
         </section>
       )}
 
+</>
+)}
+
+{tab === 'dokumentacia' && (
+<>
       <section className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="dokumenty">
         <h2 id="dokumenty" className="text-lg font-semibold">Dokumenty k náboru</h2>
         <p className="mt-1 text-muted">Podľa typu: <strong>{propertyTypeLabel(m.property_type)}</strong>, {transactionLabel(m.transaction).toLowerCase()}.</p>
@@ -253,8 +351,19 @@ export default async function MandateDetail({ params, searchParams }: { params: 
         />
       )}
 
+</>
+)}
+
+{tab === 'pripad' && (
+<>
       {deadlineRows != null && !m.anonymized_at && <MandateDeadlines mandateId={m.id} deadlines={deadlineRows as DeadlineRow[]} today={todayBratislava()} canEdit={active} />}
 
+</>
+)}
+
+{tab === 'komunikacia' && (
+<>
+      {!shareError && !m.anonymized_at && (active || shareToken) && <DealShare mandateId={m.id} token={shareToken} canCreate={active} />}
       {active && !m.anonymized_at && <VisitNote mandateId={m.id} today={todayBratislava()} clientPhone={client?.phone} clientEmail={client?.email} />}
 
       <section className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="poznamky">
@@ -286,6 +395,11 @@ export default async function MandateDetail({ params, searchParams }: { params: 
         )}
       </section>
 
+</>
+)}
+
+{tab === 'pripad' && active && (
+<>
       {active && (
         <>
           <section className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="odovzdat">
@@ -315,6 +429,24 @@ export default async function MandateDetail({ params, searchParams }: { params: 
           </section>
         </>
       )}
+</>
+)}
+
+      {tab === 'zhoda' && (
+        <section className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="zhoda">
+          <h2 id="zhoda" className="text-lg font-semibold">Zhoda s dopytmi</h2>
+          <p className="mt-1 text-muted">Klienti, ktorých dopyt zodpovedá tejto nehnuteľnosti (typ, transakcia, lokalita, cena, plocha).</p>
+          {matchedWishes.length === 0 ? <p className="mt-3 text-muted">Zatiaľ žiadny dopyt nezodpovedá.</p> : (
+            <ul className="mt-3 space-y-2">
+              {matchedWishes.map((w) => (
+                <li key={w.id} className="rounded-xl bg-surface px-3 py-2"><Link href={`/crm/klienti/${w.client_id}/`} className="font-semibold text-green-700 underline-offset-4 hover:underline">{w.name}</Link><span className="block text-muted">{w.text}</span></li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-3"><Link href="/crm/dopyty/" className="text-green-700 underline">Všetky dopyty</Link></p>
+        </section>
+      )}
+
       {me.role === 'admin' && <p className="text-base text-muted">Pozeráte ako admin.</p>}
     </div>
     </ViewTransition>
