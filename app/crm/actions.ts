@@ -21,6 +21,7 @@ import { isDecision, isMethod, isParty, isRisk } from '@/lib/crm/aml';
 import { parseDue, parseTime } from '@/lib/crm/tasks';
 import { parseWishForm } from '@/lib/crm/wishes';
 import { parseGoalForm, quarterOf } from '@/lib/crm/goals';
+import { isDeadlineKind, isoDateOrNull } from '@/lib/crm/deadlines';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = (data: FormData, key: string) => String(data.get(key) ?? '').trim();
@@ -850,4 +851,32 @@ export async function saveCall(data: FormData): Promise<void> {
   }
   revalidatePath(page);
   redirect(back(page, { ok: step ? 'Poznámka z hovoru a úloha sú uložené.' : 'Poznámka z hovoru je uložená.' }));
+}
+
+/** Pridá alebo prepíše termín náboru (set_mandate_deadline, 0049). Prázdny dátum zruší termín druhu s jedným termínom. */
+export async function saveDeadline(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  const kind = text(data, 'kind');
+  const raw = text(data, 'date');
+  const date = raw ? isoDateOrNull(raw) : null;
+  if (!UUID.test(id) || !isDeadlineKind(kind) || (raw && !date)) redirect(back('/crm/nabory/', { chyba: GENERIC }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('set_mandate_deadline', { p_mandate: id, p_kind: kind, p_date: date, p_label: text(data, 'label') || null });
+  if (error) redirect(back(mandatePage(id), { chyba: friendlyError(error.message) }));
+  revalidatePath(mandatePage(id));
+  revalidatePath('/crm/kalendar/');
+  redirect(back(mandatePage(id), { ok: date ? 'Termín je uložený.' : 'Termín je zrušený.' }));
+}
+
+/** Zmaže termín náboru (delete_mandate_deadline, 0049). */
+export async function deleteDeadline(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  const deadline = text(data, 'deadline');
+  if (!UUID.test(id) || !UUID.test(deadline)) redirect(back('/crm/nabory/', { chyba: GENERIC }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('delete_mandate_deadline', { p_id: deadline });
+  if (error) redirect(back(mandatePage(id), { chyba: friendlyError(error.message) }));
+  revalidatePath(mandatePage(id));
+  revalidatePath('/crm/kalendar/');
+  redirect(back(mandatePage(id), { ok: 'Termín je zmazaný.' }));
 }

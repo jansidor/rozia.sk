@@ -10,6 +10,7 @@ import { parseStoredLv } from '@/lib/crm/lv';
 import { extraBlocks, extraDocCode, isExtraDoc } from '@/lib/crm/extra-docs';
 import { purchaseBlocks, purchaseDocx, purchaseTemplateCode, type FeePayer, type PaymentMode } from '@/lib/crm/purchase';
 import { friendlyError } from '@/lib/crm/errors';
+import { isoDateOrNull } from '@/lib/crm/deadlines';
 
 /**
  * Rezervačná dohoda a preberací protokol vyplnené z náboru (/crm/nabory/<id>/rezervacia/ a /protokol/). Rovnaký postup ako zmluva o sprostredkovaní:
@@ -139,6 +140,12 @@ export async function generate(request: Request, id: string, mode: 'rezervacia' 
 
   const { error } = await supa.rpc('log_document_generated', { p_mandate: id, p_code: code });
   if (error) return back(friendlyError(error.message));
+  // Lehota z rezervačnej dohody sa zapíše ako termín náboru pre Kalendár (0049). Chyba nezablokuje stiahnutie dokumentu.
+  const reservationDue = mode === 'rezervacia' ? isoDateOrNull(q.get('termin')) : null;
+  if (reservationDue) {
+    const { error: dlError } = await supa.rpc('set_mandate_deadline', { p_mandate: id, p_kind: 'rezervacia', p_date: reservationDue, p_label: null });
+    if (dlError) console.error('deadline save failed:', dlError.message);
+  }
 
   const name = `${extra ? extra : mode === 'rezervacia' ? `Rezervacia-${model}` : mode === 'kupna' ? 'Kupna-zmluva' : 'Preberaci-protokol'}-${asciiSlug(m.title)}.docx`;
   return new NextResponse(Buffer.from(out.bytes), {
