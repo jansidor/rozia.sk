@@ -184,6 +184,7 @@ export const KNOWN: readonly string[] = [
   'Klient môže mať najviac 5 kritérií',
   'Kritérium neexistuje',
   'Neplatné obdobie cieľa',
+  'Čas úlohy vyžaduje dátum',
   'Cieľ musí byť kladné číslo',
   'Cieľ môžete nastaviť len sebe',
   'Vyberte makléra',

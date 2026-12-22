@@ -28,7 +28,7 @@ export function VisitNote({ mandateId, today }: { mandateId: string; today: stri
             <label htmlFor="visit-summary" className="mb-1.5 block text-base font-medium">Zhrnutie obhliadky (poznámka k náboru)</label>
             <textarea id="visit-summary" name="summary" rows={6} required maxLength={1500} defaultValue={draft.summary} className={inputStyles} />
           </div>
-          <div className="grid gap-3 sm:grid-cols-[1fr_12rem]">
+          <div className="grid gap-3 sm:grid-cols-[1fr_12rem_8rem]">
             <div>
               <label htmlFor="visit-step" className="mb-1.5 block text-base font-medium">Ďalší krok (úloha, nechajte prázdne, ak netreba)</label>
               <input id="visit-step" name="next_step" maxLength={200} defaultValue={draft.next_step} className={inputStyles} />
@@ -36,6 +36,10 @@ export function VisitNote({ mandateId, today }: { mandateId: string; today: stri
             <div>
               <label htmlFor="visit-due" className="mb-1.5 block text-base font-medium">Termín</label>
               <input id="visit-due" name="due" type="date" defaultValue={draft.due} className={inputStyles} />
+            </div>
+            <div>
+              <label htmlFor="visit-time" className="mb-1.5 block text-base font-medium">Čas</label>
+              <input id="visit-time" name="time" type="time" className={inputStyles} />
             </div>
           </div>
           <Button type="submit">Uložiť poznámku a úlohu</Button>

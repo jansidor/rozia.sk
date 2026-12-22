@@ -5,7 +5,7 @@ import { requireStaff } from '@/lib/crm/session';
 import { Empty, Flash, PageTitle } from '@/components/crm-ui';
 import { inputStyles } from '@/components/ui/field';
 import { addTask, deleteTask, setTaskDone } from '@/app/crm/actions';
-import { TASK_GROUP_LABEL, TASK_GROUP_ORDER, dueLabel, groupTasks, todayBratislava, type TaskRow } from '@/lib/crm/tasks';
+import { TASK_GROUP_LABEL, TASK_GROUP_ORDER, dueLabel, groupTasks, timeLabel, todayBratislava, type TaskRow } from '@/lib/crm/tasks';
 
 export const metadata: Metadata = { title: 'Úlohy' };
 export const dynamic = 'force-dynamic';
@@ -16,7 +16,7 @@ export default async function Tasks({ searchParams }: { searchParams: Promise<{ 
   const isAdmin = me.role === 'admin';
   const all = isAdmin && sp.vsetky === '1';
 
-  let query = supa.from('crm_tasks').select('id, title, note, due_date, done_at, owner_id, client_id, mandate_id').order('due_date', { ascending: true, nullsFirst: false }).limit(500);
+  let query = supa.from('crm_tasks').select('id, title, note, due_date, due_time, done_at, owner_id, client_id, mandate_id').order('due_date', { ascending: true, nullsFirst: false }).limit(500);
   if (!all) query = query.eq('owner_id', me.id);
   const [{ data, error }, { data: staffData }] = await Promise.all([
     query,
@@ -34,7 +34,7 @@ export default async function Tasks({ searchParams }: { searchParams: Promise<{ 
       <PageTitle lead="Čo treba spraviť a dokedy. Zavolať klientovi, pripraviť obhliadku, dotiahnuť doklad.">Úlohy</PageTitle>
       <Flash ok={sp.ok} error={sp.chyba ?? (error ? 'Úlohy sa nepodarilo načítať.' : undefined)} />
 
-      <form action={addTask} className="mb-6 grid gap-3 rounded-2xl bg-white p-4 shadow-card ring-1 ring-subtle sm:grid-cols-[1fr_11rem_auto]">
+      <form action={addTask} className="mb-6 grid gap-3 rounded-2xl bg-white p-4 shadow-card ring-1 ring-subtle sm:grid-cols-[1fr_11rem_8rem_auto]">
         <label className="block">
           <span className="mb-1 block text-base font-medium">Nová úloha</span>
           <input name="title" required maxLength={200} placeholder="Napr. Zavolať pán Novák ohľadom LV" className={inputStyles} />
@@ -43,16 +43,20 @@ export default async function Tasks({ searchParams }: { searchParams: Promise<{ 
           <span className="mb-1 block text-base font-medium">Termín</span>
           <input name="due" type="date" defaultValue={today} className={inputStyles} />
         </label>
+        <label className="block">
+          <span className="mb-1 block text-base font-medium">Čas <span className="font-normal text-muted">(nepovinný)</span></span>
+          <input name="time" type="time" className={inputStyles} />
+        </label>
         <div className="flex items-end"><button type="submit" className="min-h-11 w-full rounded-xl bg-green-950 px-5 font-semibold text-white hover:bg-green-900 sm:w-auto">Pridať</button></div>
         {isAdmin && staff.length > 0 && (
-          <label className="block sm:col-span-2">
+          <label className="block sm:col-span-3">
             <span className="mb-1 block text-base font-medium">Pre koho</span>
             <select name="owner" defaultValue={me.id} className={inputStyles}>
               {staff.map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}
             </select>
           </label>
         )}
-        <label className="block sm:col-span-3">
+        <label className="block sm:col-span-4">
           <span className="mb-1 block text-base font-medium">Poznámka <span className="font-normal text-muted">(nepovinná, bez rodných čísel)</span></span>
           <input name="note" maxLength={1000} className={inputStyles} />
         </label>
@@ -92,7 +96,7 @@ export default async function Tasks({ searchParams }: { searchParams: Promise<{ 
                     <div className="min-w-0 flex-1">
                       <p className={'font-medium ' + (t.done_at ? 'text-muted line-through' : '')}>{t.title}</p>
                       <p className="text-base text-muted">
-                        {dueLabel(t.due_date, today)}
+                        {dueLabel(t.due_date, today)}{t.due_time ? ` ${timeLabel(t.due_time)}` : ''}
                         {all && names.get(t.owner_id) ? ` · ${names.get(t.owner_id)}` : ''}
                         {t.note ? ` · ${t.note}` : ''}
                         {t.client_id && <> · <Link className="text-green-700 underline" href={`/crm/klienti/${t.client_id}/`}>klient</Link></>}

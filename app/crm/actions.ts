@@ -18,7 +18,7 @@ import { parseAmount } from '@/lib/crm/commission';
 import { isSettable } from '@/lib/crm/documents';
 import { sendFinanceMail } from '@/lib/crm/finance-mail';
 import { isDecision, isMethod, isParty, isRisk } from '@/lib/crm/aml';
-import { parseDue } from '@/lib/crm/tasks';
+import { parseDue, parseTime } from '@/lib/crm/tasks';
 import { parseWishForm } from '@/lib/crm/wishes';
 import { parseGoalForm, quarterOf } from '@/lib/crm/goals';
 
@@ -727,6 +727,8 @@ const TASKS = '/crm/ulohy/';
 export async function addTask(data: FormData): Promise<void> {
   const due = parseDue(text(data, 'due'));
   if (due === undefined) redirect(back(TASKS, { chyba: 'Termín zadajte ako dátum.' }));
+  const time = parseTime(text(data, 'time'));
+  if (time === undefined) redirect(back(TASKS, { chyba: 'Čas zadajte ako HH:MM.' }));
   const client = text(data, 'client');
   const mandate = text(data, 'mandate');
   const owner = text(data, 'owner');
@@ -734,7 +736,7 @@ export async function addTask(data: FormData): Promise<void> {
   const supa = await crmClient();
   const { error } = await supa.rpc('add_crm_task', {
     p_title: text(data, 'title'), p_due: due, p_note: text(data, 'note') || null,
-    p_client: client || null, p_mandate: mandate || null, p_owner: owner || null,
+    p_client: client || null, p_mandate: mandate || null, p_owner: owner || null, p_time: time,
   });
   if (error) redirect(back(TASKS, { chyba: friendlyError(error.message) }));
   revalidatePath('/crm', 'layout');
@@ -769,14 +771,15 @@ export async function saveVisit(data: FormData): Promise<void> {
   const summary = text(data, 'summary');
   const step = text(data, 'next_step');
   const due = parseDue(text(data, 'due'));
-  if (!UUID.test(id) || summary.length === 0 || summary.length > 1500 || step.length > 200 || due === undefined) redirect(back('/crm/nabory/', { chyba: GENERIC }));
+  const time = parseTime(text(data, 'time'));
+  if (!UUID.test(id) || summary.length === 0 || summary.length > 1500 || step.length > 200 || due === undefined || time === undefined || (time !== null && due === null)) redirect(back('/crm/nabory/', { chyba: GENERIC }));
   const supa = await crmClient();
   const { data: auth } = await supa.auth.getUser();
   if (!auth.user) redirect(CRM_LOGIN);
   const { error } = await supa.from('mandate_notes').insert({ mandate_id: id, author: auth.user.id, body: `Obhliadka: ${summary}` });
   if (error) redirect(back(mandatePage(id), { chyba: friendlyError(error.message) }));
   if (step) {
-    const { error: taskError } = await supa.rpc('add_crm_task', { p_title: step, p_due: due, p_mandate: id });
+    const { error: taskError } = await supa.rpc('add_crm_task', { p_title: step, p_due: due, p_mandate: id, p_time: time });
     if (taskError) redirect(back(mandatePage(id), { chyba: `Poznámka je uložená, ale úlohu sa nepodarilo vytvoriť: ${friendlyError(taskError.message)}` }));
     revalidatePath('/crm', 'layout');
   }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { dueCount, dueLabel, groupOf, groupTasks, parseDue, todayBratislava, type TaskRow } from '../lib/crm/tasks';
 import { buildPipeline, expectedCommission, isStale, type PipelineRow } from '../lib/crm/pipeline';
 
-const t = (over: Partial<TaskRow>): TaskRow => ({ id: 'x', title: 'T', note: null, due_date: null, done_at: null, owner_id: 'o', client_id: null, mandate_id: null, ...over });
+const t = (over: Partial<TaskRow>): TaskRow => ({ id: 'x', title: 'T', note: null, due_date: null, due_time: null, done_at: null, owner_id: 'o', client_id: null, mandate_id: null, ...over });
 
 describe('úlohy', () => {
   it('dnešný dátum je podľa Bratislavy, nie UTC', () => {
@@ -58,5 +58,17 @@ describe('pipeline', () => {
     expect(cols[1]?.stale).toBe(1);
     expect(cols[6]?.rows).toHaveLength(1);
     expect(isStale(p({ deal_step_at: '2026-12-10T00:00:00Z' }), now)).toBe(false);
+  });
+});
+
+import { parseTime, timeLabel } from '../lib/crm/tasks';
+describe('čas úlohy', () => {
+  it('formulár a zobrazenie', () => {
+    expect(parseTime('')).toBeNull();
+    expect(parseTime('14:30')).toBe('14:30');
+    expect(parseTime('24:00')).toBeUndefined();
+    expect(parseTime('9:30')).toBeUndefined();
+    expect(timeLabel('14:30:00')).toBe('14:30');
+    expect(timeLabel(null)).toBe('');
   });
 });

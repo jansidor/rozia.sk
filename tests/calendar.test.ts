@@ -33,6 +33,16 @@ describe('kalendár', () => {
     expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(1);
     expect(ics.endsWith('\r\n')).toBe(true);
   });
+  it('úloha s časom je jednohodinová udalosť v pásme Bratislava', () => {
+    const ics = buildIcs([t({ id: '1', due_date: '2027-01-10', due_time: '14:30:00' })]);
+    expect(ics).toContain('DTSTART;TZID=Europe/Bratislava:20270110T143000');
+    expect(ics).toContain('DURATION:PT1H');
+    expect(ics).not.toContain('DTEND');
+  });
+  it('v dni sú úlohy s časom pred úlohami bez času', () => {
+    const g = monthGrid(2027, 1, [t({ id: 'b', due_date: '2027-01-10' }), t({ id: 'a', due_date: '2027-01-10', due_time: '09:00:00' })], '2027-01-01');
+    expect(g.find((d) => d.date === '2027-01-10')!.tasks.map((x) => x.id)).toEqual(['a', 'b']);
+  });
   it('dlhý riadok sa zalomí na 75 oktetov', () => {
     const ics = buildIcs([t({ id: '1', title: 'ž'.repeat(120), due_date: '2026-12-31' })]);
     for (const line of ics.split('\r\n')) expect(Buffer.byteLength(line)).toBeLessThanOrEqual(75);

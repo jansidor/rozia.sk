@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
 import { requireStaff } from '@/lib/crm/session';
 import { PageTitle } from '@/components/crm-ui';
 import { monthGrid, monthKey, monthLabel, parseMonth, shiftMonth, type CalTask } from '@/lib/crm/calendar';
-import { todayBratislava } from '@/lib/crm/tasks';
+import { timeLabel, todayBratislava } from '@/lib/crm/tasks';
 
 export const metadata: Metadata = { title: 'Kalendár' };
 export const dynamic = 'force-dynamic';
@@ -19,7 +19,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const from = `${monthKey(year, month)}-01`;
   const next = shiftMonth(year, month, 1);
   const to = `${monthKey(next.year, next.month)}-01`;
-  const { data, error } = await supa.from('crm_tasks').select('id, title, note, due_date, done_at')
+  const { data, error } = await supa.from('crm_tasks').select('id, title, note, due_date, due_time, done_at')
     .eq('owner_id', me.id).gte('due_date', from).lt('due_date', to).order('due_date').limit(500);
   const days = monthGrid(year, month, (data ?? []) as CalTask[], today);
   const prev = shiftMonth(year, month, -1);
@@ -46,7 +46,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
             <span className={'tabular inline-flex size-7 items-center justify-center rounded-full font-medium ' + (d.isToday ? 'bg-green-950 text-white' : '')}>{Number(d.date.slice(8))}</span>
             <ul className="mt-1 space-y-1">
               {d.tasks.map((t) => (
-                <li key={t.id}><Link href="/crm/ulohy/" className={'block truncate rounded-md px-1.5 py-0.5 hover:bg-green-50 ' + (t.done_at ? 'text-muted line-through' : d.date < today ? 'bg-danger-bg text-danger' : 'bg-green-50 text-green-950')} title={t.title}>{t.title}</Link></li>
+                <li key={t.id}><Link href="/crm/ulohy/" className={'block truncate rounded-md px-1.5 py-0.5 hover:bg-green-50 ' + (t.done_at ? 'text-muted line-through' : d.date < today ? 'bg-danger-bg text-danger' : 'bg-green-50 text-green-950')} title={t.title}>{t.due_time ? `${timeLabel(t.due_time)} ` : ''}{t.title}</Link></li>
               ))}
             </ul>
           </div>
@@ -58,7 +58,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           <li key={d.date} className="rounded-2xl border border-subtle bg-white p-3 shadow-card">
             <p className={'font-semibold ' + (d.isToday ? 'text-green-700' : '')}>{Number(d.date.slice(8))}. {Number(d.date.slice(5, 7))}.{d.isToday ? ' · dnes' : ''}</p>
             <ul className="mt-1 space-y-1">
-              {d.tasks.map((t) => <li key={t.id}><Link href="/crm/ulohy/" className={t.done_at ? 'text-muted line-through' : d.date < today ? 'text-danger' : ''}>{t.title}</Link></li>)}
+              {d.tasks.map((t) => <li key={t.id}><Link href="/crm/ulohy/" className={t.done_at ? 'text-muted line-through' : d.date < today ? 'text-danger' : ''}>{t.due_time ? `${timeLabel(t.due_time)} ` : ''}{t.title}</Link></li>)}
             </ul>
           </li>
         ))}
