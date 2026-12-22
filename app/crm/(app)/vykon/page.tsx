@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { requireStaff } from '@/lib/crm/session';
-import { Empty, PageTitle, eur } from '@/components/crm-ui';
+import { Empty, Flash, PageTitle, eur } from '@/components/crm-ui';
+import { setBrokerGoal } from '@/app/crm/actions';
+import { progress, quarterOf, type GoalRow } from '@/lib/crm/goals';
 import { inputStyles } from '@/components/ui/field';
 import { Button } from '@/components/ui/button';
 import { DEFAULT_PERIOD, PERIODS, computeKpi, delta, kpiByBroker, monthlyTrend, pct, resolveRange } from '@/lib/crm/kpi';
@@ -27,7 +29,24 @@ function Stat({ label, value, hint, change }: { label: string; value: string; hi
   );
 }
 
-export default async function Performance({ searchParams }: { searchParams: Promise<{ obdobie?: string; od?: string; do?: string }> }) {
+function GoalBar({ label, actual, target, pr, rest }: { label: string; actual: string; target: string; pr: ReturnType<typeof progress>; rest: string }) {
+  const tone = pr.done ? 'text-success' : pr.onTrack === false ? 'text-danger' : 'text-muted';
+  const note = pr.done ? 'Cieľ splnený.' : `Chýba ${rest}, zostáva ${pr.daysLeft} dní.${pr.onTrack === false ? ' Pri terajšom tempe cieľ nevyjde.' : pr.onTrack ? ' Tempo stačí.' : ''}`;
+  return (
+    <li>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <span className="font-medium">{label}</span>
+        <span className="tabular">{actual} z {target} ({pr.pct} %)</span>
+      </div>
+      <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, pr.pct)} className="mt-1 h-3 overflow-hidden rounded-full bg-surface ring-1 ring-subtle">
+        <div className={'h-full ' + (pr.done ? 'bg-green-700' : 'bg-green-500')} style={{ width: `${Math.min(100, pr.pct)}%` }} />
+      </div>
+      <p className={'mt-1 ' + tone}>{note}</p>
+    </li>
+  );
+}
+
+export default async function Performance({ searchParams }: { searchParams: Promise<{ obdobie?: string; od?: string; do?: string; ok?: string; chyba?: string }> }) {
   const sp = await searchParams;
   const { supa, me } = await requireStaff('broker', 'admin');
   const isAdmin = me.role === 'admin';
@@ -35,10 +54,14 @@ export default async function Performance({ searchParams }: { searchParams: Prom
   const range = resolveRange(sp, now);
   const period = range.key;
 
-  const [data, { data: staffData }] = await Promise.all([
+  const quarter = quarterOf(now);
+  const [data, { data: staffData }, { data: goalData }] = await Promise.all([
     loadKpiData(supa, me),
     isAdmin ? supa.from('staff').select('id, full_name, role').in('role', ['broker', 'admin']).limit(500) : Promise.resolve({ data: null }),
+    supa.from('broker_goals').select('period_start, target_payout, target_deals').eq('broker_id', me.id).eq('period_start', quarter.key).maybeSingle(),
   ]);
+  const goal = (goalData ?? null) as GoalRow | null;
+  const qKpi = kpiByBroker([me.id], data, quarter.start, quarter.end)[0]!.kpi;
   const failed = data.failed;
   const kpi = computeKpi(data, range.from, range.to);
   const prev = computeKpi(data, range.prevFrom, range.prevTo);
@@ -60,6 +83,32 @@ export default async function Performance({ searchParams }: { searchParams: Prom
         Výkon makléra
       </PageTitle>
       {failed && <p role="alert" className="mb-4 rounded-xl border border-danger bg-danger-bg px-4 py-3 font-medium text-danger">Údaje sa nepodarilo načítať celé, čísla môžu byť neúplné.</p>}
+
+      <Flash ok={sp.ok} error={sp.chyba} />
+      <section aria-labelledby="ciel" className="mb-8 rounded-2xl border border-subtle bg-white p-4 shadow-card">
+        <h2 id="ciel" className="mb-1 text-xl font-semibold">Váš cieľ: {quarter.label}</h2>
+        <p className="mb-3 text-muted">Plnenie sa počíta zo zaúčtovaných provízií a uzavretých obchodov v tomto štvrťroku, bez ohľadu na zvolené obdobie nižšie.</p>
+        {goal && (
+          <ul className="mb-4 space-y-3">
+            {goal.target_payout !== null && (() => {
+              const t = Number(goal.target_payout); const pr = progress(t, qKpi.brokerAmount, quarter, now);
+              return <GoalBar key="p" label="Výplata makléra" actual={eur(qKpi.brokerAmount)} target={eur(t)} pr={pr} rest={eur(pr.remaining)} />;
+            })()}
+            {goal.target_deals !== null && (() => {
+              const pr = progress(goal.target_deals, qKpi.closedDeals, quarter, now);
+              return <GoalBar key="d" label="Uzavreté obchody" actual={String(qKpi.closedDeals)} target={String(goal.target_deals)} pr={pr} rest={String(pr.remaining)} />;
+            })()}
+          </ul>
+        )}
+        <form action={setBrokerGoal} className="flex flex-wrap items-end gap-3">
+          <label className="block"><span className="mb-1 block font-medium">Výplata (€)</span>
+            <input name="payout" inputMode="decimal" defaultValue={goal?.target_payout ?? ''} className={inputStyles} /></label>
+          <label className="block"><span className="mb-1 block font-medium">Obchody</span>
+            <input name="deals" inputMode="numeric" defaultValue={goal?.target_deals ?? ''} className={inputStyles} /></label>
+          <Button type="submit">{goal ? 'Zmeniť cieľ' : 'Nastaviť cieľ'}</Button>
+        </form>
+        <p className="mt-2 text-muted">Obe polia prázdne cieľ zrušia.</p>
+      </section>
 
       <nav aria-label="Obdobie" className="mb-4 flex flex-wrap gap-2">
         {[...PERIODS.map((p) => ({ key: p.key as string, label: p.label })), { key: 'rok', label: 'Od začiatku roka' }].map((p) => {

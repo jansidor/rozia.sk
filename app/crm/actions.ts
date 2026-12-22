@@ -20,6 +20,7 @@ import { sendFinanceMail } from '@/lib/crm/finance-mail';
 import { isDecision, isMethod, isParty, isRisk } from '@/lib/crm/aml';
 import { parseDue } from '@/lib/crm/tasks';
 import { parseWishForm } from '@/lib/crm/wishes';
+import { parseGoalForm, quarterOf } from '@/lib/crm/goals';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = (data: FormData, key: string) => String(data.get(key) ?? '').trim();
@@ -813,4 +814,16 @@ export async function deleteClientWish(data: FormData): Promise<void> {
   if (error) redirect(back(page, { chyba: friendlyError(error.message) }));
   revalidatePath(page);
   redirect(back(page, { ok: 'Kritérium je zmazané.' }));
+}
+
+/** Nastaví alebo zruší cieľ makléra na aktuálny štvrťrok (set_broker_goal, 0047). */
+export async function setBrokerGoal(data: FormData): Promise<void> {
+  const page = '/crm/vykon/';
+  const parsed = parseGoalForm(text(data, 'payout'), text(data, 'deals'));
+  if ('error' in parsed) redirect(back(page, { chyba: parsed.error }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('set_broker_goal', { p_period: quarterOf(new Date()).key, p_payout: parsed.payout, p_deals: parsed.deals });
+  if (error) redirect(back(page, { chyba: friendlyError(error.message) }));
+  revalidatePath(page);
+  redirect(back(page, { ok: parsed.payout === null && parsed.deals === null ? 'Cieľ je zrušený.' : 'Cieľ je uložený.' }));
 }
