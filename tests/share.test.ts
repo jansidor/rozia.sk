@@ -43,5 +43,7 @@ describe('odkaz pre klienta na stav obchodu', () => {
     expect(fn).toContain('returns table (step int, closed boolean, step_at timestamptz)');
     expect(fn).toMatch(/revoked_at is null and l\.expires_at > now\(\)/);
     expect(sql).toMatch(/revoke all on deal_share_links from anon/);
+    expect(sql).toMatch(/grant execute on function deal_status_by_token\(text\) to service_role;/);
+    expect(sql).not.toMatch(/grant execute on function deal_status_by_token\(text\) to anon/);
   });
 });

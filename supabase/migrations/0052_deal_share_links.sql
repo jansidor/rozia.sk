@@ -1,6 +1,6 @@
 -- Rozia CRM – 0052: odkaz pre klienta na stav obchodu (bez prihlásenia).
 -- Nadväzuje na 0002 až 0051. Pridáva tabuľku deal_share_links a tri funkcie. Bezpečné spustiť opakovane.
--- Verejná funkcia deal_status_by_token vracia VÝHRADNE číslo kroku, príznak uzavretia a čas poslednej zmeny kroku.
+-- Funkcia deal_status_by_token (len pre server so servisným kľúčom, nie pre anon) vracia VÝHRADNE číslo kroku, príznak uzavretia a čas poslednej zmeny kroku.
 -- Žiadny názov, adresa, meno, cena ani iný údaj z náboru sa cez ňu nedá získať. Texty krokov sú v kóde aplikácie.
 -- Odkaz platí 90 dní, maklér náboru (alebo admin) ho môže kedykoľvek zrušiť. Tabuľku anon nevidí, zápis len cez funkcie.
 
@@ -61,7 +61,7 @@ end $$;
 revoke all on function revoke_deal_share(uuid) from public, anon;
 grant execute on function revoke_deal_share(uuid) to authenticated;
 
--- Verejné: stav obchodu podľa kódu odkazu. Nič iné ako krok, uzavretie a čas zmeny kroku.
+-- Stav obchodu podľa kódu odkazu (číta ho verejná stránka na serveri). Nič iné ako krok, uzavretie a čas zmeny kroku.
 -- Neplatný, zrušený, vypršaný kód alebo nábor, ktorý nie je aktívny ani predaný, nevráti nič.
 create or replace function deal_status_by_token(p_token text)
   returns table (step int, closed boolean, step_at timestamptz)
@@ -73,5 +73,6 @@ $$
      and l.revoked_at is null and l.expires_at > now()
      and m.anonymized_at is null and m.status in ('aktivny', 'predany')
 $$;
-revoke all on function deal_status_by_token(text) from public;
-grant execute on function deal_status_by_token(text) to anon, authenticated;
+-- Volá ju len server aplikácie so servisným kľúčom (anon ani prihlásený ju volať nesmie, stráž N9 v supabase/tests).
+revoke all on function deal_status_by_token(text) from public, anon, authenticated;
+grant execute on function deal_status_by_token(text) to service_role;

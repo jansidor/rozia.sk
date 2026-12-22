@@ -95,10 +95,12 @@ begin
                            'unread_notifications', 'mark_notifications_read',
                            'create_listing_from_mandate', 'save_listing', 'set_listing_status', 'assign_listing', 'can_add_listing_photo', 'add_listing_photo',
                            'change_listing_photo', 'set_listing_portal', 'import_listing', 'resolve_web_change',
-                           'add_client_note', 'delete_client_note', 'assign_client', 'add_crm_task', 'set_crm_task_done', 'delete_crm_task', 'save_client_wish', 'delete_client_wish', 'record_offer_sends', 'revert_offer_sends', 'set_broker_goal', 'set_mandate_deadline', 'delete_mandate_deadline', 'preview_client_import', 'import_clients',
+                           'add_client_note', 'delete_client_note', 'assign_client', 'add_crm_task', 'set_crm_task_done', 'delete_crm_task', 'save_client_wish', 'delete_client_wish', 'record_offer_sends', 'revert_offer_sends', 'set_broker_goal', 'set_mandate_deadline', 'delete_mandate_deadline', 'create_deal_share', 'revoke_deal_share', 'preview_client_import', 'import_clients',
                            'app_is_lawyer', 'legal_can_access', 'mandate_file_visible', 'register_mandate_file', 'delete_mandate_file', 'open_mandate_file',
                            'send_to_legal', 'legal_step', 'legal_inbox', 'legal_detail', 'voice_quota', 'voice_quota_new');
   assert txt is null, format('N9b prihlásený smie volať aj: %s (ak je to zámer, pridaj do zoznamu v teste)', txt);
+  assert has_function_privilege('service_role', 'deal_status_by_token(text)', 'execute'), 'N9c server číta stav obchodu podľa kódu';
+  assert not has_function_privilege('authenticated', 'deal_status_by_token(text)', 'execute'), 'N9d prihlásený nevolá stav podľa kódu';
   -- anon naozaj nezapíše do auditu
   perform pg_temp.login(null, 'anon');
   failed := false;
