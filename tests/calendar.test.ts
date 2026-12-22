@@ -91,9 +91,9 @@ describe('odber kalendára', () => {
     expect(isFeedToken('abc')).toBe(false);
     expect(isFeedToken(`${tok}x`)).toBe(false);
   });
-  it('migrácia 0056: funkcie podľa kódu len pre server, žiadny grant pre anon', async () => {
+  it('migrácia 0055: funkcie podľa kódu len pre server, žiadny grant pre anon', async () => {
     const { readFileSync } = await import('node:fs');
-    const sql = readFileSync(new URL('../supabase/migrations/0056_calendar_feeds.sql', import.meta.url), 'utf8');
+    const sql = readFileSync(new URL('../supabase/migrations/0055_calendar_feeds.sql', import.meta.url), 'utf8');
     expect(sql).toMatch(/revoke all on function calendar_feed_tasks\(text\) from public, anon, authenticated;\ngrant execute on function calendar_feed_tasks\(text\) to service_role;/);
     expect(sql).toMatch(/revoke all on function calendar_feed_deadlines\(text\) from public, anon, authenticated;\ngrant execute on function calendar_feed_deadlines\(text\) to service_role;/);
     expect(sql).not.toMatch(/to anon/);

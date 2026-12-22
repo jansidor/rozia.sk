@@ -1,5 +1,5 @@
--- Rozia CRM – 0056: odber kalendára makléra (súkromná adresa .ics, ktorú si pridá do Google, Apple alebo Outlook kalendára).
--- Nadväzuje na 0002 až 0055. Pridáva tabuľku calendar_feeds a päť funkcií. Bezpečné spustiť opakovane.
+-- Rozia CRM – 0055: odber kalendára makléra (súkromná adresa .ics, ktorú si pridá do Google, Apple alebo Outlook kalendára).
+-- Nadväzuje na 0002 až 0054. Pridáva tabuľku calendar_feeds a päť funkcií. Bezpečné spustiť opakovane.
 -- Každý maklér má najviac jednu adresu. Dá sa vymeniť (stará hneď prestane fungovať) alebo vypnúť.
 -- Adresa funguje bez prihlásenia, preto kódy číta len server so servisným kľúčom (anon ani prihlásený funkcie podľa kódu nevolajú).
 -- Funkcie podľa kódu vracia len to, čo je v .ics: názov a dátum úlohy alebo termínu náboru, nič z poznámky ani z údajov klienta.

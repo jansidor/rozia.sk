@@ -6,7 +6,7 @@ import { deadlineTitle, type DeadlineKind } from './deadlines';
 
 /**
  * .ics podľa kódu odberu, alebo null pre neplatný, vypnutý či vymenený kód alebo pri chybe.
- * Číta server so servisným kľúčom cez funkcie, ktoré vracia len názov a dátum (0056); poznámky úloh ani údaje klientov sa sem nedostanú.
+ * Číta server so servisným kľúčom cez funkcie, ktoré vracia len názov a dátum (0055); poznámky úloh ani údaje klientov sa sem nedostanú.
  */
 export async function loadFeedIcs(token: string, now: Date = new Date()): Promise<string | null> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;

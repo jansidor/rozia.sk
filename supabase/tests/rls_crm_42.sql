@@ -1,5 +1,5 @@
--- Testy k migrácii 0056 (odber kalendára). Spúšťa sa PO 0056. Beží v transakcii a vráti sa (ROLLBACK).
--- Úspech = výsledok "VŠETKY TESTY 0056 PRESLI". Dáta sú vymyslené.
+-- Testy k migrácii 0055 (odber kalendára). Spúšťa sa PO 0055. Beží v transakcii a vráti sa (ROLLBACK).
+-- Úspech = výsledok "VŠETKY TESTY 0055 PRESLI". Dáta sú vymyslené.
 begin;
 
 create function pg_temp.login(p_uid uuid, p_role text default 'authenticated') returns void language plpgsql as $$
@@ -95,5 +95,5 @@ begin
   reset role;
 end $$;
 
-select 'VŠETKY TESTY 0056 PRESLI' as result;
+select 'VŠETKY TESTY 0055 PRESLI' as result;
 rollback;
