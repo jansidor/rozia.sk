@@ -13,8 +13,14 @@ describe('záznam z obhliadky', () => {
     expect(sanitizeVisit({ summary: 'x', next_step: '', next_days: 2.5 }).next_days).toBe('0');
   });
   it('zlý vstup nič nerozbije', () => {
-    expect(sanitizeVisit(null)).toEqual({ summary: '', next_step: '', next_days: '0' });
+    expect(sanitizeVisit(null)).toEqual({ summary: '', next_step: '', next_days: '0', client_message: '' });
     expect(sanitizeVisit({ summary: 'x'.repeat(5000) }).summary.length).toBe(1500);
+  });
+  it('správa klientovi sa očistí a skráti', () => {
+    const v = sanitizeVisit({ summary: 'x', client_message: 'Dobrý deň, ďakujem. Volajte +421 951 161 561 alebo a@b.sk.' });
+    expect(v.client_message).toBe('Dobrý deň, ďakujem. Volajte alebo');
+    expect(sanitizeVisit({ summary: 'x', client_message: 'y'.repeat(2000) }).client_message.length).toBe(600);
+    expect(VISIT_SYSTEM).toMatch(/správu klientovi/);
   });
   it('prompt nesie dnešný dátum a deň v týždni v čase Bratislavy', () => {
     const now = new Date('2026-12-22T07:30:00Z');
@@ -50,6 +56,6 @@ describe('záznam z hovoru', () => {
     const v = await summarizeVisit('poznámky', 'k', fake, { system: CALL_SYSTEM, tool: CALL_TOOL });
     expect(sent.tool_choice?.name).toBe('call_note');
     expect(sent.system).toBe(CALL_SYSTEM);
-    expect(v).toEqual({ summary: 'Klient chce 2-izbový byt.', next_step: 'Poslať ponuky', next_days: '2' });
+    expect(v).toEqual({ summary: 'Klient chce 2-izbový byt.', next_step: 'Poslať ponuky', next_days: '2', client_message: '' });
   });
 });

@@ -20,7 +20,8 @@ import { parseAmount } from '@/lib/crm/commission';
 import { isSettable } from '@/lib/crm/documents';
 import { sendFinanceMail } from '@/lib/crm/finance-mail';
 import { isDecision, isMethod, isParty, isRisk } from '@/lib/crm/aml';
-import { parseDue, parseTime } from '@/lib/crm/tasks';
+import { parseDue, parseTime, todayBratislava } from '@/lib/crm/tasks';
+import { FOLLOW_UP_MAX, FOLLOW_UP_TITLE } from '@/lib/crm/visit';
 import { parseWishForm } from '@/lib/crm/wishes';
 import { sendOfferMail, type OfferMailItem } from '@/lib/crm/offer-mail';
 import { parseGoalForm, quarterOf } from '@/lib/crm/goals';
@@ -807,6 +808,9 @@ export async function saveVisit(data: FormData): Promise<void> {
   const step = text(data, 'next_step');
   const due = parseDue(text(data, 'due'));
   const time = parseTime(text(data, 'time'));
+  const message = text(data, 'message');
+  const remind = text(data, 'remind') === '1' && message.length > 0;
+  if (message.length > FOLLOW_UP_MAX) redirect(back('/crm/nabory/', { chyba: GENERIC }));
   if (!UUID.test(id) || summary.length === 0 || summary.length > 1500 || step.length > 200 || due === undefined || time === undefined || (time !== null && due === null)) redirect(back('/crm/nabory/', { chyba: GENERIC }));
   const supa = await crmClient();
   const { data: auth } = await supa.auth.getUser();
@@ -818,7 +822,14 @@ export async function saveVisit(data: FormData): Promise<void> {
     if (taskError) redirect(back(mandatePage(id), { chyba: `Poznámka je uložená, ale úlohu sa nepodarilo vytvoriť: ${friendlyError(taskError.message)}` }));
     revalidatePath('/crm', 'layout');
   }
-  redirect(back(mandatePage(id), { ok: step ? 'Poznámka z obhliadky a úloha sú uložené.' : 'Poznámka z obhliadky je uložená.' }));
+  if (remind) {
+    // Správu klientovi posiela maklér sám; Rozia mu len pripomenie úlohu a nechá text v jej poznámke.
+    const { error: followError } = await supa.rpc('add_crm_task', { p_title: FOLLOW_UP_TITLE, p_due: todayBratislava(), p_note: message, p_mandate: id });
+    if (followError) redirect(back(mandatePage(id), { chyba: `Poznámka je uložená, ale pripomienku správy sa nepodarilo vytvoriť: ${friendlyError(followError.message)}` }));
+    revalidatePath('/crm', 'layout');
+  }
+  const what = step ? 'Poznámka z obhliadky a úloha sú uložené.' : 'Poznámka z obhliadky je uložená.';
+  redirect(back(mandatePage(id), { ok: remind ? `${what} Správu klientovi nájdete v Dnes na rade.` : what }));
 }
 
 /** Uloží kritérium, čo klient hľadá (save_client_wish, 0046). */
@@ -908,6 +919,9 @@ export async function saveCall(data: FormData): Promise<void> {
   const step = text(data, 'next_step');
   const due = parseDue(text(data, 'due'));
   const time = parseTime(text(data, 'time'));
+  const message = text(data, 'message');
+  const remind = text(data, 'remind') === '1' && message.length > 0;
+  if (message.length > FOLLOW_UP_MAX) redirect(back('/crm/nabory/', { chyba: GENERIC }));
   if (!UUID.test(id) || summary.length === 0 || summary.length > 1500 || step.length > 200 || due === undefined || time === undefined || (time !== null && due === null)) redirect(back(CLIENTS, { chyba: GENERIC }));
   const page = `${CLIENTS}${id}/`;
   const supa = await crmClient();
