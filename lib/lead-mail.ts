@@ -20,17 +20,17 @@ export function greeting(name: string): string {
 export function buildLeadAck(name: string): { subject: string; text: string; html: string } {
   const hello = greeting(name);
   const lines = [
-    'ďakujeme za vašu správu, prijali sme ju. Ozve sa vám maklér NajBývanie, čo najskôr to bude možné.',
+    'ďakujeme za vašu správu, prijali sme ju. Ozve sa vám maklér Rozie, čo najskôr to bude možné.',
     `Ak by ste chceli niečo doplniť, odpovedzte na tento e-mail alebo nám napíšte na ${site.email}.`,
   ];
   const foot = 'Správu ste nám poslali cez formulár na webe. Ak ste ju neposielali vy, tento e-mail ignorujte.';
   const subject = 'Prijali sme vašu správu';
-  const text = [hello, '', ...lines, '', 'S pozdravom', 'NajBývanie', '', foot].join('\n');
+  const text = [hello, '', ...lines, '', 'S pozdravom', 'Rozia', '', foot].join('\n');
   const html = `<!doctype html><html lang="sk"><body style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#16226B">
 <p>${esc(hello)}</p>
 <p>${esc(lines[0] as string)}</p>
 <p>${esc(lines[1] as string)}</p>
-<p>S pozdravom<br>NajBývanie</p>
+<p>S pozdravom<br>Rozia</p>
 <p style="font-size:16px;color:#555">${esc(foot)}</p>
 </body></html>`;
   return { subject, text, html };
