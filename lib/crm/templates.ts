@@ -41,6 +41,7 @@ export const SECTIONS = [
   'Dohody o sprostredkovaní nájmu',
   'Rezervácie',
   'Žiadosti',
+  'Kataster a vecné bremená',
   'Prihlášky a odhlášky',
   'Plnomocenstvá',
   'Protokoly a pracovné listy',
@@ -56,6 +57,7 @@ export const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g
 export function sectionOf(t: Pick<TemplateRow, 'code' | 'title' | 'category'>): Section {
   const n = fold(`${t.title} ${t.code}`);
   const cat = fold(t.category ?? '');
+  if (/elektronick/.test(n)) return 'Ostatné';
   const brokerage = /sprostredkovan|sprostredkovatel/.test(n);
   if (brokerage && /\bkup/.test(n)) return 'Dohody o sprostredkovaní kúpy';
   if (brokerage && /predaj/.test(n)) return 'Dohody o sprostredkovaní predaja';
@@ -63,6 +65,7 @@ export function sectionOf(t: Pick<TemplateRow, 'code' | 'title' | 'category'>): 
   if (brokerage) return 'Dohody o sprostredkovaní predaja';
   if (/rezerva|trojdohoda|express/.test(n) || /rezerva/.test(cat)) return 'Rezervácie';
   if (/prihlask|odhlask/.test(n)) return 'Prihlášky a odhlášky';
+  if (/vecn\w* breme|katast|\bupi\b|\bvklad|vymaz/.test(n)) return 'Kataster a vecné bremená';
   if (/ziadost|ziadanie|navrh na|urgencia|prepis|zmena odberatela|zmenu odberatela|zmenu uzivatela/.test(n)) return 'Žiadosti';
   if (/plnomocenstv/.test(n)) return 'Plnomocenstvá';
   if (/protokol|pracovny list|obhliadk|preberaci/.test(n)) return 'Protokoly a pracovné listy';
