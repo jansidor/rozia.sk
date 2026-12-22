@@ -11,6 +11,61 @@ export type PeriodKey = (typeof PERIODS)[number]['key'] | 'rok';
 export const DEFAULT_PERIOD: PeriodKey = '90';
 const DAY = 86_400_000;
 
+export interface KpiRange {
+  /** Kľúč v adrese: '30' | '90' | '365' | 'rok' | 'vlastne'. */
+  key: PeriodKey | 'vlastne';
+  from: Date;
+  to: Date;
+  /** Predošlé obdobie rovnakej dĺžky bezprostredne pred týmto. */
+  prevFrom: Date;
+  prevTo: Date;
+  label: string;
+  /** Do názvu súboru. */
+  file: string;
+}
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_RANGE_DAYS = 800;
+const fmtDay = (d: Date) => new Intl.DateTimeFormat('sk-SK', { dateStyle: 'medium', timeZone: 'UTC' }).format(d);
+
+/** Obdobie z adresy: ?obdobie=30|90|365|rok alebo ?od=RRRR-MM-DD&do=RRRR-MM-DD (neplatný rozsah padne na predvolené). Dni sa berú v UTC. */
+export function resolveRange(sp: { obdobie?: string | undefined; od?: string | undefined; do?: string | undefined }, now: Date): KpiRange {
+  if (sp.od && sp.do && ISO_DAY.test(sp.od) && ISO_DAY.test(sp.do)) {
+    const from = new Date(`${sp.od}T00:00:00.000Z`);
+    const end = new Date(`${sp.do}T00:00:00.000Z`);
+    if (Number.isFinite(from.getTime()) && Number.isFinite(end.getTime()) && from <= end && (end.getTime() - from.getTime()) / DAY <= MAX_RANGE_DAYS) {
+      const to = new Date(end.getTime() + DAY - 1);
+      const len = to.getTime() - from.getTime() + 1;
+      return {
+        key: 'vlastne', from, to, prevFrom: new Date(from.getTime() - len), prevTo: new Date(from.getTime() - 1),
+        label: `${fmtDay(from)} až ${fmtDay(end)}`, file: `${sp.od}_${sp.do}`,
+      };
+    }
+  }
+  const key = parsePeriod(sp.obdobie);
+  const from = periodStart(key, now);
+  const len = now.getTime() - from.getTime();
+  return {
+    key, from, to: now, prevFrom: new Date(from.getTime() - len), prevTo: new Date(from.getTime() - 1),
+    label: key === 'rok' ? `od 1. januára ${now.getUTCFullYear()}` : `posledných ${PERIODS.find((p) => p.key === key)!.label}`,
+    file: key,
+  };
+}
+
+/** Zmena oproti predošlému obdobiu: { text: '+3', dir: 'up'|'down'|'same' }; null, ak nemá zmysel (obe nuly). */
+export function delta(cur: number | null, prev: number | null, kind: 'count' | 'eur' | 'pct' = 'count'): { text: string; dir: 'up' | 'down' | 'same' } | null {
+  if (cur == null || prev == null) return null;
+  if (cur === 0 && prev === 0) return null;
+  const d = cur - prev;
+  if (Math.abs(d) < 1e-9) return { text: 'bez zmeny', dir: 'same' };
+  const sign = d > 0 ? '+' : '−';
+  const abs = Math.abs(d);
+  const body = kind === 'pct' ? `${Math.round(abs * 100)} p. b.`
+    : kind === 'eur' ? `${new Intl.NumberFormat('sk-SK', { maximumFractionDigits: 0 }).format(abs)} €`
+    : new Intl.NumberFormat('sk-SK', { maximumFractionDigits: 1 }).format(abs);
+  return { text: `${sign}${body}`, dir: d > 0 ? 'up' : 'down' };
+}
+
 export function parsePeriod(v: unknown): PeriodKey {
   return v === '30' || v === '90' || v === '365' || v === 'rok' ? v : DEFAULT_PERIOD;
 }
