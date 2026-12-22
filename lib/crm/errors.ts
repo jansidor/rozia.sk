@@ -4,6 +4,8 @@
  * Test (tests/crm.test.ts) kontroluje, že každé hlásenie v migráciách je tu alebo v INTERNAL, takže nové hlásenie sa nedá zabudnúť zaradiť.
  */
 export const KNOWN: readonly string[] = [
+  'Naraz sa dá importovať najviac 500 klientov',
+  'Súbor neobsahuje žiadnych klientov',
   'Fotka neexistuje',
   'Inzerát má už 30 fotiek',
   'Inzerát neexistuje',

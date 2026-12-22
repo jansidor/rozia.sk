@@ -35,6 +35,7 @@ export const CLIENT_SOURCE_LABEL: Record<string, string> = {
   nacenime: 'Z kalkulačky nacenime.sk',
   'najbyvanie-import': 'Import z crm2',
   manual: 'Zadaný ručne',
+  'csv-import': 'Import z CSV',
 };
 export const clientSource = (s: string | null | undefined): string => (s && CLIENT_SOURCE_LABEL[s]) || 'Iný zdroj';
 

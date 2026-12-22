@@ -1,5 +1,5 @@
--- Rozia CRM – 0050: odoslané výbery ponúk klientovi (párovanie dopytov s ponukou).
--- Nadväzuje na 0002 až 0049. Pridáva tabuľku client_offer_sends a dve funkcie. Bezpečné spustiť opakovane.
+-- Rozia CRM – 0051: odoslané výbery ponúk klientovi (párovanie dopytov s ponukou).
+-- Nadväzuje na 0002 až 0050. Pridáva tabuľku client_offer_sends a dve funkcie. Bezpečné spustiť opakovane.
 -- Eviduje, ktorú ponuku maklér už klientovi poslal, aby sa nenavrhovala dvakrát. Zápis len cez funkcie, vidí to, kto vidí klienta.
 -- Poistka proti zneužitiu: jednému klientovi sa e-mailom dá poslať výber najviac raz za 10 minút a najviac 10 ponúk naraz.
 

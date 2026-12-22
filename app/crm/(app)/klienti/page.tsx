@@ -45,6 +45,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
   return (
     <>
       <PageTitle lead={isAdmin ? 'Všetci klienti kancelárie. Nepridelených klientov (napr. z importu) pridelíte makléra v detaile.' : 'Vaši klienti. Detail ukáže kontakt, nábory a poznámky.'}>Klienti</PageTitle>
+      <p className="mb-4"><Link href="/crm/klienti/import/" className="inline-flex min-h-11 items-center rounded-xl border-2 border-green-950 bg-white px-4 font-semibold hover:bg-green-50">Importovať z CSV</Link></p>
       <Flash error={sp.chyba ?? (error ? 'Klientov sa nepodarilo načítať.' : undefined)} />
 
       {isAdmin && (

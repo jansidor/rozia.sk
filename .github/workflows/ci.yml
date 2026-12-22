@@ -105,7 +105,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_28.sql
       - name: Testy (0034 - leady k tomu istému odhadu sa spoja)
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_29.sql
-      - name: Testy (0050 - odoslané výbery ponúk klientovi)
+      - name: Testy (0051 - odoslané výbery ponúk klientovi)
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_38.sql
       - name: Migrácie sú opakovateľné (0003 až 0030 druhýkrát) a seed pobočiek
         run: |

@@ -1,5 +1,5 @@
--- Testy k migrácii 0050 (odoslané výbery ponúk). Spúšťa sa PO 0050.
--- Beží v transakcii a vráti sa (ROLLBACK). Úspech = výsledok "VŠETKY TESTY 0050 PRESLI". Dáta sú vymyslené.
+-- Testy k migrácii 0051 (odoslané výbery ponúk). Spúšťa sa PO 0051.
+-- Beží v transakcii a vráti sa (ROLLBACK). Úspech = výsledok "VŠETKY TESTY 0051 PRESLI". Dáta sú vymyslené.
 begin;
 
 create function pg_temp.login(p_uid uuid, p_role text default 'authenticated') returns void language plpgsql as $$
@@ -76,5 +76,5 @@ begin
   select count(*) into n from audit_log where action = 'client.offers_sent'; assert n >= 2, format('E1 audit: %s', n);
 end $$;
 
-select 'VŠETKY TESTY 0050 PRESLI' as vysledok;
+select 'VŠETKY TESTY 0051 PRESLI' as vysledok;
 rollback;

@@ -823,7 +823,7 @@ export async function deleteClientWish(data: FormData): Promise<void> {
 
 /**
  * Pošle klientovi výber zhodných ponúk e-mailom (kanál „email“) alebo len označí, že ste ich poslali inak („rucne“). Zápis robí
- * record_offer_sends (0050), ktorý stráži vlastníka klienta, aktívnosť ponuky aj limit; keď e-mail neodíde, zápis sa vráti.
+ * record_offer_sends (0051), ktorý stráži vlastníka klienta, aktívnosť ponuky aj limit; keď e-mail neodíde, zápis sa vráti.
  */
 export async function sendOfferSelection(data: FormData): Promise<void> {
   const id = text(data, 'id');
@@ -915,4 +915,34 @@ export async function deleteDeadline(data: FormData): Promise<void> {
   revalidatePath(mandatePage(id));
   revalidatePath('/crm/kalendar/');
   redirect(back(mandatePage(id), { ok: 'Termín je zmazaný.' }));
+}
+
+export type ClientImportPreview = { error: string } | { items: { idx: number; status: string }[] };
+export type ClientImportDone = { error: string } | { done: { imported: number; own: number; other: number; file: number; invalid: number } };
+
+/** Náhľad importu klientov: databáza určí, ktorí sú noví a ktorí duplicitní (cudzieho klienta nezobrazí). */
+export async function previewClientImport(rows: unknown): Promise<ClientImportPreview> {
+  const { supa } = await requireStaff('broker', 'admin');
+  const { data, error } = await supa.rpc('preview_client_import', { p_rows: sanitizeImportRows(rows) });
+  if (error) return { error: friendlyError(error.message) };
+  const list = Array.isArray(data) ? (data as { idx: number; status: string }[]) : [];
+  return { items: list.map((x) => ({ idx: x.idx, status: x.status })) };
+}
+
+/** Naimportuje len nových klientov; kontrola duplicít sa v databáze zopakuje. */
+export async function importClients(rows: unknown): Promise<ClientImportDone> {
+  const { supa } = await requireStaff('broker', 'admin');
+  const { data, error } = await supa.rpc('import_clients', { p_rows: sanitizeImportRows(rows) });
+  if (error) return { error: friendlyError(error.message) };
+  revalidatePath(CLIENTS);
+  return { done: data as { imported: number; own: number; other: number; file: number; invalid: number } };
+}
+
+function sanitizeImportRows(rows: unknown): { full_name: string; phone: string; email: string; address: string }[] {
+  if (!Array.isArray(rows)) return [];
+  const s = (v: unknown) => (typeof v === 'string' ? v.slice(0, 300) : '');
+  return rows.slice(0, 501).map((r) => {
+    const o = (r ?? {}) as Record<string, unknown>;
+    return { full_name: s(o.full_name), phone: s(o.phone), email: s(o.email), address: s(o.address) };
+  });
 }
