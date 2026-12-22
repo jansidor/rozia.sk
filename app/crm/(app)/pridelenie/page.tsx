@@ -4,6 +4,7 @@ import { Empty, Flash, PageTitle, dateTime, range } from '@/components/crm-ui';
 import { Button } from '@/components/ui/button';
 import { inputStyles } from '@/components/ui/field';
 import { assignValuation } from '../../actions';
+import { WaitBadge } from '@/components/wait-badge';
 
 export const metadata: Metadata = { title: 'Na pridelenie' };
 
@@ -48,7 +49,7 @@ export default async function Assignment({ searchParams }: { searchParams: Promi
             const sorted = [...list].sort((x, y) => Number(y.branch_id === b?.id) - Number(x.branch_id === b?.id) || x.full_name.localeCompare(y.full_name, 'sk'));
             return (
               <li key={r.id} className="rounded-2xl border border-subtle bg-white p-4 shadow-card">
-                <p className="text-lg font-semibold">{r.property_type ?? 'Nehnuteľnosť'}{r.city_slug ? `, ${r.city_slug}` : ''}{r.area_m2 ? ` · ${r.area_m2} m²` : ''}</p>
+                <p className="flex flex-wrap items-center gap-2 text-lg font-semibold"><span>{r.property_type ?? 'Nehnuteľnosť'}{r.city_slug ? `, ${r.city_slug}` : ''}{r.area_m2 ? ` · ${r.area_m2} m²` : ''}</span><WaitBadge since={r.created_at} /></p>
                 <p className="tabular text-muted">Odhad {range(r.estimate_low, r.estimate_high)} · prijaté {dateTime(r.created_at)} · {b ? `navrhnutá pobočka ${b.name}` : 'pobočka sa nenašla'}{c ? ` · ${c.full_name}${c.phone ? `, ${c.phone}` : ''}` : ''}</p>
                 <form action={assignValuation} className="mt-3 flex flex-wrap items-end gap-3">
                   <input type="hidden" name="id" value={r.id} />

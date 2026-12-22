@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { requireStaff } from '@/lib/crm/session';
+import { WaitBadge } from '@/components/wait-badge';
 import { Empty, Flash, PageTitle, dateTime, range } from '@/components/crm-ui';
 import { Button } from '@/components/ui/button';
 import { claimValuation } from '../../actions';
@@ -36,7 +37,7 @@ export default async function Unassigned({ searchParams }: { searchParams: Promi
             return (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-subtle bg-white p-4 shadow-card">
                 <div className="min-w-0">
-                  <p className="text-lg font-semibold">{r.property_type ?? 'Nehnuteľnosť'}{r.city_slug ? `, ${r.city_slug}` : ''}{r.area_m2 ? ` · ${r.area_m2} m²` : ''}</p>
+                  <p className="flex flex-wrap items-center gap-2 text-lg font-semibold"><span>{r.property_type ?? 'Nehnuteľnosť'}{r.city_slug ? `, ${r.city_slug}` : ''}{r.area_m2 ? ` · ${r.area_m2} m²` : ''}</span><WaitBadge since={r.unassigned_since ?? r.created_at} /></p>
                   <p className="tabular text-muted">Odhad {range(r.estimate_low, r.estimate_high)} · čaká od {dateTime(r.unassigned_since ?? r.created_at)}{b ? ` · pobočka ${b.name}` : ' · bez pobočky'}</p>
                 </div>
                 <form action={claimValuation}>
