@@ -6,7 +6,7 @@ import { buttonStyles } from '@/components/ui/button';
 import { resizeAvatar } from '@/lib/crm/photo-resize';
 
 /** Fotka používateľa: nahratie novej (zmenší sa v prehliadači) a zmazanie. */
-export function StaffPhoto({ id, name, url, removeAction }: { id: string; name: string; url: string | null; removeAction: (data: FormData) => Promise<void> }) {
+export function StaffPhoto({ id, name, url, removeAction, back }: { id: string; name: string; url: string | null; removeAction: (data: FormData) => Promise<void>; back?: string }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -46,6 +46,7 @@ export function StaffPhoto({ id, name, url, removeAction }: { id: string; name: 
           {url && (
             <form action={removeAction}>
               <input type="hidden" name="id" value={id} />
+              {back && <input type="hidden" name="back" value={back} />}
               <button type="submit" className={buttonStyles({ variant: 'secondary' })}>Zmazať</button>
             </form>
           )}
