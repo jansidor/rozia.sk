@@ -41,3 +41,31 @@ describe('menu CRM: Právnik', () => {
     expect(hrefs).toEqual(['/crm/pravnik/', '/crm/notifikacie/', '/crm/pomoc/']);
   });
 });
+
+describe('menu CRM: prvý deň makléra', () => {
+  const hrefs = (role: 'broker' | 'admin' | 'finance') => sidebarFor(role).flatMap((g) => g.items.map((i) => i.href));
+  it('žiadna položka „Čoskoro“, všetky majú odkaz', () => {
+    for (const role of ['broker', 'admin', 'finance'] as const) {
+      for (const g of sidebarFor(role)) for (const i of g.items) expect(i.href).toBeTruthy();
+    }
+  });
+  it('maklér vidí hore len denné veci a Peniaze s Ďalšie sú zložené', () => {
+    const groups = sidebarFor('broker');
+    expect(groups[0]!.items.map((i) => i.href)).toEqual(['/crm/', '/crm/ulohy/', '/crm/kalendar/', '/crm/terminy/']);
+    const folded = groups.filter((g) => g.collapsible).map((g) => g.title);
+    expect(folded).toEqual(['Peniaze', 'Ďalšie']);
+  });
+  it('žiadna funkcia nezmizla: každá položka navFor je v menu', () => {
+    for (const role of ['broker', 'admin', 'finance'] as const) {
+      const all = new Set(hrefs(role));
+      for (const i of navFor(role)) expect(all.has(i.href)).toBe(true);
+    }
+  });
+  it('odznak notifikácií je v skupine Ďalšie', () => {
+    const more = sidebarFor('broker', 3).find((g) => g.title === 'Ďalšie')!;
+    expect(more.items.find((i) => i.href === '/crm/notifikacie/')?.badge).toBe(3);
+  });
+  it('finance a právnik nemajú skladateľné skupiny', () => {
+    expect(sidebarFor('finance').some((g) => g.collapsible)).toBe(false);
+  });
+});

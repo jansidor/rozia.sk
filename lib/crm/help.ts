@@ -26,7 +26,7 @@ export const HELP_SECTIONS: HelpSection[] = [
     body: [
       'Prihlasujete sa e-mailom a heslom. Heslo si nastavíte z pozvánky, alebo cez „Zabudnuté heslo“ na prihlasovacej stránke.',
       'Môj účet nájdete dole v bočnom paneli (vaše meno). Tam zmeníte heslo a ako maklér aj svoju dostupnosť: kým ste neprítomný, nové ocenenia z vašej pobočky idú kolegom.',
-      'Položky menu so štítkom „Čoskoro“ ešte nie sú hotové a nedá sa na ne kliknúť.',
+      'Menu je zoradené podľa dňa: hore Prehľad, Úlohy, Kalendár a Termíny, potom obchody a klienti. Peniaze a Ďalšie (AML, doklady, notifikácie, pomoc) sa rozbalia kliknutím.',
     ],
     link: { href: '/crm/ucet/', label: 'Môj účet' },
   },

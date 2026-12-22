@@ -33,8 +33,8 @@ describe('bočné menu', () => {
       expect(links.filter((h) => h !== '/crm/' && !SIDEBAR_SUBPAGES.includes(h!)).sort()).toEqual(navFor(role).map((i) => i.href).sort());
     }
   });
-  it('má tri skupiny podľa návrhu', () => {
-    expect(sidebarFor('admin').map((g) => g.title)).toEqual([null, 'Tím a financie', 'Compliance a administrácia']);
+  it('má štyri skupiny', () => {
+    expect(sidebarFor('admin').map((g) => g.title)).toEqual([null, 'Obchody a klienti', 'Peniaze', 'Ďalšie']);
   });
   it('Prehľad je aktívny len na úvode, Nehnuteľnosti aj na podstránkach', () => {
     expect(isSidebarActive('/crm/', '/crm/')).toBe(true);

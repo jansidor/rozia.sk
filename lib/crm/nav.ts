@@ -82,8 +82,7 @@ export function isRole(value: unknown): value is StaffRole {
 export const isNavActive = (pathname: string, href: string): boolean => pathname === href || pathname.startsWith(href);
 
 /**
- * Bočné menu v skupinách podľa návrhu ROZIA (Hlavná, Tím a financie, Compliance a administrácia).
- * Položka bez `href` je modul, ktorý ešte neexistuje: ukáže sa sivo s nápisom „Čoskoro“ a nedá sa na ňu kliknúť.
+ * Bočné menu v skupinách.
  * `icon` je názov ikony z lucide-react (mapuje ho components/crm-sidebar.tsx).
  */
 export type NavIcon =
@@ -92,59 +91,65 @@ export type NavIcon =
   | 'aml' | 'docs-check' | 'bell' | 'settings' | 'help' | 'web-leads' | 'legal';
 
 export interface SidebarItem { label: string; icon: NavIcon; href?: string; badge?: number }
-export interface SidebarGroup { title: string | null; items: SidebarItem[] }
+/** `collapsible`: skupina sa dá zložiť a predvolene je zložená, kým v nej nie je aktívna stránka (menej položiek naraz pre nového makléra). */
+export interface SidebarGroup { title: string | null; items: SidebarItem[]; collapsible?: boolean }
 
-const soon = (label: string, icon: NavIcon): SidebarItem => ({ label, icon });
-
+/**
+ * Menu zoradené podľa dňa makléra: hore to, čo rieši každý deň (Prehľad, Úlohy, Kalendár, Termíny), potom obchody,
+ * peniaze a zvyšok zložené. Položky bez hotového modulu sa nezobrazujú (žiadne „Čoskoro“).
+ */
 export function sidebarFor(role: StaffRole, unread = 0, urgentDeadlines = 0): SidebarGroup[] {
   const real = new Map(navFor(role).map((i) => [i.href, i.label]));
-  const link = (href: string, icon: NavIcon): SidebarItem[] => (real.has(href) ? [{ href, label: real.get(href)!, icon }] : []);
+  const link = (href: string, icon: NavIcon, label?: string): SidebarItem[] => (real.has(href) ? [{ href, label: label ?? real.get(href)!, icon }] : []);
+  const bell: SidebarItem[] = link('/crm/notifikacie/', 'bell').map((i) => (unread > 0 ? { ...i, badge: unread } : i));
 
-  const main: SidebarItem[] = [
-    soon('Akadémia', 'academy'),
+  if (role === 'lawyer') {
+    return [{ title: null, items: [...link('/crm/pravnik/', 'legal'), ...bell, ...link('/crm/pomoc/', 'help')] }];
+  }
+  const daily: SidebarItem[] = [
     { href: '/crm/', label: 'Prehľad', icon: 'overview' },
-    ...(real.has('/crm/pipeline/') ? link('/crm/pipeline/', 'pipeline') : [soon('Pipeline obchodov', 'pipeline')]),
+    ...link('/crm/ulohy/', 'tasks'),
+    ...link('/crm/kalendar/', 'calendar'),
+    ...link('/crm/terminy/', 'deadlines').map((i) => (urgentDeadlines > 0 ? { ...i, badge: urgentDeadlines } : i)),
+  ];
+  const deals: SidebarItem[] = [
     ...link('/crm/pridelenie/', 'unassigned'),
     ...link('/crm/dopyty/', 'web-leads'),
     ...link('/crm/ocenenia/', 'valuation'),
     ...link('/crm/nepridelene/', 'unassigned'),
-    ...(real.has('/crm/nabory/') ? [{ href: '/crm/nabory/', label: 'Nehnuteľnosti', icon: 'property' as const }] : []),
-    ...(real.has('/crm/inzeraty/') ? link('/crm/inzeraty/', 'listing') : [soon('Inzeráty', 'listing')]),
-    ...(real.has('/crm/klienti/') ? link('/crm/klienti/', 'clients') : [soon('Klienti', 'clients')]),
-    ...(real.has('/crm/sablony/') ? [{ href: '/crm/sablony/', label: 'Zmluvy a šablóny', icon: 'contracts' as const }] : []),
-    ...(real.has('/crm/ulohy/') ? link('/crm/ulohy/', 'tasks') : [soon('Úlohy', 'tasks')]),
-    ...link('/crm/terminy/', 'deadlines').map((i) => (urgentDeadlines > 0 ? { ...i, badge: urgentDeadlines } : i)),
-    ...link('/crm/kalendar/', 'calendar'),
+    ...link('/crm/nabory/', 'property', 'Nehnuteľnosti'),
+    ...link('/crm/pipeline/', 'pipeline'),
+    ...link('/crm/inzeraty/', 'listing'),
+    ...link('/crm/klienti/', 'clients'),
+    ...link('/crm/sablony/', 'contracts', 'Zmluvy a šablóny'),
   ];
   const money: SidebarItem[] = [
-    ...link('/crm/tim/', 'team'),
     ...link('/crm/financovanie/', 'financing'),
     ...link('/crm/vykon/', 'kpi'),
     ...link('/crm/provizie/', 'commission'),
-    real.has('/crm/provizie/') ? { href: '/crm/provizie/vypis/', label: 'Výpis provízií', icon: 'statement' } : soon('Výpis provízií', 'statement'),
-    soon('Revenue Share', 'revenue'),
-    ...(real.has('/crm/dennik/') ? link('/crm/dennik/', 'ledger') : [soon('Denník pohybov', 'ledger')]),
-    ...(real.has('/crm/faktury/') ? link('/crm/faktury/', 'invoice') : [soon('Faktúry', 'invoice')]),
-    ...(real.has('/crm/dobropisy/') ? link('/crm/dobropisy/', 'credit') : [soon('Dobropisy', 'credit')]),
+    ...(real.has('/crm/provizie/') ? [{ href: '/crm/provizie/vypis/', label: 'Výpis provízií', icon: 'statement' as const }] : []),
+    ...link('/crm/faktury/', 'invoice'),
+    ...link('/crm/dobropisy/', 'credit'),
+    ...link('/crm/dennik/', 'ledger'),
   ];
-  if (role === 'lawyer') {
-    return [
-      { title: null, items: [...link('/crm/pravnik/', 'legal'), ...link('/crm/notifikacie/', 'bell').map((i) => (unread > 0 ? { ...i, badge: unread } : i)), ...link('/crm/pomoc/', 'help')] },
-    ];
-  }
-  const compliance: SidebarItem[] = [
-    ...(real.has('/crm/aml/') ? link('/crm/aml/', 'aml') : [soon('AML / KYC', 'aml')]),
-    ...(real.has('/crm/doklady/') ? link('/crm/doklady/', 'docs-check') : [soon('Kontrola dokladov', 'docs-check')]),
+  const more: SidebarItem[] = [
+    ...link('/crm/tim/', 'team'),
+    ...link('/crm/aml/', 'aml'),
+    ...link('/crm/doklady/', 'docs-check'),
     ...link('/crm/pravnik/', 'legal'),
-    ...(real.has('/crm/notifikacie/') ? [{ href: '/crm/notifikacie/', label: real.get('/crm/notifikacie/')!, icon: 'bell' as const, ...(unread > 0 ? { badge: unread } : {}) }] : [soon('Notifikácie', 'bell')]),
+    ...bell,
     ...link('/crm/nastavenia/', 'settings'),
     ...link('/crm/pomoc/', 'help'),
   ];
-  return [
-    { title: null, items: main },
-    { title: 'Tím a financie', items: money },
-    { title: 'Compliance a administrácia', items: compliance },
+  // Finance a právnik majú málo položiek, tam skladanie nemá zmysel.
+  const fold = role === 'broker' || role === 'admin';
+  const groups: SidebarGroup[] = [
+    { title: null, items: daily },
+    { title: 'Obchody a klienti', items: deals },
+    { title: 'Peniaze', items: money, ...(fold ? { collapsible: true } : {}) },
+    { title: 'Ďalšie', items: more, ...(fold ? { collapsible: true } : {}) },
   ];
+  return groups.filter((g) => g.items.length > 0);
 }
 
 /** Podstránky, ktoré majú v bočnom menu vlastnú položku (navFor ich nemá, patria pod nadradenú stránku). */

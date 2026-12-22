@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  Banknote, BarChart3, Bell, BookOpen, Building2, CalendarDays, Hourglass, ClipboardList, Coins, FileCheck2, FileMinus, FileSpreadsheet, FileText,
+  Banknote, BarChart3, ChevronDown, Bell, BookOpen, Building2, CalendarDays, Hourglass, ClipboardList, Coins, FileCheck2, FileMinus, FileSpreadsheet, FileText,
   HelpCircle, Inbox, KanbanSquare, LayoutDashboard, ListChecks, Mail, Megaphone, Menu, NotebookPen, ReceiptText, Settings,
   Scale, ShieldCheck, TrendingUp, Users, UserRound, X, type LucideIcon,
 } from 'lucide-react';
@@ -32,49 +32,75 @@ function Brand() {
   );
 }
 
+function Item({ i, current }: { i: SidebarGroup['items'][number]; current: string | null }) {
+  const Icon = ICONS[i.icon];
+  const active = i.href === current;
+  return (
+    <li>
+      <Link
+        href={i.href ?? '/crm/'}
+        aria-current={active ? 'page' : undefined}
+        className={
+          'relative flex min-h-11 items-center gap-3 rounded-lg px-3 text-base font-medium transition-colors ' +
+          (active
+            ? 'crm-nav-active bg-white/12 text-white before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-green-400'
+            : 'text-white/85 hover:bg-white/8 hover:text-white')
+        }
+      >
+        <Icon aria-hidden className={'size-[18px] shrink-0 ' + (active ? 'text-green-400' : '')} />
+        <span className="flex-1">{i.label}</span>
+        {i.badge ? <span className="rounded-full bg-green-400 px-2 py-0.5 text-base font-bold text-green-950" aria-label={i.icon === 'deadlines' ? `${i.badge} naliehavých` : `${i.badge} neprečítaných`}>{i.badge > 99 ? '99+' : i.badge}</span> : null}
+      </Link>
+    </li>
+  );
+}
+
+/** Skladateľná skupina: otvorená, ak je v nej aktívna stránka, inak zložená. Zložená ukáže súčet odznakov (napr. neprečítané notifikácie). */
+function FoldGroup({ g, current }: { g: SidebarGroup; current: string | null }) {
+  const hasActive = g.items.some((i) => i.href === current);
+  const [open, setOpen] = useState(hasActive);
+  useEffect(() => { if (hasActive) setOpen(true); }, [hasActive]);
+  const badge = g.items.reduce((n, i) => n + (i.badge ?? 0), 0);
+  const id = `menu-${g.title}`.replace(/\s+/g, '-');
+  return (
+    <div>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((o) => !o)}
+        className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-base font-semibold uppercase tracking-[0.08em] text-green-400 hover:bg-white/8"
+      >
+        <span className="flex-1">{g.title}</span>
+        {!open && badge > 0 && <span className="rounded-full bg-green-400 px-2 py-0.5 text-base font-bold normal-case tracking-normal text-green-950" aria-label={`${badge} nových`}>{badge > 99 ? '99+' : badge}</span>}
+        <ChevronDown aria-hidden className={'size-4 transition-transform ' + (open ? 'rotate-180' : '')} />
+      </button>
+      {open && (
+        <ul id={id} className="mt-0.5 flex flex-col gap-0.5">
+          {g.items.map((i) => <Item key={i.href ?? i.label} i={i} current={current} />)}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function Groups({ groups, pathname }: { groups: SidebarGroup[]; pathname: string }) {
   const current = activeSidebarHref(pathname, groups);
   return (
-    <nav aria-label="Hlavné menu" className="flex flex-col gap-5">
+    <nav aria-label="Hlavné menu" className="flex flex-col gap-4">
       {/* najkonkrétnejšia zhoda, aby pri podstránke nesvietili dve položky */}
-      {groups.map((g, gi) => (
-        <div key={g.title ?? gi}>
-          {g.title && <p className="mb-1.5 px-3 text-base font-semibold uppercase tracking-[0.08em] text-green-400">{g.title}</p>}
-          <ul className="flex flex-col gap-0.5">
-            {g.items.map((i) => {
-              const Icon = ICONS[i.icon];
-              if (!i.href) {
-                return (
-                  <li key={i.label} className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-base text-white/55" aria-disabled="true">
-                    <Icon aria-hidden className="size-[18px] shrink-0" />
-                    <span className="flex-1">{i.label}</span>
-                    <span className="rounded-full bg-white/10 px-2 py-0.5 text-base font-medium text-white/70">Čoskoro</span>
-                  </li>
-                );
-              }
-              const active = i.href === current;
-              return (
-                <li key={i.href}>
-                  <Link
-                    href={i.href}
-                    aria-current={active ? 'page' : undefined}
-                    className={
-                      'relative flex min-h-11 items-center gap-3 rounded-lg px-3 text-base font-medium transition-colors ' +
-                      (active
-                        ? 'crm-nav-active bg-white/12 text-white before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-green-400'
-                        : 'text-white/85 hover:bg-white/8 hover:text-white')
-                    }
-                  >
-                    <Icon aria-hidden className={'size-[18px] shrink-0 ' + (active ? 'text-green-400' : '')} />
-                    <span className="flex-1">{i.label}</span>
-                    {i.badge ? <span className="rounded-full bg-green-400 px-2 py-0.5 text-base font-bold text-green-950" aria-label={i.icon === 'deadlines' ? `${i.badge} naliehavých` : `${i.badge} neprečítaných`}>{i.badge > 99 ? '99+' : i.badge}</span> : null}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
+      {groups.map((g, gi) =>
+        g.collapsible && g.title ? (
+          <FoldGroup key={g.title} g={g} current={current} />
+        ) : (
+          <div key={g.title ?? gi}>
+            {g.title && <p className="mb-1.5 px-3 text-base font-semibold uppercase tracking-[0.08em] text-green-400">{g.title}</p>}
+            <ul className="flex flex-col gap-0.5">
+              {g.items.map((i) => <Item key={i.href ?? i.label} i={i} current={current} />)}
+            </ul>
+          </div>
+        ),
+      )}
     </nav>
   );
 }
