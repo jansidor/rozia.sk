@@ -19,6 +19,7 @@ import { isSettable } from '@/lib/crm/documents';
 import { sendFinanceMail } from '@/lib/crm/finance-mail';
 import { isDecision, isMethod, isParty, isRisk } from '@/lib/crm/aml';
 import { parseDue } from '@/lib/crm/tasks';
+import { parseWishForm } from '@/lib/crm/wishes';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = (data: FormData, key: string) => String(data.get(key) ?? '').trim();
@@ -779,4 +780,37 @@ export async function saveVisit(data: FormData): Promise<void> {
     revalidatePath('/crm', 'layout');
   }
   redirect(back(mandatePage(id), { ok: step ? 'Poznámka z obhliadky a úloha sú uložené.' : 'Poznámka z obhliadky je uložená.' }));
+}
+
+/** Uloží kritérium, čo klient hľadá (save_client_wish, 0046). */
+export async function saveClientWish(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(back(CLIENTS, { chyba: GENERIC }));
+  const page = `${CLIENTS}${id}/`;
+  const parsed = parseWishForm({
+    transaction: text(data, 'transaction'), type: text(data, 'type'), localities: text(data, 'localities'),
+    price_min: text(data, 'price_min'), price_max: text(data, 'price_max'), area_min: text(data, 'area_min'), rooms_min: text(data, 'rooms_min'),
+  });
+  if ('error' in parsed) redirect(back(page, { chyba: parsed.error }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('save_client_wish', {
+    p_client: id, p_transaction: parsed.transaction, p_type: parsed.type, p_localities: parsed.localities,
+    p_price_min: parsed.priceMin, p_price_max: parsed.priceMax, p_area_min: parsed.areaMin, p_rooms_min: parsed.roomsMin,
+  });
+  if (error) redirect(back(page, { chyba: friendlyError(error.message) }));
+  revalidatePath(page);
+  redirect(back(page, { ok: 'Kritérium je uložené.' }));
+}
+
+/** Zmaže kritérium (delete_client_wish, 0046). */
+export async function deleteClientWish(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  const wish = text(data, 'wish');
+  if (!UUID.test(id) || !UUID.test(wish)) redirect(back(CLIENTS, { chyba: GENERIC }));
+  const page = `${CLIENTS}${id}/`;
+  const supa = await crmClient();
+  const { error } = await supa.rpc('delete_client_wish', { p_id: wish });
+  if (error) redirect(back(page, { chyba: friendlyError(error.message) }));
+  revalidatePath(page);
+  redirect(back(page, { ok: 'Kritérium je zmazané.' }));
 }

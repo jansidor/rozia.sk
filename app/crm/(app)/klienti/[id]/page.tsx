@@ -6,7 +6,10 @@ import { Flash, PageTitle, dateTime } from '@/components/crm-ui';
 import { Button } from '@/components/ui/button';
 import { inputStyles } from '@/components/ui/field';
 import { clientDisplayName, clientSource } from '@/lib/crm/clients';
-import { addClientNote, assignClient, deleteClientNote } from '@/app/crm/actions';
+import { addClientNote, assignClient, deleteClientNote, deleteClientWish, saveClientWish } from '@/app/crm/actions';
+import { describeWish, matchOffers, type OfferRow, type Wish } from '@/lib/crm/wishes';
+import { PROPERTY_TYPES } from '@/lib/crm/mandate';
+import { eur } from '@/components/crm-ui';
 
 export const metadata: Metadata = { title: 'Klient' };
 export const dynamic = 'force-dynamic';
@@ -36,12 +39,18 @@ export default async function ClientDetail({ params, searchParams }: { params: P
     .eq('id', id).maybeSingle();
   if (!c) notFound();
   const client = c as ClientRow;
-  const [{ data: mData }, { data: nData }, { data: staffData }, { data: iData }] = await Promise.all([
+  const [{ data: mData }, { data: nData }, { data: staffData }, { data: iData }, { data: wData }] = await Promise.all([
     supa.from('mandates').select('id, title, status, transaction, created_at').eq('client_id', id).order('created_at', { ascending: false }).limit(50),
     supa.from('client_notes').select('id, author_id, body, created_at').eq('client_id', id).order('created_at', { ascending: false }).limit(100),
     supa.from('staff').select('id, full_name, role, active').limit(500),
     supa.from('buyer_inquiries').select('id, status, state_label, categories, broker_id, created_at').eq('client_id', id).order('created_at', { ascending: false }).limit(50),
+    supa.from('client_wishes').select('id, transaction, property_type, localities, price_min, price_max, area_min, rooms_min').eq('client_id', id).order('created_at', { ascending: true }).limit(10),
   ]);
+  const wishes = (wData ?? []) as Wish[];
+  const { data: oData } = wishes.length > 0
+    ? await supa.from('crm_listings').select('id, title, transaction, property_type, locality, price, price_on_request, area_m2, rooms').eq('status', 'aktivny').limit(1000)
+    : { data: [] };
+  const offers = matchOffers(wishes, (oData ?? []) as OfferRow[]);
   const inquiries = (iData ?? []) as InquiryRow[];
   const mandates = (mData ?? []) as MandateRow[];
   const notes = (nData ?? []) as NoteRow[];
@@ -114,6 +123,56 @@ export default async function ClientDetail({ params, searchParams }: { params: P
           </ul>
         </section>
       )}
+
+      <section className="mb-6" aria-labelledby="hlada">
+        <h2 id="hlada" className="mb-2 text-xl font-semibold">Čo hľadá</h2>
+        {wishes.length === 0 ? <p className="mb-3 text-muted">Zatiaľ bez kritérií. Zapíšte, čo klient hľadá, a Rozia nájde zodpovedajúce aktívne inzeráty.</p> : (
+          <ul className="mb-3 space-y-2">
+            {wishes.map((w) => (
+              <li key={w.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-subtle bg-white p-3 shadow-card">
+                <span className="font-medium">{describeWish(w)}</span>
+                {canNote && (
+                  <form action={deleteClientWish}>
+                    <input type="hidden" name="id" value={client.id} /><input type="hidden" name="wish" value={w.id} />
+                    <Button type="submit" variant="quiet" size="sm">Zmazať</Button>
+                  </form>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {canNote && wishes.length < 5 && (
+          <form action={saveClientWish} className="grid grid-cols-2 gap-3 rounded-2xl border border-subtle bg-white p-4 shadow-card md:grid-cols-4">
+            <input type="hidden" name="id" value={client.id} />
+            <label className="block"><span className="mb-1 block text-base font-medium">Transakcia</span>
+              <select name="transaction" defaultValue="predaj" className={inputStyles}><option value="predaj">Kúpa</option><option value="prenajom">Prenájom</option></select></label>
+            <label className="block"><span className="mb-1 block text-base font-medium">Typ</span>
+              <select name="type" defaultValue="" className={inputStyles}><option value="">Akýkoľvek</option>{PROPERTY_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</select></label>
+            <label className="col-span-2 block"><span className="mb-1 block text-base font-medium">Obce <span className="font-normal text-muted">(oddeľte čiarkou, najviac 5)</span></span>
+              <input name="localities" maxLength={400} className={inputStyles} /></label>
+            <label className="block"><span className="mb-1 block text-base font-medium">Cena od (€)</span><input name="price_min" inputMode="decimal" className={inputStyles} /></label>
+            <label className="block"><span className="mb-1 block text-base font-medium">Cena do (€)</span><input name="price_max" inputMode="decimal" className={inputStyles} /></label>
+            <label className="block"><span className="mb-1 block text-base font-medium">Plocha od (m²)</span><input name="area_min" inputMode="decimal" className={inputStyles} /></label>
+            <label className="block"><span className="mb-1 block text-base font-medium">Izby od</span><input name="rooms_min" inputMode="decimal" className={inputStyles} /></label>
+            <div className="col-span-full"><Button type="submit">Pridať kritérium</Button></div>
+          </form>
+        )}
+        {wishes.length > 0 && (
+          <div className="mt-4">
+            <h3 className="mb-2 font-semibold">Zodpovedajúce ponuky ({offers.length})</h3>
+            {offers.length === 0 ? <p className="text-muted">Teraz žiadny aktívny inzerát nezodpovedá. Zodpovedajúce ponuky sa ukážu tu, keď pribudnú.</p> : (
+              <ul className="space-y-2">
+                {offers.map((o) => (
+                  <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-subtle bg-white p-3 shadow-card">
+                    <Link href={`/crm/inzeraty/${o.id}/`} className="font-semibold underline-offset-4 hover:underline">{o.title}</Link>
+                    <span className="tabular text-muted">{[o.locality, o.area_m2 ? `${o.area_m2} m²` : null, o.rooms ? `${o.rooms} izby` : null].filter(Boolean).join(' · ')}{' · '}{o.price_on_request ? 'cena dohodou' : eur(o.price)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </section>
 
       <section aria-labelledby="poznamky">
         <h2 id="poznamky" className="mb-2 text-xl font-semibold">Poznámky</h2>
