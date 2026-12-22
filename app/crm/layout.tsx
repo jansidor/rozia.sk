@@ -7,8 +7,10 @@ import './motion.css';
 export const metadata: Metadata = {
   title: { default: 'Rozia CRM', template: '%s | Rozia CRM' },
   robots: { index: false, follow: false },
+  manifest: '/rozia-crm.webmanifest',
+  appleWebApp: { capable: true, title: 'Rozia', statusBarStyle: 'black-translucent' },
 };
-export const viewport: Viewport = { themeColor: '#16226b', width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = { themeColor: '#16226b', width: 'device-width', initialScale: 1, viewportFit: 'cover' };
 
 export default function CrmRootLayout({ children }: { children: ReactNode }) {
   return (
