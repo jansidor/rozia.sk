@@ -1,13 +1,20 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { cookies } from 'next/headers';
 import { requireStaff } from '@/lib/crm/session';
 import { PageTitle } from '@/components/crm-ui';
 import { CountUp } from '@/components/count-up';
 import { CrmTicker, type TickerItem } from '@/components/crm-ticker';
 import { QuickActions, type QuickAction } from '@/components/crm-quick-actions';
 import { propertyTypeLabel } from '@/lib/crm/mandate';
-import { ArrowUpRight, Building2, ClipboardList, Users } from 'lucide-react';
+import { ArrowUpRight, Building2, Check, ClipboardList, Users } from 'lucide-react';
+import { hideStart } from '../actions';
+import { START_HIDDEN_COOKIE, showStart, startSteps } from '@/lib/crm/onboarding';
+import { addDaysIso, todayBratislava } from '@/lib/crm/tasks';
+import { loadOpenDeadlines } from '@/lib/crm/deadline-load';
+import { urgentCount } from '@/lib/crm/deadlines';
+import { Button } from '@/components/ui/button';
 
 export const metadata: Metadata = { title: 'Prehľad' };
 
@@ -60,10 +67,79 @@ export default async function CrmHome() {
   if (me.role === 'broker') actions.push({ href: '/crm/ocenenia/', label: 'Moje ocenenia', icon: <ClipboardList className="size-5" /> });
   if (me.role === 'admin') actions.push({ href: '/crm/pridelenie/', label: 'Na pridelenie', icon: <ClipboardList className="size-5" /> });
 
+  // Maklér: čo je dnes na rade a (kým nie je hotové) tri kroky k prvému úžitku.
+  const isBroker = me.role === 'broker';
+  const today = todayBratislava();
+  const [dueTasks, openDeadlines, nClients, nMandates, nTasks, hiddenCookie] = isBroker
+    ? await Promise.all([
+        supa.from('crm_tasks').select('id, title, due_date', { count: 'exact' }).eq('owner_id', me.id).is('done_at', null).not('due_date', 'is', null).lte('due_date', today).order('due_date').limit(5),
+        loadOpenDeadlines(supa, me.id, addDaysIso(today, 4)),
+        count(supa.from('clients').select('id', head).eq('owner_id', me.id).is('anonymized_at', null)),
+        count(supa.from('mandates').select('id', head)),
+        count(supa.from('crm_tasks').select('id', head).eq('owner_id', me.id)),
+        cookies().then((c) => c.get(START_HIDDEN_COOKIE)?.value === '1'),
+      ])
+    : [null, [], 0, 0, 0, true] as const;
+  const dueList = ((dueTasks?.data ?? []) as { id: string; title: string; due_date: string }[]);
+  const dueCount = dueTasks?.count ?? 0;
+  const urgent = urgentCount([...openDeadlines], today);
+  const steps = startSteps({ clients: nClients, mandates: nMandates, tasks: nTasks });
+
   return (
     <>
       <CrmTicker items={ticker} />
       <PageTitle lead={`Prihlásený: ${me.fullName}`}>Prehľad</PageTitle>
+      {isBroker && showStart(steps, hiddenCookie) && (
+        <section aria-labelledby="zaciatok" className="mb-6 rounded-2xl border border-subtle bg-white p-5 shadow-card">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 id="zaciatok" className="text-xl font-semibold">Začnite tromi krokmi</h2>
+              <p className="mt-1 text-muted">Hotové za pár minút. Ostatné položky menu sa vám odomknú samy, keď ich budete potrebovať.</p>
+            </div>
+            <form action={hideStart}><Button type="submit" variant="secondary" size="sm">Skryť</Button></form>
+          </div>
+          <ol className="mt-4 grid gap-3 md:grid-cols-3">
+            {steps.map((st, i) => (
+              <li key={st.key} className={'rounded-xl border p-4 ' + (st.done ? 'border-success bg-green-50' : 'border-subtle')}>
+                <p className="flex items-center gap-2 font-semibold">
+                  <span aria-hidden className={'grid size-7 shrink-0 place-items-center rounded-full text-base ' + (st.done ? 'bg-success text-white' : 'bg-green-950 text-white')}>{st.done ? <Check className="size-4" /> : i + 1}</span>
+                  {st.title}{st.done && <span className="sr-only"> (hotovo)</span>}
+                </p>
+                <p className="mt-2 text-muted">{st.hint}</p>
+                {!st.done && <Link href={st.href} className="mt-3 inline-flex min-h-11 items-center font-semibold text-green-800 underline underline-offset-2">{st.cta}</Link>}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+      {isBroker && (
+        <section aria-labelledby="dnes" className="mb-6 rounded-2xl border border-subtle bg-white p-5 shadow-card">
+          <h2 id="dnes" className="text-xl font-semibold">Dnes na rade</h2>
+          {dueList.length === 0 && urgent === 0 ? (
+            <p className="mt-2 text-muted">Nič nehorí. Úlohy a termíny, ktoré treba riešiť, sa ukážu tu.</p>
+          ) : (
+            <ul className="mt-3 divide-y divide-subtle">
+              {dueList.map((t) => (
+                <li key={t.id}>
+                  <Link href="/crm/ulohy/" className="flex min-h-11 items-center justify-between gap-3 py-2 hover:text-green-800">
+                    <span>{t.title}</span>
+                    <span className={'shrink-0 ' + (t.due_date < today ? 'font-semibold text-danger' : 'text-muted')}>{t.due_date < today ? 'po termíne' : 'dnes'}</span>
+                  </Link>
+                </li>
+              ))}
+              {dueCount > dueList.length && <li><Link href="/crm/ulohy/" className="flex min-h-11 items-center py-2 font-semibold text-green-800 underline underline-offset-2">Ďalších {dueCount - dueList.length} úloh</Link></li>}
+              {urgent > 0 && (
+                <li>
+                  <Link href="/crm/terminy/" className="flex min-h-11 items-center justify-between gap-3 py-2 hover:text-green-800">
+                    <span>Termíny a lehoty, ktoré sa blížia alebo uplynuli</span>
+                    <span className="shrink-0 font-semibold text-danger">{urgent}</span>
+                  </Link>
+                </li>
+              )}
+            </ul>
+          )}
+        </section>
+      )}
       <ul className="grid gap-4 sm:grid-cols-3">
         {cards.map((c) => (
           <li key={c.label}>

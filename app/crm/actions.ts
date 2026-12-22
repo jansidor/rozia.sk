@@ -2,6 +2,8 @@
 
 import { ALL_CHECK_KEYS, stepByKey } from '@/lib/crm/deal';
 import { redirect } from 'next/navigation';
+import { cookies } from 'next/headers';
+import { START_HIDDEN_COOKIE } from '@/lib/crm/onboarding';
 import { revalidatePath } from 'next/cache';
 import { crmClient, crmConfigured, requireStaff } from '@/lib/crm/session';
 import { CRM_ACCOUNT, CRM_FORGOT, CRM_HOME, CRM_LOGIN, isEmailLinkType, isTokenHash, needsNewPassword, passwordProblem } from '@/lib/crm/guard';
@@ -945,4 +947,11 @@ function sanitizeImportRows(rows: unknown): { full_name: string; phone: string; 
     const o = (r ?? {}) as Record<string, unknown>;
     return { full_name: s(o.full_name), phone: s(o.phone), email: s(o.email), address: s(o.address) };
   });
+}
+
+/** Skryje na Prehľade rámček „Začíname“ (cookie na rok, nič sa neukladá do databázy). */
+export async function hideStart(): Promise<void> {
+  await requireStaff();
+  (await cookies()).set(START_HIDDEN_COOKIE, '1', { path: '/crm/', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax', httpOnly: true, secure: true });
+  revalidatePath('/crm/');
 }
