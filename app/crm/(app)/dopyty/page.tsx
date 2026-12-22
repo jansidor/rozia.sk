@@ -54,7 +54,7 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 
   const tab = (active: boolean) => `inline-flex min-h-10 items-center rounded-lg px-3 text-base font-medium ${active ? 'bg-green-950 text-white' : 'text-green-950 hover:bg-green-50'}`;
-  const th = 'whitespace-nowrap px-4 py-3 text-left text-base font-semibold uppercase tracking-wide text-muted';
+  const th = 'whitespace-nowrap px-3 py-3 text-left text-base font-semibold uppercase text-muted';
 
   return (
     <>
@@ -86,12 +86,12 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
             <tbody>
               {items.map((i) => (
                 <tr key={i.key} className="border-t border-subtle align-top">
-                  <td className="px-4 py-3 font-semibold">{i.href ? <Link href={i.href} className="underline-offset-4 hover:underline">{i.who}</Link> : i.who}</td>
-                  <td className="px-4 py-3">{i.place}</td>
-                  <td className="px-4 py-3">{i.type}</td>
-                  <td className="px-4 py-3">{i.source}</td>
-                  <td className="whitespace-nowrap px-4 py-3">{dateTime(i.at)}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-3 font-semibold">{i.href ? <Link href={i.href} className="underline-offset-4 hover:underline">{i.who}</Link> : i.who}</td>
+                  <td className="px-3 py-3">{i.place}</td>
+                  <td className="px-3 py-3">{i.type}</td>
+                  <td className="px-3 py-3">{i.source}</td>
+                  <td className="whitespace-nowrap px-3 py-3">{dateTime(i.at)}</td>
+                  <td className="px-3 py-3">
                     {i.contact.phone && <a className="text-green-700 underline" href={`tel:${i.contact.phone.replace(/\s/g, '')}`}>{i.contact.phone}</a>}
                     {i.contact.phone && i.contact.email && ' · '}
                     {i.contact.email && <a className="text-green-700 underline" href={mailHref(i.contact.email)}>{i.contact.email}</a>}

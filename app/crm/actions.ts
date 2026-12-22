@@ -986,6 +986,28 @@ export async function importClients(rows: unknown): Promise<ClientImportDone> {
   return { done: data as { imported: number; own: number; other: number; file: number; invalid: number } };
 }
 
+/**
+ * Pridá jedného klienta (formulár Pridať nového klienta pri dopyte). Ide cez import_clients (0050), takže duplicity sa hľadajú
+ * v celej kancelárii a cudzieho klienta nezobrazí. Potom sa vráti na formulár dopytu s vybraným klientom.
+ */
+export async function createClient(data: FormData): Promise<void> {
+  const { supa } = await requireStaff('broker', 'admin');
+  const row = [{ full_name: text(data, 'full_name'), phone: text(data, 'phone'), email: text(data, 'email'), address: '' }];
+  const fail = (m: string) => redirect(back('/crm/klienti/novy/', { chyba: m }));
+  if (!row[0]!.full_name.trim()) fail('Zadajte meno klienta.');
+  if (!row[0]!.phone.trim() && !row[0]!.email.trim()) fail('Zadajte telefón alebo e-mail klienta.');
+  const { data: res, error } = await supa.rpc('import_clients', { p_rows: sanitizeImportRows(row) });
+  if (error) fail(friendlyError(error.message));
+  const done = res as { other: number; invalid: number };
+  if (done.invalid > 0) fail('Klienta sa nepodarilo uložiť, skontrolujte meno a kontakt.');
+  if (done.other > 0) fail('Tento kontakt už v kancelárii eviduje iný maklér. Požiadajte admina o pridelenie klienta.');
+  const { data: prev, error: prevError } = await supa.rpc('preview_client_import', { p_rows: sanitizeImportRows(row) });
+  const found = Array.isArray(prev) ? (prev as { status: string; client_id: string | null }[])[0] : undefined;
+  if (prevError || !found?.client_id) fail('Klient je uložený, vyberte ho v zozname klientov.');
+  revalidatePath(CLIENTS);
+  redirect(back('/crm/dopyty/novy/', { klient: found!.client_id! }));
+}
+
 function sanitizeImportRows(rows: unknown): { full_name: string; phone: string; email: string; address: string }[] {
   if (!Array.isArray(rows)) return [];
   const s = (v: unknown) => (typeof v === 'string' ? v.slice(0, 300) : '');

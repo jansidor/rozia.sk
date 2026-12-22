@@ -29,7 +29,7 @@ export default async function Transactions({ searchParams }: { searchParams: Pro
   const page = Math.min(f.p, pages);
   const shown = rows.slice((page - 1) * f.n, page * f.n);
   const exportHref = transactionsHref(f, { n: 10, p: 1 }, '/crm/transakcie/csv/');
-  const th = 'whitespace-nowrap px-4 py-3 text-left text-base font-semibold uppercase tracking-wide text-muted';
+  const th = 'px-3 py-3 text-left text-base font-semibold uppercase text-muted';
 
   return (
     <>
@@ -72,7 +72,7 @@ export default async function Transactions({ searchParams }: { searchParams: Pro
       </form>
 
       <div className="mt-4 overflow-x-auto rounded-2xl border border-subtle bg-white shadow-card">
-        <table className="tabular w-full min-w-[56rem] text-left">
+        <table className="tabular w-full min-w-[48rem] text-left">
           <thead className="border-b border-subtle">
             <tr>
               <th scope="col" className={th}>Typ transakcie</th>
@@ -91,20 +91,20 @@ export default async function Transactions({ searchParams }: { searchParams: Pro
               <tr><td colSpan={9} className="px-4 py-6 text-center text-muted">Nie sú k dispozícii žiadne dáta.</td></tr>
             ) : shown.map((r) => (
               <tr key={r.id} className="border-t border-subtle">
-                <td className="px-4 py-3">{r.typ}</td>
-                <td className="px-4 py-3"><Link href={`/crm/nabory/${r.id}/`} className="font-semibold underline-offset-4 hover:underline">{r.title}</Link></td>
-                <td className="px-4 py-3">{isAdmin ? staff.get(r.brokerId) ?? '–' : me.fullName}</td>
-                <td className="px-4 py-3">{r.branchId ? branchName.get(r.branchId) ?? '–' : '–'}</td>
-                <td className="px-4 py-3">{eur2(r.gross)}</td>
-                <td className="px-4 py-3">{r.share == null ? <span className="text-muted">čaká na zaúčtovanie</span> : pctLabel(r.share)}</td>
-                <td className="px-4 py-3 font-semibold">{eur2(r.net)}</td>
-                <td className="px-4 py-3">{eur(r.salePrice)}</td>
-                <td className="px-4 py-3">{day(r.closedAt)}</td>
+                <td className="px-3 py-3">{r.typ}</td>
+                <td className="px-3 py-3"><Link href={`/crm/nabory/${r.id}/`} className="font-semibold underline-offset-4 hover:underline">{r.title}</Link></td>
+                <td className="px-3 py-3">{isAdmin ? staff.get(r.brokerId) ?? '–' : me.fullName}</td>
+                <td className="px-3 py-3">{r.branchId ? branchName.get(r.branchId) ?? '–' : '–'}</td>
+                <td className="px-3 py-3">{eur2(r.gross)}</td>
+                <td className="px-3 py-3">{r.share == null ? <span className="text-muted">čaká na zaúčtovanie</span> : pctLabel(r.share)}</td>
+                <td className="px-3 py-3 font-semibold">{eur2(r.net)}</td>
+                <td className="px-3 py-3">{eur(r.salePrice)}</td>
+                <td className="px-3 py-3">{day(r.closedAt)}</td>
               </tr>
             ))}
           </tbody>
         </table>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-subtle px-4 py-3 text-muted">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-subtle px-3 py-3 text-muted">
           <span>Záznamy {rows.length === 0 ? 0 : (page - 1) * f.n + 1} až {Math.min(page * f.n, rows.length)} z celkom {rows.length}</span>
           <span className="flex gap-2">
             {page > 1 ? <Link href={transactionsHref(f, { p: page - 1 })} className="inline-flex min-h-11 items-center rounded-xl border border-control px-4 font-medium text-green-950">Predchádzajúca</Link> : null}

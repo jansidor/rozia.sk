@@ -101,23 +101,23 @@ export default async function Mandates({ searchParams }: { searchParams: Promise
             <thead className="border-b border-subtle">
               <tr>
                 {['Nehnuteľnosť', 'Typ', 'Adresa', 'Klient', 'Cena', 'Plocha', 'Stav'].map((h) => (
-                  <th key={h} scope="col" className="whitespace-nowrap px-4 py-3 text-left text-base font-semibold uppercase tracking-wide text-muted">{h}</th>
+                  <th key={h} scope="col" className="whitespace-nowrap px-3 py-3 text-left text-base font-semibold uppercase text-muted">{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id} className="border-t border-subtle hover:bg-green-50/60">
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-3">
                     <Link href={`/crm/nabory/${r.id}/`} transitionTypes={['nav-forward']} className="font-semibold underline-offset-4 hover:underline">{r.title}</Link>
                     {r.lv_no && <span className="block text-base text-muted">LV {r.lv_no}</span>}
                   </td>
-                  <td className="px-4 py-3">{transactionLabel(r.transaction)} · {propertyTypeLabel(r.property_type)}</td>
-                  <td className="px-4 py-3">{r.address || <span className="text-muted">nevyplnená</span>}</td>
-                  <td className="px-4 py-3">{one(r.client)?.full_name ?? '–'}</td>
-                  <td className="whitespace-nowrap px-4 py-3">{eur(r.asking_price)}</td>
-                  <td className="whitespace-nowrap px-4 py-3">{r.area_m2 != null ? `${new Intl.NumberFormat('sk-SK').format(r.area_m2)} m²` : '–'}</td>
-                  <td className="px-4 py-3"><StatusBadge status={r.status} /></td>
+                  <td className="px-3 py-3">{transactionLabel(r.transaction)} · {propertyTypeLabel(r.property_type)}</td>
+                  <td className="px-3 py-3">{r.address || <span className="text-muted">nevyplnená</span>}</td>
+                  <td className="px-3 py-3">{one(r.client)?.full_name ?? '–'}</td>
+                  <td className="whitespace-nowrap px-3 py-3">{eur(r.asking_price)}</td>
+                  <td className="whitespace-nowrap px-3 py-3">{r.area_m2 != null ? `${new Intl.NumberFormat('sk-SK').format(r.area_m2)} m²` : '–'}</td>
+                  <td className="px-3 py-3"><StatusBadge status={r.status} /></td>
                 </tr>
               ))}
             </tbody>

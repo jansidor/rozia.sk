@@ -38,7 +38,7 @@ export default async function NewInquiry({ searchParams }: { searchParams: Promi
             <option value="" disabled>Zvoliť klienta</option>
             {clients.map((c) => <option key={c.id} value={c.id}>{clientDisplayName(c)}</option>)}
           </select>
-          <p className="mt-2 text-right"><Link href="/crm/klienti/import/" className="inline-flex min-h-11 items-center gap-2 font-medium text-green-700 hover:underline"><CirclePlus aria-hidden className="size-5" /> Pridať nového klienta</Link></p>
+          <p className="mt-2 text-right"><Link href="/crm/klienti/novy/" className="inline-flex min-h-11 items-center gap-2 font-medium text-green-700 hover:underline"><CirclePlus aria-hidden className="size-5" /> Pridať nového klienta</Link></p>
         </div>
         <div>
           <label htmlFor="localities" className={label}>Lokalita</label>
