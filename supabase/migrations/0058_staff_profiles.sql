@@ -6,7 +6,7 @@ begin;
 create table staff_profiles (
   staff_id uuid primary key references staff (id) on delete cascade,
   phone text check (phone is null or char_length(phone) <= 40),
-  birth_date date check (birth_date is null or birth_date between date '1900-01-01' and current_date),
+  birth_date date check (birth_date is null or birth_date >= date '1900-01-01'),
   billing_name text check (billing_name is null or char_length(billing_name) <= 160),
   ico text check (ico is null or ico ~ '^[0-9]{6,10}$'),
   dic text check (dic is null or dic ~ '^[0-9]{8,12}$'),
