@@ -1,6 +1,6 @@
 /**
  * Import klientov z CSV: čítanie súboru a popis výsledku kontroly duplicít.
- * Kontrolu duplicít robí databáza (0051); tu je len rozbor súboru, ktorý beží v prehliadači makléra.
+ * Kontrolu duplicít robí databáza (0050); tu je len rozbor súboru, ktorý beží v prehliadači makléra.
  */
 export interface ImportRow { full_name: string; phone: string; email: string; address: string }
 

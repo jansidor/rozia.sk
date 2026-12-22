@@ -1,5 +1,5 @@
--- Testy k migrácii 0051 (import klientov). Spúšťa sa PO 0051. Beží v transakcii a vráti sa (ROLLBACK).
--- Úspech = výsledok "VŠETKY TESTY 0051 PRESLI". Dáta sú vymyslené.
+-- Testy k migrácii 0050 (import klientov). Spúšťa sa PO 0050. Beží v transakcii a vráti sa (ROLLBACK).
+-- Úspech = výsledok "VŠETKY TESTY 0050 PRESLI". Dáta sú vymyslené.
 begin;
 
 create function pg_temp.login(p_uid uuid, p_role text default 'authenticated') returns void language plpgsql as $$
@@ -62,5 +62,5 @@ begin
   assert failed, 'C3 prázdny súbor';
 end $$;
 
-select 'VŠETKY TESTY 0051 PRESLI' as vysledok;
+select 'VŠETKY TESTY 0050 PRESLI' as vysledok;
 rollback;

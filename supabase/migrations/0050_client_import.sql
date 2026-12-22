@@ -1,4 +1,4 @@
--- 0051: import klientov z CSV s kontrolou duplicít.
+-- 0050: import klientov z CSV s kontrolou duplicít.
 -- Maklér vidí len svojich klientov (RLS), ale duplicitu treba hľadať v celej kancelárii. Preto kontrolu robia funkcie
 -- security definer, ktoré o cudzom klientovi prezradia len to, že kontakt už existuje: nikdy meno, majiteľa ani údaje.
 begin;
