@@ -836,7 +836,8 @@ export async function saveVisit(data: FormData): Promise<void> {
 export async function saveClientWish(data: FormData): Promise<void> {
   const id = text(data, 'id');
   if (!UUID.test(id)) redirect(back(CLIENTS, { chyba: GENERIC }));
-  const page = `${CLIENTS}${id}/`;
+  // Z formulára Pridať dopyt (/crm/dopyty/novy/) sa vraciame do zoznamu Dopyty, z detailu klienta na klienta.
+  const page = text(data, 'from') === 'dopyty' ? '/crm/dopyty/' : `${CLIENTS}${id}/`;
   const parsed = parseWishForm({
     transaction: text(data, 'transaction'), type: text(data, 'type'), localities: text(data, 'localities'),
     price_min: text(data, 'price_min'), price_max: text(data, 'price_max'), area_min: text(data, 'area_min'), rooms_min: text(data, 'rooms_min'),
@@ -849,7 +850,7 @@ export async function saveClientWish(data: FormData): Promise<void> {
   });
   if (error) redirect(back(page, { chyba: friendlyError(error.message) }));
   revalidatePath(page);
-  redirect(back(page, { ok: 'Kritérium je uložené.' }));
+  redirect(back(page, { ok: page === '/crm/dopyty/' ? 'Dopyt je uložený.' : 'Kritérium je uložené.' }));
 }
 
 /** Zmaže kritérium (delete_client_wish, 0046). */
