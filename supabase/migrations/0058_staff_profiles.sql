@@ -3,9 +3,8 @@
 -- Percento je len evidencia: výpočet provízií (0018, pásma 60/70 %) sa tu nemení.
 begin;
 
--- Súkromný bucket na fotky používateľov (max 2 MB, len JPEG). Bez politík: súbory nahráva a podpisuje server po kontrole prístupu.
-insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('crm-staff-photos', 'crm-staff-photos', false, 2097152, array['image/jpeg']) on conflict (id) do nothing;
+-- Fotky ležia v súkromnom buckete crm-staff-photos (JPEG, max 2 MB, bez politík: súbory nahráva a podpisuje server po kontrole prístupu).
+-- Bucket vytvára scripts/bundle-migrations.mjs (v CI nie je schéma storage), alebo ručne v Supabase: Storage → New bucket.
 
 create table staff_profiles (
   staff_id uuid primary key references staff (id) on delete cascade,
