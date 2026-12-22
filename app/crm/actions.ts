@@ -20,6 +20,7 @@ import { sendFinanceMail } from '@/lib/crm/finance-mail';
 import { isDecision, isMethod, isParty, isRisk } from '@/lib/crm/aml';
 import { parseDue, parseTime } from '@/lib/crm/tasks';
 import { parseWishForm } from '@/lib/crm/wishes';
+import { sendOfferMail, type OfferMailItem } from '@/lib/crm/offer-mail';
 import { parseGoalForm, quarterOf } from '@/lib/crm/goals';
 import { isDeadlineKind, isoDateOrNull } from '@/lib/crm/deadlines';
 
@@ -818,6 +819,41 @@ export async function deleteClientWish(data: FormData): Promise<void> {
   if (error) redirect(back(page, { chyba: friendlyError(error.message) }));
   revalidatePath(page);
   redirect(back(page, { ok: 'Kritérium je zmazané.' }));
+}
+
+/**
+ * Pošle klientovi výber zhodných ponúk e-mailom (kanál „email“) alebo len označí, že ste ich poslali inak („rucne“). Zápis robí
+ * record_offer_sends (0051), ktorý stráži vlastníka klienta, aktívnosť ponuky aj limit; keď e-mail neodíde, zápis sa vráti.
+ */
+export async function sendOfferSelection(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(back(CLIENTS, { chyba: GENERIC }));
+  const page = `${CLIENTS}${id}/`;
+  const channel = text(data, 'channel') === 'rucne' ? 'rucne' : 'email';
+  const ids = [...new Set(data.getAll('listing').map((v) => String(v)))].filter((v) => UUID.test(v));
+  if (ids.length === 0) redirect(back(page, { chyba: 'Vyberte aspoň jednu ponuku' }));
+  if (ids.length > 10) redirect(back(page, { chyba: 'Najviac 10 ponúk naraz' }));
+  const { me } = await requireStaff('broker', 'admin');
+  const supa = await crmClient();
+  const { data: c } = await supa.from('clients').select('full_name, email, anonymized_at').eq('id', id).maybeSingle();
+  if (!c) redirect(back(CLIENTS, { chyba: GENERIC }));
+  const client = c as { full_name: string; email: string | null; anonymized_at: string | null };
+  if (channel === 'email' && !client.email) redirect(back(page, { chyba: 'Klient nemá e-mail. Označte výber ako odoslaný ručne.' }));
+  const { data: lData } = await supa.from('crm_listings')
+    .select('id, title, locality, price, price_on_request, area_m2, rooms, source_url').in('id', ids).eq('status', 'aktivny');
+  const rows = (lData ?? []) as (OfferMailItem & { id: string; source_url: string | null })[];
+  if (rows.length !== ids.length) redirect(back(page, { chyba: 'Ponuka nie je aktívna' }));
+  const { error } = await supa.rpc('record_offer_sends', { p_client: id, p_listings: ids, p_channel: channel });
+  if (error) redirect(back(page, { chyba: friendlyError(error.message) }));
+  if (channel === 'email') {
+    const sent = await sendOfferMail(client.email as string, me.email, client.full_name, me.fullName, rows.map((r) => ({ ...r, url: r.source_url })));
+    if (!sent) {
+      await supa.rpc('revert_offer_sends', { p_client: id, p_listings: ids });
+      redirect(back(page, { chyba: 'E-mail sa nepodarilo odoslať, skúste to znova alebo označte výber ako odoslaný ručne.' }));
+    }
+  }
+  revalidatePath(page);
+  redirect(back(page, { ok: channel === 'email' ? 'Výber ste poslali klientovi e-mailom.' : 'Výber je označený ako odoslaný.' }));
 }
 
 /** Nastaví alebo zruší cieľ makléra na aktuálny štvrťrok (set_broker_goal, 0047). */
