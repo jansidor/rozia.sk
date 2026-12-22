@@ -760,3 +760,23 @@ export async function deleteTask(data: FormData): Promise<void> {
   revalidatePath('/crm', 'layout');
   redirect(back(TASKS, { ok: 'Úloha je zmazaná.' }));
 }
+
+/** Uloží zhrnutie obhliadky ako poznámku k náboru a ďalší krok ako úlohu (add_crm_task, 0045). Obe veci maklér predtým skontroloval vo formulári. */
+export async function saveVisit(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  const summary = text(data, 'summary');
+  const step = text(data, 'next_step');
+  const due = parseDue(text(data, 'due'));
+  if (!UUID.test(id) || summary.length === 0 || summary.length > 1500 || step.length > 200 || due === undefined) redirect(back('/crm/nabory/', { chyba: GENERIC }));
+  const supa = await crmClient();
+  const { data: auth } = await supa.auth.getUser();
+  if (!auth.user) redirect(CRM_LOGIN);
+  const { error } = await supa.from('mandate_notes').insert({ mandate_id: id, author: auth.user.id, body: `Obhliadka: ${summary}` });
+  if (error) redirect(back(mandatePage(id), { chyba: friendlyError(error.message) }));
+  if (step) {
+    const { error: taskError } = await supa.rpc('add_crm_task', { p_title: step, p_due: due, p_mandate: id });
+    if (taskError) redirect(back(mandatePage(id), { chyba: `Poznámka je uložená, ale úlohu sa nepodarilo vytvoriť: ${friendlyError(taskError.message)}` }));
+    revalidatePath('/crm', 'layout');
+  }
+  redirect(back(mandatePage(id), { ok: step ? 'Poznámka z obhliadky a úloha sú uložené.' : 'Poznámka z obhliadky je uložená.' }));
+}

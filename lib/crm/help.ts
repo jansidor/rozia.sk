@@ -130,6 +130,7 @@ export const HELP_SECTIONS: HelpSection[] = [
     steps: [
       'V Úlohách si zapíšete, čo treba spraviť a dokedy. Zoznam je zoradený: po termíne, dnes, najbližších 7 dní, neskôr. Fajkou úlohu splníte, košom zmažete.',
       'Admin môže úlohu zadať konkrétnemu maklérovi a prepnúť zobrazenie na všetky úlohy. Do úloh nepíšte rodné čísla ani čísla dokladov.',
+      'V detaile náboru je Záznam z obhliadky: nahovoríte alebo vložíte poznámky a Rozia urobí zhrnutie a navrhne ďalší krok. Po kontrole sa uloží ako poznámka a úloha.',
       'Pipeline obchodov ukazuje vaše aktívne obchody podľa 7 krokov. Červený počet dní znamená, že obchod stojí v kroku viac ako 14 dní. Očakávaná provízia je len odhad (cena × %), skutočná je v Provízie.',
     ],
     link: { href: '/crm/ulohy/', label: 'Úlohy' },

@@ -45,8 +45,8 @@ function applyValues(form: HTMLFormElement, values: Values, overwrite: boolean):
   return changed;
 }
 
-export function VoiceCapture({ mandateId, formId, endpoint, onResult, title = 'Hlasový záznam náboru' }: {
-  mandateId?: string; formId?: string; endpoint?: string; title?: string;
+export function VoiceCapture({ mandateId, formId, endpoint, onResult, title = 'Hlasový záznam náboru', lead }: {
+  mandateId?: string; formId?: string; endpoint?: string; title?: string; lead?: string;
   /** Ak je zadané, návrh sa nevkladá do pracovného listu, ale odovzdá sa rodičovi (nový nábor). */
   onResult?: (values: Values, transcript: string) => void;
 }) {
@@ -146,7 +146,7 @@ export function VoiceCapture({ mandateId, formId, endpoint, onResult, title = 'H
   return (
     <section className="no-print mb-6 rounded-2xl border-2 border-green-950 bg-white p-4 shadow-card sm:p-6" aria-labelledby="hlas-h">
       <h2 id="hlas-h" className="text-lg font-semibold">{title}</h2>
-      <p className="mt-1 text-muted">{onResult ? 'Nahovorte typ nehnuteľnosti, klienta, adresu a kataster. Rozia záznam prepíše a navrhne vyplnenie formulára nižšie. Nábor sa založí až po vašej kontrole.' : 'Nahovorte, čo viete o nehnuteľnosti. Rozia záznam prepíše na text a navrhne vyplnenie listu. Nič sa neuloží, kým návrh neskontrolujete a nestlačíte Uložiť.'}</p>
+      <p className="mt-1 text-muted">{lead ?? (onResult ? 'Nahovorte typ nehnuteľnosti, klienta, adresu a kataster. Rozia záznam prepíše a navrhne vyplnenie formulára nižšie. Nábor sa založí až po vašej kontrole.' : 'Nahovorte, čo viete o nehnuteľnosti. Rozia záznam prepíše na text a navrhne vyplnenie listu. Nič sa neuloží, kým návrh neskontrolujete a nestlačíte Uložiť.')}</p>
 
       <label className="mt-4 flex items-start gap-3">
         <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1 size-5" />
@@ -173,7 +173,7 @@ export function VoiceCapture({ mandateId, formId, endpoint, onResult, title = 'H
       <div className="mt-4"><Button type="button" onClick={send} disabled={busy || recording || !hasInput}>{busy ? 'Spracúvam…' : 'Prepísať a navrhnúť vyplnenie'}</Button></div>
       <p role="status" aria-live="polite" className="mt-3 text-danger">{error}</p>
 
-      {done && <p role="status" className="mt-3 rounded-xl bg-info-bg p-3">Návrh je vložený do formulára nižšie. Skontrolujte ho a doplňte, čo chýba.</p>}
+      {done && <p role="status" className="mt-3 rounded-xl bg-info-bg p-3">{lead ? 'Návrh je pripravený nižšie. Skontrolujte ho a uložte.' : 'Návrh je vložený do formulára nižšie. Skontrolujte ho a doplňte, čo chýba.'}</p>}
       {values && !onResult && mandateId && (
         <div className="mt-4 space-y-4">
           <div>
