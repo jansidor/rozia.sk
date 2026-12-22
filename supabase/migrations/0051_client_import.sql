@@ -6,6 +6,8 @@ begin;
 create or replace function norm_email(p text) returns text language sql immutable as
 $$ select case when position('@' in btrim(coalesce(p, ''))) > 1 then lower(btrim(p)) end $$;
 
+revoke all on function norm_email(text) from public, anon, authenticated;
+
 -- Telefón sa porovnáva existujúcou norm_phone() (0005): posledných 9 číslic, bez predvoľby.
 
 create index if not exists clients_norm_email on clients (norm_email(email)) where anonymized_at is null;
