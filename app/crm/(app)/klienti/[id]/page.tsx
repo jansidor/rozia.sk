@@ -70,6 +70,12 @@ export default async function ClientDetail({ params, searchParams }: { params: P
       <p className="mb-2"><Link href="/crm/klienti/" className="text-green-700 underline">← Klienti</Link></p>
       <PageTitle lead={clientSource(client.source) + ', zapísaný ' + dateTime(client.created_at)}>{clientDisplayName(client)}</PageTitle>
       <Flash ok={ok} error={chyba} />
+      {!anonymized && (isAdmin || client.owner_id === me.id) && (
+        <p className="mb-4 flex flex-wrap gap-2">
+          <Link href={`/crm/klienti/${client.id}/upravit/`} className="inline-flex min-h-11 items-center rounded-xl border-2 border-green-950 bg-white px-4 font-semibold hover:bg-green-50">Upraviť klienta</Link>
+          <Link href={`/crm/klienti/${client.id}/upravit/#odstranit`} className="inline-flex min-h-11 items-center rounded-xl border border-control bg-white px-4 font-medium hover:bg-green-50">Odstrániť</Link>
+        </p>
+      )}
 
       <section className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="kontakt">
         <h2 id="kontakt" className="mb-2 text-xl font-semibold">Kontakt</h2>
