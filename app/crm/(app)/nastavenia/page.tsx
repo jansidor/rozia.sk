@@ -80,7 +80,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
 
       <section className="mt-6 rounded-2xl border border-subtle bg-white p-5 shadow-card" aria-labelledby="kariera">
         <h2 id="kariera" className="text-xl font-semibold">Kariérne úrovne</h2>
-        <p className="mt-1 text-muted">Úroveň makléra je najvyššia, ktorej hranica počtu uzavretých obchodov je splnená. Počítajú sa obchody v Rozii a obchody z minulosti zadané v karte používateľa. Koeficient (napr. 0.45) sa len zobrazí na Prehľade. Úrovne ani koeficient nemenia províziu, len ukazujú kariérny stav.</p>
+        <p className="mt-1 text-muted">Úroveň makléra je najvyššia, ktorej hranica počtu uzavretých obchodov je splnená. Počítajú sa obchody v Rozii a obchody z minulosti zadané v karte používateľa. Koeficient úrovne (napr. 0.45 = 45 %, najviac 0.70) je podiel makléra z provízie pri novom zaúčtovaní obchodu. Už zaúčtované provízie sa nemenia.</p>
         {levels.length === 0 ? <p className="mt-3 text-muted">Zatiaľ nie sú nastavené žiadne úrovne.</p> : (
           <ul className="mt-3 divide-y divide-subtle">
             {levels.map((l) => (
@@ -89,7 +89,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
                   <input type="hidden" name="id" value={l.id} />
                   <div><label htmlFor={`ln-${l.id}`} className="mb-1.5 block text-base font-medium">Názov</label><input id={`ln-${l.id}`} name="name" defaultValue={l.name} maxLength={60} required className={`${inputStyles} w-48`} /></div>
                   <div><label htmlFor={`lm-${l.id}`} className="mb-1.5 block text-base font-medium">Od počtu obchodov</label><input id={`lm-${l.id}`} name="min" inputMode="numeric" defaultValue={l.min_deals} required className={`${inputStyles} w-32`} /></div>
-                  <div><label htmlFor={`lc-${l.id}`} className="mb-1.5 block text-base font-medium">Koeficient (len zobrazenie)</label><input id={`lc-${l.id}`} name="coef" inputMode="decimal" defaultValue={l.coefficient ?? ''} className={`${inputStyles} w-32`} /></div>
+                  <div><label htmlFor={`lc-${l.id}`} className="mb-1.5 block text-base font-medium">Koeficient (podiel z provízie)</label><input id={`lc-${l.id}`} name="coef" inputMode="decimal" defaultValue={l.coefficient ?? ''} className={`${inputStyles} w-32`} /></div>
                   <Button type="submit" variant="secondary">Uložiť</Button>
                 </form>
                 <form action={deleteCareerLevel}><input type="hidden" name="id" value={l.id} /><Button type="submit" variant="secondary">Zmazať</Button></form>

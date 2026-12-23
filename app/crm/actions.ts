@@ -618,7 +618,7 @@ export async function reopenDeal(data: FormData): Promise<void> {
 
 const COMMISSIONS = '/crm/provizie/';
 
-/** Admin zapíše alebo opraví províziu uzavretého obchodu. Podiel makléra (60/70 %) vypočíta databáza (record_commission, 0018). */
+/** Admin zapíše alebo opraví províziu uzavretého obchodu. Podiel makléra (percento makléra, kariérna úroveň) vypočíta databáza (record_commission). */
 export async function recordCommission(data: FormData): Promise<void> {
   const id = text(data, 'id');
   if (!UUID.test(id)) redirect(back(COMMISSIONS, { chyba: GENERIC }));

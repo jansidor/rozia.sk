@@ -4,6 +4,7 @@ import { requireStaff } from '@/lib/crm/session';
 import { PageTitle } from '@/components/crm-ui';
 import { cleanSearch } from '@/lib/crm/listing';
 import { clientDisplayName } from '@/lib/crm/clients';
+import { normPlace } from '@/lib/crm/wishes';
 
 export const metadata: Metadata = { title: 'Hľadať' };
 export const dynamic = 'force-dynamic';
@@ -15,16 +16,20 @@ interface MandateHit { id: string; title: string; address: string | null; status
 export default async function Search({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { supa } = await requireStaff('broker', 'admin');
   const q = cleanSearch((await searchParams).q);
-  const like = `%${q}%`;
+  // Hľadanie bez diakritiky a bez ohľadu na veľkosť písmen: databáza vráti všetko, čo maklér smie vidieť (RLS), porovnáva sa v aplikácii.
+  const needle = normPlace(q);
+  const digits = q.replace(/\D/g, '');
+  const has = (...v: (string | null | undefined)[]) => v.some((x) => x && normPlace(x).includes(needle));
   const [clients, mandates] = q.length >= 2
     ? await Promise.all([
-        supa.from('clients').select('id, full_name, phone, email, is_company, company_name').is('anonymized_at', null)
-          .or(`full_name.ilike.${like},phone.ilike.${like},email.ilike.${like},company_name.ilike.${like}`).order('full_name').limit(10),
-        supa.from('mandates').select('id, title, address, status').or(`title.ilike.${like},address.ilike.${like},lv_no.ilike.${like}`).order('updated_at', { ascending: false }).limit(10),
+        supa.from('clients').select('id, full_name, phone, email, is_company, company_name').is('anonymized_at', null).order('full_name').limit(5000),
+        supa.from('mandates').select('id, title, address, status, lv_no').order('updated_at', { ascending: false }).limit(5000),
       ])
     : [null, null];
-  const cl = (clients?.data ?? []) as unknown as ClientHit[];
-  const md = (mandates?.data ?? []) as unknown as MandateHit[];
+  const cl = ((clients?.data ?? []) as unknown as ClientHit[])
+    .filter((c) => has(c.full_name, c.email, c.company_name) || (digits.length >= 3 && (c.phone ?? '').replace(/\D/g, '').includes(digits))).slice(0, 10);
+  const md = ((mandates?.data ?? []) as unknown as (MandateHit & { lv_no: string | null })[])
+    .filter((m) => has(m.title, m.address, m.lv_no)).slice(0, 10);
   const row = 'flex min-h-11 items-center justify-between gap-3 py-2 hover:text-green-800';
   return (
     <>
