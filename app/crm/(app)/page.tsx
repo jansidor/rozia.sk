@@ -15,6 +15,7 @@ import { addDaysIso, todayBratislava } from '@/lib/crm/tasks';
 import { loadOpenDeadlines } from '@/lib/crm/deadline-load';
 import { urgentCount } from '@/lib/crm/deadlines';
 import { Button } from '@/components/ui/button';
+import { stalledDeals } from '@/lib/crm/pipeline';
 import { staleClients, staleLabel, STALE_DAYS, type StaleClient, type StaleTouch } from '@/lib/crm/stale';
 
 export const metadata: Metadata = { title: 'Prehľad' };
@@ -104,6 +105,10 @@ export default async function CrmHome() {
       stale = staleClients(clients, touches, open, today);
     }
   }
+  // Obchody makléra, ktoré stoja v jednom kroku 14+ dní.
+  const stalled = isBroker
+    ? stalledDeals(((await supa.from('mandates').select('id, title, deal_step_at, updated_at').eq('broker_id', me.id).eq('status', 'aktivny').limit(200)).data ?? []) as { id: string; title: string; deal_step_at: string | null; updated_at: string }[], new Date())
+    : [];
   const steps = startSteps({ clients: nClients, mandates: nMandates, tasks: nTasks });
 
   return (
@@ -136,7 +141,7 @@ export default async function CrmHome() {
       {isBroker && (
         <section aria-labelledby="dnes" className="mb-6 rounded-2xl border border-subtle bg-white p-5 shadow-card">
           <h2 id="dnes" className="text-xl font-semibold">Dnes na rade</h2>
-          {dueList.length === 0 && urgent === 0 && stale.length === 0 ? (
+          {dueList.length === 0 && urgent === 0 && stale.length === 0 && stalled.length === 0 ? (
             <p className="mt-2 text-muted">Nič nehorí. Úlohy a termíny, ktoré treba riešiť, sa ukážu tu.</p>
           ) : (
             <ul className="mt-3 divide-y divide-subtle">
@@ -157,6 +162,14 @@ export default async function CrmHome() {
                   </Link>
                 </li>
               )}
+              {stalled.slice(0, 3).map((d) => (
+                <li key={d.id}>
+                  <Link href={`/crm/nabory/${d.id}/`} className="flex min-h-11 items-center justify-between gap-3 py-2 hover:text-green-800">
+                    <span>Obchod stojí: {d.title}</span>
+                    <span className="shrink-0 text-muted">{d.days} dní v kroku</span>
+                  </Link>
+                </li>
+              ))}
               {stale.slice(0, 5).map((r) => (
                 <li key={r.id}>
                   <Link href={`/crm/klienti/${r.id}/`} className="flex min-h-11 items-center justify-between gap-3 py-2 hover:text-green-800">

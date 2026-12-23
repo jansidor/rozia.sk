@@ -45,3 +45,13 @@ export function buildPipeline(rows: PipelineRow[], now: Date): PipelineColumn[] 
   for (const c of cols) c.rows.sort((a, b) => daysInStep(b, now) - daysInStep(a, now));
   return cols;
 }
+
+export interface StalledDeal { id: string; title: string; days: number }
+
+/** Obchody, ktoré stoja v jednom kroku aspoň STALE_DAYS dní; najdlhšie stojaci prvý. Na „Dnes na rade“. */
+export function stalledDeals(rows: Pick<PipelineRow, 'id' | 'title' | 'deal_step_at' | 'updated_at'>[], now: Date): StalledDeal[] {
+  return rows
+    .map((r) => ({ id: r.id, title: r.title, days: daysInStep(r, now) }))
+    .filter((r) => r.days >= STALE_DAYS)
+    .sort((a, b) => b.days - a.days);
+}
