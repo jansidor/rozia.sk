@@ -5,11 +5,11 @@ export interface ProfileValues {
   dic?: string | null; ic_dph?: string | null; address?: string | null; zip?: string | null; city?: string | null; past_closed_cases?: number | null;
 }
 
-function Field({ id, label, name, value, type = 'text', max, wide }: { id: string; label: string; name: string; value?: string | number | null; type?: string; max?: number; wide?: boolean }) {
+function Field({ id, label, name, value, type = 'text', max, wide, step, min }: { step?: string; min?: string; id: string; label: string; name: string; value?: string | number | null; type?: string; max?: number; wide?: boolean }) {
   return (
     <div className={wide ? 'sm:col-span-2' : undefined}>
       <label htmlFor={id} className="mb-1.5 block text-base font-medium">{label}</label>
-      <input id={id} name={name} type={type} defaultValue={value ?? ''} maxLength={max} className={inputStyles} />
+      <input id={id} name={name} type={type} defaultValue={value ?? ''} maxLength={max} step={step} min={min} className={inputStyles} />
     </div>
   );
 }
@@ -34,7 +34,7 @@ export function StaffProfileFields({ prefix, v }: { prefix: string; v: ProfileVa
       <Field id={id('address')} label="Adresa" name="address" value={v.address} max={200} />
       <Field id={id('zip')} label="PSČ" name="zip" value={v.zip} max={12} />
       <Field id={id('city')} label="Mesto" name="city" value={v.city} max={100} />
-      <Field id={id('past')} label="Počet uzavretých prípadov v minulosti" name="past" type="number" value={v.past_closed_cases ?? 0} />
+      <Field id={id('past')} label="Počet uzavretých prípadov v minulosti" name="past" type="number" step="0.5" min="0" value={v.past_closed_cases ?? 0} />
     </>
   );
 }

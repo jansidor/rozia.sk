@@ -22,8 +22,9 @@ export function parseProfile(data: FormData): { ok: true; value: ProfileInput } 
   };
   const pastRaw = clean(data.get('past'));
   if (pastRaw) {
-    if (!/^\d{1,6}$/.test(pastRaw)) return { ok: false, error: 'Počet uzavretých prípadov musí byť celé číslo.' };
-    v.past = Number(pastRaw);
+    const n = pastRaw.replace(',', '.');
+    if (!/^\d{1,6}(\.[05])?$/.test(n)) return { ok: false, error: 'Počet uzavretých prípadov musí byť číslo, polovičný predaj je 0,5 (napr. 2,5).' };
+    v.past = Number(n);
   }
   if (!v.full_name || v.full_name.length > 120) return { ok: false, error: 'Zadajte meno a priezvisko (najviac 120 znakov).' };
   if (v.phone.length > 40) return { ok: false, error: 'Telefónne číslo je príliš dlhé.' };

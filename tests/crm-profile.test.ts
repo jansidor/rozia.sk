@@ -13,6 +13,9 @@ describe('parseProfile', () => {
     expect(parseProfile(form({ full_name: 'A', ico: 'abc' }))).toMatchObject({ ok: false });
     expect(parseProfile(form({ full_name: 'A', birth: '2999-01-01' }))).toMatchObject({ ok: false });
     expect(parseProfile(form({ full_name: 'A', past: '-1' }))).toMatchObject({ ok: false });
+    expect(parseProfile(form({ full_name: 'A', past: '2,5' }))).toMatchObject({ ok: true, value: { past: 2.5 } });
+    expect(parseProfile(form({ full_name: 'A', past: '2.5' }))).toMatchObject({ ok: true, value: { past: 2.5 } });
+    expect(parseProfile(form({ full_name: 'A', past: '2.3' }))).toMatchObject({ ok: false });
   });
 });
 
