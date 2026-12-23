@@ -1,3 +1,4 @@
+import { careerSentence, type CareerStatus } from '@/lib/crm/career';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -46,6 +47,7 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
   const branches = (branchRows ?? []) as { id: string; name: string }[];
   const supervisorOf = new Map<string, string | null>(profiles.map((p) => [p.staff_id, p.supervisor_id]));
   const photoUrl = prof?.photo_path ? (await signedUrls(STAFF_PHOTO_BUCKET, [prof.photo_path])).get(prof.photo_path) ?? null : null;
+  const career = m.role === 'broker' || m.role === 'admin' ? (((await supa.rpc('career_status', { p_staff: id })).data ?? [])[0] as CareerStatus | undefined) ?? null : null;
   const busy = (open ?? []).length;
   const self = m.id === me.id;
   const back = `/crm/tim/${id}/`;
@@ -56,6 +58,7 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
       <PageTitle lead={`${isRole(m.role) ? ROLE_LABEL[m.role] : m.role} · ${USER_STATUS_LABEL[userStatus(m)]} · ${AVAILABILITY_LABEL[m.availability] ?? m.availability}`}>{m.full_name}{self ? ' (vy)' : ''}</PageTitle>
       <Flash ok={ok} error={chyba} />
       <p className="mb-4 text-muted">E-mail: <a href={mailHref(m.email)} className="text-green-700 underline">{m.email}</a></p>
+      {(m.role === 'broker' || m.role === 'admin') && <p className="mb-4"><strong>Kariérny stav:</strong> {careerSentence(career)} Obchody z minulosti zadáte nižšie v osobných údajoch.</p>}
 
       <section className="mb-6 rounded-2xl border border-subtle bg-white p-5 shadow-card" aria-labelledby="ucet">
         <h2 id="ucet" className="text-xl font-semibold">Účet, rola a dostupnosť</h2>

@@ -97,7 +97,7 @@ begin
                            'change_listing_photo', 'set_listing_portal', 'import_listing', 'resolve_web_change',
                            'add_client_note', 'update_client', 'delete_client', 'anonymize_client', 'client_links', 'delete_client_note', 'assign_client', 'add_crm_task', 'set_crm_task_done', 'delete_crm_task', 'save_client_wish', 'save_case_terms', 'delete_client_wish', 'record_offer_sends', 'revert_offer_sends', 'set_broker_goal', 'set_mandate_deadline', 'delete_mandate_deadline', 'create_deal_share', 'revoke_deal_share', 'preview_client_import', 'import_clients', 'save_push_subscription', 'set_push_kinds', 'delete_push_subscription', 'enable_calendar_feed', 'rotate_calendar_feed', 'disable_calendar_feed',
                            'app_is_lawyer', 'legal_can_access', 'mandate_file_visible', 'register_mandate_file', 'delete_mandate_file', 'open_mandate_file',
-                           'add_tipper', 'set_tipper_active', 'set_client_birth', 'upcoming_birthdays', 'send_to_legal', 'legal_step', 'legal_inbox', 'legal_detail', 'voice_quota', 'voice_quota_new');
+                           'add_tipper', 'set_tipper_active', 'save_career_level', 'delete_career_level', 'career_status', 'set_client_birth', 'upcoming_birthdays', 'send_to_legal', 'legal_step', 'legal_inbox', 'legal_detail', 'voice_quota', 'voice_quota_new');
   assert txt is null, format('N9b prihlásený smie volať aj: %s (ak je to zámer, pridaj do zoznamu v teste)', txt);
   assert has_function_privilege('service_role', 'deal_status_by_token(text)', 'execute'), 'N9c server číta stav obchodu podľa kódu';
   assert not has_function_privilege('authenticated', 'deal_status_by_token(text)', 'execute'), 'N9d prihlásený nevolá stav podľa kódu';
