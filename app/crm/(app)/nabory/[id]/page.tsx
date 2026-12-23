@@ -51,7 +51,7 @@ interface Mandate {
   asking_price: number | null; commission_pct: number | null; financing_status: string; financing_reason: string | null; created_at: string;
   archived_at: string | null; archive_reason: string | null; anonymized_at: string | null; valuation_id: string | null;
   deal_step: number | null; closed_at: string | null; financing_wanted: boolean | null;
-  broker_id: string; branch_id: string | null; case_no: number; updated_at: string; cooperation: boolean; cooperation_share: number; tip: boolean; tip_pct: number;
+  broker_id: string; branch_id: string | null; case_no: number; updated_at: string; cooperation: boolean; cooperation_share: number; tip: boolean; tip_pct: number; tipper_id: string | null;
   client: { full_name: string; phone: string | null; email: string | null } | { full_name: string; phone: string | null; email: string | null }[] | null;
 }
 interface Doc { template_code: string; requirement: string; title: string | null; template_missing: boolean }
@@ -66,7 +66,7 @@ export default async function MandateDetail({ params, searchParams }: { params: 
 
   const { data } = await supa
     .from('mandates')
-    .select('id, title, status, property_type, transaction, address, parcel_no, lv_no, area_m2, asking_price, commission_pct, financing_status, financing_reason, created_at, archived_at, archive_reason, anonymized_at, valuation_id, deal_step, closed_at, financing_wanted, broker_id, branch_id, case_no, updated_at, cooperation, cooperation_share, tip, tip_pct, client:clients(full_name, phone, email)')
+    .select('id, title, status, property_type, transaction, address, parcel_no, lv_no, area_m2, asking_price, commission_pct, financing_status, financing_reason, created_at, archived_at, archive_reason, anonymized_at, valuation_id, deal_step, closed_at, financing_wanted, broker_id, branch_id, case_no, updated_at, cooperation, cooperation_share, tip, tip_pct, tipper_id, client:clients(full_name, phone, email)')
     .eq('id', id)
     .maybeSingle();
   if (!data) notFound();
@@ -83,13 +83,20 @@ export default async function MandateDetail({ params, searchParams }: { params: 
   const shareToken = ((shareRows ?? [])[0] as { token: string } | undefined)?.token ?? null;
 
   // Obchodný prípad: maklér, pobočka, zaúčtovaná provízia, podiel makléra, URL z portálu a (na záložke Zhoda) dopyty klientov.
-  const [{ data: commissionRow }, { data: brokerCommissions }, { data: brokerRow }, { data: branchRow }, { data: portalRow }] = await Promise.all([
+  const [{ data: commissionRow }, { data: brokerCommissions }, { data: brokerRow }, { data: branchRow }, { data: portalRow }, { data: tipperRows }, { data: staffRows }] = await Promise.all([
     supa.from('deal_commissions').select('sale_price, gross, status').eq('mandate_id', id).maybeSingle(),
     supa.from('deal_commissions').select('mandate_id, broker_id, closed_at, sale_price, gross, gci_12m, share, broker_amount, company_amount, status, paid_at, note').eq('broker_id', m.broker_id).limit(1000),
     me.role === 'admin' || m.broker_id === me.id ? supa.from('staff').select('full_name').eq('id', m.broker_id).maybeSingle() : Promise.resolve({ data: null }),
     m.branch_id ? supa.from('branches').select('name').eq('id', m.branch_id).maybeSingle() : Promise.resolve({ data: null }),
     supa.from('crm_listings').select('id, portals:crm_listing_portals(portal, external_url)').eq('mandate_id', id).maybeSingle(),
+    supa.from('tippers').select('id, kind, full_name, active').order('full_name'),
+    // Kolegov (tipérov z Rozie) pridáva admin; makléri vidia v zozname už pridaných.
+    me.role === 'admin' ? supa.from('staff').select('id, full_name').eq('active', true).in('role', ['broker', 'admin']).order('full_name') : Promise.resolve({ data: [] }),
   ]);
+  const tippers = ((tipperRows ?? []) as { id: string; kind: string; full_name: string; active: boolean }[])
+    .filter((t) => t.active || t.id === m.tipper_id)
+    .map((t) => ({ id: t.id, label: `${t.full_name} (${t.kind === 'kolega' ? 'kolega' : 'externý'})${t.active ? '' : ', vypnutý'}` }));
+  const tipperColleagues = ((staffRows ?? []) as { id: string; full_name: string }[]).map((c) => ({ id: c.id, name: c.full_name }));
   const portals = ((portalRow as { portals?: { portal: string; external_url: string | null }[] | null } | null)?.portals ?? []);
   const portalUrl = portals.find((p) => p.portal === 'nehnutelnosti')?.external_url ?? null;
   const commission = commissionRow as { sale_price: number | null; gross: number; status: string } | null;
@@ -162,7 +169,7 @@ export default async function MandateDetail({ params, searchParams }: { params: 
       {tab === 'pripad' && !m.anonymized_at && (
         <CaseTerms d={{
           mandateId: m.id, brokerName: (brokerRow as { full_name: string } | null)?.full_name ?? null, branchName: (branchRow as { name: string } | null)?.name ?? null, share: brokerShare,
-          cooperation: m.cooperation, cooperationShare: Number(m.cooperation_share), tip: m.tip, tipPct: Number(m.tip_pct),
+          cooperation: m.cooperation, cooperationShare: Number(m.cooperation_share), tip: m.tip, tipPct: Number(m.tip_pct), tipperId: m.tipper_id, tippers, colleagues: tipperColleagues,
           salePrice: commission?.sale_price == null ? (m.asking_price == null ? null : Number(m.asking_price)) : Number(commission.sale_price),
           gross: commission ? Number(commission.gross) : null,
           portalUrl, listingId: listing?.id ?? null, canEdit: active || me.role === 'admin', canBook: me.role === 'admin',

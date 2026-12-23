@@ -13,6 +13,7 @@ const day = (iso: string | null) => (iso ? new Intl.DateTimeFormat('sk-SK', { da
 export interface CaseTermsData {
   mandateId: string; brokerName: string | null; branchName: string | null; share: number | null;
   cooperation: boolean; cooperationShare: number; tip: boolean; tipPct: number;
+  tipperId: string | null; tippers: { id: string; label: string }[]; colleagues: { id: string; name: string }[];
   salePrice: number | null; gross: number | null; portalUrl: string | null; listingId: string | null;
   canEdit: boolean; canBook: boolean; commissionPaid: boolean; closed: boolean; canDates: boolean; canPortal: boolean; deadlineKinds: { rezervacia: string | null; sprostredkovanie: string | null };
 }
@@ -55,6 +56,44 @@ export function CaseTerms({ d }: { d: CaseTermsData }) {
           <div>
             <label htmlFor="tip_pct" className={label}>Tipérstvo %</label>
             <input id="tip_pct" name="tip_pct" inputMode="decimal" defaultValue={num(d.tipPct)} disabled={!d.canEdit} className={`${inputStyles} max-w-40`} />
+          </div>
+          <div className="md:col-span-2">
+            <label htmlFor="tipper" className={label}>Tipér</label>
+            <select id="tipper" name="tipper" defaultValue={d.tipperId ?? ''} disabled={!d.canEdit} className={`${inputStyles} max-w-md`}>
+              <option value="">Bez priradeného tipéra</option>
+              {d.tippers.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+              {d.canEdit && <option value="new">+ Nový tipér…</option>}
+            </select>
+            <span className="mt-1 block text-base text-muted">Tipér sa uloží len pri zapnutom tipérstve. Percento vyššie je jeho podiel z provízie.</span>
+            {d.canEdit && (
+              <details className="mt-3 rounded-xl border border-subtle p-3">
+                <summary className="cursor-pointer font-medium">Údaje nového tipéra (vyplňte, ak ste vybrali „Nový tipér“)</summary>
+                <div className="mt-3 grid gap-4 md:grid-cols-2">
+                  <div>
+                    <label htmlFor="new_kind" className={label}>Druh</label>
+                    <select id="new_kind" name="new_kind" defaultValue="externy" className={inputStyles}>
+                      <option value="externy">Externý človek</option>
+                      <option value="kolega">Kolega z Rozie</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="new_staff" className={label}>Kolega (pri druhu Kolega)</label>
+                    <select id="new_staff" name="new_staff" defaultValue="" className={inputStyles}>
+                      <option value="">–</option>
+                      {d.colleagues.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="new_name" className={label}>Meno (pri externom)</label>
+                    <input id="new_name" name="new_name" maxLength={120} className={inputStyles} />
+                  </div>
+                  <div>
+                    <label htmlFor="new_contact" className={label}>Kontakt (nepovinné)</label>
+                    <input id="new_contact" name="new_contact" maxLength={200} className={inputStyles} />
+                  </div>
+                </div>
+              </details>
+            )}
           </div>
         </div>
         {d.canEdit

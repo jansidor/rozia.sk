@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { requireStaff } from '@/lib/crm/session';
 import { Flash, PageTitle, dateTime } from '@/components/crm-ui';
 import { Button } from '@/components/ui/button';
-import { setAssignmentMode, setBranchActive } from '../../actions';
+import { setAssignmentMode, setBranchActive, setTipperActive } from '../../actions';
 
 export const metadata: Metadata = { title: 'Nastavenia' };
 
@@ -20,6 +20,11 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const { data } = await supa.from('app_settings').select('key, value, updated_at');
   const { data: branchData } = await supa.from('branches').select('id, name, city, active').order('name');
   const branches = (branchData ?? []) as { id: string; name: string; city: string; active: boolean }[];
+  const { data: tipperData } = await supa.from('tippers').select('id, kind, full_name, contact, active').order('full_name');
+  const { data: usedData } = await supa.from('mandates').select('tipper_id').not('tipper_id', 'is', null);
+  const usage = new Map<string, number>();
+  for (const r of (usedData ?? []) as { tipper_id: string }[]) usage.set(r.tipper_id, (usage.get(r.tipper_id) ?? 0) + 1);
+  const tippers = (tipperData ?? []) as { id: string; kind: string; full_name: string; contact: string | null; active: boolean }[];
   const rows = (data ?? []) as { key: string; value: unknown; updated_at: string }[];
   const get = (k: string) => rows.find((r) => r.key === k);
   const mode = String(get('assignment_mode')?.value ?? 'manual');
@@ -68,6 +73,26 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             </li>
           ))}
         </ul>
+      </section>
+
+      <section className="mt-6 rounded-2xl border border-subtle bg-white p-5 shadow-card" aria-labelledby="tiperi">
+        <h2 id="tiperi" className="text-xl font-semibold">Tipéri</h2>
+        <p className="mt-1 text-muted">Tipéra pridáva maklér pri obchodnom prípade (externý človek alebo kolega). Vypnutý sa neponúka pri novom prípade, na starých ostáva.</p>
+        {tippers.length === 0 ? <p className="mt-3 text-muted">Zatiaľ žiadni tipéri.</p> : (
+          <ul className="mt-3 divide-y divide-subtle">
+            {tippers.map((t) => (
+              <li key={t.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
+                <span><strong>{t.full_name}</strong><span className="text-muted"> · {t.kind === 'kolega' ? 'kolega' : 'externý'}{t.contact ? ` · ${t.contact}` : ''} · prípadov: {usage.get(t.id) ?? 0}</span></span>
+                <form action={setTipperActive} className="flex items-center gap-3">
+                  <input type="hidden" name="id" value={t.id} />
+                  <input type="hidden" name="active" value={t.active ? '0' : '1'} />
+                  <span className={t.active ? 'text-success' : 'text-muted'}>{t.active ? 'Aktívny' : 'Vypnutý'}</span>
+                  <Button type="submit" variant="secondary">{t.active ? 'Vypnúť' : 'Zapnúť'}</Button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <section className="mt-6 rounded-2xl border border-subtle bg-white p-5 shadow-card" aria-labelledby="uchovavanie">
