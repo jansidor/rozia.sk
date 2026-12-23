@@ -24,7 +24,7 @@ export const VISIT_TOOL = {
       next_days: { type: 'integer', description: 'Za koľko dní urobiť ďalší krok (0 = bez termínu).' },
       client_message: { type: 'string', description: 'Krátka správa klientovi po obhliadke, 2 až 4 vety, vykanie, bez mena a kontaktov.' },
     },
-    required: ['summary', 'next_step', 'next_days'],
+    required: ['summary', 'next_step', 'next_days', 'client_message'],
   },
 } as const;
 
