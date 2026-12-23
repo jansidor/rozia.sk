@@ -6,9 +6,9 @@ import { Empty, Flash, PageTitle, eur, one } from '@/components/crm-ui';
 import { inputStyles } from '@/components/ui/field';
 import { Button } from '@/components/ui/button';
 import {
-  COMMISSION_STATUS_LABEL, TOP_TIER_FROM, brokerSummary, commissionShare, pctLabel, suggestGross, type CommissionRow,
+  COMMISSION_STATUS_LABEL, brokerSummary, levelShareInfo, pctLabel, suggestGross, type CommissionRow,
 } from '@/lib/crm/commission';
-import { site } from '@/lib/site';
+import type { CareerStatus } from '@/lib/crm/career';
 
 export const metadata: Metadata = { title: 'Provízie' };
 export const dynamic = 'force-dynamic';
@@ -84,8 +84,15 @@ export default async function Commissions({ searchParams }: { searchParams: Prom
   const names = new Map(((staffData ?? []) as { id: string; full_name: string }[]).map((s) => [s.id, s.full_name]));
   const now = new Date();
 
+  // Podiel podľa kariérnej úrovne (career_status): maklér svoju, admin každého makléra z tabuľky.
+  const careerOf = async (id: string) => (((await supa.rpc('career_status', { p_staff: id })).data ?? [])[0] as CareerStatus | undefined) ?? null;
+  const brokerIds = isAdmin ? [...new Set(rows.map((r) => r.broker_id))] : [me.id];
+  const careers = new Map(await Promise.all(brokerIds.map(async (id) => [id, await careerOf(id)] as const)));
+  const shareFor = (id: string, fallback: number) => levelShareInfo(careers.get(id) ?? null, manualPct.get(id) ?? null, fallback);
+
   const mine = isAdmin ? [] : rows;
   const summary = brokerSummary(mine, now, manualPct.get(me.id) ?? null);
+  const mineShare = shareFor(me.id, summary.shareNow);
   const year = now.getFullYear();
   const unpaidAll = rows.filter((r) => r.status === 'schvalena').reduce((s, r) => s + Number(r.broker_amount), 0);
   const paidYear = rows.filter((r) => r.status === 'vyplatena' && r.paid_at && new Date(r.paid_at).getFullYear() === year).reduce((s, r) => s + Number(r.broker_amount), 0);
@@ -93,22 +100,22 @@ export default async function Commissions({ searchParams }: { searchParams: Prom
   const company12m = rows.filter((r) => Date.parse(r.closed_at) >= yearAgo).reduce((s, r) => s + Number(r.company_amount), 0);
 
   const byBroker = isAdmin
-    ? [...new Set(rows.map((r) => r.broker_id))]
+    ? brokerIds
         .map((id) => {
           const own = rows.filter((r) => r.broker_id === id);
-          return { id, name: names.get(id) ?? 'Maklér', ...brokerSummary(own, now, manualPct.get(id) ?? null) };
+          const base = brokerSummary(own, now, manualPct.get(id) ?? null);
+          const info = shareFor(id, base.shareNow);
+          return { id, name: names.get(id) ?? 'Maklér', ...base, shareNow: info.share, hint: info.hint };
         })
         .sort((a, b) => b.gci12m - a.gci12m)
     : [];
-
-  const [low, high] = site.career.tiers;
 
   return (
     <>
       <PageTitle
         lead={isAdmin
           ? 'Provízie z uzavretých obchodov: zaúčtovanie, podiel makléra a výplaty.'
-          : 'Vaše provízie z uzavretých obchodov a pásmo podielu.'}
+          : 'Vaše provízie z uzavretých obchodov a podiel podľa úrovne.'}
       >
         Provízie
       </PageTitle>
@@ -127,8 +134,8 @@ export default async function Commissions({ searchParams }: { searchParams: Prom
             <Stat label="Hrubá provízia za 12 mesiacov" value={eur(summary.gci12m)} />
             <Stat
               label="Váš podiel pri ďalšom obchode"
-              value={pctLabel(summary.shareNow)}
-              hint={summary.manual ? 'určil admin' : summary.toTopTier > 0 ? `Do ${pctLabel(high!.share)} chýba ${eur(summary.toTopTier)}` : 'Najvyššie pásmo'}
+              value={pctLabel(mineShare.share)}
+              hint={mineShare.hint}
             />
             <Stat label="Na vyplatenie" value={eur(summary.unpaid)} />
             <Stat label={`Vyplatené v roku ${year}`} value={eur(summary.paidThisYear)} />
@@ -171,7 +178,7 @@ export default async function Commissions({ searchParams }: { searchParams: Prom
                   <th scope="col" className="px-4 py-2 font-medium">Maklér</th>
                   <th scope="col" className="px-4 py-2 font-medium">Hrubá provízia 12 m.</th>
                   <th scope="col" className="px-4 py-2 font-medium">Podiel teraz</th>
-                  <th scope="col" className="px-4 py-2 font-medium">Do {pctLabel(high!.share)} chýba</th>
+                  <th scope="col" className="px-4 py-2 font-medium">Úroveň a postup</th>
                   <th scope="col" className="px-4 py-2 font-medium">Na vyplatenie</th>
                 </tr>
               </thead>
@@ -181,7 +188,7 @@ export default async function Commissions({ searchParams }: { searchParams: Prom
                     <th scope="row" className="px-4 py-2 font-semibold">{b.name}</th>
                     <td className="px-4 py-2">{eur(b.gci12m)}</td>
                     <td className="px-4 py-2">{pctLabel(b.shareNow)}{b.manual ? ' (určené)' : ''}</td>
-                    <td className="px-4 py-2">{b.toTopTier > 0 ? eur(b.toTopTier) : '–'}</td>
+                    <td className="px-4 py-2">{b.hint}</td>
                     <td className="px-4 py-2">{eur(b.unpaid)}</td>
                   </tr>
                 ))}
@@ -246,7 +253,7 @@ export default async function Commissions({ searchParams }: { searchParams: Prom
       <section aria-labelledby="pravidla" className="rounded-2xl border border-subtle bg-white p-4 shadow-card">
         <h2 id="pravidla" className="text-xl font-semibold">Ako sa počíta</h2>
         <ul className="mt-2 list-disc space-y-1 pl-5">
-          <li>Podiel makléra sa určí pri každom obchode podľa jeho hrubej provízie za 365 dní pred uzavretím: pod {eur(TOP_TIER_FROM)} {pctLabel(low!.share)}, od {eur(TOP_TIER_FROM)} {pctLabel(high!.share)}. Viac ako {pctLabel(commissionShare(Infinity))} nie je.</li>
+          <li>Podiel makléra sa určí pri každom obchode podľa jeho kariérnej úrovne v čase uzavretia (percento úrovne je v Nastavenia → Kariérne úrovne). Počítajú sa predošlé uzavreté obchody a obchody z minulosti, predaj so spoluprácou za pol obchodu. Obchod, ktorým maklér dosiahne vyššiu úroveň, sa ešte počíta starým percentom. Admin môže určiť aj vlastné percento na karte používateľa. Viac ako 70 % nie je.</li>
           <li>Výplata makléra = provízia bez DPH × podiel, zvyšok je podiel Rozie. Poplatok za platformu sa tu neodpočítava.</li>
           <li>Províziu zapisuje admin podľa faktúry. Údaje náboru sa tým nemenia. Vyplatená provízia sa už nedá zmeniť.</li>
           <li>Keď sa dodatočne zaúčtuje starší obchod, nevyplatené novšie provízie toho makléra sa prepočítajú.</li>

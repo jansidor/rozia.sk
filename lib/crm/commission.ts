@@ -110,3 +110,22 @@ export function parseCommissionForm(salePriceRaw: string, grossRaw: string, note
 }
 
 export const pctLabel = (share: number): string => `${Math.round(share * 100)} %`;
+
+/** Podiel a nápoveda podľa kariérnej úrovne (career_status, 0067/0068). Ručné percento určené adminom má prednosť, bez koeficientov úrovní platí staré pásmo. */
+export function levelShareInfo(
+  c: { deals: number; level_name: string | null; next_name: string | null; next_min: number | null; level_coef?: number | null; next_coef?: number | null } | null,
+  manualPct: number | null,
+  fallbackShare: number,
+): { share: number; source: 'manual' | 'level' | 'band'; hint: string } {
+  if (manualPct != null) return { share: manualPct / 100, source: 'manual', hint: 'určil admin' };
+  if (c && c.level_coef != null) {
+    const share = Math.min(Number(c.level_coef), MAX_SHARE);
+    const left = c.next_name && c.next_min != null ? Math.max(c.next_min - Number(c.deals), 0) : 0;
+    const nf = new Intl.NumberFormat('sk-SK', { maximumFractionDigits: 1 });
+    const word = !Number.isInteger(left) ? 'obchodu' : left === 1 ? 'obchod' : left >= 2 && left <= 4 ? 'obchody' : 'obchodov';
+    const next = c.next_name && c.next_coef != null ? ` (${Math.round(Math.min(Number(c.next_coef), MAX_SHARE) * 100)} %)` : '';
+    const hint = c.next_name && left > 0 ? `Úroveň ${c.level_name ?? ''}. Do úrovne ${c.next_name}${next} chýba ${nf.format(left)} ${word}` : `Úroveň ${c.level_name ?? ''}, najvyššia`;
+    return { share, source: 'level', hint: hint.replace('Úroveň . ', '') };
+  }
+  return { share: fallbackShare, source: 'band', hint: 'Úrovne ešte nemajú nastavené percento' };
+}
