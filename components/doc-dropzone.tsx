@@ -99,8 +99,9 @@ export function DocDropzone({ id, mandateId, backTo, kinds, defaultKind, withLv,
     return <div className="flex min-h-40 items-center justify-center rounded-2xl border-2 border-dashed border-subtle p-4 text-center text-muted">{disabledReason}</div>;
   }
   const busy = phase === 'uploading' || phase === 'saving';
+  // Stav „ukladá sa“ sa nastavuje až pri odoslaní formulára (onSubmit). Z onClick tlačidla by React tlačidlo odstránil skôr, ako ho prehliadač odošle, a formulár by sa nikdy neodoslal.
   return (
-    <form ref={formRef} id={`upload-${id}`} method="post" action="/crm/dokumentacia/nahrat/" className="space-y-3">
+    <form ref={formRef} id={`upload-${id}`} method="post" action="/crm/dokumentacia/nahrat/" onSubmit={() => setPhase('saving')} className="space-y-3">
       <input type="hidden" name="mandate" value={mandateId} />
       <input type="hidden" name="back" value={backTo} />
       <input type="hidden" name="path" value={path} />
@@ -146,7 +147,7 @@ export function DocDropzone({ id, mandateId, backTo, kinds, defaultKind, withLv,
             <label htmlFor={`note-${id}`} className="mb-1.5 block text-base font-medium">Poznámka (nepovinné, bez rodných čísel)</label>
             <input id={`note-${id}`} name="note" maxLength={300} className={inputStyles} />
           </div>
-          <Button type="submit" onClick={() => setPhase('saving')}>Uložiť dokument</Button>
+          <Button type="submit">Uložiť dokument</Button>
         </div>
       )}
     </form>
