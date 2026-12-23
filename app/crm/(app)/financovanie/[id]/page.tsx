@@ -7,6 +7,8 @@ import { FINANCING_SK, Flash, PageTitle, STATUS_SK, dateTime, eur, mailHref } fr
 import { Button } from '@/components/ui/button';
 import { inputStyles } from '@/components/ui/field';
 import { addFinancingNote, setFinancing } from '../../../actions';
+import { MandateChannel } from '@/components/mandate-channel';
+import type { ChannelMessage } from '@/lib/crm/channels';
 
 export const metadata: Metadata = { title: 'Financovanie náboru' };
 
@@ -44,6 +46,7 @@ export default async function FinancingDetail({ params, searchParams }: { params
     // Príznak z migrácie 0019; bez nej sa pruh len neukáže.
     supa.from('mandates').select('financing_wanted, financing_wanted_at').eq('id', id).maybeSingle(),
   ]);
+  const { data: chRows } = await supa.rpc('list_mandate_messages', { p_mandate: id, p_channel: 'uctovnik' });
   const wanted = fw as { financing_wanted?: boolean; financing_wanted_at?: string | null } | null;
 
   return (
@@ -118,6 +121,9 @@ export default async function FinancingDetail({ params, searchParams }: { params
           </ul>
         </section>
       )}
+      <div id="kanal-uctovnik" className="mt-6 scroll-mt-24">
+        <MandateChannel mandateId={id} channel="uctovnik" title="Správy s maklérom" hint="Otázky k provízii, faktúre alebo financovaniu. Maklér dostane upozornenie." messages={(chRows ?? []) as ChannelMessage[]} back={`/crm/financovanie/${id}/`} />
+      </div>
     </>
   );
 }

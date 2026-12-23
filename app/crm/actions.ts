@@ -31,6 +31,7 @@ import { isDeadlineKind, isoDateOrNull, type DeadlineKind } from '@/lib/crm/dead
 import { sendLegalMail } from '@/lib/crm/legal-mail';
 import { parseBirthInput } from '@/lib/crm/birthdays';
 import { parseMinDeals } from '@/lib/crm/career';
+import { isChannel } from '@/lib/crm/channels';
 import { TEST_PUSH, parseSubscription } from '@/lib/crm/push-payload';
 import { pushTo } from '@/lib/crm/push';
 import { normalizeDriveFolderUrl } from '@/lib/crm/drive';
@@ -471,6 +472,19 @@ export async function deleteCareerLevel(data: FormData): Promise<void> {
   const { error } = await supa.rpc('delete_career_level', { p_id: id });
   if (error) redirect(back(SETTINGS, { chyba: friendlyError(error.message) }));
   redirect(back(SETTINGS, { ok: 'Kariérna úroveň je zmazaná.' }));
+}
+
+/** Pošle správu do kanála pri obchodnom prípade (post_mandate_message, 0066). Druhá strana dostane upozornenie. */
+export async function postMandateMessage(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  const channel = text(data, 'channel');
+  const back_ = safeBack(text(data, 'back'), '/crm/');
+  if (!UUID.test(id) || !isChannel(channel)) redirect(back(back_, { chyba: GENERIC }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('post_mandate_message', { p_mandate: id, p_channel: channel, p_body: text(data, 'body') });
+  if (error) redirect(`${back(back_, { chyba: friendlyError(error.message) })}#kanal-${channel}`);
+  revalidatePath(back_);
+  redirect(`${back(back_, { ok: 'Správa je odoslaná.' })}#kanal-${channel}`);
 }
 
 /** Admin určí, či je maklér manažér (vidí všetky transakcie). */
