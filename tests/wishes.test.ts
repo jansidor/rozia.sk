@@ -32,7 +32,7 @@ describe('párovanie klienta s ponukou', () => {
     expect(r.map((x) => x.id)).toEqual(['b', 'a']);
   });
   it('popis kritéria', () => {
-    expect(describeWish(w())).toBe('Predaj · Byt · Ružomberok · do 150 000 € · od 50 m² · od 2 izieb');
+    expect(describeWish(w())).toBe('Kúpa · Byt · Ružomberok · do 150 000 € · od 50 m² · od 2 izieb');
   });
   it('formulár: čísla, obce, chyby', () => {
     const ok = parseWishForm({ transaction: 'prenajom', type: 'byty', localities: 'Ružomberok, Lisková,', price_max: '1 200,5', area_min: '', rooms_min: '2' });

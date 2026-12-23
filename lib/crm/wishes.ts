@@ -43,9 +43,9 @@ export function matchOffers(wishes: Wish[], offers: OfferRow[], limit = 20, sent
 const TYPE_LABEL: Record<string, string> = { byty: 'Byt', domy: 'Dom', pozemky: 'Pozemok', komercnepriestory: 'Komerčný priestor', stavby: 'Stavba' };
 const money = (n: number) => new Intl.NumberFormat('sk-SK', { maximumFractionDigits: 0 }).format(n).replace(/[\u00a0\u202f]/g, ' ');
 
-/** Krátky popis kritéria pre zoznam, napr. „Predaj · Byt · Ružomberok · do 150 000 € · od 50 m² · od 2 izieb“. */
+/** Krátky popis kritéria pre zoznam, napr. „Kúpa · Byt · Ružomberok · do 150 000 € · od 50 m² · od 2 izieb“. */
 export function describeWish(w: Wish): string {
-  const parts = [w.transaction === 'prenajom' ? 'Prenájom' : 'Predaj', w.property_type ? (TYPE_LABEL[w.property_type] ?? w.property_type) : 'Akýkoľvek typ'];
+  const parts = [w.transaction === 'prenajom' ? 'Prenájom' : 'Kúpa', w.property_type ? (TYPE_LABEL[w.property_type] ?? w.property_type) : 'Akýkoľvek typ'];
   if (w.localities.length > 0) parts.push(w.localities.join(', '));
   if (w.price_min !== null && w.price_max !== null) parts.push(`${money(w.price_min)} až ${money(w.price_max)} €`);
   else if (w.price_max !== null) parts.push(`do ${money(w.price_max)} €`);
