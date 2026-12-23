@@ -6,7 +6,7 @@
 
 alter table notifications drop constraint if exists notifications_kind_check;
 alter table notifications add constraint notifications_kind_check
-  check (kind in ('dopyt', 'krok', 'provizia', 'dobropis', 'faktura', 'pravnik', 'sprava'));
+  check (kind in ('dopyt', 'krok', 'provizia', 'dobropis', 'faktura', 'pravnik', 'inzerat', 'zhoda', 'sprava'));
 
 create table if not exists mandate_messages (
   id uuid primary key default gen_random_uuid(),
