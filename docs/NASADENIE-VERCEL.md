@@ -27,6 +27,7 @@ Stav k 4. 12. 2026: Vercel projekt `rozia-sk` existuje (produkčná vetva `claud
 | `OPENAI_API_KEY` | kľúč OpenAI (prepis reči) | kľúč OpenAI | **tajný**, Sensitive; bez neho hlasový záznam nefunguje (vložený text áno) |
 | `ANTHROPIC_API_KEY` | kľúč Anthropic (vyplnenie listu) | kľúč Anthropic | **tajný**, Sensitive; voliteľne `ANTHROPIC_MODEL` (predvolene `claude-haiku-5-5`) a `OPENAI_TRANSCRIBE_MODEL` (predvolene `gpt-4o-transcribe`) |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | vlastné | vlastné | upozornenia do telefónu (0054). Pár vygeneruj `npx web-push generate-vapid-keys`; verejný kľúč bez Sensitive, súkromný **Sensitive**. Voliteľne `VAPID_SUBJECT` (`mailto:…`). Bez nich sa upozornenia nezapnú a CRM funguje ďalej |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | OAuth klient typu Web z Google Cloud | rovnaké | zápis do Google kalendára makléra (0070). Presmerovacia adresa v Google: `https://<adresa Rozie>/api/google/callback`, rozsah len `https://www.googleapis.com/auth/calendar.events`. Secret je **Sensitive**, nikdy do repa ani chatu. Funkcia sa v Môj účet ukáže, až keď sú nastavené obe a aj `ROZIA_FILE_KEY` (šifrovanie tokenu) |
 | `ROZIA_DEMO_DATA` | `0` (alebo `1` na dizajnový náhľad) | `0` | v produkcii sa ukážkové dáta aj tak nenačítajú |
 
 **Kým neexistuje ostrý Supabase, Production premenné Supabase nenastavuj.** Produkcia potom beží ako verejný web bez CRM, čo je bezpečné.
