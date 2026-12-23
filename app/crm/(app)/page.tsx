@@ -227,7 +227,7 @@ export default async function CrmHome({ searchParams }: { searchParams: Promise<
           )}
         </section>
       )}
-      {isBroker && <ListingsPair total={Number(totalRes?.data ?? 0)} mine={mineCount} />}
+      {isBroker && totalRes?.data != null && <ListingsPair total={Number(totalRes?.data ?? 0)} mine={mineCount} />}
       {staffRole && <BirthdaysCard items={birthdays} tab={bdayTab} today={today} days={BDAY_DAYS} nameDays={nameDays} />}
       {isBroker && <CareerCard career={career} />}
       <ul className="grid gap-4 sm:grid-cols-3">
