@@ -29,9 +29,14 @@ export const site = {
   minSalesForStats: 5,
   /** Model spolupráce s maklérmi – vstupy kalkulačky príjmu. */
   career: {
+    /** Úrovne ako v Rozii (career_levels, 0065 a 0068): podiel makléra podľa počtu uzavretých obchodov. */
     tiers: [
-      { upTo: 20_000, share: 0.6 },
-      { upTo: Infinity, share: 0.7 },
+      { name: 'Junior maklér', from: 0, share: 0.4 },
+      { name: 'Maklér', from: 3, share: 0.45 },
+      { name: 'Senior maklér', from: 7, share: 0.51 },
+      { name: 'Výkonný maklér', from: 13, share: 0.58 },
+      { name: 'Expert maklér', from: 23, share: 0.65 },
+      { name: 'Elitný maklér', from: 33, share: 0.7 },
     ],
     monthlyFee: 49,
     freeMonths: 3,

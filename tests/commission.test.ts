@@ -4,7 +4,6 @@ import {
   MAX_SHARE, TOP_TIER_FROM, brokerSummary, commissionShare, gciBefore, parseAmount, parseCommissionForm, splitCommission, suggestGross,
   type CommissionRow,
 } from '../lib/crm/commission';
-import { site } from '../lib/site';
 
 const row = (closed: string, gross: number, extra: Partial<CommissionRow> = {}): CommissionRow => ({
   mandate_id: closed, broker_id: 'b', closed_at: closed, sale_price: null, gross, gci_12m: 0, share: 0.6,
@@ -21,9 +20,8 @@ describe('provízie – pásma', () => {
     expect(MAX_SHARE).toBe(0.7);
     expect(TOP_TIER_FROM).toBe(20_000);
   });
-  it('pásma v migrácii 0018 sedia s webom (lib/site.ts)', () => {
+  it('staré pásmo v migrácii 0018 sedí', () => {
     const sql = readFileSync('supabase/migrations/0018_commissions.sql', 'utf8');
-    expect(site.career.tiers.map((t) => t.share)).toEqual([0.6, 0.7]);
     expect(sql).toContain(`when coalesce(p_gci_12m, 0) < ${TOP_TIER_FROM} then 0.60 else 0.70`);
     expect(sql).toContain('share <= 0.70');
     expect(sql).toContain("interval '365 days'");

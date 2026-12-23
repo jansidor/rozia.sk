@@ -7,8 +7,8 @@ export interface IncomeInput {
   price: number;
   /** r – provízia RK z ceny bez DPH (0,03 = 3 %) */
   commissionRate: number;
-  /** Produkcia (hrubá provízia) za 12 mesiacov pred štartom */
-  startGci12m: number;
+  /** Počet uzavretých obchodov pred štartom simulácie (určuje začiatočnú úroveň) */
+  startDeals: number;
   /** M – vlastné náklady na obchod */
   costPerDeal: number;
   mode: 'first-year' | 'steady';
@@ -28,29 +28,27 @@ export interface IncomeResult {
   dealsByShare: { share: number; deals: number; payout: number }[];
 }
 
-/** Pod 20 000 € → 60 %, od 20 000 € → 70 % (najvyšší podiel makléra je 70 %). */
-export function shareFor(gci12m: number): number {
+/** Podiel makléra podľa počtu jeho uzavretých obchodov PRED týmto obchodom (úrovne ako v Rozii, najviac 70 %). */
+export function shareFor(dealsBefore: number): number {
   const { tiers } = site.career;
-  return (tiers.find((t) => gci12m < t.upTo) ?? tiers[tiers.length - 1]!).share;
+  let share: number = tiers[0].share;
+  for (const t of tiers) if (dealsBefore >= t.from) share = t.share;
+  return share;
 }
 
 /**
- * Simuluje obchody rovnomerne v roku. Podiel každého obchodu sa určí podľa hrubej
- * provízie za predchádzajúcich 365 dní (GCI_12m) v momente vzniku nároku.
- * Produkcia spred štartu z okna postupne vypadáva (lineárne).
+ * Simuluje obchody rovnomerne v roku. Podiel každého obchodu sa určí podľa počtu uzavretých obchodov
+ * pred ním (startDeals + obchody simulácie), rovnako ako v Rozii. Obchod, ktorým maklér dosiahne vyššiu
+ * úroveň, sa ešte počíta starým podielom.
  */
 export function calculateIncome(input: IncomeInput): IncomeResult {
-  const { deals, price, commissionRate, startGci12m, costPerDeal, mode } = input;
+  const { deals, price, commissionRate, startDeals, costPerDeal, mode } = input;
   const G = price * commissionRate;
   const byShare = new Map<number, { deals: number; payout: number }>();
   let payout = 0;
 
   for (let i = 0; i < deals; i++) {
-    const gci =
-      mode === 'steady'
-        ? deals * G
-        : i * G + startGci12m * (1 - i / deals);
-    const share = shareFor(gci);
+    const share = shareFor(startDeals + i);
     const a = G * share;
     payout += a;
     const row = byShare.get(share) ?? { deals: 0, payout: 0 };

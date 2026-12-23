@@ -22,7 +22,7 @@ export function IncomeCalculator() {
   const [deals, setDeals] = useState(8);
   const [price, setPrice] = useState(165_000);
   const [rate, setRate] = useState(3);
-  const [startGci, setStartGci] = useState(0);
+  const [startDeals, setStartDeals] = useState(0);
   const [cost, setCost] = useState(0);
   const [mode, setMode] = useState<'first-year' | 'steady'>('first-year');
 
@@ -30,7 +30,7 @@ export function IncomeCalculator() {
     deals,
     price: clamp(price, 30_000, 1_000_000),
     commissionRate: clamp(rate, 1.5, 6) / 100,
-    startGci12m: clamp(startGci, 0, 200_000),
+    startDeals: Math.round(clamp(startDeals, 0, 500)),
     costPerDeal: clamp(cost, 0, 2_000),
     mode,
   });
@@ -86,13 +86,11 @@ export function IncomeCalculator() {
           </div>
         </fieldset>
 
-        {mode === 'first-year' && (
-          <div className="mt-5">
-            <label htmlFor={`${id}-g`} className={label}>Vaša hrubá provízia za posledných 12 mesiacov pri štarte (€)</label>
-            <input id={`${id}-g`} type="number" inputMode="numeric" min={0} max={200000} step={1000} value={startGci} onChange={(e) => setStartGci(Number(e.target.value))} aria-describedby={`${id}-g-hint`} className={cn(inputStyles, 'tabular')} />
-            <p id={`${id}-g-hint`} className="mt-1.5 text-sm text-muted">Ak prichádzate s doloženou produkciou, začínate na vyššom podiele.</p>
-          </div>
-        )}
+        <div className="mt-5">
+          <label htmlFor={`${id}-g`} className={label}>Koľko obchodov ste už uzavreli (celkom)</label>
+          <input id={`${id}-g`} type="number" inputMode="numeric" min={0} max={500} step={1} value={startDeals} onChange={(e) => setStartDeals(Number(e.target.value))} aria-describedby={`${id}-g-hint`} className={cn(inputStyles, 'tabular')} />
+          <p id={`${id}-g-hint`} className="mt-1.5 text-base text-muted">Úroveň a podiel určuje počet uzavretých obchodov. Ak prichádzate so skúsenosťami, začínate na vyššej úrovni.</p>
+        </div>
       </form>
 
       <div className="on-dark flex flex-col rounded-3xl bg-green-950 p-6 text-white sm:p-8" aria-live="polite">
@@ -153,17 +151,15 @@ export function IncomeFormula() {
       <ol className="mt-5 space-y-3 text-[15px]">
         <li><strong>Hrubá provízia obchodu</strong> = predajná cena × provízia RK (bez DPH).</li>
         <li>
-          <strong>Váš podiel</strong> sa určí pri každom obchode podľa vašej hrubej provízie za predchádzajúcich 365 dní:
+          <strong>Váš podiel</strong> sa určí pri každom obchode podľa počtu vašich uzavretých obchodov pred ním (predaj so spoluprácou sa počíta ako pol obchodu):
           <table className="tabular mt-3 w-full max-w-md text-left">
             <thead className="text-sm text-muted">
-              <tr><th scope="col" className="py-1.5 font-medium">Hrubá provízia za 12 mesiacov</th><th scope="col" className="py-1.5 font-medium">Váš podiel</th></tr>
+              <tr><th scope="col" className="py-1.5 font-medium">Úroveň</th><th scope="col" className="py-1.5 font-medium">Uzavreté obchody</th><th scope="col" className="py-1.5 font-medium">Váš podiel</th></tr>
             </thead>
             <tbody>
-              {tiers.map((t, i) => {
-                const from = i > 0 ? tiers[i - 1]!.upTo : null;
-                const label = from == null ? `pod ${eur(t.upTo)}` : t.upTo === Infinity ? `od ${eur(from)}` : `${eur(from)} až ${eur(t.upTo)}`;
-                return <tr key={t.share} className="border-t border-subtle"><td className="py-2">{label}</td><td className="py-2 font-semibold">{pct(t.share * 100)}</td></tr>;
-              })}
+              {tiers.map((t) => (
+                <tr key={t.name} className="border-t border-subtle"><td className="py-2">{t.name}</td><td className="py-2">od {t.from}</td><td className="py-2 font-semibold">{pct(t.share * 100)}</td></tr>
+              ))}
             </tbody>
           </table>
         </li>
@@ -171,7 +167,7 @@ export function IncomeFormula() {
         <li>
           <strong>Čistý príjem pred zdanením</strong> = súčet výplat − poplatok za platformu ({monthlyFee}&nbsp;€ mesačne, prvé {freeMonths} mesiace 0&nbsp;€) − vaše náklady na obchody.
         </li>
-        <li>Kalkulačka rozloží obchody rovnomerne do roka a po každom prepočíta váš podiel. Ak je Rozia platiteľ DPH, podiel sa počíta zo základu bez DPH.</li>
+        <li>Kalkulačka rozloží obchody rovnomerne do roka a po každom prepočíta váš podiel. Obchod, ktorým postúpite na vyššiu úroveň, sa ešte počíta pôvodným podielom. Ak je Rozia platiteľ DPH, podiel sa počíta zo základu bez DPH.</li>
       </ol>
     </div>
   );

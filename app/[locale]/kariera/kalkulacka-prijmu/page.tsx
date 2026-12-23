@@ -7,21 +7,21 @@ import { ButtonLink } from '@/components/ui/button';
 
 export const metadata = pageMeta({
   title: 'Kalkulačka príjmu realitného makléra',
-  description: 'Koľko zarobí realitný maklér na Liptove? Zadajte počet obchodov, cenu a províziu. Kalkulačka prepočíta progresívny podiel 60/70 % podľa zverejneného vzorca.',
+  description: 'Koľko zarobí realitný maklér na Liptove? Zadajte počet obchodov, cenu a províziu. Kalkulačka prepočíta progresívny podiel 40 až 70 % podľa zverejneného vzorca.',
   path: '/kariera/kalkulacka-prijmu/',
 });
 
 /** Modelové príklady sa počítajú tým istým vzorcom ako kalkulačka – jeden zdroj pravdy. */
 const examples = [
-  { name: 'Nováčik, 1. rok', input: { deals: 5, price: 155_000, commissionRate: 0.03, startGci12m: 0, costPerDeal: 0, mode: 'first-year' as const } },
-  { name: 'Skúsený maklér, 1. rok v Rozii', input: { deals: 12, price: 170_000, commissionRate: 0.035, startGci12m: 0, costPerDeal: 0, mode: 'first-year' as const } },
-  { name: 'Skúsený maklér, ustálený stav', input: { deals: 12, price: 170_000, commissionRate: 0.035, startGci12m: 0, costPerDeal: 0, mode: 'steady' as const } },
+  { name: 'Nováčik, 1. rok', input: { deals: 5, price: 155_000, commissionRate: 0.03, startDeals: 0, costPerDeal: 0, mode: 'first-year' as const } },
+  { name: 'Skúsený maklér, 1. rok v Rozii', input: { deals: 12, price: 170_000, commissionRate: 0.035, startDeals: 0, costPerDeal: 0, mode: 'first-year' as const } },
+  { name: 'Skúsený maklér, ustálený stav (33 obchodov doteraz)', input: { deals: 12, price: 170_000, commissionRate: 0.035, startDeals: 33, costPerDeal: 0, mode: 'steady' as const } },
 ];
 
 export default function CalculatorPage() {
   return (
     <>
-      <PageHeader crumbs={[{ name: 'Kariéra', path: '/kariera/' }, { name: 'Kalkulačka príjmu', path: '/kariera/kalkulacka-prijmu/' }]} title="Kalkulačka príjmu makléra" lead="Podiel 60 a 70 % podľa vašej produkcie za 12 mesiacov. Vzorec je celý na tejto stránke." />
+      <PageHeader crumbs={[{ name: 'Kariéra', path: '/kariera/' }, { name: 'Kalkulačka príjmu', path: '/kariera/kalkulacka-prijmu/' }]} title="Kalkulačka príjmu makléra" lead="Podiel 40 až 70 % podľa počtu vašich uzavretých obchodov. Vzorec je celý na tejto stránke." />
       <Section id="kalkulacka"><h2 className="sr-only">Výpočet príjmu</h2><IncomeCalculator /></Section>
       <Section id="vzorec" tone="surface" title="Ako to počítame">
         <div className="grid gap-6 lg:grid-cols-2">

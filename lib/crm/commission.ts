@@ -1,16 +1,14 @@
 /**
  * Provízie z uzavretých obchodov (modul Financie → Provízie, migrácia 0018).
  * Výpočet, ktorý sa ukladá, robí databáza (record_commission). Tu je rovnaký výpočet pre prehľad makléra
- * (aktuálne pásmo, koľko chýba do 70 %) a kontrola formulára admina. Pásma sú tie isté ako na webe (lib/site.ts),
- * test (tests/commission.test.ts) stráži, že sedia aj s migráciou.
+ * (aktuálne pásmo, koľko chýba do 70 %) a kontrola formulára admina. Staré pásmo 60/70 % platí len záložne, kým úrovne
+ * nemajú koeficient (0068); test (tests/commission.test.ts) stráži, že sedí s migráciou 0018.
  */
-import { site } from '@/lib/site';
-import { shareFor } from '@/lib/income';
 
 export const MAX_SHARE = 0.7;
 export const WINDOW_DAYS = 365;
 /** Hranica vyššieho pásma (20 000 € hrubej provízie za 12 mesiacov). */
-export const TOP_TIER_FROM = site.career.tiers[0]!.upTo;
+export const TOP_TIER_FROM = 20_000;
 
 export type CommissionStatus = 'schvalena' | 'vyplatena';
 export const COMMISSION_STATUS_LABEL: Record<CommissionStatus, string> = { schvalena: 'Na vyplatenie', vyplatena: 'Vyplatená' };
@@ -31,7 +29,7 @@ export interface CommissionRow {
 }
 
 /** Podiel makléra podľa hrubej provízie za 12 mesiacov (nikdy viac ako 70 %). */
-export const commissionShare = (gci12m: number): number => Math.min(MAX_SHARE, shareFor(Math.max(0, gci12m)));
+export const commissionShare = (gci12m: number): number => Math.min(MAX_SHARE, Math.max(0, gci12m) < TOP_TIER_FROM ? 0.6 : 0.7);
 
 /** Rozdelenie hrubej provízie: maklér (zaokrúhlené na centy ako v databáze) a zvyšok Rozia. */
 export function splitCommission(gross: number, share: number): { broker: number; company: number } {
