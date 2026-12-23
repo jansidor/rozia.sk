@@ -141,9 +141,11 @@ export async function generate(request: Request, id: string, mode: 'rezervacia' 
   const { error } = await supa.rpc('log_document_generated', { p_mandate: id, p_code: code });
   if (error) return back(friendlyError(error.message));
   // Lehota z rezervačnej dohody sa zapíše ako termín náboru pre Kalendár (0049). Chyba nezablokuje stiahnutie dokumentu.
-  const reservationDue = mode === 'rezervacia' ? isoDateOrNull(q.get('termin')) : null;
-  if (reservationDue) {
-    const { error: dlError } = await supa.rpc('set_mandate_deadline', { p_mandate: id, p_kind: 'rezervacia', p_date: reservationDue, p_label: null });
+  // Rovnako termín podpisu kúpnej zmluvy (nepovinné pole „Termín podpisu“).
+  const dueKind = mode === 'rezervacia' ? 'rezervacia' : mode === 'kupna' ? 'kupna' : null;
+  const reservationDue = dueKind ? isoDateOrNull(q.get(dueKind === 'kupna' ? 'termin_kupna' : 'termin')) : null;
+  if (dueKind && reservationDue) {
+    const { error: dlError } = await supa.rpc('set_mandate_deadline', { p_mandate: id, p_kind: dueKind, p_date: reservationDue, p_label: null });
     if (dlError) console.error('deadline save failed:', dlError.message);
   }
 

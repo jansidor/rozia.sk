@@ -104,6 +104,10 @@ export function PurchaseForm({ id, today, price }: { id: string; today: string; 
             <label htmlFor={`kz-zal-${id}`} className="mb-1.5 block text-base font-medium">Záloha z rezervácie (EUR) <span className="font-normal text-muted">(nepovinné)</span></label>
             <input id={`kz-zal-${id}`} name="zaloha" inputMode="decimal" placeholder="3000" className={inputStyles} />
           </div>
+          <div>
+            <label htmlFor={`kz-do-${id}`} className="mb-1.5 block text-base font-medium">Termín podpisu <span className="font-normal text-muted">(nepovinné, ide do Termínov)</span></label>
+            <input id={`kz-do-${id}`} type="date" name="termin_kupna" min={today} className={inputStyles} />
+          </div>
           <SignFields id={`kz-${id}`} today={today} />
         </div>
         <p className="text-muted">
