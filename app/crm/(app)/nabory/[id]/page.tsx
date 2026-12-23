@@ -25,6 +25,8 @@ import { MandateDeadlines } from '@/components/mandate-deadlines';
 import type { DeadlineRow } from '@/lib/crm/deadlines';
 import { todayBratislava } from '@/lib/crm/tasks';
 import { CaseTerms } from '@/components/case-terms';
+import { MandateChannel } from '@/components/mandate-channel';
+import { CHANNELS, type ChannelMessage } from '@/lib/crm/channels';
 import { caseLabel } from '@/lib/crm/case';
 import { brokerSummary, type CommissionRow } from '@/lib/crm/commission';
 import { matchesWish, describeWish, type OfferRow, type Wish } from '@/lib/crm/wishes';
@@ -97,6 +99,14 @@ export default async function MandateDetail({ params, searchParams }: { params: 
     .filter((t) => t.active || t.id === m.tipper_id)
     .map((t) => ({ id: t.id, label: `${t.full_name} (${t.kind === 'kolega' ? 'kolega' : 'externý'})${t.active ? '' : ', vypnutý'}` }));
   const tipperColleagues = ((staffRows ?? []) as { id: string; full_name: string }[]).map((c) => ({ id: c.id, name: c.full_name }));
+  // Komunikačné kanály (0066): správy sa načítajú len na záložke Komunikácia.
+  const channelMessages: Record<string, ChannelMessage[]> = {};
+  if (tab === 'komunikacia' && !m.anonymized_at) {
+    await Promise.all(CHANNELS.map(async (c) => {
+      const { data: rows } = await supa.rpc('list_mandate_messages', { p_mandate: id, p_channel: c.value });
+      channelMessages[c.value] = (rows ?? []) as ChannelMessage[];
+    }));
+  }
   const portals = ((portalRow as { portals?: { portal: string; external_url: string | null }[] | null } | null)?.portals ?? []);
   const portalUrl = portals.find((p) => p.portal === 'nehnutelnosti')?.external_url ?? null;
   const commission = commissionRow as { sale_price: number | null; gross: number; status: string } | null;
@@ -358,6 +368,11 @@ export default async function MandateDetail({ params, searchParams }: { params: 
 {tab === 'komunikacia' && (
 <>
       {!shareError && !m.anonymized_at && (active || shareToken) && <DealShare mandateId={m.id} token={shareToken} canCreate={active} />}
+      {!m.anonymized_at && CHANNELS.map((c) => (
+        <div key={c.value} id={`kanal-${c.value}`} className="scroll-mt-24">
+          <MandateChannel mandateId={m.id} channel={c.value} title={c.label} hint={c.hint} messages={channelMessages[c.value] ?? []} back={`/crm/nabory/${m.id}/?zalozka=komunikacia`} />
+        </div>
+      ))}
       {active && !m.anonymized_at && <VisitNote mandateId={m.id} today={todayBratislava()} clientPhone={client?.phone} clientEmail={client?.email} />}
 
       <section className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="poznamky">

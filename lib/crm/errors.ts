@@ -36,6 +36,8 @@ export const KNOWN: readonly string[] = [
   'Neplatná akcia',
   'Neplatný podiel spolupráce',
   'Neplatné tipérstvo',
+  'Napíšte správu',
+  'Do správy nezadávajte rodné číslo ani číslo dokladu',
   'Názov úrovne má mať 2 až 60 znakov',
   'Neplatná hranica úrovne',
   'Úroveň s týmto názvom už existuje',

@@ -9,6 +9,8 @@ import { FileList, UploadForm, type FileRow } from '@/components/mandate-documen
 import { propertyTypeLabel, transactionLabel } from '@/lib/crm/mandate';
 import { CONTRACT_KIND_LABEL, LEGAL_STATUS_LABEL, type ContractKind, type LegalStatus } from '@/lib/crm/legal';
 import { legalStep } from '../../../actions';
+import { MandateChannel } from '@/components/mandate-channel';
+import type { ChannelMessage } from '@/lib/crm/channels';
 
 export const metadata: Metadata = { title: 'Žiadosť o zmluvu' };
 export const dynamic = 'force-dynamic';
@@ -32,6 +34,7 @@ export default async function LegalDetail({ params, searchParams }: { params: Pr
   const { data: fileRows } = await supa.from('mandate_files').select('id, kind, original_name, size_bytes, note, uploaded_by, created_at').eq('mandate_id', d.mandate_id).order('created_at', { ascending: false }).limit(100);
   const files = (fileRows ?? []) as FileRow[];
   const backTo = `/crm/pravnik/${id}/`;
+  const { data: chRows } = await supa.rpc('list_mandate_messages', { p_mandate: d.mandate_id, p_channel: 'pravnik' });
   const mine = me.role === 'lawyer' && d.lawyer_id === me.id && d.status === 'prevzate';
   const canTake = me.role === 'lawyer' && d.status === 'odoslane';
   const facts: [string, string | null][] = [
@@ -86,6 +89,9 @@ export default async function LegalDetail({ params, searchParams }: { params: Pr
           </form>
         </section>
       )}
+      <div id="kanal-pravnik" className="mt-6 scroll-mt-24">
+        <MandateChannel mandateId={d.mandate_id} channel="pravnik" title="Správy s maklérom" hint="Pýtajte sa makléra na podklady alebo mu odkážte, čo chýba. Maklér dostane upozornenie." messages={(chRows ?? []) as ChannelMessage[]} back={backTo} />
+      </div>
     </>
   );
 }
