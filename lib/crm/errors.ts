@@ -40,6 +40,8 @@ export const KNOWN: readonly string[] = [
   'Do správy nezadávajte rodné číslo ani číslo dokladu',
   'Názov úrovne má mať 2 až 60 znakov',
   'Neplatná hranica úrovne',
+  'Koeficient má byť väčší ako 0 a najviac 1',
+  'Neplatný údaj rebríčka',
   'Úroveň s týmto názvom už existuje',
   'Úroveň s touto hranicou už existuje',
   'Úroveň neexistuje',

@@ -30,7 +30,7 @@ import { parseGoalForm, quarterOf } from '@/lib/crm/goals';
 import { isDeadlineKind, isoDateOrNull, type DeadlineKind } from '@/lib/crm/deadlines';
 import { sendLegalMail } from '@/lib/crm/legal-mail';
 import { parseBirthInput } from '@/lib/crm/birthdays';
-import { parseMinDeals } from '@/lib/crm/career';
+import { parseCoefficient, parseMinDeals } from '@/lib/crm/career';
 import { isChannel } from '@/lib/crm/channels';
 import { TEST_PUSH, parseSubscription } from '@/lib/crm/push-payload';
 import { pushTo } from '@/lib/crm/push';
@@ -456,8 +456,10 @@ export async function saveCareerLevel(data: FormData): Promise<void> {
   const min = parseMinDeals(text(data, 'min'));
   if (id && !UUID.test(id)) redirect(back(SETTINGS, { chyba: GENERIC }));
   if (min === undefined) redirect(back(SETTINGS, { chyba: 'Hranicu zadajte ako celé číslo od 0 do 100 000.' }));
+  const coef = parseCoefficient(text(data, 'coef'));
+  if (coef === undefined) redirect(back(SETTINGS, { chyba: 'Koeficient zadajte ako číslo väčšie ako 0 a najviac 1, napríklad 0.45.' }));
   const supa = await crmClient();
-  const { error } = await supa.rpc('save_career_level', { p_id: id || null, p_name: text(data, 'name'), p_min: min });
+  const { error } = await supa.rpc('save_career_level', { p_id: id || null, p_name: text(data, 'name'), p_min: min, p_coef: coef });
   if (error) redirect(back(SETTINGS, { chyba: friendlyError(error.message) }));
   redirect(back(SETTINGS, { ok: 'Kariérna úroveň je uložená.' }));
 }
