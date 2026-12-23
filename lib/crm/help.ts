@@ -163,7 +163,7 @@ export const HELP_SECTIONS: HelpSection[] = [
   {
     id: 'provizie', title: 'Provízie, výpis a denník', roles: ['broker', 'admin'],
     body: [
-      'Po uzavretí obchodu admin zaúčtuje províziu podľa faktúry. Váš podiel určuje hrubá provízia za predchádzajúcich 365 dní: pod 20 000 € je to 60 %, od 20 000 € je to 70 %. Viac ako 70 % nie je.',
+      'Po uzavretí obchodu admin zaúčtuje províziu podľa faktúry. Váš podiel určuje vaša kariérna úroveň, teda počet uzavretých obchodov pred týmto obchodom (predaj so spoluprácou je pol obchodu): od 40 % pre Juniora až po 70 % pre Elitného makléra. Viac ako 70 % nie je.',
       'Výpis provízií je výpis za mesiac alebo rok, dá sa vytlačiť alebo uložiť ako PDF. Denník pohybov ukazuje každú zmenu provízie (zaúčtovanie, opravu, výplatu).',
     ],
     link: { href: '/crm/provizie/', label: 'Provízie' },

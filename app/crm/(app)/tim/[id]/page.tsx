@@ -132,7 +132,7 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
             <label htmlFor="pct" className="mb-1.5 block text-base font-medium">Percento makléra (%)</label>
             <input id="pct" name="pct" inputMode="decimal" defaultValue={prof?.commission_pct != null ? String(prof.commission_pct).replace('.', ',') : ''} placeholder="napr. 60" className={inputStyles} />
           </div>
-          <p className="self-end text-base text-muted">Ak je percento vyplnené (1 až 70), použije sa namiesto pásma 60/70 % pri novom zaúčtovaní provízie. Už zaúčtované sa nemenia.</p>
+          <p className="self-end text-base text-muted">Ak je percento vyplnené (1 až 70), použije sa namiesto podielu z kariérnej úrovne pri novom zaúčtovaní provízie. Už zaúčtované sa nemenia.</p>
           <StaffProfileFields prefix="p" v={{ full_name: m.full_name, email: m.email, ...prof }} />
           <div className="sm:col-span-2"><Button type="submit">Uložiť kartu</Button></div>
         </form>

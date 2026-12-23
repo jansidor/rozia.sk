@@ -24,7 +24,7 @@ export default function CareerPage() {
           <ButtonLink href="#rozhovor" variant="secondary" size="lg">Dohodnúť 20-minútový rozhovor</ButtonLink>
         </div>
         <p className="mt-5 max-w-2xl text-muted">
-          Podiel rastie s vašou produkciou: 60 % a od 20 000 € provízie za rok 70 %. Pravidlá a všetky poplatky nájdete nižšie na jednej obrazovke.
+          Podiel rastie s počtom uzavretých obchodov: od 40 % pre začiatočníka až po 70 % od 33 obchodov. Pravidlá a všetky poplatky nájdete nižšie na jednej obrazovke.
         </p>
       </PageHeader>
 

@@ -157,7 +157,7 @@ export default async function CommissionStatement({ searchParams }: { searchPara
             <div><dt className="text-muted">Na vyplatenie</dt><dd className="text-xl font-semibold">{eur2(totals.unpaid)}</dd></div>
           </dl>
           <p className="mt-4 text-muted">
-            Provízie sú zaradené podľa dátumu uzavretia obchodu. Podiel makléra sa určil podľa jeho hrubej provízie za 365 dní pred uzavretím.
+            Provízie sú zaradené podľa dátumu uzavretia obchodu. Podiel makléra sa určil podľa jeho kariérnej úrovne v čase uzavretia.
             Sumy sú bez DPH, poplatok za platformu sa tu neodpočítava.
           </p>
         </article>
