@@ -60,7 +60,7 @@ begin
   if char_length(b) = 0 then raise exception 'Napíšte správu'; end if;
   if char_length(b) > 2000 or note_has_personal_number(b) then raise exception 'Do správy nezadávajte rodné číslo ani číslo dokladu'; end if;
   select * into m from mandates where id = p_mandate;
-  insert into mandate_messages (mandate_id, channel, author_id, body) values (p_mandate, p_channel, auth.uid(), b) returning mandate_messages.id into new_id;
+  insert into mandate_messages (mandate_id, channel, author_id, body, created_at) values (p_mandate, p_channel, auth.uid(), b, clock_timestamp()) returning mandate_messages.id into new_id;
   t := 'Nová správa k nehnuteľnosti: „' || left(coalesce(m.title, 'bez názvu'), 80) || '“';
   if r in ('lawyer', 'finance') or (r = 'admin' and m.broker_id is distinct from auth.uid()) then
     -- Píše protistrana: upozorní sa maklér náboru.
