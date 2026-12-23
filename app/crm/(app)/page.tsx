@@ -115,6 +115,11 @@ export default async function CrmHome() {
   const freshLeads = isBroker
     ? (((await supa.from('valuations').select('id, assigned_at, client:clients(full_name)').eq('assigned_to', me.id).eq('status', 'pridelene').gte('assigned_at', new Date(Date.now() - 3 * 86_400_000).toISOString()).order('assigned_at', { ascending: false }).limit(3)).data ?? []) as unknown as { id: string; assigned_at: string; client: { full_name: string } | { full_name: string }[] | null }[])
     : [];
+  const primaryRows = Math.min(dueList.length, 3) + (dueCount > 3 ? 1 : 0) + (urgent > 0 ? 1 : 0) + Math.min(freshLeads.length, 2);
+  const secondary = [
+    ...stalled.map((d) => ({ key: `d${d.id}`, href: `/crm/nabory/${d.id}/`, text: `Obchod stojí: ${d.title}`, hint: `${d.days} dní v kroku` })),
+    ...stale.map((r) => ({ key: `c${r.id}`, href: `/crm/klienti/${r.id}/`, text: `Ozvať sa: ${r.full_name}`, hint: staleLabel(r.days) })),
+  ].slice(0, Math.max(2, 7 - primaryRows));
   const steps = startSteps({ clients: nClients, mandates: nMandates, tasks: nTasks });
   // Narodeniny kolegov a vlastných klientov na najbližších 7 dní (upcoming_birthdays, 0064). Chyba (migrácia ešte nebeží) kartu len skryje.
   const birthdays: Birthday[] = me.role === 'broker' || me.role === 'admin'
@@ -151,11 +156,11 @@ export default async function CrmHome() {
       {isBroker && (
         <section aria-labelledby="dnes" className="mb-6 rounded-2xl border border-subtle bg-white p-5 shadow-card">
           <h2 id="dnes" className="text-xl font-semibold">Dnes na rade</h2>
-          {dueList.length === 0 && urgent === 0 && stale.length === 0 && stalled.length === 0 && freshLeads.length === 0 ? (
+          {dueList.length === 0 && urgent === 0 && secondary.length === 0 && freshLeads.length === 0 ? (
             <p className="mt-2 text-muted">Nič nehorí. Úlohy a termíny, ktoré treba riešiť, sa ukážu tu.</p>
           ) : (
             <ul className="mt-3 divide-y divide-subtle">
-              {dueList.map((t) => (
+              {dueList.slice(0, 3).map((t) => (
                 <li key={t.id}>
                   <Link href="/crm/ulohy/" className="flex min-h-11 items-center justify-between gap-3 py-2 hover:text-green-800">
                     <span>{t.title}</span>
@@ -163,7 +168,7 @@ export default async function CrmHome() {
                   </Link>
                 </li>
               ))}
-              {dueCount > dueList.length && <li><Link href="/crm/ulohy/" className="flex min-h-11 items-center py-2 font-semibold text-green-800 underline underline-offset-2">Ďalších {dueCount - dueList.length} úloh</Link></li>}
+              {dueCount > 3 && <li><Link href="/crm/ulohy/" className="flex min-h-11 items-center py-2 font-semibold text-green-800 underline underline-offset-2">Ďalších {dueCount - 3} úloh</Link></li>}
               {urgent > 0 && (
                 <li>
                   <Link href="/crm/terminy/" className="flex min-h-11 items-center justify-between gap-3 py-2 hover:text-green-800">
@@ -172,7 +177,7 @@ export default async function CrmHome() {
                   </Link>
                 </li>
               )}
-              {freshLeads.map((v) => {
+              {freshLeads.slice(0, 2).map((v) => {
                 const w = waitInfo(v.assigned_at, new Date());
                 const name = (Array.isArray(v.client) ? v.client[0] : v.client)?.full_name ?? 'klient';
                 return (
@@ -184,23 +189,15 @@ export default async function CrmHome() {
                   </li>
                 );
               })}
-              {stalled.slice(0, 3).map((d) => (
-                <li key={d.id}>
-                  <Link href={`/crm/nabory/${d.id}/`} className="flex min-h-11 items-center justify-between gap-3 py-2 hover:text-green-800">
-                    <span>Obchod stojí: {d.title}</span>
-                    <span className="shrink-0 text-muted">{d.days} dní v kroku</span>
+              {/* Menej naliehavé (stojace obchody, klienti bez kontaktu) vyplnia len voľné miesto do 7 riadkov. */}
+              {secondary.map((x) => (
+                <li key={x.key}>
+                  <Link href={x.href} className="flex min-h-11 items-center justify-between gap-3 py-2 hover:text-green-800">
+                    <span>{x.text}</span>
+                    <span className="shrink-0 text-muted">{x.hint}</span>
                   </Link>
                 </li>
               ))}
-              {stale.slice(0, 5).map((r) => (
-                <li key={r.id}>
-                  <Link href={`/crm/klienti/${r.id}/`} className="flex min-h-11 items-center justify-between gap-3 py-2 hover:text-green-800">
-                    <span>Ozvať sa: {r.full_name}</span>
-                    <span className="shrink-0 text-muted">{staleLabel(r.days)}</span>
-                  </Link>
-                </li>
-              ))}
-              {stale.length > 5 && <li><Link href="/crm/klienti/" className="flex min-h-11 items-center py-2 font-semibold text-green-800 underline underline-offset-2">Ďalších {stale.length - 5} klientov bez kontaktu</Link></li>}
             </ul>
           )}
         </section>
