@@ -16,6 +16,7 @@ import { addDaysIso, todayBratislava } from '@/lib/crm/tasks';
 import { loadOpenDeadlines } from '@/lib/crm/deadline-load';
 import { urgentCount } from '@/lib/crm/deadlines';
 import { Button } from '@/components/ui/button';
+import { waitInfo } from '@/lib/crm/waiting';
 import { stalledDeals } from '@/lib/crm/pipeline';
 import { staleClients, staleLabel, STALE_DAYS, type StaleClient, type StaleTouch } from '@/lib/crm/stale';
 
@@ -110,6 +111,10 @@ export default async function CrmHome() {
   const stalled = isBroker
     ? stalledDeals(((await supa.from('mandates').select('id, title, deal_step_at, updated_at').eq('broker_id', me.id).eq('status', 'aktivny').limit(200)).data ?? []) as { id: string; title: string; deal_step_at: string | null; updated_at: string }[], new Date())
     : [];
+  // Nové dopyty pridelené maklérovi za posledné 3 dni (čakajú na prvý kontakt).
+  const freshLeads = isBroker
+    ? (((await supa.from('valuations').select('id, assigned_at, client:clients(full_name)').eq('assigned_to', me.id).eq('status', 'pridelene').gte('assigned_at', new Date(Date.now() - 3 * 86_400_000).toISOString()).order('assigned_at', { ascending: false }).limit(3)).data ?? []) as unknown as { id: string; assigned_at: string; client: { full_name: string } | { full_name: string }[] | null }[])
+    : [];
   const steps = startSteps({ clients: nClients, mandates: nMandates, tasks: nTasks });
   // Narodeniny kolegov a vlastných klientov na najbližších 7 dní (upcoming_birthdays, 0064). Chyba (migrácia ešte nebeží) kartu len skryje.
   const birthdays: Birthday[] = me.role === 'broker' || me.role === 'admin'
@@ -146,7 +151,7 @@ export default async function CrmHome() {
       {isBroker && (
         <section aria-labelledby="dnes" className="mb-6 rounded-2xl border border-subtle bg-white p-5 shadow-card">
           <h2 id="dnes" className="text-xl font-semibold">Dnes na rade</h2>
-          {dueList.length === 0 && urgent === 0 && stale.length === 0 && stalled.length === 0 ? (
+          {dueList.length === 0 && urgent === 0 && stale.length === 0 && stalled.length === 0 && freshLeads.length === 0 ? (
             <p className="mt-2 text-muted">Nič nehorí. Úlohy a termíny, ktoré treba riešiť, sa ukážu tu.</p>
           ) : (
             <ul className="mt-3 divide-y divide-subtle">
@@ -167,6 +172,18 @@ export default async function CrmHome() {
                   </Link>
                 </li>
               )}
+              {freshLeads.map((v) => {
+                const w = waitInfo(v.assigned_at, new Date());
+                const name = (Array.isArray(v.client) ? v.client[0] : v.client)?.full_name ?? 'klient';
+                return (
+                  <li key={v.id}>
+                    <Link href={`/crm/ocenenia/${v.id}/`} className="flex min-h-11 items-center justify-between gap-3 py-2 hover:text-green-800">
+                      <span>Nový dopyt: zavolať {name}</span>
+                      <span className={'shrink-0 ' + (w?.level === 'late' ? 'font-semibold text-danger' : 'text-muted')}>{w?.label.replace('čaká', 'pridelené pred') ?? ''}</span>
+                    </Link>
+                  </li>
+                );
+              })}
               {stalled.slice(0, 3).map((d) => (
                 <li key={d.id}>
                   <Link href={`/crm/nabory/${d.id}/`} className="flex min-h-11 items-center justify-between gap-3 py-2 hover:text-green-800">
