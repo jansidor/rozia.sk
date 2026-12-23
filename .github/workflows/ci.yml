@@ -125,6 +125,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_47.sql
       - name: Testy (0062 - šifrovanie dokumentov)
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_48.sql
+      - name: Testy (0063 - tipéri)
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_49.sql
       - name: Migrácie sú opakovateľné (0003 až 0037, 0060 a 0062 druhýkrát) a seed pobočiek
         run: |
           psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0003_hardening.sql

@@ -1005,10 +1005,35 @@ export async function saveCaseTerms(data: FormData): Promise<void> {
   const parsed = parseCaseForm({ cooperation: text(data, 'cooperation'), share: text(data, 'share'), tip: text(data, 'tip'), tip_pct: text(data, 'tip_pct') });
   if (!parsed.ok) redirect(back(page, { chyba: parsed.error }));
   const supa = await crmClient();
-  const { error } = await supa.rpc('save_case_terms', { p_mandate: id, p_cooperation: parsed.cooperation, p_share: parsed.share, p_tip: parsed.tip, p_tip_pct: parsed.tipPct });
+  // Tipér: vybraný zo zoznamu, alebo nový (externý meno + kontakt, alebo kolega). Nový sa pridá len pri zapnutom tipérstve.
+  let tipper = text(data, 'tipper');
+  if (parsed.tip && tipper === 'new') {
+    const kind = text(data, 'new_kind') === 'kolega' ? 'kolega' : 'externy';
+    const staffId = text(data, 'new_staff');
+    if (kind === 'kolega' && !UUID.test(staffId)) redirect(back(page, { chyba: 'Vyberte kolegu, ktorý je tipér.' }));
+    if (kind === 'externy' && text(data, 'new_name').length < 2) redirect(back(page, { chyba: 'Zadajte meno tipéra.' }));
+    const { data: created, error: addErr } = await supa.rpc('add_tipper', { p_kind: kind, p_name: text(data, 'new_name'), p_staff: kind === 'kolega' ? staffId : null, p_contact: text(data, 'new_contact') || null });
+    if (addErr) redirect(back(page, { chyba: friendlyError(addErr.message) }));
+    tipper = String(created);
+  }
+  if (tipper && !UUID.test(tipper)) redirect(back(page, { chyba: GENERIC }));
+  const { error } = await supa.rpc('save_case_terms', { p_mandate: id, p_cooperation: parsed.cooperation, p_share: parsed.share, p_tip: parsed.tip, p_tip_pct: parsed.tipPct, p_tipper: parsed.tip && tipper ? tipper : null });
   if (error) redirect(back(page, { chyba: friendlyError(error.message) }));
   revalidatePath(page);
   redirect(back(page, { ok: 'Obchodný prípad je uložený.' }));
+}
+
+/** Admin vypne alebo zapne tipéra (set_tipper_active, 0063). */
+export async function setTipperActive(data: FormData): Promise<void> {
+  await requireStaff('admin');
+  const id = text(data, 'id');
+  const SETTINGS = '/crm/nastavenia/';
+  if (!UUID.test(id)) redirect(back(SETTINGS, { chyba: GENERIC }));
+  const supa = await crmClient();
+  const active = text(data, 'active') === '1';
+  const { error } = await supa.rpc('set_tipper_active', { p_id: id, p_active: active });
+  if (error) redirect(back(SETTINGS, { chyba: friendlyError(error.message) }));
+  redirect(back(SETTINGS, { ok: active ? 'Tipér je zapnutý.' : 'Tipér je vypnutý, na starých prípadoch ostáva.' }));
 }
 
 /** Uloží kritérium, čo klient hľadá (save_client_wish, 0046). */
