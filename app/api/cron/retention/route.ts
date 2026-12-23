@@ -27,6 +27,28 @@ async function purgeFiles(db: SupabaseClient): Promise<number> {
   }
 }
 
+/**
+ * Zmaže dočasné nahrania dokumentov (tmp/ v buckete náborov) staršie ako 24 hodín. Pri zapnutom šifrovaní tam krátko leží nezašifrovaná
+ * kópia; bežne ju server zmaže hneď po spracovaní, toto je poistka pre prípad pádu alebo nedokončeného nahrávania. Chyba údržbu nezastaví.
+ */
+async function purgeTempUploads(db: SupabaseClient): Promise<number> {
+  try {
+    const bucket = db.storage.from('crm-mandate-files');
+    const cutoff = Date.now() - 24 * 3600 * 1000;
+    const { data: folders } = await bucket.list('tmp', { limit: 200 });
+    const stale: string[] = [];
+    for (const folder of folders ?? []) {
+      const { data: files } = await bucket.list(`tmp/${folder.name}`, { limit: 200 });
+      for (const f of files ?? []) if (f.created_at && Date.parse(f.created_at) < cutoff) stale.push(`tmp/${folder.name}/${f.name}`);
+    }
+    if (stale.length === 0) return 0;
+    const { error } = await bucket.remove(stale);
+    return error ? 0 : stale.length;
+  } catch {
+    return 0;
+  }
+}
+
 export async function GET(request: Request): Promise<Response> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -37,7 +59,7 @@ export async function GET(request: Request): Promise<Response> {
       const db = createClient(url, key, { auth: { persistSession: false } });
       const { data, error } = await db.rpc('run_retention');
       if (error) throw new Error('rpc failed');
-      return { ...((data ?? {}) as Record<string, unknown>), files_purged: await purgeFiles(db) };
+      return { ...((data ?? {}) as Record<string, unknown>), files_purged: await purgeFiles(db), temp_uploads_purged: await purgeTempUploads(db) };
     },
   });
 }

@@ -46,6 +46,7 @@ export const KNOWN: readonly string[] = [
   'Právnik môže nahrať len návrh zmluvy alebo iný dokument',
   'Súbor je väčší ako 4 MB',
   'Súbor je väčší ako 20 MB',
+  'Neplatné šifrovanie súboru',
   'Súbor môže zmazať len ten, kto ho nahral',
   'Súbor neexistuje',
   'Súbory sú u právnika v spracovaní',
