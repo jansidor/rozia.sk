@@ -26,8 +26,8 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const usage = new Map<string, number>();
   for (const r of (usedData ?? []) as { tipper_id: string }[]) usage.set(r.tipper_id, (usage.get(r.tipper_id) ?? 0) + 1);
   const tippers = (tipperData ?? []) as { id: string; kind: string; full_name: string; contact: string | null; active: boolean }[];
-  const { data: levelData } = await supa.from('career_levels').select('id, name, min_deals').order('min_deals');
-  const levels = (levelData ?? []) as { id: string; name: string; min_deals: number }[];
+  const { data: levelData } = await supa.from('career_levels').select('id, name, min_deals, coefficient').order('min_deals');
+  const levels = (levelData ?? []) as { id: string; name: string; min_deals: number; coefficient: number | null }[];
   const rows = (data ?? []) as { key: string; value: unknown; updated_at: string }[];
   const get = (k: string) => rows.find((r) => r.key === k);
   const mode = String(get('assignment_mode')?.value ?? 'manual');
@@ -80,7 +80,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
 
       <section className="mt-6 rounded-2xl border border-subtle bg-white p-5 shadow-card" aria-labelledby="kariera">
         <h2 id="kariera" className="text-xl font-semibold">Kariérne úrovne</h2>
-        <p className="mt-1 text-muted">Úroveň makléra je najvyššia, ktorej hranica počtu uzavretých obchodov je splnená. Počítajú sa obchody v Rozii a obchody z minulosti zadané v karte používateľa. Úrovne nemenia províziu, len ukazujú kariérny stav.</p>
+        <p className="mt-1 text-muted">Úroveň makléra je najvyššia, ktorej hranica počtu uzavretých obchodov je splnená. Počítajú sa obchody v Rozii a obchody z minulosti zadané v karte používateľa. Koeficient (napr. 0.45) sa len zobrazí na Prehľade. Úrovne ani koeficient nemenia províziu, len ukazujú kariérny stav.</p>
         {levels.length === 0 ? <p className="mt-3 text-muted">Zatiaľ nie sú nastavené žiadne úrovne.</p> : (
           <ul className="mt-3 divide-y divide-subtle">
             {levels.map((l) => (
@@ -89,6 +89,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
                   <input type="hidden" name="id" value={l.id} />
                   <div><label htmlFor={`ln-${l.id}`} className="mb-1.5 block text-base font-medium">Názov</label><input id={`ln-${l.id}`} name="name" defaultValue={l.name} maxLength={60} required className={`${inputStyles} w-48`} /></div>
                   <div><label htmlFor={`lm-${l.id}`} className="mb-1.5 block text-base font-medium">Od počtu obchodov</label><input id={`lm-${l.id}`} name="min" inputMode="numeric" defaultValue={l.min_deals} required className={`${inputStyles} w-32`} /></div>
+                  <div><label htmlFor={`lc-${l.id}`} className="mb-1.5 block text-base font-medium">Koeficient (len zobrazenie)</label><input id={`lc-${l.id}`} name="coef" inputMode="decimal" defaultValue={l.coefficient ?? ''} className={`${inputStyles} w-32`} /></div>
                   <Button type="submit" variant="secondary">Uložiť</Button>
                 </form>
                 <form action={deleteCareerLevel}><input type="hidden" name="id" value={l.id} /><Button type="submit" variant="secondary">Zmazať</Button></form>
@@ -99,6 +100,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         <form action={saveCareerLevel} className="mt-4 flex flex-wrap items-end gap-3 border-t border-subtle pt-4">
           <div><label htmlFor="new-level-name" className="mb-1.5 block text-base font-medium">Nová úroveň</label><input id="new-level-name" name="name" maxLength={60} required className={`${inputStyles} w-48`} /></div>
           <div><label htmlFor="new-level-min" className="mb-1.5 block text-base font-medium">Od počtu obchodov</label><input id="new-level-min" name="min" inputMode="numeric" required className={`${inputStyles} w-32`} /></div>
+          <div><label htmlFor="new-level-coef" className="mb-1.5 block text-base font-medium">Koeficient (nepovinný)</label><input id="new-level-coef" name="coef" inputMode="decimal" className={`${inputStyles} w-32`} /></div>
           <Button type="submit">Pridať úroveň</Button>
         </form>
       </section>
