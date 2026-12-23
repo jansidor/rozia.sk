@@ -15,6 +15,7 @@ import { addDaysIso, todayBratislava } from '@/lib/crm/tasks';
 import { loadOpenDeadlines } from '@/lib/crm/deadline-load';
 import { urgentCount } from '@/lib/crm/deadlines';
 import { Button } from '@/components/ui/button';
+import { staleClients, staleLabel, STALE_DAYS, type StaleClient, type StaleTouch } from '@/lib/crm/stale';
 
 export const metadata: Metadata = { title: 'Prehľad' };
 
@@ -83,6 +84,26 @@ export default async function CrmHome() {
   const dueList = ((dueTasks?.data ?? []) as { id: string; title: string; due_date: string }[]);
   const dueCount = dueTasks?.count ?? 0;
   const urgent = urgentCount([...openDeadlines], today);
+  // Klienti bez kontaktu 21+ dní (poznámka alebo úloha), bez otvorenej úlohy; najviac 200 najstarších klientov makléra.
+  let stale: ReturnType<typeof staleClients> = [];
+  if (isBroker && nClients > 0) {
+    const cutoff = addDaysIso(today, -STALE_DAYS);
+    const { data: cl } = await supa.from('clients').select('id, full_name, created_at').eq('owner_id', me.id).is('anonymized_at', null).lte('created_at', cutoff + 'T23:59:59Z').order('created_at').limit(200);
+    const clients = (cl ?? []) as StaleClient[];
+    if (clients.length > 0) {
+      const ids = clients.map((x) => x.id);
+      const [notes, tasks] = await Promise.all([
+        supa.from('client_notes').select('client_id, created_at').in('client_id', ids).gte('created_at', cutoff),
+        supa.from('crm_tasks').select('client_id, created_at, done_at').in('client_id', ids).or(`done_at.is.null,created_at.gte.${cutoff},done_at.gte.${cutoff}`),
+      ]);
+      const touches: StaleTouch[] = [
+        ...((notes.data ?? []) as { client_id: string; created_at: string }[]).map((n) => ({ client_id: n.client_id, at: n.created_at })),
+        ...((tasks.data ?? []) as { client_id: string; created_at: string; done_at: string | null }[]).map((t) => ({ client_id: t.client_id, at: t.done_at ?? t.created_at })),
+      ];
+      const open = new Set(((tasks.data ?? []) as { client_id: string; done_at: string | null }[]).filter((t) => !t.done_at).map((t) => t.client_id));
+      stale = staleClients(clients, touches, open, today);
+    }
+  }
   const steps = startSteps({ clients: nClients, mandates: nMandates, tasks: nTasks });
 
   return (
@@ -115,7 +136,7 @@ export default async function CrmHome() {
       {isBroker && (
         <section aria-labelledby="dnes" className="mb-6 rounded-2xl border border-subtle bg-white p-5 shadow-card">
           <h2 id="dnes" className="text-xl font-semibold">Dnes na rade</h2>
-          {dueList.length === 0 && urgent === 0 ? (
+          {dueList.length === 0 && urgent === 0 && stale.length === 0 ? (
             <p className="mt-2 text-muted">Nič nehorí. Úlohy a termíny, ktoré treba riešiť, sa ukážu tu.</p>
           ) : (
             <ul className="mt-3 divide-y divide-subtle">
@@ -136,6 +157,15 @@ export default async function CrmHome() {
                   </Link>
                 </li>
               )}
+              {stale.slice(0, 5).map((r) => (
+                <li key={r.id}>
+                  <Link href={`/crm/klienti/${r.id}/`} className="flex min-h-11 items-center justify-between gap-3 py-2 hover:text-green-800">
+                    <span>Ozvať sa: {r.full_name}</span>
+                    <span className="shrink-0 text-muted">{staleLabel(r.days)}</span>
+                  </Link>
+                </li>
+              ))}
+              {stale.length > 5 && <li><Link href="/crm/klienti/" className="flex min-h-11 items-center py-2 font-semibold text-green-800 underline underline-offset-2">Ďalších {stale.length - 5} klientov bez kontaktu</Link></li>}
             </ul>
           )}
         </section>
