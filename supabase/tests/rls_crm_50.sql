@@ -20,12 +20,12 @@ insert into staff (id, branch_id, role, full_name, email) values
   ('00000000-0000-0000-0000-0000000064f1', null, 'finance', 'Financie T64', 'f1@t64');
 -- Kolega Dva má narodeniny o 3 dni, admin o 20 dní
 insert into staff_profiles (staff_id, birth_date) values
-  ('00000000-0000-0000-0000-0000000064b2', (current_date + 3) - interval '35 years'),
-  ('00000000-0000-0000-0000-0000000064a1', (current_date + 20) - interval '50 years');
+  ('00000000-0000-0000-0000-0000000064b2', ((now() at time zone 'Europe/Bratislava')::date + 3) - interval '35 years'),
+  ('00000000-0000-0000-0000-0000000064a1', ((now() at time zone 'Europe/Bratislava')::date + 20) - interval '50 years');
 insert into clients (id, owner_id, branch_id, full_name, birth_date) values
-  ('00000000-0000-0000-0000-00000064d001', '00000000-0000-0000-0000-0000000064b1', '00000000-0000-0000-0000-00000064c001', 'Klient Jeden', (current_date + 1) - interval '40 years'),
-  ('00000000-0000-0000-0000-00000064d002', '00000000-0000-0000-0000-0000000064b2', '00000000-0000-0000-0000-00000064c001', 'Klient Dva', current_date - interval '30 years'),
-  ('00000000-0000-0000-0000-00000064d003', '00000000-0000-0000-0000-0000000064b1', '00000000-0000-0000-0000-00000064c001', 'Klient Včera', (current_date - 1) - interval '30 years');
+  ('00000000-0000-0000-0000-00000064d001', '00000000-0000-0000-0000-0000000064b1', '00000000-0000-0000-0000-00000064c001', 'Klient Jeden', ((now() at time zone 'Europe/Bratislava')::date + 1) - interval '40 years'),
+  ('00000000-0000-0000-0000-00000064d002', '00000000-0000-0000-0000-0000000064b2', '00000000-0000-0000-0000-00000064c001', 'Klient Dva', (now() at time zone 'Europe/Bratislava')::date - interval '30 years'),
+  ('00000000-0000-0000-0000-00000064d003', '00000000-0000-0000-0000-0000000064b1', '00000000-0000-0000-0000-00000064c001', 'Klient Včera', ((now() at time zone 'Europe/Bratislava')::date - 1) - interval '30 years');
 
 do $$
 declare
@@ -44,7 +44,7 @@ begin
   select count(*) into n from upcoming_birthdays(7) where who = 'Klient Včera'; assert n = 0, 'A2 včerajšie narodeniny nie sú v zozname';
   select count(*) into n from upcoming_birthdays(30) where who = 'Admin T64'; assert n = 1, 'A3 po rozšírení na 30 dní je vidno aj admina';
   select count(*) into n from upcoming_birthdays(7) where who = 'Maklér Jeden'; assert n = 0, 'A4 vlastné narodeniny sa nezobrazujú';
-  select kind, on_date into txt, d from upcoming_birthdays(7) where who = 'Klient Jeden'; assert txt = 'klient' and d = current_date + 1, 'A5 druh a dátum';
+  select kind, on_date into txt, d from upcoming_birthdays(7) where who = 'Klient Jeden'; assert txt = 'klient' and d = (now() at time zone 'Europe/Bratislava')::date + 1, 'A5 druh a dátum';
   perform pg_temp.login(b2);
   select count(*) into n from upcoming_birthdays(7) where who = 'Klient Dva'; assert n = 1, 'A6 dnešné narodeniny klienta 2 vidí jeho maklér';
   select count(*) into n from upcoming_birthdays(7) where who = 'Klient Jeden'; assert n = 0, 'A7 klienta kolegu nevidí';

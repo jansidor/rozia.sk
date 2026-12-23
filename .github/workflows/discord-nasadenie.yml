@@ -1,0 +1,47 @@
+name: Discord – výsledok nasadenia
+
+# Vercel hlási výsledok nasadenia ako commit status s kontextom "Vercel" (nie ako GitHub Deployment).
+# Správa ide do Discordu cez tajomstvo DISCORD_WEBHOOK_URL (Settings → Secrets and variables → Actions).
+# Adresa webhooku nesmie byť v kóde ani v logoch.
+# Workflow na `status` beží vždy z predvolenej vetvy (main).
+on:
+  status:
+
+permissions: {}
+
+jobs:
+  discord:
+    # Úspech hlásime len pre ostré nasadenie (commit je na main), zlyhanie z akejkoľvek vetvy.
+    if: >-
+      github.event.context == 'Vercel' && (
+        (github.event.state == 'success' && contains(join(github.event.branches.*.name, ','), 'main')) ||
+        github.event.state == 'failure' || github.event.state == 'error')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pošli správu na Discord
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          STATE: ${{ github.event.state }}
+          SHA: ${{ github.event.sha }}
+          BRANCHES: ${{ join(github.event.branches.*.name, ', ') }}
+          TARGET_URL: ${{ github.event.target_url }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then
+            echo "DISCORD_WEBHOOK_URL nie je nastavené, správa sa nepošle."
+            exit 0
+          fi
+          if [ "$STATE" = "success" ]; then
+            ICON="✅"; TEXT="Nasadené na ostrý web"; COLOR=3066993
+          else
+            ICON="❌"; TEXT="Nasadenie zlyhalo"; COLOR=15158332
+          fi
+          SHORT="${SHA:0:7}"
+          PAYLOAD=$(jq -n \
+            --arg title "$ICON $TEXT" \
+            --arg branches "${BRANCHES:-neznáma vetva}" \
+            --arg short "$SHORT" --arg sha "$SHA" --arg repo "$REPO" \
+            --arg url "$TARGET_URL" \
+            --argjson color "$COLOR" \
+            '{embeds:[{title:$title, description:("Vetva: `" + $branches + "`\nCommit: [`" + $short + "`](https://github.com/" + $repo + "/commit/" + $sha + ")"), color:$color} + (if $url != "" then {url:$url} else {} end)]}')
+          curl -sS --fail-with-body -H "Content-Type: application/json" -d "$PAYLOAD" "$WEBHOOK" > /dev/null
