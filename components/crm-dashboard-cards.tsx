@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { ArrowRight, Building2, CalendarX, Gift, Home, Trophy, UserRound } from 'lucide-react';
 import { birthdayHref, birthdayLabel, daysUntilBirthday, type Birthday } from '@/lib/crm/birthdays';
-import { careerProgress, coefText, type CareerStatus } from '@/lib/crm/career';
+import { careerProgress, coefText, dealsNum, type CareerStatus } from '@/lib/crm/career';
 import { careerFooter, euroText, nearLevelLine } from '@/lib/crm/dashboard';
+import { initials, RANKING_TABS, ratioText, type RankingKey, type RankingRow } from '@/lib/crm/ranking';
 
 const card = 'rounded-2xl border border-subtle bg-white shadow-card';
 
@@ -104,7 +105,7 @@ export function CareerCard({ career }: { career: CareerStatus | null }) {
               {coefText(career.level_coef)}<ArrowRight aria-hidden className="size-6 text-muted" />{coefText(career.next_coef)}
             </p>
           )}
-          <p className="mt-3 text-center text-lg">{prog.done} z {prog.need} {prog.need === 1 ? 'obchodu' : 'obchodov'}</p>
+          <p className="mt-3 text-center text-lg">{dealsNum(prog.done)} z {dealsNum(prog.need)} {prog.need === 1 ? 'obchodu' : 'obchodov'}</p>
           <div role="progressbar" aria-valuemin={0} aria-valuemax={prog.need} aria-valuenow={prog.done} aria-label="Postup na vyššiu pozíciu" className="mt-2 h-5 overflow-hidden rounded-full bg-surface">
             <div className="h-full rounded-full bg-green-500" style={{ width: `${Math.round(prog.ratio * 100)}%` }} />
           </div>
@@ -117,6 +118,57 @@ export function CareerCard({ career }: { career: CareerStatus | null }) {
         </>
       )}
       {footer && <p className="mt-5 rounded-xl bg-green-950 p-4 text-center font-semibold text-white">{footer}</p>}
+    </section>
+  );
+}
+
+/** Rebríček maklérov: záložka určuje, podľa čoho sa počíta poradie. Maklér vidí len svoj riadok, admin všetkých (rozhoduje databáza). */
+export function RankingCard({ rows, tab, photos, days, baseQuery }: { rows: RankingRow[]; tab: RankingKey; photos: Map<string, string>; days: number; baseQuery: string }) {
+  const tabCls = (on: boolean) => 'inline-flex min-h-11 shrink-0 items-center border-b-2 px-4 font-semibold ' + (on ? 'border-green-700 text-green-700' : 'border-transparent text-green-950 hover:text-green-700');
+  const th = 'whitespace-nowrap px-3 py-3 text-left text-base font-semibold uppercase tracking-wide';
+  const td = 'whitespace-nowrap px-3 py-3 text-lg';
+  return (
+    <section aria-labelledby="rebricek" className={`${card} mb-6 p-5`}>
+      <h2 id="rebricek" className="text-xl font-semibold">Rebríček maklérov</h2>
+      <p className="mt-1 text-muted">Za posledných {days} dní. Poradie podľa záložky: {RANKING_TABS.find((t) => t.key === tab)!.label}.</p>
+      <nav aria-label="Poradie podľa" className="-mx-1 mt-3 flex overflow-x-auto border-b border-subtle">
+        {RANKING_TABS.map((t) => (
+          <Link key={t.key} href={`/crm/?${baseQuery}rebricek=${t.key}`} replace aria-current={t.key === tab ? 'true' : undefined} className={tabCls(t.key === tab)}>{t.label}</Link>
+        ))}
+      </nav>
+      {rows.length === 0 ? (
+        <p className="mt-4 text-muted">Zatiaľ bez údajov.</p>
+      ) : (
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full min-w-[44rem] border-collapse">
+            <thead>
+              <tr className="border-b border-subtle">
+                <th scope="col" className={th}>Pozícia</th><th scope="col" className={th}>Meno</th><th scope="col" className={th}>Nabraté</th><th scope="col" className={th}>Predané</th>
+                <th scope="col" className={th}>Netto</th><th scope="col" className={th}>Brutto</th><th scope="col" className={th}>Očakávané provízie</th><th scope="col" className={th}>Ratio</th><th scope="col" className={th}>Počet spoluprác</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.staff_id} className="border-b border-subtle">
+                  <td className={`${td} text-center text-2xl font-semibold text-muted`}>{r.pos}</td>
+                  <td className={td}>
+                    <span className="flex items-center gap-3">
+                      {photos.get(r.staff_id)
+                        // eslint-disable-next-line @next/next/no-img-element
+                        ? <img src={photos.get(r.staff_id)} alt="" className="size-11 rounded-full object-cover" />
+                        : <span aria-hidden className="grid size-11 place-items-center rounded-full bg-green-950 font-semibold text-white">{initials(r.full_name)}</span>}
+                      {r.full_name}
+                    </span>
+                  </td>
+                  <td className={td}>{r.acquired}</td><td className={td}>{r.sold}</td>
+                  <td className={td}>{euroText(Number(r.net))}</td><td className={td}>{euroText(Number(r.gross))}</td><td className={td}>{euroText(Number(r.expected))}</td>
+                  <td className={td}>{ratioText(r.ratio)}</td><td className={td}>{r.collabs}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   );
 }

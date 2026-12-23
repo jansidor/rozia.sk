@@ -39,3 +39,40 @@ describe('prehľad podľa starého CRM', () => {
     expect(nameDayLine('Nadežda', 'Adam')).toEqual({ today: 'Nadežda', tomorrow: 'Adam' });
   });
 });
+
+import { nameDayFor } from '@/lib/crm/name-days';
+describe('kalendár mien', () => {
+  it('dni zo starého CRM a sviatky', () => {
+    expect(nameDayFor('2026-12-23')).toBe('Nadežda');
+    expect(nameDayFor('2026-12-24')).toBe('Adam a Eva');
+    expect(nameDayFor('2026-01-14')).toBe('Radovan');
+    expect(nameDayFor('2028-02-29')).toBe('Radomír');
+    expect(nameDayFor('2026-12-25')).toBeNull();
+    expect(nameDayFor('2026-02-30')).toBeNull();
+  });
+});
+
+import { initials, parseRankingKey, ratioText } from '@/lib/crm/ranking';
+describe('rebríček', () => {
+  it('záložka, ratio a iniciály', () => {
+    expect(parseRankingKey('netto')).toBe('netto');
+    expect(parseRankingKey('x')).toBe('nabrate');
+    expect(ratioText(0)).toBe('0%');
+    expect(ratioText('0.3333')).toBe('33%');
+    expect(initials('Radovan Vaník')).toBe('RV');
+  });
+  it('databáza vracia makléra len jeho riadok', async () => {
+    const { readFileSync } = await import('node:fs');
+    const sql = readFileSync('supabase/migrations/0067_dashboard_crm2.sql', 'utf8');
+    expect(sql).toContain('where app_is_admin() or r.sid = auth.uid()');
+    expect(sql).toContain("not in ('broker', 'admin')");
+  });
+});
+
+describe('polovičný obchod pri spolupráci', () => {
+  it('postup a veta s desatinným počtom', () => {
+    const s = { deals: 1.5, level_name: 'Junior maklér', level_min: 0, next_name: 'Maklér', next_min: 3, level_coef: null, next_coef: null };
+    expect(careerProgress(s)?.done).toBe(1.5);
+    expect(careerFooter(s)).toBe('Na postup do vyššej pozície ti chýba ešte 1,5 úspešného obchodu. Držíme palce!');
+  });
+});

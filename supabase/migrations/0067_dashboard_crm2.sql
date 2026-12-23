@@ -1,4 +1,4 @@
--- Rozia CRM – 0067: Prehľad podľa starého CRM (karta pozície, počet nehnuteľností, meniny).
+-- Rozia CRM – 0067: Prehľad podľa starého CRM (karta pozície, počet nehnuteľností).
 -- Nadväzuje na 0002 až 0066. Nič nemaže, údaje ostávajú. Bezpečné spustiť opakovane.
 -- Koeficient úrovne je len na zobrazenie (napr. 0.4 → 0.45 ako v starom CRM). Províziu a pásma 60/70 % (0018) nemení.
 
@@ -32,14 +32,15 @@ grant execute on function save_career_level(uuid, text, int, numeric) to authent
 -- Kariérny stav aj s koeficientmi (zmenil sa návratový typ, preto drop).
 drop function if exists career_status(uuid);
 create or replace function career_status(p_staff uuid)
-  returns table (deals int, level_name text, level_min int, next_name text, next_min int, level_coef numeric, next_coef numeric)
+  returns table (deals numeric, level_name text, level_min int, next_name text, next_min int, level_coef numeric, next_coef numeric)
   language plpgsql stable security definer set search_path = public as
 $$
-declare total int;
+declare total numeric;
 begin
   if coalesce(app_role(), '') not in ('broker', 'admin') then raise exception 'Nedostatočné oprávnenie'; end if;
   if p_staff is distinct from auth.uid() and not app_is_admin() then raise exception 'Nedostatočné oprávnenie'; end if;
-  total := (select count(*) from mandates where broker_id = p_staff and status = 'predany' and anonymized_at is null)::int
+  -- Predaj so spoluprácou makléra s iným maklérom (mandates.cooperation) sa počíta ako 0,5 obchodu, ostatné ako 1.
+  total := coalesce((select sum(case when cooperation then 0.5 else 1 end) from mandates where broker_id = p_staff and status = 'predany' and anonymized_at is null), 0)
          + coalesce((select past_closed_cases from staff_profiles where staff_id = p_staff), 0);
   return query
   select total,
@@ -64,13 +65,42 @@ end $$;
 revoke all on function office_active_mandates() from public, anon, authenticated;
 grant execute on function office_active_mandates() to authenticated;
 
--- Meniny: tabuľku naplní správca jednorazovo (export zo starého CRM, tabuľka meniny). Kým je prázdna, riadok sa na Prehľade nezobrazí.
-create table if not exists name_days (
-  month int not null check (month between 1 and 12),
-  day int not null check (day between 1 and 31),
-  names text not null check (char_length(names) between 1 and 200),
-  primary key (month, day)
-);
-alter table name_days enable row level security;
-drop policy if exists "staff read name days" on name_days;
-create policy "staff read name days" on name_days for select to authenticated using (app_role() in ('broker', 'admin'));
+-- Rebríček maklérov na Prehľade (karta so záložkami Nabraté / Predané / Netto / Brutto / Očakávané provízie).
+-- Poradie počíta databáza nad všetkými maklérmi a adminmi s aktivitou v období; maklér dostane späť LEN svoj riadok (cudzie sumy mu nepríjdu ani v odpovedi),
+-- admin všetky riadky (rovnako ako stránka Výkon). Financie a právnik nič.
+-- Nabraté = nábory vytvorené v období; Predané = nábory v stave predaný s uzavretím v období; Netto/Brutto = zaúčtované provízie (deal_commissions) s uzavretím v období
+-- (netto = podiel makléra, brutto = hrubá provízia kancelárie); Očakávané = cena × provízia % aktívnych náborov (len tam, kde sú oba údaje);
+-- Ratio = predané / nabraté (0 až 1); Spolupráce = nábory vytvorené v období so zapnutou spoluprácou (mandates.cooperation).
+create or replace function broker_ranking(p_metric text, p_days int default 90)
+  returns table (pos int, staff_id uuid, full_name text, photo_path text, acquired int, sold int, net numeric, gross numeric, expected numeric, ratio numeric, collabs int)
+  language plpgsql stable security definer set search_path = public as
+$$
+declare d int := least(greatest(coalesce(p_days, 90), 1), 800); since timestamptz := now() - make_interval(days => d); m text := coalesce(p_metric, 'nabrate');
+begin
+  if coalesce(app_role(), '') not in ('broker', 'admin') then raise exception 'Nedostatočné oprávnenie'; end if;
+  if m not in ('nabrate', 'predane', 'netto', 'brutto', 'ocakavane') then raise exception 'Neplatný údaj rebríčka'; end if;
+  return query
+  with base as (
+    select s.id as sid, s.full_name as nm, p.photo_path as ph,
+      (select count(*) from mandates x where x.broker_id = s.id and x.created_at >= since and x.anonymized_at is null)::int as acq,
+      (select count(*) from mandates x where x.broker_id = s.id and x.status = 'predany' and x.closed_at >= since and x.anonymized_at is null)::int as sld,
+      coalesce((select sum(c.broker_amount) from deal_commissions c where c.broker_id = s.id and c.closed_at >= since), 0) as nt,
+      coalesce((select sum(c.gross) from deal_commissions c where c.broker_id = s.id and c.closed_at >= since), 0) as gr,
+      coalesce((select sum(x.asking_price * x.commission_pct / 100) from mandates x where x.broker_id = s.id and x.status = 'aktivny' and x.anonymized_at is null and x.asking_price is not null and x.commission_pct is not null), 0) as ex,
+      (select count(*) from mandates x where x.broker_id = s.id and x.cooperation and x.created_at >= since and x.anonymized_at is null)::int as col
+    from staff s left join staff_profiles p on p.staff_id = s.id
+    where s.active and s.role in ('broker', 'admin')
+  ), act as (
+    select * from base where acq > 0 or sld > 0 or nt > 0 or gr > 0 or ex > 0 or col > 0 or sid = auth.uid()
+  ), ranked as (
+    select a.*, rank() over (order by case m when 'nabrate' then a.acq::numeric when 'predane' then a.sld::numeric when 'netto' then a.nt when 'brutto' then a.gr else a.ex end desc) as rk
+      from act a
+  )
+  select r.rk::int, r.sid, r.nm, r.ph, r.acq, r.sld, round(r.nt, 2), round(r.gr, 2), round(r.ex, 2),
+         case when r.acq > 0 then least(round(r.sld::numeric / r.acq, 4), 1) else 0 end, r.col
+    from ranked r
+   where app_is_admin() or r.sid = auth.uid()
+   order by r.rk, r.nm;
+end $$;
+revoke all on function broker_ranking(text, int) from public, anon, authenticated;
+grant execute on function broker_ranking(text, int) to authenticated;

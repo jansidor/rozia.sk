@@ -1,12 +1,16 @@
 import type { Birthday } from '@/lib/crm/birthdays';
-import { BirthdaysCard, CareerCard, CongratsCard, ListingsPair } from '@/components/crm-dashboard-cards';
+import { BirthdaysCard, CareerCard, CongratsCard, ListingsPair, RankingCard } from '@/components/crm-dashboard-cards';
 import type { CareerStatus } from '@/lib/crm/career';
 import { nameDayLine, previousMonthRange } from '@/lib/crm/dashboard';
+import { nameDayFor } from '@/lib/crm/name-days';
+import { parseRankingKey, RANKING_DAYS, type RankingRow } from '@/lib/crm/ranking';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { cookies } from 'next/headers';
 import { requireStaff } from '@/lib/crm/session';
+import { signedUrls } from '@/lib/crm/service';
+import { STAFF_PHOTO_BUCKET } from '@/lib/crm/profile';
 import { PageTitle } from '@/components/crm-ui';
 import { CountUp } from '@/components/count-up';
 import { CrmTicker, type TickerItem } from '@/components/crm-ticker';
@@ -29,8 +33,10 @@ async function count(q: PromiseLike<{ count: number | null }>): Promise<number> 
   return (await q).count ?? 0;
 }
 
-export default async function CrmHome({ searchParams }: { searchParams: Promise<{ narodeniny?: string }> }) {
-  const bdayTab = (await searchParams).narodeniny === 'klienti' ? 'klient' : 'kolega';
+export default async function CrmHome({ searchParams }: { searchParams: Promise<{ narodeniny?: string; rebricek?: string }> }) {
+  const sp = await searchParams;
+  const bdayTab = sp.narodeniny === 'klienti' ? 'klient' : 'kolega';
+  const rankTab = parseRankingKey(sp.rebricek);
   const { supa, me } = await requireStaff();
   if (me.role === 'lawyer') redirect('/crm/pravnik/');
   const head = { count: 'exact' as const, head: true };
@@ -131,21 +137,23 @@ export default async function CrmHome({ searchParams }: { searchParams: Promise<
   const BDAY_DAYS = 14;
   const tomorrow = addDaysIso(today, 1);
   const prev = previousMonthRange(today);
-  const [bdayRes, careerRes, totalRes, mineCount, nameDaysRes, prodRes] = staffRole
+  const [bdayRes, careerRes, totalRes, mineCount, prodRes, rankRes] = staffRole
     ? await Promise.all([
         supa.rpc('upcoming_birthdays', { p_days: BDAY_DAYS }),
-        isBroker ? supa.rpc('career_status', { p_staff: me.id }) : Promise.resolve({ data: null }),
-        isBroker ? supa.rpc('office_active_mandates') : Promise.resolve({ data: null }),
-        isBroker ? count(supa.from('mandates').select('id', head).eq('broker_id', me.id).eq('status', 'aktivny').is('anonymized_at', null)) : Promise.resolve(0),
-        supa.from('name_days').select('month, day, names').in('month', [Number(today.slice(5, 7)), Number(tomorrow.slice(5, 7))]),
-        isBroker ? supa.from('deal_commissions').select('gross, broker_amount').eq('broker_id', me.id).gte('closed_at', prev.from).lt('closed_at', prev.to) : Promise.resolve({ data: null }),
+        staffRole ? supa.rpc('career_status', { p_staff: me.id }) : Promise.resolve({ data: null }),
+        staffRole ? supa.rpc('office_active_mandates') : Promise.resolve({ data: null }),
+        staffRole ? count(supa.from('mandates').select('id', head).eq('broker_id', me.id).eq('status', 'aktivny').is('anonymized_at', null)) : Promise.resolve(0),
+        staffRole ? supa.from('deal_commissions').select('gross, broker_amount').eq('broker_id', me.id).gte('closed_at', prev.from).lt('closed_at', prev.to) : Promise.resolve({ data: null }),
+        supa.rpc('broker_ranking', { p_metric: rankTab, p_days: RANKING_DAYS }),
       ])
     : [null, null, null, 0, null, null] as const;
   const birthdays = ((bdayRes?.data ?? []) as Birthday[]);
   const career = (((careerRes?.data ?? []) as CareerStatus[])[0]) ?? null;
-  const nd = ((nameDaysRes?.data ?? []) as { month: number; day: number; names: string }[]);
-  const ndFor = (iso: string) => nd.find((r) => r.month === Number(iso.slice(5, 7)) && r.day === Number(iso.slice(8, 10)))?.names ?? null;
-  const nameDays = nameDayLine(ndFor(today), ndFor(tomorrow));
+  const nameDays = nameDayLine(nameDayFor(today), nameDayFor(tomorrow));
+  const ranking = ((rankRes?.data ?? []) as RankingRow[]);
+  const photoPaths = ranking.map((r) => r.photo_path).filter((x): x is string => Boolean(x));
+  const photoUrls = photoPaths.length ? await signedUrls(STAFF_PHOTO_BUCKET, photoPaths) : new Map<string, string>();
+  const photos = new Map(ranking.filter((r) => r.photo_path && photoUrls.get(r.photo_path)).map((r) => [r.staff_id, photoUrls.get(r.photo_path!)!] as const));
   const prod = ((prodRes?.data ?? []) as { gross: number; broker_amount: number }[]);
   const prodGross = prod.reduce((a, r) => a + Number(r.gross), 0);
   const prodNet = prod.reduce((a, r) => a + Number(r.broker_amount), 0);
@@ -177,7 +185,7 @@ export default async function CrmHome({ searchParams }: { searchParams: Promise<
           </ol>
         </section>
       )}
-      {isBroker && <CongratsCard name={me.fullName.split(' ')[0] ?? me.fullName} gross={prodGross} net={prodNet} career={career} />}
+      {staffRole && <CongratsCard name={me.fullName.split(' ')[0] ?? me.fullName} gross={prodGross} net={prodNet} career={career} />}
       {isBroker && (
         <section aria-labelledby="dnes" className="mb-6 rounded-2xl border border-subtle bg-white p-5 shadow-card">
           <h2 id="dnes" className="text-xl font-semibold">Dnes na rade</h2>
@@ -227,9 +235,10 @@ export default async function CrmHome({ searchParams }: { searchParams: Promise<
           )}
         </section>
       )}
-      {isBroker && totalRes?.data != null && <ListingsPair total={Number(totalRes?.data ?? 0)} mine={mineCount} />}
+      {staffRole && totalRes?.data != null && <ListingsPair total={Number(totalRes?.data ?? 0)} mine={mineCount} />}
       {staffRole && <BirthdaysCard items={birthdays} tab={bdayTab} today={today} days={BDAY_DAYS} nameDays={nameDays} />}
-      {isBroker && <CareerCard career={career} />}
+      {staffRole && <CareerCard career={career} />}
+      {staffRole && rankRes?.data != null && <RankingCard rows={ranking} tab={rankTab} photos={photos} days={RANKING_DAYS} baseQuery={bdayTab === 'klient' ? 'narodeniny=klienti&' : ''} />}
       <ul className="grid gap-4 sm:grid-cols-3">
         {cards.map((c) => (
           <li key={c.label}>

@@ -1,8 +1,12 @@
 /** Kariérny stav makléra (career_status, 0065). Čisté funkcie, aby sa dali testovať. */
+/** deals môže byť desatinné: predaj so spoluprácou sa počíta ako 0,5 obchodu (career_status, 0067). */
 export interface CareerStatus { deals: number; level_name: string | null; level_min: number | null; next_name: string | null; next_min: number | null; level_coef?: number | null; next_coef?: number | null }
 
-const dealsWord = (n: number) => (n === 1 ? 'obchod' : n >= 2 && n <= 4 ? 'obchody' : 'obchodov');
-const closedDeals = (n: number) => `${n} ${n === 1 ? 'uzavretý obchod' : n >= 2 && n <= 4 ? 'uzavreté obchody' : 'uzavretých obchodov'}`;
+/** Počet obchodov po slovensky (polovica pre spoluprácu: 1,5). */
+export const dealsNum = (n: number): string => new Intl.NumberFormat('sk-SK', { maximumFractionDigits: 1 }).format(n);
+const whole = (n: number) => Number.isInteger(n);
+const dealsWord = (n: number) => (!whole(n) ? 'obchodu' : n === 1 ? 'obchod' : n >= 2 && n <= 4 ? 'obchody' : 'obchodov');
+const closedDeals = (n: number) => `${dealsNum(n)} ${!whole(n) ? 'uzavretého obchodu' : n === 1 ? 'uzavretý obchod' : n >= 2 && n <= 4 ? 'uzavreté obchody' : 'uzavretých obchodov'}`;
 
 /** Veta pre Môj účet a kartu používateľa. Bez nastavených úrovní povie len počet obchodov. */
 export function careerSentence(s: CareerStatus | null): string {
@@ -10,7 +14,7 @@ export function careerSentence(s: CareerStatus | null): string {
   const count = closedDeals(s.deals);
   if (!s.level_name && !s.next_name) return `${count}. Kariérne úrovne zatiaľ nie sú nastavené.`;
   const level = s.level_name ? `Úroveň ${s.level_name}` : 'Zatiaľ bez úrovne';
-  const next = s.next_name && s.next_min != null ? `, do úrovne ${s.next_name} chýba ${s.next_min - s.deals} ${dealsWord(s.next_min - s.deals)}` : ', najvyššia úroveň';
+  const next = s.next_name && s.next_min != null ? `, do úrovne ${s.next_name} chýba ${dealsNum(s.next_min - s.deals)} ${dealsWord(s.next_min - s.deals)}` : ', najvyššia úroveň';
   return `${level} (${count}${next}).`;
 }
 

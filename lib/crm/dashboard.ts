@@ -1,5 +1,5 @@
 /** Pomocné funkcie Prehľadu podľa starého CRM (karta gratulácie, narodeniny, meniny). Čisté funkcie, aby sa dali testovať. */
-import type { CareerStatus } from './career';
+import { dealsNum, type CareerStatus } from './career';
 
 /** Prvý deň minulého mesiaca (od) a prvý deň tohto mesiaca (do, vylúčene) z dňa YYYY-MM-DD. */
 export function previousMonthRange(today: string): { from: string; to: string } {
@@ -24,9 +24,10 @@ export function careerFooter(s: CareerStatus | null): string | null {
   if (!s || !s.next_name || s.next_min == null) return null;
   const left = Math.max(s.next_min - s.deals, 0);
   if (left === 0) return null;
-  const word = left === 1 ? 'úspešný obchod' : left >= 2 && left <= 4 ? 'úspešné obchody' : 'úspešných obchodov';
-  const lack = left === 1 ? 'chýba' : 'chýbajú';
-  return `Na postup do vyššej pozície ti ${lack} ešte ${left} ${word}. Držíme palce!`;
+  const half = !Number.isInteger(left);
+  const word = half ? 'úspešného obchodu' : left === 1 ? 'úspešný obchod' : left >= 2 && left <= 4 ? 'úspešné obchody' : 'úspešných obchodov';
+  const lack = left === 1 || half ? 'chýba' : 'chýbajú';
+  return `Na postup do vyššej pozície ti ${lack} ešte ${dealsNum(left)} ${word}. Držíme palce!`;
 }
 
 /** Meniny: „dnes oslavuje A, zajtra B“; chýbajúci deň sa vynechá, bez oboch nič. */
