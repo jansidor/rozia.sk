@@ -76,3 +76,15 @@ describe('polovičný obchod pri spolupráci', () => {
     expect(careerFooter(s)).toBe('Na postup do vyššej pozície ti chýba ešte 1,5 úspešného obchodu. Držíme palce!');
   });
 });
+
+import { levelShareInfo } from '@/lib/crm/commission';
+describe('podiel provízie podľa úrovne na stránke Provízie', () => {
+  const c = { deals: 1.5, level_name: 'Junior maklér', next_name: 'Maklér', next_min: 3, level_coef: 0.4, next_coef: 0.45 };
+  it('úroveň, ručné percento a staré pásmo', () => {
+    expect(levelShareInfo(c, null, 0.6)).toMatchObject({ share: 0.4, source: 'level' });
+    expect(levelShareInfo(c, null, 0.6).hint).toBe('Úroveň Junior maklér. Do úrovne Maklér (45 %) chýba 1,5 obchodu');
+    expect(levelShareInfo(c, 55, 0.6)).toMatchObject({ share: 0.55, source: 'manual' });
+    expect(levelShareInfo({ ...c, level_coef: null }, null, 0.6)).toMatchObject({ share: 0.6, source: 'band' });
+    expect(levelShareInfo({ ...c, level_coef: 0.99, next_name: null, next_min: null }, null, 0.6).share).toBe(0.7);
+  });
+});
