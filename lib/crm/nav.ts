@@ -31,6 +31,7 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/doklady/', label: 'Kontrola dokladov' },
         { href: '/crm/sablony/', label: 'Šablóny' },
         { href: '/crm/disk/', label: 'Google Disk' },
+        { href: '/crm/akademia/', label: 'NB Akadémia' },
         { href: '/crm/notifikacie/', label: 'Notifikácie' },
         { href: '/crm/pomoc/', label: 'Pomoc' },
       ];
@@ -58,6 +59,7 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/sablony/', label: 'Šablóny' },
         { href: '/crm/disk/', label: 'Google Disk' },
         { href: '/crm/tim/', label: 'Používatelia' },
+        { href: '/crm/akademia/', label: 'NB Akadémia' },
         { href: '/crm/nastavenia/', label: 'Nastavenia' },
         { href: '/crm/notifikacie/', label: 'Notifikácie' },
         { href: '/crm/pomoc/', label: 'Pomoc' },
@@ -130,6 +132,7 @@ export function sidebarFor(role: StaffRole, unread = 0, urgentDeadlines = 0): Si
   ];
   const admin: SidebarItem[] = [
     ...link('/crm/tim/', 'team'),
+    ...link('/crm/akademia/', 'academy'),
     ...link('/crm/nastavenia/', 'settings'),
   ];
   const work: SidebarItem[] = [

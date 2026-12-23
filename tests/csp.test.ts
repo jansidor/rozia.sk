@@ -27,3 +27,17 @@ describe('CSP pre CRM', () => {
     expect(makeNonce()).not.toBe(a);
   });
 });
+
+import { academyUrl } from '../lib/crm/academy';
+describe('NB Akadémia', () => {
+  it('frame-src je predvolene zakázaný a povolí len nastavený pôvod', () => {
+    expect(crmCsp('a')).toContain("frame-src 'none'");
+    expect(crmCsp('a', { academyUrl: 'https://akademia.example.sk/login/' })).toContain('frame-src https://akademia.example.sk;');
+  });
+  it('akceptuje len https adresu bez prihlasovacích údajov', () => {
+    expect(academyUrl('http://x.sk')).toBeNull();
+    expect(academyUrl('https://u:p@x.sk')).toBeNull();
+    expect(academyUrl('nie url')).toBeNull();
+    expect(academyUrl('https://x.sk/')).toBe('https://x.sk/');
+  });
+});

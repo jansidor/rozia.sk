@@ -4,8 +4,9 @@
  * 'wasm-unsafe-eval': čítanie LV (pdf.js cez unpdf) môže použiť WebAssembly. Supabase sa volá zo servera; prehliadač ho potrebuje len na obrázky z verejného úložiska
  * a na priame nahratie dokumentov do súkromného úložiska (connect-src, odkaz vydáva server).
  */
-export function crmCsp(nonce: string, opts: { supabaseUrl?: string | undefined; dev?: boolean } = {}): string {
+export function crmCsp(nonce: string, opts: { supabaseUrl?: string | undefined; academyUrl?: string | undefined; dev?: boolean } = {}): string {
   const supa = opts.supabaseUrl ? safeOrigin(opts.supabaseUrl) : null;
+  const academy = opts.academyUrl ? safeOrigin(opts.academyUrl) : null;
   const directives: [string, string[]][] = [
     ['default-src', ["'self'"]],
     ['script-src', ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", "'wasm-unsafe-eval'", ...(opts.dev ? ["'unsafe-eval'"] : [])]],
@@ -13,6 +14,7 @@ export function crmCsp(nonce: string, opts: { supabaseUrl?: string | undefined; 
     ['img-src', ["'self'", 'data:', 'blob:', ...(supa ? [supa] : [])]],
     ['font-src', ["'self'", 'data:']],
     ['connect-src', ["'self'", ...(supa ? [supa] : []), ...(opts.dev ? ['ws:'] : [])]],
+    ['frame-src', academy ? [academy] : ["'none'"]],
     ['worker-src', ["'self'", 'blob:']],
     ['object-src', ["'none'"]],
     ['base-uri', ["'self'"]],

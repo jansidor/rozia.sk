@@ -9,7 +9,7 @@ async function crmProxy(request: NextRequest): Promise<NextResponse> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   // CSP s nonce: Next.js ho prečíta z hlavičky požiadavky a pridá ho svojim skriptom (stránky CRM sú dynamické).
-  const csp = crmCsp(makeNonce(), { supabaseUrl: url, dev: process.env.NODE_ENV === 'development' });
+  const csp = crmCsp(makeNonce(), { supabaseUrl: url, academyUrl: process.env.ROZIA_ACADEMY_URL, dev: process.env.NODE_ENV === 'development' });
   request.headers.set('content-security-policy', csp);
   let response = NextResponse.next({ request });
   let signedIn = false;
