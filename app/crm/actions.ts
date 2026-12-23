@@ -30,6 +30,7 @@ import { parseGoalForm, quarterOf } from '@/lib/crm/goals';
 import { isDeadlineKind, isoDateOrNull, type DeadlineKind } from '@/lib/crm/deadlines';
 import { sendLegalMail } from '@/lib/crm/legal-mail';
 import { parseBirthInput } from '@/lib/crm/birthdays';
+import { parseMinDeals } from '@/lib/crm/career';
 import { TEST_PUSH, parseSubscription } from '@/lib/crm/push-payload';
 import { pushTo } from '@/lib/crm/push';
 import { normalizeDriveFolderUrl } from '@/lib/crm/drive';
@@ -444,6 +445,32 @@ export async function setBranchActive(data: FormData): Promise<void> {
   const { data: row, error } = await supa.from('branches').update({ active }).eq('id', id).select('id').maybeSingle();
   if (error || !row) redirect(back(SETTINGS, { chyba: error ? friendlyError(error.message) : NOT_FOUND }));
   redirect(back(SETTINGS, { ok: active ? 'Pobočka je zapnutá.' : 'Pobočka je vypnutá.' }));
+}
+
+/** Admin pridá alebo zmení kariérnu úroveň (save_career_level, 0065). Nemení žiadnu províziu. */
+export async function saveCareerLevel(data: FormData): Promise<void> {
+  await requireStaff('admin');
+  const SETTINGS = '/crm/nastavenia/';
+  const id = text(data, 'id');
+  const min = parseMinDeals(text(data, 'min'));
+  if (id && !UUID.test(id)) redirect(back(SETTINGS, { chyba: GENERIC }));
+  if (min === undefined) redirect(back(SETTINGS, { chyba: 'Hranicu zadajte ako celé číslo od 0 do 100 000.' }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('save_career_level', { p_id: id || null, p_name: text(data, 'name'), p_min: min });
+  if (error) redirect(back(SETTINGS, { chyba: friendlyError(error.message) }));
+  redirect(back(SETTINGS, { ok: 'Kariérna úroveň je uložená.' }));
+}
+
+/** Admin zmaže kariérnu úroveň (delete_career_level, 0065). */
+export async function deleteCareerLevel(data: FormData): Promise<void> {
+  await requireStaff('admin');
+  const SETTINGS = '/crm/nastavenia/';
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(back(SETTINGS, { chyba: GENERIC }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('delete_career_level', { p_id: id });
+  if (error) redirect(back(SETTINGS, { chyba: friendlyError(error.message) }));
+  redirect(back(SETTINGS, { ok: 'Kariérna úroveň je zmazaná.' }));
 }
 
 /** Admin určí, či je maklér manažér (vidí všetky transakcie). */

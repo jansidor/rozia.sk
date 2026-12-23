@@ -1,3 +1,4 @@
+import { careerSentence, type CareerStatus } from '@/lib/crm/career';
 import type { Metadata } from 'next';
 import { requireStaff } from '@/lib/crm/session';
 import { Flash, PageTitle } from '@/components/crm-ui';
@@ -26,6 +27,8 @@ export default async function Account({ searchParams }: { searchParams: Promise<
     .select('phone, birth_date, billing_name, ico, dic, ic_dph, address, zip, city, past_closed_cases, position, supervisor_id, commission_pct, photo_path')
     .eq('staff_id', me.id)
     .maybeSingle();
+  const isBrokerOrAdmin = me.role === 'broker' || me.role === 'admin';
+  const career = isBrokerOrAdmin ? (((await supa.rpc('career_status', { p_staff: me.id })).data ?? [])[0] as CareerStatus | undefined) ?? null : null;
   const photoPath = (prof?.photo_path as string | null) ?? null;
   const photoUrl = photoPath ? (await signedUrls(STAFF_PHOTO_BUCKET, [photoPath])).get(photoPath) ?? null : null;
   let supervisorName: string | null = null;
@@ -89,6 +92,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
             Pozícia: <strong className="text-green-950">{(prof?.position as string | null) ?? 'zatiaľ nezadaná'}</strong>
             {supervisorName ? ` · nadriadený: ${supervisorName}` : ''}
             {prof?.commission_pct != null ? ` · percento: ${String(prof.commission_pct).replace('.', ',')} %` : ''}.
+            {' '}{isBrokerOrAdmin && <span>{careerSentence(career)}</span>}
             {' '}Pozíciu, nadriadeného a percento nastavuje admin. Osobné a fakturačné údaje vidíte len vy a admin.
           </p>
           <div className="mt-4 grid gap-4 sm:grid-cols-2"><StaffPhoto id={me.id} name={me.fullName} url={photoUrl} removeAction={removeStaffPhoto} /></div>
