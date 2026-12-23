@@ -5,7 +5,7 @@ import { currentSession } from '@/lib/crm/session';
 import { CRM_LOGIN } from '@/lib/crm/guard';
 import { ROLE_LABEL, sidebarFor } from '@/lib/crm/nav';
 import { signOut } from '../actions';
-import { LogOut, Plus } from 'lucide-react';
+import { LogOut, Plus, Search } from 'lucide-react';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { CrmSidebar } from '@/components/crm-sidebar';
 import { loadOpenDeadlines } from '@/lib/crm/deadline-load';
@@ -62,10 +62,22 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <div className="lg:pl-72 print:pl-0">
         {canMandate && (
           <div className="sticky top-0 z-20 hidden border-b no-print border-subtle bg-white/95 backdrop-blur lg:block">
-            <div className="mx-auto flex max-w-6xl items-center justify-end gap-3 px-4 py-2 sm:px-6 lg:px-8">
+            <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-8">
+              <form action="/crm/hladat/" method="get" role="search" className="flex items-center gap-2">
+                <label htmlFor="rychle-hladanie" className="sr-only">Hľadať klienta alebo nehnuteľnosť</label>
+                <input id="rychle-hladanie" name="q" type="search" placeholder="Hľadať klienta alebo nehnuteľnosť" className="min-h-11 w-80 rounded-lg border border-subtle bg-white px-3 text-base" />
+                <button type="submit" className="inline-flex size-11 items-center justify-center rounded-lg border border-subtle hover:bg-green-50" aria-label="Hľadať"><Search aria-hidden className="size-5" /></button>
+              </form>
               <ButtonLink href="/crm/nabory/novy/" variant="brand" size="sm"><Plus aria-hidden className="size-4" /> Nový nábor nehnuteľnosti</ButtonLink>
             </div>
           </div>
+        )}
+        {canMandate && (
+          <form action="/crm/hladat/" method="get" role="search" className="no-print mx-auto flex max-w-6xl items-center gap-2 px-4 pt-4 sm:px-6 lg:hidden">
+            <label htmlFor="rychle-hladanie-m" className="sr-only">Hľadať klienta alebo nehnuteľnosť</label>
+            <input id="rychle-hladanie-m" name="q" type="search" placeholder="Hľadať klienta alebo nehnuteľnosť" className="min-h-11 w-full rounded-lg border border-subtle bg-white px-3 text-base" />
+            <button type="submit" className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg border border-subtle bg-white" aria-label="Hľadať"><Search aria-hidden className="size-5" /></button>
+          </form>
         )}
         <main id="crm-obsah" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-6 outline-none sm:px-6 lg:px-8 lg:py-8">{children}</main>
       </div>
