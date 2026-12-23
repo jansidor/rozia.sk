@@ -27,7 +27,8 @@ import { parseWishForm } from '@/lib/crm/wishes';
 import { parseCaseForm } from '@/lib/crm/case';
 import { sendOfferMail, type OfferMailItem } from '@/lib/crm/offer-mail';
 import { parseGoalForm, quarterOf } from '@/lib/crm/goals';
-import { isDeadlineKind, isoDateOrNull } from '@/lib/crm/deadlines';
+import { isDeadlineKind, isoDateOrNull, type DeadlineKind } from '@/lib/crm/deadlines';
+import { sendLegalMail } from '@/lib/crm/legal-mail';
 import { TEST_PUSH, parseSubscription } from '@/lib/crm/push-payload';
 import { pushTo } from '@/lib/crm/push';
 import { normalizeDriveFolderUrl } from '@/lib/crm/drive';
@@ -421,6 +422,27 @@ export async function deactivateStaff(data: FormData): Promise<void> {
   });
   if (error) redirect(back(TEAM, { chyba: friendlyError(error.message) }));
   redirect(back(TEAM, { ok: 'Účet je vypnutý. Používateľ sa už neprihlási, jeho história a provízie ostali.' }));
+}
+
+/** Admin zapne alebo vypne pobočku v Nastaveniach. Vypnutá pobočka sa neponúka pri novom používateľovi; vypnúť ju nejde, kým má aktívnych ľudí alebo je záložnou pobočkou. */
+export async function setBranchActive(data: FormData): Promise<void> {
+  await requireStaff('admin');
+  const id = text(data, 'id');
+  const active = text(data, 'active') === '1';
+  const SETTINGS = '/crm/nastavenia/';
+  if (!UUID.test(id)) redirect(back(SETTINGS, { chyba: GENERIC }));
+  const supa = await crmClient();
+  if (!active) {
+    const [{ count: people }, { count: fallbackFor }] = await Promise.all([
+      supa.from('staff').select('id', { count: 'exact', head: true }).eq('branch_id', id).eq('active', true),
+      supa.from('branches').select('id', { count: 'exact', head: true }).eq('fallback_branch_id', id).eq('active', true),
+    ]);
+    if ((people ?? 0) > 0) redirect(back(SETTINGS, { chyba: 'Pobočku nejde vypnúť, kým v nej pracujú aktívni ľudia. Najprv ich presuňte v Používateľoch.' }));
+    if ((fallbackFor ?? 0) > 0) redirect(back(SETTINGS, { chyba: 'Pobočku nejde vypnúť, je záložnou pobočkou pre inú pobočku.' }));
+  }
+  const { data: row, error } = await supa.from('branches').update({ active }).eq('id', id).select('id').maybeSingle();
+  if (error || !row) redirect(back(SETTINGS, { chyba: error ? friendlyError(error.message) : NOT_FOUND }));
+  redirect(back(SETTINGS, { ok: active ? 'Pobočka je zapnutá.' : 'Pobočka je vypnutá.' }));
 }
 
 /** Admin určí, či je maklér manažér (vidí všetky transakcie). */
@@ -868,9 +890,23 @@ export async function sendToLegal(data: FormData): Promise<void> {
   if (!UUID.test(id) || !isContractKind(kind)) redirect(back('/crm/nabory/', { chyba: GENERIC }));
   if (instructions.length > 2000) redirect(`${back(page, { chyba: 'Pokyny sú príliš dlhé.' })}#dokumentacia`);
   const { supa } = await requireStaff('broker', 'admin');
-  const { error } = await supa.rpc('send_to_legal', { p_mandate: id, p_kind: kind, p_instructions: instructions || null });
+  const { data: requestId, error } = await supa.rpc('send_to_legal', { p_mandate: id, p_kind: kind, p_instructions: instructions || null });
   if (error) redirect(`${back(page, { chyba: friendlyError(error.message) })}#dokumentacia`);
-  redirect(`${back(page, { ok: 'Žiadosť je odoslaná právnikovi.' })}#dokumentacia`);
+  // E-mail právnikovi (čo vypracovať a dokedy). Chyba odoslania žiadosť nezruší.
+  let mailed = 0;
+  if (typeof requestId === 'string' && UUID.test(requestId)) {
+    const [{ data: m }, { data: dl }] = await Promise.all([
+      supa.from('mandates').select('title, broker:staff(full_name)').eq('id', id).maybeSingle(),
+      supa.from('mandate_deadlines').select('kind, due_date, label').eq('mandate_id', id).order('due_date'),
+    ]);
+    const r = m as { title: string; broker: { full_name: string } | { full_name: string }[] | null } | null;
+    const broker = Array.isArray(r?.broker) ? r?.broker[0] : r?.broker;
+    mailed = await sendLegalMail({
+      requestId, mandateTitle: r?.title ?? 'bez názvu', kind, instructions: instructions || null, brokerName: broker?.full_name ?? null,
+      deadlines: (dl ?? []) as { kind: DeadlineKind; due_date: string; label: string | null }[],
+    });
+  }
+  redirect(`${back(page, { ok: mailed > 0 ? 'Žiadosť je odoslaná právnikovi, dostal aj e-mail.' : 'Žiadosť je odoslaná právnikovi.' })}#dokumentacia`);
 }
 
 /** Krok žiadosti o zmluvu: právnik prevezme, vráti alebo dokončí; maklér doplní a odošle znova alebo zruší. */
