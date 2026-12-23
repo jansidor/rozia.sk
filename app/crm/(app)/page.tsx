@@ -1,3 +1,4 @@
+import { birthdayHref, birthdayLabel, daysUntilBirthday, type Birthday } from '@/lib/crm/birthdays';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -110,6 +111,10 @@ export default async function CrmHome() {
     ? stalledDeals(((await supa.from('mandates').select('id, title, deal_step_at, updated_at').eq('broker_id', me.id).eq('status', 'aktivny').limit(200)).data ?? []) as { id: string; title: string; deal_step_at: string | null; updated_at: string }[], new Date())
     : [];
   const steps = startSteps({ clients: nClients, mandates: nMandates, tasks: nTasks });
+  // Narodeniny kolegov a vlastných klientov na najbližších 7 dní (upcoming_birthdays, 0064). Chyba (migrácia ešte nebeží) kartu len skryje.
+  const birthdays: Birthday[] = me.role === 'broker' || me.role === 'admin'
+    ? (((await supa.rpc('upcoming_birthdays', { p_days: 7 })).data ?? []) as Birthday[])
+    : [];
 
   return (
     <>
@@ -181,6 +186,23 @@ export default async function CrmHome() {
               {stale.length > 5 && <li><Link href="/crm/klienti/" className="flex min-h-11 items-center py-2 font-semibold text-green-800 underline underline-offset-2">Ďalších {stale.length - 5} klientov bez kontaktu</Link></li>}
             </ul>
           )}
+        </section>
+      )}
+      {birthdays.length > 0 && (
+        <section aria-labelledby="narodeniny" className="mb-6 rounded-2xl border border-subtle bg-white p-5 shadow-card">
+          <h2 id="narodeniny" className="text-xl font-semibold">Narodeniny do 7 dní</h2>
+          <ul className="mt-3 divide-y divide-subtle">
+            {birthdays.slice(0, 8).map((b) => {
+              const href = birthdayHref(b);
+              const row = (
+                <span className="flex min-h-11 items-center justify-between gap-3 py-2">
+                  <span>{b.who} <span className="text-muted">· {b.kind === 'kolega' ? 'kolega' : 'klient'}</span></span>
+                  <span className="shrink-0 font-semibold">{birthdayLabel(daysUntilBirthday(b.on_date, today))}</span>
+                </span>
+              );
+              return <li key={`${b.kind}-${b.entity_id}`}>{href ? <Link href={href} className="block hover:text-green-800">{row}</Link> : row}</li>;
+            })}
+          </ul>
         </section>
       )}
       <ul className="grid gap-4 sm:grid-cols-3">

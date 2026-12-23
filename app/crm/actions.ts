@@ -29,6 +29,7 @@ import { sendOfferMail, type OfferMailItem } from '@/lib/crm/offer-mail';
 import { parseGoalForm, quarterOf } from '@/lib/crm/goals';
 import { isDeadlineKind, isoDateOrNull, type DeadlineKind } from '@/lib/crm/deadlines';
 import { sendLegalMail } from '@/lib/crm/legal-mail';
+import { parseBirthInput } from '@/lib/crm/birthdays';
 import { TEST_PUSH, parseSubscription } from '@/lib/crm/push-payload';
 import { pushTo } from '@/lib/crm/push';
 import { normalizeDriveFolderUrl } from '@/lib/crm/drive';
@@ -826,6 +827,11 @@ export async function updateClient(data: FormData): Promise<void> {
     p_address: text(data, 'address'), p_is_company: isCompany, p_company: text(data, 'company_name'),
   });
   if (error) redirect(back(edit, { chyba: friendlyError(error.message) }));
+  // Dátum narodenia (nepovinný): prázdne pole ho zmaže. Zlyhanie dátumu nezruší uloženie ostatných údajov.
+  const birth = parseBirthInput(text(data, 'birth_date'));
+  if (birth === undefined) redirect(back(edit, { chyba: 'Dátum narodenia zadajte ako dátum. Ostatné údaje sú uložené.' }));
+  const { error: birthErr } = await supa.rpc('set_client_birth', { p_client: id, p_birth: birth });
+  if (birthErr) redirect(back(edit, { chyba: `${friendlyError(birthErr.message)} Ostatné údaje sú uložené.` }));
   revalidatePath(CLIENTS);
   redirect(back(`${CLIENTS}${id}/`, { ok: 'Klient je uložený.' }));
 }

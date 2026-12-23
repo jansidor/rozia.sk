@@ -23,10 +23,10 @@ export default async function EditClient({ params, searchParams }: { params: Pro
   const { supa, me } = await requireStaff('broker', 'admin');
   const { data: c } = await supa
     .from('clients')
-    .select('id, full_name, phone, email, address, owner_id, is_company, company_name, anonymized_at')
+    .select('id, full_name, phone, email, address, owner_id, is_company, company_name, anonymized_at, birth_date')
     .eq('id', id).maybeSingle();
   if (!c) notFound();
-  const client = c as { id: string; full_name: string; phone: string | null; email: string | null; address: string | null; owner_id: string | null; is_company: boolean | null; company_name: string | null; anonymized_at: string | null };
+  const client = c as { id: string; full_name: string; phone: string | null; email: string | null; address: string | null; owner_id: string | null; birth_date: string | null; is_company: boolean | null; company_name: string | null; anonymized_at: string | null };
   if (client.anonymized_at || (me.role !== 'admin' && client.owner_id !== me.id)) redirect(`/crm/klienti/${id}/`);
   const { data: l } = await supa.rpc('client_links', { p_client: id });
   const links = (l ?? { mandates: 0, live_mandates: 0, documents: 0, invoices: 0, valuations: 0 }) as Links;
@@ -48,6 +48,7 @@ export default async function EditClient({ params, searchParams }: { params: Pro
           <div><label htmlFor="email" className={label}>E-mail</label><input id="email" name="email" type="email" maxLength={254} defaultValue={client.email ?? ''} className={inputStyles} /></div>
         </div>
         <div><label htmlFor="address" className={label}>Adresa</label><input id="address" name="address" maxLength={300} defaultValue={client.address ?? ''} className={inputStyles} /></div>
+        <div><label htmlFor="birth_date" className={label}>Dátum narodenia (nepovinné)</label><input id="birth_date" name="birth_date" type="date" defaultValue={client.birth_date ?? ''} className={`${inputStyles} max-w-xs`} /><span className="mt-1 block text-base text-muted">Slúži len na pripomenutie narodenín na Prehľade. Do dokumentov sa nikdy nedopĺňa samo.</span></div>
         <label className="flex min-h-11 items-center gap-3 font-medium"><input type="checkbox" name="is_company" value="1" defaultChecked={Boolean(client.is_company)} className="h-5 w-5" /> Klient je firma</label>
         <div><label htmlFor="company_name" className={label}>Názov firmy</label><input id="company_name" name="company_name" maxLength={200} defaultValue={client.company_name ?? ''} className={inputStyles} /></div>
         <p className="text-base text-muted">Stačí telefón alebo e-mail.</p>
