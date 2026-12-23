@@ -1,0 +1,45 @@
+name: Discord – výsledok nasadenia
+
+# Vercel nahlási výsledok nasadenia cez GitHub (deployment_status).
+# Správa ide do Discordu cez tajomstvo DISCORD_WEBHOOK_URL (Settings → Secrets and variables → Actions).
+# Adresa webhooku nesmie byť v kóde ani v logoch.
+on:
+  deployment_status:
+
+permissions: {}
+
+jobs:
+  discord:
+    if: >-
+      github.event.deployment_status.state == 'success' ||
+      github.event.deployment_status.state == 'failure' ||
+      github.event.deployment_status.state == 'error'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pošli správu na Discord
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          STATE: ${{ github.event.deployment_status.state }}
+          ENVIRONMENT: ${{ github.event.deployment.environment }}
+          REF: ${{ github.event.deployment.ref }}
+          SHA: ${{ github.event.deployment.sha }}
+          TARGET_URL: ${{ github.event.deployment_status.target_url }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then
+            echo "DISCORD_WEBHOOK_URL nie je nastavené, správa sa nepošle."
+            exit 0
+          fi
+          if [ "$STATE" = "success" ]; then
+            ICON="✅"; TEXT="Nasadené"; COLOR=3066993
+          else
+            ICON="❌"; TEXT="Nasadenie zlyhalo"; COLOR=15158332
+          fi
+          SHORT="${SHA:0:7}"
+          PAYLOAD=$(jq -n \
+            --arg title "$ICON $TEXT – $ENVIRONMENT" \
+            --arg desc "Vetva/ref: \`$REF\`\nCommit: [\`$SHORT\`](https://github.com/$REPO/commit/$SHA)" \
+            --arg url "$TARGET_URL" \
+            --argjson color "$COLOR" \
+            '{embeds:[{title:$title, description:($desc|gsub("\\\\n";"\n")), color:$color} + (if $url != "" then {url:$url} else {} end)]}')
+          curl -sS --fail-with-body -H "Content-Type: application/json" -d "$PAYLOAD" "$WEBHOOK" > /dev/null
