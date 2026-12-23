@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { requireStaff } from '@/lib/crm/session';
 import { Flash, PageTitle, dateTime } from '@/components/crm-ui';
 import { Button } from '@/components/ui/button';
-import { setAssignmentMode } from '../../actions';
+import { setAssignmentMode, setBranchActive } from '../../actions';
 
 export const metadata: Metadata = { title: 'Nastavenia' };
 
@@ -18,6 +18,8 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const { ok, chyba } = await searchParams;
   const { supa } = await requireStaff('admin');
   const { data } = await supa.from('app_settings').select('key, value, updated_at');
+  const { data: branchData } = await supa.from('branches').select('id, name, city, active').order('name');
+  const branches = (branchData ?? []) as { id: string; name: string; city: string; active: boolean }[];
   const rows = (data ?? []) as { key: string; value: unknown; updated_at: string }[];
   const get = (k: string) => rows.find((r) => r.key === k);
   const mode = String(get('assignment_mode')?.value ?? 'manual');
@@ -48,6 +50,24 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <Button type="submit">Uložiť</Button>
         </form>
         <p className="mt-3 text-base text-muted">Naposledy zmenené: {dateTime(get('assignment_mode')?.updated_at)}. Každá zmena sa zapíše do auditu.</p>
+      </section>
+
+      <section className="mt-6 rounded-2xl border border-subtle bg-white p-5 shadow-card" aria-labelledby="pobocky">
+        <h2 id="pobocky" className="text-xl font-semibold">Pobočky</h2>
+        <p className="mt-1 text-muted">Vypnutá pobočka sa neponúka pri novom používateľovi. Vypnúť ju nejde, kým v nej pracujú aktívni ľudia.</p>
+        <ul className="mt-3 divide-y divide-subtle">
+          {branches.map((b) => (
+            <li key={b.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
+              <span><strong>{b.name}</strong>{b.city && b.city !== b.name ? <span className="text-muted"> · {b.city}</span> : null}</span>
+              <form action={setBranchActive} className="flex items-center gap-3">
+                <input type="hidden" name="id" value={b.id} />
+                <input type="hidden" name="active" value={b.active ? '0' : '1'} />
+                <span className={b.active ? 'text-success' : 'text-muted'}>{b.active ? 'Aktívna' : 'Vypnutá'}</span>
+                <Button type="submit" variant="secondary">{b.active ? 'Vypnúť' : 'Zapnúť'}</Button>
+              </form>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section className="mt-6 rounded-2xl border border-subtle bg-white p-5 shadow-card" aria-labelledby="uchovavanie">

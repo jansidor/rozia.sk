@@ -7,19 +7,32 @@ import { webLeads, type WebLead, type WebLeadKind } from '@/lib/crm/service';
 import { Empty, Flash, PageTitle, dateTime, mailHref, one } from '@/components/crm-ui';
 import { propertyTypeLabel } from '@/lib/crm/mandate';
 import { describeWish, type Wish } from '@/lib/crm/wishes';
+import { inquirySources, parseInquirySource } from '@/lib/crm/inquiry-sources';
 
 export const metadata: Metadata = { title: 'Dopyty' };
 export const dynamic = 'force-dynamic';
 
 const KIND_SK: Record<WebLeadKind, string> = { kariera: 'Kariéra', kontakt: 'Kontakt', dopyt: 'Dopyt k inzerátu', ocenenie: 'Ocenenie' };
-type Source = 'vsetky' | 'crm' | 'web';
-const SOURCES: { value: Source; label: string }[] = [{ value: 'vsetky', label: 'Všetky' }, { value: 'crm', label: 'Z CRM' }, { value: 'web', label: 'Z webu' }];
 
 interface WishRow extends Wish { client_id: string; created_at: string; client: { full_name: string } | { full_name: string }[] | null }
 
 /** Jednotný riadok: dopyt zapísaný v CRM aj dopyt z webového formulára majú rovnaké stĺpce. */
-interface Item { key: string; at: string; source: 'CRM' | 'Web'; who: string; href: string | null; contact: Contact; place: string; type: string; note: string | null }
+interface Item { key: string; at: string; source: 'CRM' | 'Web' | 'Nacenime'; who: string; href: string | null; contact: Contact; place: string; type: string; note: string | null }
 type Contact = { phone: string | null; email: string | null };
+
+interface ValuationRow {
+  id: string; property_type: string | null; city_slug: string | null; area_m2: number | null; created_at: string;
+  client: { full_name: string; phone: string | null; email: string | null } | { full_name: string; phone: string | null; email: string | null }[] | null;
+}
+
+/** Ocenenie z nacenime.sk (predávajúci chce odhad) ako riadok zoznamu; odkaz vedie na detail ocenenia. */
+function valuationItem(v: ValuationRow): Item {
+  const c = one(v.client);
+  return {
+    key: `n-${v.id}`, at: v.created_at, source: 'Nacenime', who: c?.full_name ?? 'Klient', href: `/crm/ocenenia/${v.id}/`, contact: { phone: c?.phone ?? null, email: c?.email ?? null },
+    place: v.city_slug ?? '–', type: v.property_type ?? 'Nehnuteľnosť', note: v.area_m2 ? `Ocenenie, ${v.area_m2} m²` : 'Ocenenie',
+  };
+}
 
 function webItem(l: WebLead): Item {
   const p = l.payload ?? {};
@@ -35,13 +48,17 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const { supa, me } = await requireStaff('broker', 'admin');
   const isAdmin = me.role === 'admin';
-  const source: Source = SOURCES.find((s) => s.value === sp.zdroj)?.value ?? 'vsetky';
+  const source = parseInquirySource(sp.zdroj, isAdmin);
 
-  const [{ data: wData, error: wErr }, leads] = await Promise.all([
-    source === 'web'
+  const valuationsQuery = supa.from('valuations').select('id, property_type, city_slug, area_m2, created_at, client:clients(full_name, phone, email)').eq('source', 'nacenime').neq('status', 'archiv').order('created_at', { ascending: false }).limit(300);
+  const [{ data: wData, error: wErr }, leads, { data: vData, error: vErr }] = await Promise.all([
+    source === 'web' || source === 'nacenime'
       ? Promise.resolve({ data: [] as unknown[], error: null })
       : supa.from('client_wishes').select('id, client_id, transaction, property_type, localities, price_min, price_max, area_min, rooms_min, created_at, client:clients(full_name)').order('created_at', { ascending: false }).limit(300),
-    isAdmin && source !== 'crm' ? webLeads(null) : Promise.resolve([] as WebLead[]),
+    isAdmin && (source === 'vsetky' || source === 'web') ? webLeads(null) : Promise.resolve([] as WebLead[]),
+    source === 'vsetky' || source === 'nacenime'
+      ? (isAdmin ? valuationsQuery : valuationsQuery.eq('assigned_to', me.id))
+      : Promise.resolve({ data: [] as unknown[], error: null }),
   ]);
   const wishes = (wData ?? []) as unknown as WishRow[];
   const items: Item[] = [
@@ -51,6 +68,7 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
       note: describeWish(w),
     })),
     ...(leads ?? []).map(webItem),
+    ...((vData ?? []) as unknown as ValuationRow[]).map(valuationItem),
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 
   const tab = (active: boolean) => `inline-flex min-h-10 items-center rounded-lg px-3 text-base font-medium ${active ? 'bg-green-950 text-white' : 'text-green-950 hover:bg-green-50'}`;
@@ -58,21 +76,21 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <PageTitle lead="Čo klienti hľadajú: dopyty zapísané v CRM aj správy z formulárov na webe rozia.sk, v rovnakom zozname.">Dopyty</PageTitle>
-      <Flash ok={sp.ok} error={sp.chyba ?? (wErr ? 'Dopyty sa nepodarilo načítať.' : undefined)} />
+      <PageTitle lead="Čo klienti hľadajú: dopyty zapísané v CRM aj správy z formulárov na webe rozia.sk a ocenenia z nacenime.sk, v rovnakom zozname.">Dopyty</PageTitle>
+      <Flash ok={sp.ok} error={sp.chyba ?? (wErr || vErr ? 'Dopyty sa nepodarilo načítať.' : undefined)} />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        {isAdmin ? (
+        {(
           <nav aria-label="Zdroj dopytov">
             <ul className="flex w-max gap-1 rounded-xl bg-white p-1 shadow-card ring-1 ring-subtle">
-              {SOURCES.map((s) => (
+              {inquirySources(isAdmin).map((s) => (
                 <li key={s.value}><Link href={s.value === 'vsetky' ? '/crm/dopyty/' : `/crm/dopyty/?zdroj=${s.value}`} aria-current={source === s.value ? 'page' : undefined} className={tab(source === s.value)}>{s.label}</Link></li>
               ))}
             </ul>
           </nav>
-        ) : <span />}
+        )}
         <ButtonLink href="/crm/dopyty/novy/"><Plus aria-hidden className="size-5" /> Pridať dopyt</ButtonLink>
       </div>
-      {isAdmin && leads === null && source !== 'crm' && (
+      {isAdmin && leads === null && (source === 'vsetky' || source === 'web') && (
         <p role="alert" className="mb-4 text-danger">Dopyty z webu sa nepodarilo načítať. Skontrolujte, či má server nastavený servisný kľúč Supabase.</p>
       )}
       {items.length === 0 ? (
