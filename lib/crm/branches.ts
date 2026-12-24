@@ -22,12 +22,15 @@ export function parseBranchFilters(sp: { stav?: string; q?: string; n?: string; 
 /** Adresa na jeden riadok: „Ulica, Mesto, PSČ“; prázdne časti sa vynechajú (ulica sa nevymýšľa). */
 export const branchAddress = (b: Pick<BranchRow, 'street' | 'city' | 'zip'>): string => [b.street, b.city, b.zip].filter(Boolean).join(', ');
 
+/** Bez diakritiky a veľkosti písmen, aby „zilina“ našlo „Žilina“. */
+const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
 export function filterBranches(rows: BranchRow[], f: BranchFilters): BranchRow[] {
-  const q = f.q.toLocaleLowerCase('sk');
+  const q = fold(f.q);
   return rows.filter((b) => {
     if (f.stav === 'aktivna' && !b.active) return false;
     if (f.stav === 'neaktivna' && b.active) return false;
-    return !q || [b.name, branchAddress(b), b.phone, b.email].some((x) => (x ?? '').toLocaleLowerCase('sk').includes(q));
+    return !q || [b.name, branchAddress(b), b.phone, b.email].some((x) => fold(x ?? '').includes(q));
   });
 }
 

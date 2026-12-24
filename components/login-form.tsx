@@ -8,6 +8,7 @@ import { SubmitButton } from '@/components/submit-button';
 import { Flash } from '@/components/crm-ui';
 import { LOGIN_FAIL_EVENT, LOGIN_OK_EVENT } from '@/components/login-scene';
 import { CRM_HOME } from '@/lib/crm/guard';
+import { DraftLostMarker } from '@/components/form-draft';
 
 /** Formulár prihlásenia: po správnych údajoch sa ulica rozsvieti a až potom sa otvorí CRM. */
 export function LoginForm() {
@@ -26,6 +27,7 @@ export function LoginForm() {
   const done = state.ok === true;
   return (
     <form action={action} className="space-y-4">
+      <DraftLostMarker />
       {state.error && <Flash error={state.error} />}
       <div>
         <label htmlFor="email" className="mb-1.5 block text-base font-medium">E-mail</label>
