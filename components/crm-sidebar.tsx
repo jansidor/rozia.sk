@@ -44,11 +44,11 @@ function Item({ i, current }: { i: SidebarGroup['items'][number]; current: strin
         className={
           'group/nav relative flex min-h-12 items-center gap-3 rounded-xl px-2.5 text-base font-medium transition-colors ' +
           (active
-            ? 'crm-nav-active bg-gradient-to-r from-white/20 to-white/5 text-white shadow-sm ring-1 ring-white/15 before:absolute before:inset-y-2 before:-left-1.5 before:w-1 before:rounded-full before:bg-green-400'
+            ? 'crm-nav-active bg-gradient-to-r from-white/15 to-white/5 text-white before:absolute before:inset-y-2 before:-left-1.5 before:w-1 before:rounded-full before:bg-green-400'
             : 'text-white/90 hover:bg-white/10 hover:text-white')
         }
       >
-        <span aria-hidden className={'grid size-8 shrink-0 place-items-center rounded-lg shadow-sm ring-1 ring-white/20 transition-transform group-hover/nav:scale-110 ' + TONE[NAV_TONE[i.icon]].chip}><Icon className="size-[17px] text-white" /></span>
+        <span aria-hidden className={'grid size-8 shrink-0 place-items-center rounded-lg transition-colors group-hover/nav:bg-white/15 ' + TONE[NAV_TONE[i.icon]].chip}><Icon className={'size-[18px] ' + TONE[NAV_TONE[i.icon]].onDark} /></span>
         <span className="flex-1">{i.label}</span>
         {i.badge ? <span className="rounded-full bg-green-400 px-2 py-0.5 text-base font-bold text-green-950" aria-label={i.icon === 'deadlines' ? `${i.badge} naliehavých` : `${i.badge} neprečítaných`}>{i.badge > 99 ? '99+' : i.badge}</span> : null}
       </Link>
@@ -180,7 +180,7 @@ export function CrmSidebar({ groups, account, action }: { groups: SidebarGroup[]
         ref={panel}
         id="crm-sidebar"
         className={
-          'on-dark fixed inset-y-0 left-0 z-50 flex w-72 no-print flex-col bg-green-950 bg-[radial-gradient(ellipse_at_top_left,rgb(111_168_255/0.28),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgb(13_148_136/0.22),transparent_50%)] text-white transition-transform duration-200 lg:z-20 lg:translate-x-0 ' +
+          'on-dark fixed inset-y-0 left-0 z-50 flex w-72 no-print flex-col bg-green-950 bg-[linear-gradient(180deg,rgb(111_168_255/0.10),transparent_40%)] text-white transition-transform duration-200 lg:z-20 lg:translate-x-0 ' +
           (open ? 'visible translate-x-0 shadow-lift' : 'invisible -translate-x-full lg:visible')
         }
         aria-label="Bočný panel"

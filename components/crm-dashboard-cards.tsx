@@ -13,7 +13,7 @@ const card = 'rounded-2xl border border-subtle bg-white shadow-card';
 export function CongratsCard({ name, gross, net, career }: { name: string; gross: number; net: number; career: CareerStatus | null }) {
   const near = nearLevelLine(career);
   return (
-    <section aria-labelledby="gratulujeme" className={`${card} relative mb-6 overflow-hidden bg-gradient-to-br from-white via-white to-[#fff3cf] p-5 xl:col-span-7`}>
+    <section aria-labelledby="gratulujeme" className={`${card} relative mb-6 overflow-hidden border-t-4 border-t-[#f59e0b] bg-white p-5 xl:col-span-7`}>
       <div className="pr-20 sm:pr-40">
         <h2 id="gratulujeme" className="text-2xl font-semibold">Gratulujeme {name}!</h2>
         <p className="mt-1 text-muted">Minulý mesiac si urobil/a produkciu</p>
@@ -21,7 +21,7 @@ export function CongratsCard({ name, gross, net, career }: { name: string; gross
         <p className="text-muted">Hrubá odmena / netto odmena</p>
         {near && <p className="mt-3 text-lg">{near}</p>}
       </div>
-      <TrophyArt className="absolute right-2 top-1/2 size-28 -translate-y-1/2 drop-shadow-sm sm:right-6 sm:size-40" />
+      <TrophyArt className="absolute right-3 top-1/2 size-28 -translate-y-1/2 sm:right-8 sm:size-36" />
     </section>
   );
 }
@@ -32,12 +32,12 @@ export function ListingsPair({ total, mine }: { total: number; mine: number }) {
   return (
     <section aria-label="Nehnuteľnosti" className={`${card} mb-6 grid grid-cols-2 divide-x divide-subtle overflow-hidden xl:col-span-5`}>
       <Link href="/crm/nabory/" className={`${cell} hover:text-green-800`}>
-        <BuildingArt className="size-20" />
+        <span aria-hidden className="grid size-16 place-items-center rounded-2xl bg-[#e6faf6]"><BuildingArt className="size-11" /></span>
         <span className="text-lg text-muted">Celkový počet nehnuteľností</span>
         <span className="text-3xl font-semibold">{total}</span>
       </Link>
       <Link href="/crm/nabory/" className={`${cell} hover:text-green-800`}>
-        <HomeHeartArt className="size-20" />
+        <span aria-hidden className="grid size-16 place-items-center rounded-2xl bg-[#fff1f4]"><HomeHeartArt className="size-11" /></span>
         <span className="text-lg text-muted">Moje nehnuteľnosti</span>
         <span className="text-3xl font-semibold">{mine}</span>
       </Link>
@@ -52,14 +52,14 @@ export function BirthdaysCard({ items, tab, today, days, nameDays }: { items: Bi
   return (
     <section aria-labelledby="narodeniny" className={`${card} mb-6 p-5 xl:col-span-6`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="narodeniny" className="flex items-center gap-3 text-2xl font-semibold"><GiftArt className="size-12" />Narodeniny</h2>
+        <h2 id="narodeniny" className="flex items-center gap-3 text-2xl font-semibold"><span aria-hidden className="grid size-11 place-items-center rounded-xl bg-[#fff1f4]"><GiftArt className="size-8" /></span>Narodeniny</h2>
         <nav aria-label="Narodeniny pre" className="flex gap-1">
           <Link href="/crm/" replace aria-current={tab === 'kolega' ? 'true' : undefined} className={tabCls(tab === 'kolega')}>Spolupracovníci</Link>
           <Link href="/crm/?narodeniny=klienti" replace aria-current={tab === 'klient' ? 'true' : undefined} className={tabCls(tab === 'klient')}>Klienti</Link>
         </nav>
       </div>
       {shown.length === 0 ? (
-        <p className="mt-4 flex flex-col items-center gap-2 text-center text-lg text-muted"><CalendarArt className="size-20" />Žiadne nadchádzajúce narodeniny</p>
+        <p className="mt-4 flex flex-col items-center gap-2 text-center text-lg text-muted"><CalendarArt className="size-16" />Žiadne nadchádzajúce narodeniny</p>
       ) : (
         <ul className="mt-3 divide-y divide-subtle">
           {shown.slice(0, 8).map((b) => {
@@ -94,9 +94,9 @@ export function CareerCard({ career }: { career: CareerStatus | null }) {
   return (
     <section aria-labelledby="pozicia" className={`${card} mb-6 p-5 xl:col-span-6`}>
       <h2 id="pozicia" className="text-center text-xl font-semibold">Aktuálna pozícia</h2>
-      <div className="mt-3 rounded-xl bg-gradient-to-b from-[#e0f2fe] to-white p-5 text-center">
+      <div className="mt-3 rounded-xl bg-[#f1f7fe] p-5 text-center">
         <span className="inline-block rounded-md bg-green-700 px-3 py-1 font-semibold text-white">{career.level_name ?? 'Zatiaľ bez úrovne'}</span>
-        <PersonBadgeArt className="mx-auto mt-2 size-20" />
+        <PersonBadgeArt className="mx-auto mt-2 size-16" />
         {career.level_coef != null && <p className="mt-1 text-2xl font-semibold">{coefText(career.level_coef)}</p>}
       </div>
       {prog && career.next_name && (
@@ -109,12 +109,12 @@ export function CareerCard({ career }: { career: CareerStatus | null }) {
           )}
           <p className="mt-3 text-center text-lg">{dealsNum(prog.done)} z {dealsNum(prog.need)} {prog.need === 1 ? 'obchodu' : 'obchodov'}</p>
           <div role="progressbar" aria-valuemin={0} aria-valuemax={prog.need} aria-valuenow={prog.done} aria-label="Postup na vyššiu pozíciu" className="mt-2 h-5 overflow-hidden rounded-full bg-surface">
-            <div className="h-full rounded-full bg-gradient-to-r from-[#6fa8ff] via-[#0d9488] to-[#16a34a]" style={{ width: `${Math.round(prog.ratio * 100)}%` }} />
+            <div className="h-full rounded-full bg-gradient-to-r from-green-700 to-[#0d9488]" style={{ width: `${Math.round(prog.ratio * 100)}%` }} />
           </div>
           <h3 className="mt-6 text-center text-xl font-semibold">Budúca pozícia</h3>
           <div className="mt-3 rounded-xl bg-[#fff3cf] p-5 text-center">
             <span className="inline-block rounded-md bg-[#7a3e00] px-3 py-1 font-semibold text-white">{career.next_name}</span>
-            <TrophyArt className="mx-auto mt-1 size-24" />
+            <TrophyArt className="mx-auto mt-1 size-20" />
             {career.next_coef != null && <p className="mt-1 text-2xl font-semibold">{coefText(career.next_coef)}</p>}
           </div>
         </>
