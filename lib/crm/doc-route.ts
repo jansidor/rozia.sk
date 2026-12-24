@@ -81,7 +81,7 @@ export async function generate(request: Request, id: string, mode: 'rezervacia' 
   } else if (m.transaction !== 'predaj') return back('Rezervačná dohoda, kúpna zmluva a preberací protokol sú len pre predaj.');
 
   const kind = propertyKind(m.property_type);
-  const model: ReservationModel = q.get('druh') === 'trojdohoda' ? 'trojdohoda' : 'express';
+  const model: ReservationModel = (FD ? FD.model : q.get('druh')) === 'trojdohoda' ? 'trojdohoda' : 'express';
   if (mode === 'rezervacia' && !kind) return back('Pre tento typ nehnuteľnosti nemáme šablónu rezervačnej dohody (len byt, dom, pozemok, stavba).');
   if (mode === 'kupna' && !kind) return back('Pre tento typ nehnuteľnosti nemáme kúpnu zmluvu (len byt, dom, pozemok, stavba).');
   if (mode === 'najom' && !isLeaseKind(kind)) return back('Nájomnú zmluvu máme pre byt, dom a stavbu.');
@@ -127,8 +127,8 @@ export async function generate(request: Request, id: string, mode: 'rezervacia' 
       const [broker, { data: rep }] = await Promise.all([currentBroker(supa), supa.from('staff').select('full_name').eq('id', m.broker_id).maybeSingle()]);
       out = fillReservationDocx(bytes, {
         model, kind: kind!, broker, brokerRep: (rep as { full_name?: string } | null)?.full_name ?? null, seller, coSellers, lv, ws, mandate,
-        price: m.asking_price == null ? null : Number(m.asking_price), deposit: parseEuro(q.get('zaloha')),
-        deadline: skDate(q.get('termin')), signPlace, signDate,
+        price: FD ? parseEuro(fd('price')) : m.asking_price == null ? null : Number(m.asking_price), deposit: FD ? parseEuro(fd('deposit')) : parseEuro(q.get('zaloha')),
+        deadline: FD ? fd('deadline') : skDate(q.get('termin')), signPlace, signDate, fields: FD ?? undefined,
       });
     } else if (mode === 'extra') {
       const [broker, { data: rep }] = await Promise.all([currentBroker(supa), supa.from('staff').select('full_name').eq('id', m.broker_id).maybeSingle()]);
@@ -157,7 +157,7 @@ export async function generate(request: Request, id: string, mode: 'rezervacia' 
       });
       out = { bytes: purchaseDocx(withDraftNotice(blocks)), filled: [], warnings: [] };
     } else {
-      out = fillHandoverDocx(bytes, { seller, coSellers, lv, kind, mandate, address: [ws.street, ws.number].filter(Boolean).join(' ') || null, signPlace, signDate });
+      out = fillHandoverDocx(bytes, { seller, coSellers, lv, kind, mandate, address: [ws.street, ws.number].filter(Boolean).join(' ') || null, signPlace, signDate, fields: FD ?? undefined });
     }
   } catch (e) {
     return back(e instanceof TemplateError ? e.message : 'Dokument sa nepodarilo vyplniť. Dajte vedieť správcovi.');
@@ -168,7 +168,7 @@ export async function generate(request: Request, id: string, mode: 'rezervacia' 
   // Lehota z rezervačnej dohody sa zapíše ako termín náboru pre Kalendár (0049). Chyba nezablokuje stiahnutie dokumentu.
   // Rovnako termín podpisu kúpnej zmluvy (nepovinné pole „Termín podpisu“).
   const dueKind = mode === 'rezervacia' ? 'rezervacia' : mode === 'kupna' ? 'kupna' : null;
-  const reservationDue = dueKind ? isoDateOrNull(q.get(dueKind === 'kupna' ? 'termin_kupna' : 'termin')) : null;
+  const reservationDue = dueKind ? isoDateOrNull(FD ? (FD.deadline_iso ?? null) : q.get(dueKind === 'kupna' ? 'termin_kupna' : 'termin')) : null;
   if (dueKind && reservationDue) {
     const { error: dlError } = await supa.rpc('set_mandate_deadline', { p_mandate: id, p_kind: dueKind, p_date: reservationDue, p_label: null });
     if (dlError) console.error('deadline save failed:', dlError.message);

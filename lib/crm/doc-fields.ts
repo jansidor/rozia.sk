@@ -28,8 +28,8 @@ export const SOURCE_LABEL: Record<Source, string> = {
   hlas: 'z nahrávky', predvolene: 'predvolené', rucne: 'zadané ručne',
 };
 
-export type DocKey = 'kupna' | 'najom' | 'plnomocenstvo-energie' | 'plnomocenstvo-prevod' | 'obhliadka' | 'upi';
-export const DOC_KEYS: readonly DocKey[] = ['kupna', 'najom', 'plnomocenstvo-energie', 'plnomocenstvo-prevod', 'obhliadka', 'upi'];
+export type DocKey = 'zmluva' | 'rezervacia' | 'protokol' | 'kupna' | 'najom' | 'plnomocenstvo-energie' | 'plnomocenstvo-prevod' | 'obhliadka' | 'upi';
+export const DOC_KEYS: readonly DocKey[] = ['zmluva', 'rezervacia', 'protokol', 'kupna', 'najom', 'plnomocenstvo-energie', 'plnomocenstvo-prevod', 'obhliadka', 'upi'];
 export const isDocKey = (v: unknown): v is DocKey => typeof v === 'string' && (DOC_KEYS as readonly string[]).includes(v);
 
 export type FieldKind = 'text' | 'date' | 'money' | 'number' | 'int' | 'time' | 'choice';
@@ -81,10 +81,53 @@ const sellerFields = (count: number, names: string[], lease: boolean, word?: str
     ];
   }).flat();
 
-export function fieldsFor(doc: DocKey, o: { sellerCount?: number; sellerNames?: string[]; kind?: string | null } = {}): FieldDef[] {
+export function fieldsFor(doc: DocKey, o: { sellerCount?: number; sellerNames?: string[]; kind?: string | null; transaction?: string | null } = {}): FieldDef[] {
   const sc = o.sellerCount ?? 1;
   const sn = o.sellerNames ?? [];
   switch (doc) {
+    case 'zmluva': return [
+      ...SIGN(),
+      c('kind', 'Druh zmluvy', 'Zmluva', [{ v: 'exkluzivna', l: 'Exkluzívna (výhradná)' }, { v: 'neexkluzivna', l: 'Neexkluzívna' }], { voice: true }),
+      c('place', 'Kde sa podpisuje', 'Zmluva', [{ v: 'mimo-priestorov', l: 'Mimo kancelárie (u klienta)' }, { v: 'v-priestoroch', l: 'V kancelárii' }], { voice: true }),
+      m('price', o.transaction === 'prenajom' ? 'Požadované nájomné (EUR)' : 'Požadovaná cena (EUR)', 'Zmluva', { voice: true }),
+      { key: 'commission_pct', label: 'Provízia v % z ceny', kind: 'number', group: 'Zmluva', voice: true },
+      d('valid_until', 'Platnosť zmluvy do', 'Zmluva', { voice: true }),
+    ];
+    case 'rezervacia': return [
+      ...SIGN(),
+      c('model', 'Druh dohody', 'Dohoda', [{ v: 'express', l: 'Expres dohoda (dvojstranná + sprostredkovateľ)' }, { v: 'trojdohoda', l: 'Trojdohoda (úschova zálohy, splátky ceny)' }], { voice: true }),
+      m('price', 'Kúpna cena (EUR)', 'Dohoda', { voice: true }),
+      m('deposit', 'Záloha (EUR)', 'Dohoda', { voice: true }),
+      ...(o.kind === 'byt' ? [t('floor', 'Poschodie bytu', 'Nehnuteľnosť', { hint: 'Ak sa LV a pracovný list líšia, vyberte správne.' })] : []),
+      { key: 'area', label: 'Výmera bytu / nehnuteľnosti (m²)', kind: 'number', group: 'Nehnuteľnosť', hint: 'Ak ju LV neuvádza, berie sa z náboru alebo pracovného listu.' },
+      d('deadline', 'Kúpna zmluva najneskôr do', 'Dohoda', { voice: true }),
+      t('notary_name', 'Notár (notárska úschova)', 'Dohoda', { voice: true, when: { key: 'model', in: ['trojdohoda'] } }),
+      { key: 'encumbrances', label: 'Ťarchy (časť C LV)', kind: 'text', group: 'Nehnuteľnosť', voice: true, hint: 'Napíšte „žiadne“, ak LV nemá žiadne ťarchy.' },
+      t('manager_name', 'Správa bytového domu', 'Nehnuteľnosť', { voice: true }),
+      ...sellerFields(sc, sn, false).filter((f) => !f.key.endsWith('_citizenship')),
+      t('buyer_name', 'Meno a priezvisko', 'Budúci kupujúci', { voice: true }),
+      t('buyer_birth_name', 'Rodné priezvisko', 'Budúci kupujúci', { voice: true }),
+      d('buyer_birth', 'Dátum narodenia', 'Budúci kupujúci', { voice: true }),
+      t('buyer_rc', 'Rodné číslo', 'Budúci kupujúci', { sensitive: true, hint: 'Len do Wordu, Rozia ho neukladá.' }),
+      t('buyer_address', 'Trvalý pobyt', 'Budúci kupujúci', { voice: true }),
+      t('buyer_marital', 'Rodinný stav', 'Budúci kupujúci', { voice: true }),
+      t('buyer_email', 'E-mail', 'Budúci kupujúci', { voice: true }),
+      t('buyer_phone', 'Telefón', 'Budúci kupujúci', { voice: true }),
+    ];
+    case 'protokol': return [
+      ...SIGN(),
+      t('buyer_name', 'Kupujúci (meno a priezvisko)', 'Preberanie', { voice: true }),
+      t('buyer_address', 'Adresa kupujúceho', 'Preberanie', { voice: true }),
+      t('meter_electricity', 'Elektrina: stav merača', 'Stavy meračov', { voice: true }),
+      t('meter_gas', 'Plyn: stav merača', 'Stavy meračov', { voice: true }),
+      t('meter_water_cold', 'Voda studená: stav merača', 'Stavy meračov', { voice: true }),
+      t('meter_water_hot', 'Voda teplá: stav merača', 'Stavy meračov', { voice: true }),
+      n('keys_main', 'Kľúče od bytu / domu (ks)', 'Kľúče', { voice: true }),
+      n('keys_gate', 'Kľúče od brány (ks)', 'Kľúče', { voice: true }),
+      n('keys_cellar', 'Kľúče od pivnice (ks)', 'Kľúče', { voice: true }),
+      n('keys_mailbox', 'Kľúče od schránky (ks)', 'Kľúče', { voice: true }),
+      t('notes', 'Poznámky k stavu nehnuteľnosti', 'Poznámky', { voice: true }),
+    ];
     case 'kupna': return [
       ...SIGN(),
       m('price', 'Kúpna cena (EUR)', 'Cena a úhrada', { voice: true }),
@@ -212,8 +255,10 @@ export interface FieldCtx {
   brokerCity: string | null;
   sellerCount: number;
   sellerNames: string[];
-  /** Hodnoty z pracovného listu pre doplnenie (napr. odhad ceny nie je zdroj; len fakty). */
   kind?: string | null;
+  transaction?: string | null;
+  /** Provízia v % z náboru (zmluva o sprostredkovaní). */
+  commissionPct?: number | null;
 }
 
 const num = (v: number | null) => (v == null || !Number.isFinite(v) ? null : String(Math.round(v * 100) / 100).replace('.', ','));
@@ -248,6 +293,23 @@ export function collectCands(ctx: FieldCtx): Record<string, Cand[]> {
     const enc = lv?.encumbrances;
     if (enc) put('encumbrances', enc.length ? enc.join('; ') : 'žiadne', 'lv');
   }
+  if (ctx.doc === 'zmluva') {
+    put('price', num(ctx.askingPrice), 'nabor');
+    put('commission_pct', num(ctx.commissionPct ?? null), 'nabor');
+    put('kind', 'exkluzivna', 'predvolene');
+    put('place', 'mimo-priestorov', 'predvolene');
+  }
+  if (ctx.doc === 'rezervacia') {
+    put('area', num(ctx.areaMandate), 'nabor');
+    put('area', num(ctx.areaWorksheet), 'pracovny-list');
+    put('floor', ctx.floorLv, 'lv');
+    put('floor', ctx.floorWorksheet, 'pracovny-list');
+    put('price', num(ctx.askingPrice), 'nabor');
+    put('price', num(ctx.salePrice), 'obchod');
+    put('model', 'express', 'predvolene');
+    const enc = lv?.encumbrances;
+    if (enc) put('encumbrances', enc.length ? enc.join('; ') : 'žiadne', 'lv');
+  }
   if (ctx.doc === 'kupna') { put('payment', 'uschova', 'predvolene'); put('copies', '4', 'predvolene'); }
   if (ctx.doc === 'najom') put('copies', '2', 'predvolene');
   if (ctx.doc === 'kupna') put('fee', 'kupujuci', 'predvolene');
@@ -257,7 +319,7 @@ export function collectCands(ctx: FieldCtx): Record<string, Cand[]> {
 
 export function buildRows(ctx: FieldCtx): Row[] {
   const cands = collectCands(ctx);
-  return fieldsFor(ctx.doc, { sellerCount: ctx.sellerCount, sellerNames: ctx.sellerNames, kind: ctx.kind })
+  return fieldsFor(ctx.doc, { sellerCount: ctx.sellerCount, sellerNames: ctx.sellerNames, kind: ctx.kind, transaction: ctx.transaction })
     .map((def) => ({ def, cands: def.sensitive ? [] : (cands[def.key] ?? []) }));
 }
 

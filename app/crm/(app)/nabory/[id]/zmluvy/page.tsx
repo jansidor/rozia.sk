@@ -27,7 +27,7 @@ const todayIso = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Brat
 interface Row {
   address: string | null; broker_id: string;
   id: string; title: string; status: string; transaction: string; property_type: string | null; lv_no: string | null; parcel_no: string | null;
-  area_m2: number | null; asking_price: number | null; anonymized_at: string | null;
+  area_m2: number | null; asking_price: number | null; commission_pct: number | null; anonymized_at: string | null;
   client: { full_name: string; phone: string | null; email: string | null; address: string | null; birth_date: string | null } | { full_name: string; phone: string | null; email: string | null; address: string | null; birth_date: string | null }[] | null;
 }
 
@@ -38,7 +38,7 @@ export default async function ContractGeneratorPage({ params, searchParams }: { 
   const { supa } = await requireStaff('broker', 'admin');
 
   const { data } = await supa.from('mandates')
-    .select('id, title, status, transaction, property_type, address, broker_id, lv_no, parcel_no, area_m2, asking_price, anonymized_at, client:clients(full_name, phone, email, address, birth_date)')
+    .select('id, title, status, transaction, property_type, address, broker_id, lv_no, parcel_no, area_m2, asking_price, commission_pct, anonymized_at, client:clients(full_name, phone, email, address, birth_date)')
     .eq('id', id).maybeSingle();
   if (!data) notFound();
   const m = data as unknown as Row;
@@ -108,7 +108,8 @@ export default async function ContractGeneratorPage({ params, searchParams }: { 
       doc: g.id as DocKey, todayIso: today, askingPrice: price,
       salePrice: (dealRow as { sale_price?: number | null } | null)?.sale_price == null ? null : Number((dealRow as { sale_price: number }).sale_price),
       areaMandate: mandate.areaM2, areaWorksheet: ws.area ?? null, floorLv: lv?.units[0]?.floor ?? null, floorWorksheet: ws.floor ?? null, lv, contractDue: (dueRow as { due_date?: string } | null)?.due_date ?? null,
-      brokerCity: broker.city, sellerCount: people.length, sellerNames: people.map((p) => p.name), kind,
+      brokerCity: broker.city, sellerCount: people.length, sellerNames: people.map((p) => p.name), kind, transaction: m.transaction,
+      commissionPct: m.commission_pct == null ? null : Number(m.commission_pct),
     });
   }
   return (
