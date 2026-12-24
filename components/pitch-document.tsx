@@ -11,13 +11,17 @@ const CSS = `
 .pitch h1,.pitch h2,.pitch h3,.pitch p,.pitch ol,.pitch dl,.pitch dd{margin:0;padding:0}
 .pitch h1,.pitch h2,.pitch h3,.pitch-top{font-family:var(--font-display,'Plus Jakarta Sans Variable',var(--font-sans,system-ui),sans-serif)}
 .pitch-page{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:24px;position:relative;display:flex;flex-direction:column;min-height:1123px}
-.pitch-head{background:linear-gradient(135deg,#16226b 0%,#1f3a9a 100%);color:#fff;padding:28px 40px 40px;position:relative;overflow:hidden}
-.pitch-head svg.deco{position:absolute;right:-10px;bottom:-6px;opacity:.95}
+.pitch-head{background:linear-gradient(120deg,#16226b 0%,#1f3a9a 100%);color:#fff;padding:22px 40px 26px;position:relative;overflow:hidden}
+.pitch-head::before{content:'';position:absolute;right:-70px;top:-90px;width:280px;height:280px;border-radius:50%;background:rgba(111,168,255,.16)}
+.pitch-head::after{content:'';position:absolute;right:70px;bottom:-110px;width:200px;height:200px;border-radius:50%;background:rgba(255,255,255,.07)}
+.pitch-head>*{position:relative;z-index:1}
+.pitch-eyebrow{display:block;text-transform:uppercase;letter-spacing:.14em;font-size:16px;font-weight:700;color:var(--accent);margin-bottom:10px}
 .pitch-head,.pitch-top,.pitch-band,.pitch-foot{flex-shrink:0}
 .pitch-top{background:#fff;padding:14px 40px 12px;border-bottom:4px solid var(--red)}
-.pitch-head h1{font-size:34px;line-height:1.15;margin-top:0;font-weight:800;max-width:70%}
-.pitch-head p{margin-top:8px;color:#cfdcff}
-.pitch-body{padding:24px 40px;flex:1;display:flex;flex-direction:column;gap:18px}
+.pitch-head h1{font-size:36px;line-height:1.15;margin-top:0;font-weight:800;max-width:80%}
+.pitch-head p{margin-top:8px;color:#d6e2ff}
+.pitch-head h1::after{content:'';display:block;width:56px;height:4px;border-radius:2px;background:var(--red);margin-top:12px}
+.pitch-body{padding:24px 40px;flex:1;display:flex;flex-direction:column;gap:16px}
 .pitch h2{font-size:21px;font-weight:800;color:var(--navy);display:flex;align-items:center;gap:10px}
 .pitch h2::before{content:'';width:8px;height:22px;border-radius:3px;background:var(--red)}
 .pitch-facts{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
@@ -32,7 +36,7 @@ const CSS = `
 .pitch-scale{display:flex;justify-content:space-between;padding:0 12%;font-weight:700}
 .pitch-est p{margin-top:16px;color:#e3ecff}
 .pitch-noest{border:2px dashed var(--line);border-radius:14px;padding:20px 26px;color:var(--muted)}
-.pitch-broker{display:grid;grid-template-columns:132px 1fr;gap:30px;align-items:center;border:1px solid var(--line);border-radius:16px;padding:22px 26px;break-inside:avoid;background:#fbfcff}
+.pitch-broker{display:grid;grid-template-columns:132px 1fr;gap:30px;align-items:center;border:1px solid var(--line);border-radius:16px;padding:18px 26px;break-inside:avoid;background:#fbfcff}
 .pitch-photo{width:132px;height:132px;border-radius:50%;object-fit:cover;background:linear-gradient(135deg,#dfe9ff,#f3f7ff);box-shadow:0 0 0 6px #fff,0 0 0 10px var(--accent);display:grid;place-items:center;color:var(--navy);font-weight:800;font-size:42px;font-family:var(--font-display,inherit);}
 .pitch-broker h3{font-size:26px;color:var(--navy);font-weight:800;line-height:1.2}
 .pitch-broker p{margin-top:8px;white-space:pre-line}
@@ -50,7 +54,7 @@ const CSS = `
 .pitch-band b{font-size:19px;font-family:var(--font-display,inherit)}
 .pitch-band span{display:inline-flex;align-items:center;gap:8px;margin-left:18px}
 .pitch-foot{padding:12px 40px 18px;color:var(--muted);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
-@media (max-width:640px){.pitch-head,.pitch-body,.pitch-foot,.pitch-band{padding-left:20px;padding-right:20px}.pitch-head h1{max-width:none;font-size:28px}.pitch-head svg.deco{display:none}.pitch-top{padding-left:20px;padding-right:20px}.pitch-facts{grid-template-columns:1fr}.pitch-broker{grid-template-columns:1fr;justify-items:center;text-align:center}.pitch-page{min-height:0}.pitch-est strong{font-size:30px}}
+@media (max-width:640px){.pitch-head,.pitch-body,.pitch-foot,.pitch-band{padding-left:20px;padding-right:20px}.pitch-head h1{max-width:none;font-size:28px}.pitch-top{padding-left:20px;padding-right:20px}.pitch-facts{grid-template-columns:1fr}.pitch-broker{grid-template-columns:1fr;justify-items:center;text-align:center}.pitch-page{min-height:0}.pitch-est strong{font-size:30px}}
 @media print{
   @page{size:A4;margin:0}
   .pitch{max-width:none}
@@ -79,16 +83,6 @@ function Brand({ src, height }: { src: string; height: number }) {
   );
 }
 
-const Deco = () => (
-  <svg className="deco" width="300" height="170" viewBox="0 0 300 170" aria-hidden="true">
-    <rect x="30" y="86" width="86" height="84" rx="4" fill="#2f6fde" opacity=".55" />
-    <rect x="124" y="46" width="100" height="124" rx="4" fill="#6fa8ff" opacity=".6" />
-    <path d="M110 86 167 30l62 56z" fill="#fff" opacity=".18" />
-    <g fill="#fff" opacity=".55"><rect x="140" y="64" width="18" height="18" rx="2" /><rect x="170" y="64" width="18" height="18" rx="2" /><rect x="140" y="96" width="18" height="18" rx="2" /><rect x="170" y="96" width="18" height="18" rx="2" /><rect x="50" y="104" width="16" height="16" rx="2" /><rect x="76" y="104" width="16" height="16" rx="2" /></g>
-    <rect x="240" y="100" width="46" height="70" rx="4" fill="#fff" opacity=".28" />
-  </svg>
-);
-
 export function PitchDocument({ doc }: { doc: PitchDoc }) {
   const b = doc.broker;
   const contact = (
@@ -101,11 +95,11 @@ export function PitchDocument({ doc }: { doc: PitchDoc }) {
     <article className="pitch" aria-label="Podklad pre majiteľa nehnuteľnosti">
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
       <section className="pitch-page">
-        <Brand src={doc.logoSrc} height={doc.logoTall ? 96 : 60} />
+        <Brand src={doc.logoSrc} height={doc.logoTall ? 80 : 60} />
         <header className="pitch-head">
+          <span className="pitch-eyebrow">Podklad pre majiteľa · {doc.dateText}</span>
           <h1>{doc.title}</h1>
-          <p>Odhad ceny, postup predaja a váš maklér · {doc.dateText}</p>
-          <Deco />
+          <p>Odhad ceny, postup predaja a váš maklér</p>
         </header>
         <div className="pitch-body">
           <h2>Vaša nehnuteľnosť</h2>
@@ -145,9 +139,10 @@ export function PitchDocument({ doc }: { doc: PitchDoc }) {
       </section>
 
       <section className="pitch-page">
-        <Brand src={doc.logoSrc} height={doc.logoTall ? 64 : 52} />
-        <header className="pitch-head" style={{ padding: '20px 40px 26px' }}>
-          <h1 style={{ marginTop: 0, fontSize: 28, maxWidth: '100%' }}>Ako prebieha predaj</h1>
+        <Brand src={doc.logoSrc} height={doc.logoTall ? 56 : 52} />
+        <header className="pitch-head" style={{ padding: '20px 40px 24px' }}>
+          <span className="pitch-eyebrow">Postup predaja</span>
+          <h1 style={{ fontSize: 28 }}>Ako prebieha predaj</h1>
           <p>Sedem krokov od dohody po uzavretie obchodu</p>
         </header>
         <div className="pitch-body">
