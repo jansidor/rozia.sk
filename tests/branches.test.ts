@@ -12,6 +12,7 @@ describe('pobočky', () => {
     const rows = [row({}), row({ id: '2', name: 'Dolný Kubín', city: 'Dolný Kubín', zip: null, active: false })];
     expect(filterBranches(rows, parseBranchFilters({ stav: 'aktivna' })).map((b) => b.name)).toEqual(['Martin']);
     expect(filterBranches(rows, parseBranchFilters({ q: 'kubín' })).map((b) => b.name)).toEqual(['Dolný Kubín']);
+    expect(filterBranches(rows, parseBranchFilters({ q: 'dolny kubin' })).map((b) => b.name)).toEqual(['Dolný Kubín']);
   });
   it('odkaz drží filter a stránku', () => {
     expect(branchesHref(parseBranchFilters({ stav: 'aktivna', q: 'mar', n: '25', p: '2' }))).toBe('/crm/pobocky/?stav=aktivna&q=mar&n=25&p=2');
