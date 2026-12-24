@@ -12,6 +12,7 @@ import { ReportIssue } from '@/components/report-issue';
 import { CrmFab } from '@/components/crm-fab';
 import { loadOpenDeadlines } from '@/lib/crm/deadline-load';
 import { urgentCount } from '@/lib/crm/deadlines';
+import { parseUnread } from '@/lib/crm/chat';
 import { addDaysIso, todayBratislava } from '@/lib/crm/tasks';
 
 export const dynamic = 'force-dynamic';
@@ -33,8 +34,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const today = todayBratislava();
   const isBroker = s.me.role === 'broker' || s.me.role === 'admin';
   // Dva dotazy do menu naraz (predtým po jednom za sebou, každá stránka tak čakala o jedno kolo dlhšie).
-  const [{ data: unreadData }, openDeadlines] = await Promise.all([
+  const [{ data: unreadData }, { data: msgData }, openDeadlines] = await Promise.all([
     s.supa.rpc('unread_notifications'),
+    s.supa.rpc('chat_unread'),
     isBroker ? loadOpenDeadlines(s.supa, s.me.id, addDaysIso(today, 4)) : Promise.resolve([]),
   ]);
   const unread = typeof unreadData === 'number' ? unreadData : 0;
@@ -61,7 +63,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     <div className="min-h-dvh bg-surface print:bg-white">
       <a href="#crm-obsah" className="skip-link no-print">Preskočiť na obsah</a>
       <CrmSidebar
-        groups={sidebarFor(s.me.role, unread, urgentDeadlines)}
+        groups={sidebarFor(s.me.role, unread, urgentDeadlines, parseUnread(msgData))}
         account={account}
         action={canMandate ? <Link href="/crm/nabory/novy/" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-green-500 px-3 text-base font-semibold text-green-950 hover:bg-green-400"><Plus aria-hidden className="size-4" /> Nábor</Link> : undefined}
       />

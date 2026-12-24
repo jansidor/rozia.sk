@@ -9,8 +9,11 @@ import type { PushPayload } from './push-payload';
  * bez nich sa nič neodosiela a CRM funguje ďalej. Odosielanie nikdy nevyhodí chybu (nesmie zhodiť uloženie dopytu ani cron).
  * Zaniknuté predplatné (404, 410) sa zo zoznamu zmaže. Service worker nič neukladá do cache.
  */
-export type PushKind = 'lead' | 'match' | 'morning';
-export interface PushTarget { staffIds?: readonly string[]; roles?: readonly string[] }
+export type PushKind = 'lead' | 'match' | 'morning' | 'dm' | 'announce' | 'chat';
+/** `exceptStaffId`: komu sa nič nepošle (autor správy). */
+export interface PushTarget { staffIds?: readonly string[]; roles?: readonly string[]; exceptStaffId?: string }
+
+const KIND_COLUMN: Record<PushKind, string> = { lead: 'on_lead', match: 'on_match', morning: 'on_morning', dm: 'on_dm', announce: 'on_announce', chat: 'on_chat' };
 
 export const pushPublicKey = (): string | null => process.env.VAPID_PUBLIC_KEY?.trim() || null;
 const configured = (): boolean => Boolean(pushPublicKey() && process.env.VAPID_PRIVATE_KEY?.trim());
@@ -26,8 +29,9 @@ export async function pushTo(kind: PushKind, target: PushTarget, payload: PushPa
     const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
     let q = db.from('push_subscriptions').select('id, staff_id, endpoint, p256dh, auth, staff:staff(role, active)');
     // anyKind: skúšobné upozornenie ide na všetky zariadenia osoby bez ohľadu na zapnuté druhy.
-    if (!anyKind) q = q.eq(kind === 'lead' ? 'on_lead' : kind === 'match' ? 'on_match' : 'on_morning', true);
+    if (!anyKind) q = q.eq(KIND_COLUMN[kind], true);
     if (target.staffIds) q = q.in('staff_id', [...target.staffIds]);
+    if (target.exceptStaffId) q = q.neq('staff_id', target.exceptStaffId);
     const { data, error } = await q.limit(200);
     if (error || !data) return 0;
     const rows = (data as unknown as SubRow[]).filter((r) => {

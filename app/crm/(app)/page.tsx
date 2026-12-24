@@ -6,6 +6,8 @@ import { nameDayFor } from '@/lib/crm/name-days';
 import { parseRankingKey, RANKING_DAYS, type RankingRow } from '@/lib/crm/ranking';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Suspense } from 'react';
+import { DashboardMessages, DashboardMessagesSkeleton } from '@/components/dashboard-messages';
 import { redirect } from 'next/navigation';
 import { cookies } from 'next/headers';
 import { requireStaff } from '@/lib/crm/session';
@@ -252,6 +254,10 @@ export default async function CrmHome({ searchParams }: { searchParams: Promise<
           );
         })}
       </ul>
+      {/* Oznamy a chat sa dotiahnu až po hlavnom obsahu (Suspense), aby Prehľad nespomalili. */}
+      <Suspense fallback={<DashboardMessagesSkeleton />}>
+        <DashboardMessages supa={supa} me={me} />
+      </Suspense>
     </>
   );
 }
