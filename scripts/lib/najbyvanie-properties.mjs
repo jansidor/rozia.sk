@@ -309,3 +309,87 @@ export function buildInquiriesSql(records, { batchId } = {}) {
     '',
   ].join('\n');
 }
+
+/** Stĺpce obchodu, ktoré sa nikdy neprenášajú (peniaze). */
+export const TRANSACTION_NEVER_IMPORT = ['commission', 'netto_reward', 'applied_coefficient', 'gross_reward', 'selling_price'];
+
+/** `closed` v crm2 môže byť príznak (0/1) alebo dátum; prázdne, 0 a 0000-00-00 = neuzavretý. */
+export function closedState(raw) {
+  const s = clean(raw);
+  if (!s || s === '0' || /^0000-00-00/.test(s)) return 'otvoreny';
+  if (/^(1|true|yes|ano|áno)$/i.test(s)) return 'uzavrety';
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return 'uzavrety';
+  return 'neznamy';
+}
+
+/**
+ * Rozbor obchodov (transactions) z crm2. Rozia z nich NEVYTVÁRA záznamy (obchod bez klienta sa nedá založiť a počty minulých
+ * predajov sú nahraté ručne v staff_profiles.past_closed_cases, 0069). Výstup sú počty podľa makléra na kontrolu týchto čísel:
+ * uzavreté obchody a súčet sale_count (čiastočný predaj = menej ako 1). Nič osobné sa nečíta ani nevypisuje.
+ * @returns {{ report: object, byBroker: Map<string, {rows: number, closed: number, sale_sum: number}> }}
+ */
+export function analyzeTransactions({ transactions, users, types }) {
+  const typeNames = codebook(types);
+  const userById = new Map((users?.rows ?? []).map((u) => [clean(u.id), u]));
+  const byBroker = new Map();
+  const report = {
+    rows_total: transactions.rows.length, skipped_duplicate_id: 0,
+    closed_values: { otvoreny: 0, uzavrety: 0, neznamy: 0 },
+    by_type: {}, broker_empty: 0, broker_unknown: 0, broker_deleted: 0,
+    closed_total: 0, sale_sum_closed: 0, sale_count_missing: 0,
+    ignored_columns: transactions.columns.filter((c) => TRANSACTION_NEVER_IMPORT.includes(c)),
+    missing_columns: ['id', 'agent_id', 'closed'].filter((c) => !transactions.columns.includes(c)),
+  };
+  if (report.missing_columns.length > 0) return { report, byBroker };
+  const seen = new Set();
+  for (const row of transactions.rows) {
+    const id = clean(row.id);
+    if (!id || seen.has(id)) { report.skipped_duplicate_id += 1; continue; }
+    seen.add(id);
+    const state = closedState(row.closed);
+    report.closed_values[state] += 1;
+    bump(report.by_type, typeNames.get(clean(row.type_id)) || clean(row.type_id) || '(bez typu)');
+    const a = clean(row.agent_id);
+    const u = userById.get(a);
+    let key = null;
+    if (!a || a === '0') report.broker_empty += 1;
+    else if (!u) report.broker_unknown += 1;
+    else if (truthy(u.deleted)) report.broker_deleted += 1;
+    else key = emailOk(u.email ?? '');
+    const g = byBroker.get(key ?? '(bez makléra)') ?? { rows: 0, closed: 0, sale_sum: 0 };
+    g.rows += 1;
+    if (state === 'uzavrety') {
+      let sc = Number(clean(row.sale_count).replace(',', '.'));
+      if (!Number.isFinite(sc) || clean(row.sale_count) === '') { report.sale_count_missing += 1; sc = 1; }
+      g.closed += 1; g.sale_sum += sc;
+      report.closed_total += 1; report.sale_sum_closed += sc;
+    }
+    byBroker.set(key ?? '(bez makléra)', g);
+  }
+  return { report, byBroker };
+}
+
+/**
+ * Spárovanie nehnuteľností z crm2 s Inzerátmi v Rozii (crm_listings, source = 'realitynb'): podľa object_id alebo podľa
+ * čísla v adrese `/detail/<ID>/` (stĺpec url). `listings` = riadky (source_id, broker_email). Vráti len počty a rozdelenie
+ * podľa makléra, ktorého má inzerát v Rozii (to je záložná cesta, ak crm2 maklérov nehnuteľností nepozná).
+ */
+export function matchListings({ properties, listings }) {
+  const byId = new Map((listings?.rows ?? []).map((l) => [clean(l.source_id), clean(l.broker_email).toLowerCase() || null]));
+  const report = { properties: 0, matched_object_id: 0, matched_url: 0, unmatched: 0, matched_with_broker: 0, by_broker: {} };
+  for (const row of properties.rows) {
+    if (truthy(row.deleted)) continue;
+    report.properties += 1;
+    let hit = null;
+    const oid = clean(row.object_id);
+    if (oid && byId.has(oid)) { hit = oid; report.matched_object_id += 1; }
+    else {
+      const m = /\/detail\/(\d+)/.exec(clean(row.url));
+      if (m && byId.has(m[1])) { hit = m[1]; report.matched_url += 1; }
+    }
+    if (!hit) { report.unmatched += 1; continue; }
+    const b = byId.get(hit);
+    if (b) { report.matched_with_broker += 1; bump(report.by_broker, b); }
+  }
+  return report;
+}

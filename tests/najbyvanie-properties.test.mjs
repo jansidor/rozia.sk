@@ -167,3 +167,30 @@ describe('príkazový riadok', () => {
     expect(sql.match(/begin;/g)).toHaveLength(1);
   });
 });
+
+import { analyzeTransactions, closedState, matchListings } from '../scripts/lib/najbyvanie-properties.mjs';
+import { parseCsv as parseCsv2 } from '../scripts/lib/najbyvanie-clients.mjs';
+
+describe('obchody a spárovanie s inzerátmi', () => {
+  it('closedState rozlíši príznak aj dátum', () => {
+    expect(['0', '', '0000-00-00', '1', '2026-11-30 10:00:00', 'x'].map(closedState)).toEqual(['otvoreny', 'otvoreny', 'otvoreny', 'uzavrety', 'uzavrety', 'uzavrety'].map((v, i) => (i === 5 ? 'neznamy' : v)));
+  });
+  it('počíta uzavreté obchody a sale_count podľa makléra bez peňazí', () => {
+    const t = parseCsv2('id,type_id,property_id,agent_id,commission,sale_count,closed\n1,1,5,2,999,1,1\n2,1,6,2,50,0.5,2026-11-01\n3,2,7,3,10,1,0\n4,1,8,0,10,1,1\n1,1,9,2,1,1,1');
+    const u = parseCsv2('id,email,deleted\n2,a@x.invalid,0\n3,b@x.invalid,0');
+    const { report, byBroker } = analyzeTransactions({ transactions: t, users: u, types: parseCsv2('id,name\n1,Predaj\n2,Prenájom') });
+    expect(report.skipped_duplicate_id).toBe(1);
+    expect(report.closed_total).toBe(3);
+    expect(report.by_type).toEqual({ Predaj: 3, Prenájom: 1 });
+    expect(byBroker.get('a@x.invalid')).toEqual({ rows: 2, closed: 2, sale_sum: 1.5 });
+    expect(byBroker.get('(bez makléra)')).toEqual({ rows: 1, closed: 1, sale_sum: 1 });
+    expect(report.ignored_columns).toEqual(['commission']);
+  });
+  it('páruje nehnuteľnosti s inzerátmi podľa object_id aj url', () => {
+    const p = parseCsv2('id,object_id,url,deleted\n1,555,,0\n2,,https://www.realitynb.sk/detail/777/byt-x/,0\n3,999,,0\n4,555,,1');
+    const l = parseCsv2('source_id,broker_email\n555,A@x.invalid\n777,');
+    expect(matchListings({ properties: p, listings: l })).toEqual({
+      properties: 3, matched_object_id: 1, matched_url: 1, unmatched: 1, matched_with_broker: 1, by_broker: { 'a@x.invalid': 1 },
+    });
+  });
+});

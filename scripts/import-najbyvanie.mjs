@@ -10,6 +10,8 @@
 //                             inquiry_categories.csv, inquiry_states.csv
 //   Jednotlivé súbory sa dajú zadať aj priamo (prepíšu --dir):
 //   --clients <csv>  --users <csv>  --staff <txt>  --properties <csv>  --property-clients <csv>  --inquiries <csv>
+//   --transactions <csv>  --transaction-types <csv>   obchody (len počty podľa makléra na kontrolu past_closed_cases, nič sa nevkladá)
+//   --listings <csv>          Inzeráty z Rozie (source_id, broker_email, SQL v docs/crm2-import.md) na spárovanie s nehnuteľnosťami
 //   --staff <staff.txt>       e-maily zamestnancov rozia (jeden na riadok) na kontrolu párovania maklérov
 // Voľby:
 //   --with-company            prevezme aj firemné údaje klienta (IČO, DIČ, IČ DPH). PREDVOLENE VYPNUTÉ (čaká na rozhodnutie majiteľa).
@@ -23,7 +25,7 @@ import { randomUUID } from 'node:crypto';
 import { dirname, join, resolve, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { analyzeClients, buildSql, parseCsv } from './lib/najbyvanie-clients.mjs';
-import { analyzeInquiries, analyzeProperties, buildInquiriesSql, buildMandatesSql } from './lib/najbyvanie-properties.mjs';
+import { analyzeInquiries, analyzeProperties, analyzeTransactions, matchListings, buildInquiriesSql, buildMandatesSql } from './lib/najbyvanie-properties.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
@@ -89,8 +91,22 @@ if (inquiries) {
   if (inquiryReport.missing_columns.length > 0) fail(`V inquiries.csv chýbajú stĺpce: ${inquiryReport.missing_columns.join(', ')}`);
 }
 
+const transactions = csv('--transactions', 'transactions.csv');
+let transactionReport = null;
+if (transactions) {
+  const t = analyzeTransactions({ transactions, users, types: csv('--transaction-types', 'transactions_types.csv') });
+  if (t.report.missing_columns.length > 0) fail(`V transactions.csv chýbajú stĺpce: ${t.report.missing_columns.join(', ')}`);
+  transactionReport = { ...t.report, by_broker: Object.fromEntries(t.byBroker) };
+}
+const listingsCsv = csv('--listings', 'rozia-listings.csv');
+const listingMatch = listingsCsv && properties ? matchListings({ properties, listings: listingsCsv }) : null;
+
 console.log('DRY-RUN (nič sa nezapísalo, výstup obsahuje len počty)');
-console.log(JSON.stringify({ klienti: report, nehnutelnosti: propertyResult?.report ?? 'nezadané', dopyty: inquiryReport ?? 'nezadané' }, null, 2));
+console.log(JSON.stringify({
+  klienti: report, nehnutelnosti: propertyResult?.report ?? 'nezadané', dopyty: inquiryReport ?? 'nezadané',
+  obchody: transactionReport ?? 'nezadané', inzeraty_v_rozii: listingMatch ?? 'nezadané',
+}, null, 2));
+if (transactionReport) console.log('Obchody sa do Rozie NEPREBERAJÚ ako záznamy: počty podľa makléra slúžia na kontrolu ručne nahraných minulých predajov (past_closed_cases, 0069).');
 if (!users) console.log('Upozornenie: bez users.csv sa makléri nepárujú, všetci klienti pôjdu na pridelenie.');
 if (!withCompany) console.log('Firemné údaje (IČO, DIČ, IČ DPH) sa NEPREBERAJÚ (zapnúť prepínačom --with-company po rozhodnutí majiteľa).');
 if (propertyResult && propertyResult.report.client_link_source === 'žiadna') {
