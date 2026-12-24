@@ -39,7 +39,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
     const { data: sup } = await supa.from('staff').select('full_name').eq('id', prof.supervisor_id).maybeSingle();
     supervisorName = (sup?.full_name as string | undefined) ?? null;
   }
-  const { data: pushRows } = await supa.from('push_subscriptions').select('endpoint, on_lead, on_match, on_morning').order('created_at');
+  const { data: pushRows } = await supa.from('push_subscriptions').select('endpoint, on_lead, on_match, on_morning, on_dm, on_chat').order('created_at');
   const { data: feedRow } = me.role === 'broker' || me.role === 'admin' ? await supa.from('calendar_feeds').select('token').maybeSingle() : { data: null };
   const googleOn = (me.role === 'broker' || me.role === 'admin') && googleConfigured() && sealAvailable();
   const { data: gLink } = googleOn ? await supa.from('google_calendar_links').select('last_sync_at, last_error').maybeSingle() : { data: null };

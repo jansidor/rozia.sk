@@ -38,6 +38,7 @@ export const PAGE_GUIDE: Record<string, string> = {
   '/crm/akademia/': 'NB Akadémia: školenia NajBývania.',
   '/crm/nastavenia/': 'Nastavenia systému pre admina.',
   '/crm/hlasenia/': 'Hlásenia problémov, ktoré makléri poslali tlačidlom Nahlásiť problém; admin ich označí ako vyriešené.',
+  '/crm/spravy/': 'Správy: spoločný chat pre všetkých (je aj nástenkou, je aj na Prehľade) a súkromné správy medzi dvoma kolegami (súkromnú správu nikto tretí nevidí, ani admin).',
   '/crm/notifikacie/': 'Notifikácie: upozornenia na udalosti.',
   '/crm/pomoc/': 'Pomoc: návody a tento pomocník.',
   '/crm/ucet/': 'Môj účet: zmena hesla, dostupnosť makléra.',
