@@ -191,6 +191,9 @@ describe('nálezy zo skúšky na stagingu', () => {
     expect(collectCands(ctx()).copies).toEqual([{ value: '4', source: 'predvolene' }]);
     const e = extraBlocks({ doc: 'plnomocenstvo-prevod', kind: 'byt', seller: P('Eva Vzorová'), lv: byt, mandate: { lvNo: null, parcelNo: null, areaM2: null }, address: null, signPlace: null, signDate: null, fields: { agent_name: 'Ján K', agent_rc: '850302/0001', agent_citizenship: 'slovenská' } });
     expect(text(e.blocks)).toContain('850302/0001');
+  });
+});
+
 const SAB = '/mnt/project-files/rozia/sablony-import/';
 const wtext = (b: Uint8Array) => strFromU8(unzipSync(b)['word/document.xml']!).replace(/<\/w:p>/g, '\n').replace(/<[^>]*>/g, '');
 const seller = { name: 'Eva Vzorová', address: 'Hlavná 1, Ružomberok', phone: '+421 900 000 000', email: 'eva@example.test', birthDate: '1. 1. 1980' };
