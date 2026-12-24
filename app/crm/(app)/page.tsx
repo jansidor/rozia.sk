@@ -228,7 +228,7 @@ export default async function CrmHome({ searchParams }: { searchParams: Promise<
           )}
         </section>
       )}
-      <div className="grid gap-x-6 xl:grid-cols-12">
+      <div className="grid grid-cols-1 gap-x-6 xl:grid-cols-12">
       {staffRole && <CongratsCard name={me.fullName.split(' ')[0] ?? me.fullName} gross={prodGross} net={prodNet} career={career} />}
       {staffRole && totalRes?.data != null && <ListingsPair total={Number(totalRes?.data ?? 0)} mine={mineCount} />}
       {staffRole && <BirthdaysCard items={birthdays} tab={bdayTab} today={today} days={BDAY_DAYS} nameDays={nameDays} />}
