@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from 'react';
 import { Button } from '@/components/ui/button';
 import { removePushSubscription, savePushSubscription, sendTestPush, setPushKinds } from '@/app/crm/actions';
 
-export interface PushSub { endpoint: string; on_lead: boolean; on_match: boolean }
+export interface PushSub { endpoint: string; on_lead: boolean; on_match: boolean; on_morning: boolean }
 
 /** VAPID verejný kľúč (base64url) → bajty pre pushManager.subscribe. */
 function keyBytes(b64: string): Uint8Array<ArrayBuffer> {
@@ -26,6 +26,7 @@ export function PushSettings({ publicKey, subs }: { publicKey: string | null; su
   const [endpoint, setEndpoint] = useState<string | null>(null);
   const [lead, setLead] = useState(true);
   const [match, setMatch] = useState(true);
+  const [morning, setMorning] = useState(true);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
 
@@ -43,7 +44,7 @@ export function PushSettings({ publicKey, subs }: { publicKey: string | null; su
       if (!sub) return;
       setEndpoint(sub.endpoint);
       const mine = subs.find((s) => s.endpoint === sub.endpoint);
-      if (mine) { setLead(mine.on_lead); setMatch(mine.on_match); }
+      if (mine) { setLead(mine.on_lead); setMatch(mine.on_match); setMorning(mine.on_morning); }
     }).catch(() => undefined);
   }, [subs]);
 
@@ -80,10 +81,10 @@ export function PushSettings({ publicKey, subs }: { publicKey: string | null; su
     }
   });
 
-  const kinds = (nextLead: boolean, nextMatch: boolean) => start(async () => {
+  const kinds = (nextLead: boolean, nextMatch: boolean, nextMorning: boolean) => start(async () => {
     if (!endpoint) return;
-    setLead(nextLead); setMatch(nextMatch);
-    const res = await setPushKinds(endpoint, nextLead, nextMatch);
+    setLead(nextLead); setMatch(nextMatch); setMorning(nextMorning);
+    const res = await setPushKinds(endpoint, nextLead, nextMatch, nextMorning);
     if (!res.ok) say(false, res.error);
   });
 
@@ -96,8 +97,8 @@ export function PushSettings({ publicKey, subs }: { publicKey: string | null; su
     <section className="rounded-2xl border border-subtle bg-white p-5 shadow-card md:col-span-2" aria-labelledby="push">
       <h2 id="push" className="text-xl font-semibold">Upozornenia do telefónu</h2>
       <p className="mt-1 text-muted">
-        Nový dopyt z webu a nová ponuka, ktorá sa hodí vášmu klientovi, vám prídu hneď ako upozornenie. Upozornenie neobsahuje meno ani kontakt klienta,
-        len druh udalosti. Zapínate si ich sami, na každom zariadení zvlášť, a môžete ich kedykoľvek vypnúť.
+        Nový dopyt z webu, nová ponuka, ktorá sa hodí vášmu klientovi, a ráno jeden prehľad dňa (len keď niečo máte) vám prídu ako upozornenie. Upozornenie neobsahuje meno ani kontakt klienta,
+        len druh udalosti a počty. Zapínate si ich sami, na každom zariadení zvlášť, a môžete ich kedykoľvek vypnúť.
       </p>
       {!publicKey ? (
         <p className="mt-3 text-muted">Upozornenia ešte nie sú na serveri zapnuté. Zapne ich správca systému.</p>
@@ -112,12 +113,16 @@ export function PushSettings({ publicKey, subs }: { publicKey: string | null; su
               <fieldset className="space-y-2">
                 <legend className="mb-1.5 text-base font-medium">Čo chcem dostávať na tomto zariadení</legend>
                 <label className="flex min-h-11 items-center gap-3">
-                  <input type="checkbox" checked={lead} disabled={pending} onChange={(e) => kinds(e.target.checked, match)} className="size-5 shrink-0" />
+                  <input type="checkbox" checked={lead} disabled={pending} onChange={(e) => kinds(e.target.checked, match, morning)} className="size-5 shrink-0" />
                   Nový dopyt z webu (len správcovia)
                 </label>
                 <label className="flex min-h-11 items-center gap-3">
-                  <input type="checkbox" checked={match} disabled={pending} onChange={(e) => kinds(lead, e.target.checked)} className="size-5 shrink-0" />
+                  <input type="checkbox" checked={match} disabled={pending} onChange={(e) => kinds(lead, e.target.checked, morning)} className="size-5 shrink-0" />
                   Nová ponuka, ktorá sa hodí môjmu klientovi
+                </label>
+                <label className="flex min-h-11 items-center gap-3">
+                  <input type="checkbox" checked={morning} disabled={pending} onChange={(e) => kinds(lead, match, e.target.checked)} className="size-5 shrink-0" />
+                  Ranný prehľad: úlohy, lehoty a dopyty na dnes (len ak niečo máte)
                 </label>
               </fieldset>
               <div className="flex flex-wrap gap-3">

@@ -9,7 +9,7 @@ import type { PushPayload } from './push-payload';
  * bez nich sa nič neodosiela a CRM funguje ďalej. Odosielanie nikdy nevyhodí chybu (nesmie zhodiť uloženie dopytu ani cron).
  * Zaniknuté predplatné (404, 410) sa zo zoznamu zmaže. Service worker nič neukladá do cache.
  */
-export type PushKind = 'lead' | 'match';
+export type PushKind = 'lead' | 'match' | 'morning';
 export interface PushTarget { staffIds?: readonly string[]; roles?: readonly string[] }
 
 export const pushPublicKey = (): string | null => process.env.VAPID_PUBLIC_KEY?.trim() || null;
@@ -17,7 +17,7 @@ const configured = (): boolean => Boolean(pushPublicKey() && process.env.VAPID_P
 
 interface SubRow { id: string; staff_id: string; endpoint: string; p256dh: string; auth: string; staff: { role: string; active: boolean } | { role: string; active: boolean }[] | null }
 
-export async function pushTo(kind: PushKind, target: PushTarget, payload: PushPayload, anyKind = false): Promise<number> {
+export async function pushTo(kind: PushKind, target: PushTarget, payload: PushPayload, anyKind = false, ttl = 3600): Promise<number> {
   try {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -26,7 +26,7 @@ export async function pushTo(kind: PushKind, target: PushTarget, payload: PushPa
     const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
     let q = db.from('push_subscriptions').select('id, staff_id, endpoint, p256dh, auth, staff:staff(role, active)');
     // anyKind: skúšobné upozornenie ide na všetky zariadenia osoby bez ohľadu na zapnuté druhy.
-    if (!anyKind) q = q.eq(kind === 'lead' ? 'on_lead' : 'on_match', true);
+    if (!anyKind) q = q.eq(kind === 'lead' ? 'on_lead' : kind === 'match' ? 'on_match' : 'on_morning', true);
     if (target.staffIds) q = q.in('staff_id', [...target.staffIds]);
     const { data, error } = await q.limit(200);
     if (error || !data) return 0;
@@ -41,7 +41,7 @@ export async function pushTo(kind: PushKind, target: PushTarget, payload: PushPa
     let sent = 0;
     await Promise.all(rows.map(async (r) => {
       try {
-        await webpush.sendNotification({ endpoint: r.endpoint, keys: { p256dh: r.p256dh, auth: r.auth } }, body, { TTL: 3600, urgency: 'high', timeout: 8000 });
+        await webpush.sendNotification({ endpoint: r.endpoint, keys: { p256dh: r.p256dh, auth: r.auth } }, body, { TTL: ttl, urgency: 'high', timeout: 8000 });
         sent += 1;
       } catch (e) {
         const code = (e as { statusCode?: number }).statusCode;

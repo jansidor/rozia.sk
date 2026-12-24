@@ -39,8 +39,8 @@ ${list.map((i) => `<li style="margin-bottom:8px"><a href="${esc(link(i))}" style
 
 interface Row { kind: DeadlineKind; label: string | null; due_date: string; mandate_id: string; mandates: { title: string; broker_id: string } | { title: string; broker_id: string }[] | null }
 
-/** Pošle denné upozornenia maklérom. Vráti počty (bez osobných údajov). Bez RESEND_API_KEY nič neodošle. */
-export async function sendDeadlineDigests(today: string): Promise<{ brokers: number; sent: number }> {
+/** Pošle denné upozornenia maklérom. Makléri v `skip` (už dostali ranný prehľad do telefónu) e-mail nedostanú. Vráti počty (bez osobných údajov). Bez RESEND_API_KEY nič neodošle. */
+export async function sendDeadlineDigests(today: string, skip: ReadonlySet<string> = new Set()): Promise<{ brokers: number; sent: number }> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const apiKey = process.env.RESEND_API_KEY;
@@ -62,7 +62,7 @@ export async function sendDeadlineDigests(today: string): Promise<{ brokers: num
   const from = process.env.MAIL_FROM ?? 'Rozia <rozia@rozia.najbyvanie.sk>';
   let sent = 0;
   for (const s of (staff ?? []) as { id: string; email: string }[]) {
-    if (!/^[^\s@]+@[^\s@]+$/.test(s.email)) continue;
+    if (skip.has(s.id) || !/^[^\s@]+@[^\s@]+$/.test(s.email)) continue;
     const mail = buildDeadlineDigest(byBroker.get(s.id) ?? [], today, base);
     if (!mail) continue;
     const res = await fetch('https://api.resend.com/emails', {
