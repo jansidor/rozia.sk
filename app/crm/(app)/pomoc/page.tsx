@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { requireStaff } from '@/lib/crm/session';
 import { PageTitle } from '@/components/crm-ui';
 import { HelpAssistant } from '@/components/help-assistant';
-import { SUPPORT_EMAIL, helpFor } from '@/lib/crm/help';
+import { helpFor } from '@/lib/crm/help';
 
 export const metadata: Metadata = { title: 'Pomoc' };
 export const dynamic = 'force-dynamic';
@@ -43,7 +43,6 @@ export default async function Help() {
               )}
             </section>
           ))}
-          <p className="text-muted">Podpora: <a className="text-green-700 underline" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></p>
         </div>
       </div>
     </>
