@@ -97,19 +97,19 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
         <Empty>Zatiaľ žiadne dopyty.</Empty>
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-subtle bg-white shadow-card">
-          <table className="tabular w-full min-w-[52rem] text-left">
+          <table className="tabular cards-sm w-full md:min-w-[52rem] text-left">
             <thead className="border-b border-subtle">
               <tr><th scope="col" className={th}>Klient</th><th scope="col" className={th}>Lokalita</th><th scope="col" className={th}>Typ nehnuteľnosti</th><th scope="col" className={th}>Zdroj</th><th scope="col" className={th}>Pridané</th><th scope="col" className={th}>Kontakt a poznámka</th></tr>
             </thead>
             <tbody>
               {items.map((i) => (
                 <tr key={i.key} className="border-t border-subtle align-top">
-                  <td className="px-3 py-3 font-semibold">{i.href ? <Link href={i.href} className="underline-offset-4 hover:underline">{i.who}</Link> : i.who}</td>
-                  <td className="px-3 py-3">{i.place}</td>
-                  <td className="px-3 py-3">{i.type}</td>
-                  <td className="px-3 py-3">{i.source}</td>
-                  <td className="whitespace-nowrap px-3 py-3">{dateTime(i.at)}</td>
-                  <td className="px-3 py-3">
+                  <td data-label="Klient" className="px-3 py-3 font-semibold">{i.href ? <Link href={i.href} className="underline-offset-4 hover:underline">{i.who}</Link> : i.who}</td>
+                  <td data-label="Lokalita" className="px-3 py-3">{i.place}</td>
+                  <td data-label="Typ nehnuteľnosti" className="px-3 py-3">{i.type}</td>
+                  <td data-label="Zdroj" className="px-3 py-3">{i.source}</td>
+                  <td data-label="Pridané" className="whitespace-nowrap px-3 py-3">{dateTime(i.at)}</td>
+                  <td data-label="Kontakt a poznámka" className="px-3 py-3">
                     {i.contact.phone && <a className="text-green-700 underline" href={`tel:${i.contact.phone.replace(/\s/g, '')}`}>{i.contact.phone}</a>}
                     {i.contact.phone && i.contact.email && ' · '}
                     {i.contact.email && <a className="text-green-700 underline" href={mailHref(i.contact.email)}>{i.contact.email}</a>}

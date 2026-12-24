@@ -66,7 +66,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
       </form>
 
       <div className="overflow-x-auto rounded-2xl border border-subtle bg-white shadow-card">
-        <table className="tabular w-full min-w-[48rem] text-left">
+        <table className="tabular cards-sm w-full md:min-w-[48rem] text-left">
           <thead className="border-b border-subtle">
             <tr>
               <th scope="col" className={th}>Klient</th>
@@ -87,13 +87,13 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
               </td></tr>
             ) : rows.map((c) => (
               <tr key={c.id} className="border-t border-subtle">
-                <td className="px-3 py-3"><Link href={`/crm/klienti/${c.id}/`} className="font-semibold underline-offset-4 hover:underline">{clientDisplayName(c)}</Link></td>
-                <td className="px-3 py-3">{c.phone ?? '–'}</td>
-                <td className="px-3 py-3">{c.email ?? '–'}</td>
-                {isAdmin && <td className={'px-3 py-3 ' + (c.owner_id ? '' : 'font-semibold text-warning')}>{c.owner_id ? names.get(c.owner_id) ?? 'Maklér' : 'Nepridelený'}</td>}
-                <td className="px-3 py-3">{c.mandates?.[0]?.count ?? 0}</td>
-                <td className="px-3 py-3">{clientSource(c.source)}</td>
-                <td className="whitespace-nowrap px-1 py-1">
+                <td data-label="Klient" className="px-3 py-3"><Link href={`/crm/klienti/${c.id}/`} className="font-semibold underline-offset-4 hover:underline">{clientDisplayName(c)}</Link></td>
+                <td data-label="Telefón" className="px-3 py-3">{c.phone ?? '–'}</td>
+                <td data-label="E-mail" className="px-3 py-3">{c.email ?? '–'}</td>
+                {isAdmin && <td data-label="Maklér" className={'px-3 py-3 ' + (c.owner_id ? '' : 'font-semibold text-warning')}>{c.owner_id ? names.get(c.owner_id) ?? 'Maklér' : 'Nepridelený'}</td>}
+                <td data-label="Nábory" className="px-3 py-3">{c.mandates?.[0]?.count ?? 0}</td>
+                <td data-label="Zdroj" className="px-3 py-3">{clientSource(c.source)}</td>
+                <td data-label="Akcie" className="whitespace-nowrap px-1 py-1">
                   <Link href={`/crm/klienti/${c.id}/`} className={act}>Detail</Link>
                   <Link href={`/crm/klienti/${c.id}/upravit/`} className={act}>Upraviť</Link>
                   <Link href={`/crm/klienti/${c.id}/upravit/#odstranit`} className={act}>Odstrániť</Link>
