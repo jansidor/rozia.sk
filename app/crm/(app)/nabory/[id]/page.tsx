@@ -163,7 +163,7 @@ export default async function MandateDetail({ params, searchParams }: { params: 
   let preCheck: ReturnType<typeof contractCheck> | null = null;
   if (tab === 'pripad' && active && m.transaction === 'predaj' && !m.anonymized_at) {
     const [{ data: lvRow }, { data: ownerRows }, { data: wsRows }] = await Promise.all([
-      supa.from('mandate_lv').select('data, updated_at').eq('mandate_id', id).maybeSingle(),
+      supa.from('mandate_lv').select('data').eq('mandate_id', id).maybeSingle(),
       supa.from('mandate_owners').select('share, address, birth_date, is_client').eq('mandate_id', id).order('position'),
       supa.from('mandate_worksheets').select('data').eq('mandate_id', id),
     ]);
@@ -175,7 +175,6 @@ export default async function MandateDetail({ params, searchParams }: { params: 
       client: client ? { name: client.full_name, address: client.address ?? own?.address ?? null, birthDate: client.birth_date ?? own?.birth_date ?? null, phone: client.phone, email: client.email } : null,
       mandate: { lvNo: m.lv_no, parcelNo: m.parcel_no, areaM2: m.area_m2 == null ? null : Number(m.area_m2), price: m.asking_price == null ? null : Number(m.asking_price) },
       lv: parseStoredLv((lvRow as { data?: unknown } | null)?.data ?? null),
-      lvSavedAt: (lvRow as { updated_at?: string } | null)?.updated_at ?? null,
       owners: owners.map((o) => ({ share: o.share, address: o.address, birthDate: o.birth_date })),
       worksheet: { street: wf.street, number: wf.number, area: wf.area },
       now: new Date(),

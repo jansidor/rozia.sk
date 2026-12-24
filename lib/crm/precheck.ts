@@ -16,7 +16,6 @@ export interface PrecheckInput {
   client: { name: string; address: string | null; birthDate: string | null; phone: string | null; email: string | null } | null;
   mandate: { lvNo: string | null; parcelNo: string | null; areaM2: number | null; price: number | null };
   lv: StoredLv | null;
-  lvSavedAt: string | null;
   owners: { share: string | null; address: string | null; birthDate: string | null }[];
   worksheet: { street: string | null; number: string | null; area: number | null };
   now: Date;
@@ -42,6 +41,7 @@ const isBuilding = (k: string | null) => ['byt', 'byty', 'dom', 'domy', 'stavba'
 const isFlat = (k: string | null) => k === 'byt' || k === 'byty';
 const isLand = (k: string | null) => k === 'pozemok' || k === 'pozemky';
 
+const skDay = (iso: string) => iso.split('-').reverse().map(Number).join('. ');
 const daysBetween = (a: Date, b: Date) => Math.floor((a.getTime() - b.getTime()) / 86_400_000);
 
 export function contractCheck(i: PrecheckInput): CheckItem[] {
@@ -75,13 +75,20 @@ export function contractCheck(i: PrecheckInput): CheckItem[] {
   if (!i.lv) {
     add('pozor', 'LV nie je načítaný. Opis nehnuteľnosti, podiel a spoluvlastníci sa nedoplnia. Načítajte ho cez Nový nábor z LV alebo Vlastníci z LV.');
   } else {
-    const saved = i.lvSavedAt ? new Date(i.lvSavedAt) : null;
-    if (!saved || Number.isNaN(saved.getTime())) add('pozor', 'Nevieme, kedy bol LV načítaný. Pred podpisom si v katastri overte ťarchy.');
-    else {
-      const age = daysBetween(i.now, saved);
-      if (age > LV_STALE_DAYS) add('pozor', `LV je starý ${age} dní. Pred podpisom si ho stiahnite znova, ťarcha mohla pribudnúť.`);
-      else add('ok', `LV je čerstvý (načítaný pred ${age} ${age === 1 ? 'dňom' : 'dňami'}).`);
+    // Stav údajov z výpisu („Údaje platné k“), pri viacerých LV každý zvlášť. Čas nahratia sa nikdy nepoužije namiesto neho.
+    const dates = i.lv.asOfByLv && i.lv.asOfByLv.length > 1 ? i.lv.asOfByLv : [{ lvNo: i.lv.lvNo ?? '', asOf: i.lv.asOf ?? null }];
+    const label = (no: string) => (dates.length > 1 || no ? `LV č. ${no || '?'}` : 'LV');
+    const fresh: string[] = [];
+    for (const d of dates) {
+      const t = d.asOf ? Date.parse(`${d.asOf}T00:00:00Z`) : NaN;
+      if (Number.isNaN(t)) add('pozor', `${label(d.lvNo)}: vo výpise sa nenašiel dátum stavu údajov, preto nevieme povedať, či je aktuálny. Stiahnite si čerstvý výpis a načítajte ho znova.`);
+      else {
+        const age = daysBetween(i.now, new Date(t));
+        if (age > LV_STALE_DAYS) add('pozor', `${label(d.lvNo)}: stav údajov je z ${skDay(d.asOf!)} (${age} dní). Pred podpisom si stiahnite nový výpis, ťarcha mohla pribudnúť.`);
+        else fresh.push(`${label(d.lvNo)} (stav ${skDay(d.asOf!)})`);
+      }
     }
+    if (fresh.length) add('ok', `Výpis je čerstvý: ${fresh.join(', ')}.`);
     if (lvIsSplit(i.lv) && (!i.lv.landShare || !i.lv.buildingShare)) add('pozor', `Stavba je na LV č. ${i.lv.buildingLvNo} a pozemok na LV č. ${i.lv.landLvNo}, no podiel klienta nemáme na oboch. Skontrolujte podiely.`);
   }
   add('pozor', 'Ťarchy (záložné právo, vecné bremeno, exekúcia) Rozia neukladá. Pred podpisom si ich prečítajte priamo na LV.');
