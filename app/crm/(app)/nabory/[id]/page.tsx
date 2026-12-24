@@ -384,6 +384,7 @@ export default async function MandateDetail({ params, searchParams }: { params: 
         )}
         {m.valuation_id && me.role === 'broker' && <p className="mt-3"><Link href={`/crm/ocenenia/${m.valuation_id}/podklad/`} className="font-semibold text-green-700 underline-offset-4 hover:underline">Podklad na získanie náboru (PDF pre majiteľa) →</Link></p>}
         <p className="mt-3"><Link href={`/crm/sablony/?typ=${encodeURIComponent(m.property_type ?? '')}&transakcia=${encodeURIComponent(m.transaction ?? 'predaj')}#povinne`} className="font-semibold text-green-700 underline-offset-4 hover:underline">Povinné a odporúčané vzory dokumentov pre tento nábor →</Link></p>
+        {active && !m.anonymized_at && <p className="mt-3"><Link href={`/crm/nabory/${m.id}/zmluvy/`} className="font-semibold text-green-700 underline-offset-4 hover:underline">Generátor zmlúv: všetky dokumenty na jednom mieste →</Link></p>}
         {!m.anonymized_at && <p className="mt-2 text-base text-muted">LV nahraté nižšie v Dokumentácii sa po nahratí prečíta v prehliadači: údaje o nehnuteľnosti sa uložia do zmlúv, vlastníci len so súhlasom klienta. Zmluvy z LV sa generujú v časti <Link href="?krok=1#obchod" className="text-green-700 underline">Obchod, krok 1</Link>.</p>}
       </section>
 

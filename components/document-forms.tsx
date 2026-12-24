@@ -149,3 +149,43 @@ export function ExtraDocsForm({ id, today }: { id: string; today: string }) {
     </details>
   );
 }
+
+/** Prenájom: nájomná zmluva (Word) vyplnená z náboru, LV a pracovného listu. Text je návrh na kontrolu právnikom. */
+export function LeaseForm({ id, today, rent }: { id: string; today: string; rent: number | null }) {
+  return (
+    <details className="mt-5 rounded-2xl bg-white p-4 ring-1 ring-subtle" open>
+      <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-semibold">
+        <FileDown aria-hidden className="size-5 text-green-700" /> Nájomná zmluva (Word)
+      </summary>
+      <form method="get" action={`/crm/nabory/${id}/najomna-zmluva/`} className="mt-3 space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div>
+            <label htmlFor={`nz-n-${id}`} className="mb-1.5 block text-base font-medium">Mesačné nájomné (EUR)</label>
+            <input id={`nz-n-${id}`} name="najomne" inputMode="decimal" defaultValue={rent == null ? '' : String(rent)} className={inputStyles} />
+          </div>
+          <div>
+            <label htmlFor={`nz-s-${id}`} className="mb-1.5 block text-base font-medium">Preddavok na služby (EUR) <span className="font-normal text-muted">(nepovinné)</span></label>
+            <input id={`nz-s-${id}`} name="sluzby" inputMode="decimal" className={inputStyles} />
+          </div>
+          <div>
+            <label htmlFor={`nz-z-${id}`} className="mb-1.5 block text-base font-medium">Zábezpeka (EUR) <span className="font-normal text-muted">(nepovinné)</span></label>
+            <input id={`nz-z-${id}`} name="zabezpeka" inputMode="decimal" className={inputStyles} />
+          </div>
+          <div>
+            <label htmlFor={`nz-od-${id}`} className="mb-1.5 block text-base font-medium">Nájom od</label>
+            <input id={`nz-od-${id}`} type="date" name="od" className={inputStyles} />
+          </div>
+          <div>
+            <label htmlFor={`nz-do-${id}`} className="mb-1.5 block text-base font-medium">Nájom do <span className="font-normal text-muted">(prázdne = na neurčitý čas)</span></label>
+            <input id={`nz-do-${id}`} type="date" name="do" className={inputStyles} />
+          </div>
+          <SignFields id={`nz-${id}`} today={today} />
+        </div>
+        <p className="text-muted">
+          Z náboru a LV sa doplní prenajímateľ (aj spoluvlastníci), predmet nájmu, výmera, nájomné, zábezpeka, doba nájmu a podpis. Nájomca, rodné čísla, IBAN, splatnosť a výpovedná doba ostanú bodkované. Text je návrh, pred podpisom ho musí skontrolovať právnik.
+        </p>
+        <button type="submit" className={submit}><FileDown aria-hidden className="size-5" /> Stiahnuť zmluvu</button>
+      </form>
+    </details>
+  );
+}
