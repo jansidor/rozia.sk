@@ -188,7 +188,6 @@ export default async function CrmHome({ searchParams }: { searchParams: Promise<
           </ol>
         </section>
       )}
-      {staffRole && <CongratsCard name={me.fullName.split(' ')[0] ?? me.fullName} gross={prodGross} net={prodNet} career={career} />}
       {isBroker && (
         <section aria-labelledby="dnes" className="mb-6 rounded-2xl border border-subtle bg-white p-5 shadow-card">
           <h2 id="dnes" className="text-xl font-semibold">Dnes na rade</h2>
@@ -238,10 +237,13 @@ export default async function CrmHome({ searchParams }: { searchParams: Promise<
           )}
         </section>
       )}
+      <div className="grid gap-x-6 xl:grid-cols-12">
+      {staffRole && <CongratsCard name={me.fullName.split(' ')[0] ?? me.fullName} gross={prodGross} net={prodNet} career={career} />}
       {staffRole && totalRes?.data != null && <ListingsPair total={Number(totalRes?.data ?? 0)} mine={mineCount} />}
       {staffRole && <BirthdaysCard items={birthdays} tab={bdayTab} today={today} days={BDAY_DAYS} nameDays={nameDays} />}
       {staffRole && <CareerCard career={career} />}
       {staffRole && rankRes?.data != null && <RankingCard rows={ranking} tab={rankTab} photos={photos} days={RANKING_DAYS} baseQuery={bdayTab === 'klient' ? 'narodeniny=klienti&' : ''} />}
+      </div>
       <ul className="grid gap-4 sm:grid-cols-3">
         {cards.map((c, i) => {
           const tone: Tone = KPI_TONES[i % KPI_TONES.length]!;
