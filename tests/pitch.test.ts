@@ -19,7 +19,8 @@ describe('podklad na získanie náboru', () => {
   it('nevymýšľa údaje o makléroví: bez vstupu len meno a e-mail', () => {
     const d = buildPitch(base);
     expect(d.broker.intro).toBe('');
-    expect(d.broker.lines).toEqual(['E-mail: x@example.sk']);
+    expect(d.broker.phone).toBeNull();
+    expect(d.broker.experience).toBe('');
     expect(d.terms).toBe('');
   });
   it('texty z adresy sa očistia a skrátia', () => {

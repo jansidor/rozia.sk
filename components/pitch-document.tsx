@@ -1,75 +1,179 @@
-import type { PitchDoc } from '@/lib/crm/pitch';
+import { BadgeCheck, Eye, FileSignature, Home, KeyRound, Landmark, Mail, Phone, ScrollText, Wallet, type LucideIcon } from 'lucide-react';
+import { eurText, type PitchDoc } from '@/lib/crm/pitch';
 
 /**
- * Podklad pre majiteľa: značka NajBývanie (nie Rozia). Štýly sú priamo v dokumente, aby vyzeral rovnako na obrazovke,
- * pri tlači aj v PDF z iPhonu (PrintButton). Písmo nie je pod 16 px.
+ * Podklad pre majiteľa, dve strany A4. Značka NajBývanie (nie Rozia), písmo aplikácie.
+ * Štýly sú v dokumente, aby vyzeral rovnako na obrazovke, pri tlači aj v PDF z iPhonu (PrintButton). Písmo nie je pod 16 px.
  */
 const CSS = `
-.pitch{--navy:#16226b;--accent:#6fa8ff;--ink:#1b2236;--muted:#4b5468;--line:#d9deea;background:#fff;color:var(--ink);font-family:var(--font-archivo),Archivo,system-ui,sans-serif;font-size:16px;line-height:1.5;max-width:820px;margin:0 auto;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.pitch{--navy:#16226b;--blue:#2f6fde;--accent:#6fa8ff;--ink:#1b2236;--muted:#4b5468;--line:#dde3f0;font-family:var(--font-sans,'Inter Variable',system-ui,sans-serif);font-size:16px;line-height:1.5;color:var(--ink);max-width:794px;margin:0 auto}
 .pitch *{box-sizing:border-box}
-.pitch h1,.pitch h2,.pitch h3,.pitch p,.pitch ol,.pitch ul,.pitch dl,.pitch dd{margin:0;padding:0}
-.pitch-head{background:var(--navy);color:#fff;padding:28px 36px}
-.pitch-brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:22px;letter-spacing:.02em}
-.pitch-brand i{display:inline-block;width:14px;height:14px;background:var(--accent);border-radius:3px}
-.pitch-head h1{font-size:30px;line-height:1.2;margin-top:18px;font-weight:800}
-.pitch-head p{margin-top:6px;color:#cfdcff}
-.pitch-body{padding:28px 36px 20px}
-.pitch h2{font-size:20px;font-weight:800;color:var(--navy);margin:26px 0 12px;padding-bottom:6px;border-bottom:2px solid var(--accent)}
-.pitch h2:first-child{margin-top:0}
-.pitch-facts{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 24px}
+.pitch h1,.pitch h2,.pitch h3,.pitch p,.pitch ol,.pitch dl,.pitch dd{margin:0;padding:0}
+.pitch h1,.pitch h2,.pitch h3,.pitch-brand{font-family:var(--font-display,'Plus Jakarta Sans Variable',var(--font-sans,system-ui),sans-serif)}
+.pitch-page{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:24px;position:relative;display:flex;flex-direction:column;min-height:1123px}
+.pitch-head{background:linear-gradient(135deg,#16226b 0%,#1f3a9a 100%);color:#fff;padding:30px 40px 34px;position:relative;overflow:hidden}
+.pitch-head svg.deco{position:absolute;right:-10px;bottom:-6px;opacity:.95}
+.pitch-brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:24px;letter-spacing:.01em}
+.pitch-brand svg{display:block}
+.pitch-head h1{font-size:34px;line-height:1.15;margin-top:30px;font-weight:800;max-width:70%}
+.pitch-head p{margin-top:8px;color:#cfdcff}
+.pitch-body{padding:28px 40px;flex:1;display:flex;flex-direction:column;gap:22px}
+.pitch h2{font-size:21px;font-weight:800;color:var(--navy);display:flex;align-items:center;gap:10px}
+.pitch h2::before{content:'';width:8px;height:22px;border-radius:3px;background:var(--accent)}
+.pitch-facts{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.pitch-facts div{background:#f3f6fd;border-radius:10px;padding:10px 16px;border-left:5px solid var(--blue)}
 .pitch-facts dt{color:var(--muted)}
 .pitch-facts dd{font-weight:700}
-.pitch-est{background:#eef3ff;border-left:6px solid var(--navy);border-radius:8px;padding:16px 20px;margin-top:14px;break-inside:avoid}
-.pitch-est strong{display:block;font-size:28px;color:var(--navy);line-height:1.2}
-.pitch-est span{display:block;color:var(--muted);margin-top:6px}
-.pitch-steps{list-style:none;display:grid;gap:12px}
-.pitch-steps li{display:grid;grid-template-columns:40px 1fr;gap:14px;break-inside:avoid}
-.pitch-steps b{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--navy);color:#fff;font-size:18px}
-.pitch-steps h3{font-size:17px;font-weight:700}
-.pitch-steps p{color:var(--muted)}
-.pitch-broker{break-inside:avoid;border:1px solid var(--line);border-radius:10px;padding:16px 20px}
-.pitch-broker h3{font-size:22px;color:var(--navy);font-weight:800}
+.pitch-est{background:linear-gradient(135deg,#1f3a9a,#2f6fde);color:#fff;border-radius:16px;padding:26px 30px;break-inside:avoid}
+.pitch-est small{display:inline-block;background:rgba(255,255,255,.18);border-radius:99px;padding:2px 14px;font-weight:700}
+.pitch-est strong{display:block;font-family:var(--font-display,inherit);font-size:38px;line-height:1.15;margin-top:12px}
+.pitch-bar{position:relative;height:12px;border-radius:99px;background:rgba(255,255,255,.25);margin:20px 0 6px}
+.pitch-bar i{position:absolute;left:12%;right:12%;top:0;bottom:0;border-radius:99px;background:#fff}
+.pitch-scale{display:flex;justify-content:space-between;padding:0 12%;font-weight:700}
+.pitch-est p{margin-top:16px;color:#e3ecff}
+.pitch-noest{border:2px dashed var(--line);border-radius:14px;padding:20px 26px;color:var(--muted)}
+.pitch-broker{display:grid;grid-template-columns:132px 1fr;gap:24px;align-items:center;border:1px solid var(--line);border-radius:16px;padding:22px 26px;break-inside:avoid;background:#fbfcff}
+.pitch-photo{width:132px;height:132px;border-radius:50%;object-fit:cover;background:#e6edfb;display:grid;place-items:center;color:var(--navy);font-weight:800;font-size:42px;font-family:var(--font-display,inherit);border:4px solid var(--accent)}
+.pitch-broker h3{font-size:26px;color:var(--navy);font-weight:800;line-height:1.2}
 .pitch-broker p{margin-top:8px;white-space:pre-line}
-.pitch-foot{padding:14px 36px 22px;color:var(--muted);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
-@media (max-width:560px){.pitch-head,.pitch-body,.pitch-foot{padding-left:20px;padding-right:20px}.pitch-facts{grid-template-columns:1fr}}
-@media print{.pitch{border:0;border-radius:0;max-width:none}.pitch-head{-webkit-print-color-adjust:exact;print-color-adjust:exact}.pitch-est,.pitch-steps b{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+.pitch-contact{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:12px;font-weight:700}
+.pitch-contact span{display:inline-flex;align-items:center;gap:8px}
+.pitch-steps{list-style:none;display:grid;gap:20px;position:relative}
+.pitch-steps li{display:grid;grid-template-columns:56px 1fr;gap:18px;align-items:start;break-inside:avoid}
+.pitch-ico{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;color:#fff}
+.pitch-steps h3{font-size:18px;font-weight:800;display:flex;gap:8px;align-items:baseline}
+.pitch-steps h3 em{font-style:normal;color:var(--muted);font-size:16px;font-weight:700}
+.pitch-steps p{color:var(--muted)}
+.pitch-note{color:var(--muted);background:#f3f6fd;border-radius:10px;padding:10px 16px}
+.pitch-terms{border-left:5px solid var(--accent);padding:6px 0 6px 16px}
+.pitch-band{background:var(--navy);color:#fff;padding:18px 40px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.pitch-band b{font-size:19px;font-family:var(--font-display,inherit)}
+.pitch-band span{display:inline-flex;align-items:center;gap:8px;margin-left:18px}
+.pitch-foot{padding:12px 40px 18px;color:var(--muted);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+@media (max-width:640px){.pitch-head,.pitch-body,.pitch-foot,.pitch-band{padding-left:20px;padding-right:20px}.pitch-head h1{max-width:none;font-size:28px}.pitch-head svg.deco{display:none}.pitch-facts{grid-template-columns:1fr}.pitch-broker{grid-template-columns:1fr;justify-items:center;text-align:center}.pitch-page{min-height:0}.pitch-est strong{font-size:30px}}
+@media print{
+  @page{size:A4;margin:0}
+  .pitch{max-width:none}
+  .pitch-page{border:0;border-radius:0;margin:0;width:210mm;height:296mm;min-height:0;break-after:page;page-break-after:always}
+  .pitch-page:last-child{break-after:auto;page-break-after:auto}
+  .pitch *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
 `;
 
+const STEP_ICONS: { Icon: LucideIcon; color: string }[] = [
+  { Icon: FileSignature, color: '#2f6fde' },
+  { Icon: Eye, color: '#0e8f86' },
+  { Icon: Wallet, color: '#d98a00' },
+  { Icon: ScrollText, color: '#6d4bc2' },
+  { Icon: Landmark, color: '#c2416c' },
+  { Icon: KeyRound, color: '#2e8b57' },
+  { Icon: BadgeCheck, color: '#16226b' },
+];
+
+function Brand() {
+  return (
+    <div className="pitch-brand">
+      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="#6fa8ff" /><path d="M7 17 17 8l10 9v10h-6v-6h-8v6H7z" fill="#16226b" /></svg>
+      NajBývanie
+    </div>
+  );
+}
+
+const Deco = () => (
+  <svg className="deco" width="300" height="170" viewBox="0 0 300 170" aria-hidden="true">
+    <rect x="30" y="86" width="86" height="84" rx="4" fill="#2f6fde" opacity=".55" />
+    <rect x="124" y="46" width="100" height="124" rx="4" fill="#6fa8ff" opacity=".6" />
+    <path d="M110 86 167 30l62 56z" fill="#fff" opacity=".18" />
+    <g fill="#fff" opacity=".55"><rect x="140" y="64" width="18" height="18" rx="2" /><rect x="170" y="64" width="18" height="18" rx="2" /><rect x="140" y="96" width="18" height="18" rx="2" /><rect x="170" y="96" width="18" height="18" rx="2" /><rect x="50" y="104" width="16" height="16" rx="2" /><rect x="76" y="104" width="16" height="16" rx="2" /></g>
+    <rect x="240" y="100" width="46" height="70" rx="4" fill="#fff" opacity=".28" />
+  </svg>
+);
+
 export function PitchDocument({ doc }: { doc: PitchDoc }) {
+  const b = doc.broker;
+  const contact = (
+    <div className="pitch-contact">
+      {b.phone && <span><Phone size={18} aria-hidden="true" />{b.phone}</span>}
+      {b.email && <span><Mail size={18} aria-hidden="true" />{b.email}</span>}
+    </div>
+  );
   return (
     <article className="pitch" aria-label="Podklad pre majiteľa nehnuteľnosti">
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
-      <header className="pitch-head">
-        <div className="pitch-brand"><i aria-hidden="true" />NajBývanie</div>
-        <h1>{doc.title}</h1>
-        <p>Podklad pre majiteľa nehnuteľnosti · {doc.dateText}</p>
-      </header>
-      <div className="pitch-body">
-        <h2>Vaša nehnuteľnosť</h2>
-        <dl className="pitch-facts">
-          {doc.facts.map((f) => (<div key={f.label}><dt>{f.label}</dt><dd>{f.value}</dd></div>))}
-        </dl>
-        {doc.estimate && (
-          <div className="pitch-est">
-            <strong>{doc.estimate.text}</strong>
-            <span>Orientačný odhad ceny. {doc.estimate.note}</span>
+      <section className="pitch-page">
+        <header className="pitch-head">
+          <Brand />
+          <h1>{doc.title}</h1>
+          <p>Odhad ceny, postup predaja a váš maklér · {doc.dateText}</p>
+          <Deco />
+        </header>
+        <div className="pitch-body">
+          <h2>Vaša nehnuteľnosť</h2>
+          <dl className="pitch-facts">
+            {doc.facts.map((f) => (<div key={f.label}><dt>{f.label}</dt><dd>{f.value}</dd></div>))}
+          </dl>
+          {doc.estimate ? (
+            <div className="pitch-est">
+              <small>Orientačný odhad ceny</small>
+              <strong>{doc.estimate.text}</strong>
+              {doc.estimate.low != null && doc.estimate.high != null && (
+                <>
+                  <div className="pitch-bar" aria-hidden="true"><i /></div>
+                  <div className="pitch-scale"><span>{eurText(doc.estimate.low)}</span><span>{eurText(doc.estimate.high)}</span></div>
+                </>
+              )}
+              <p>{doc.estimate.note}</p>
+            </div>
+          ) : (
+            <div className="pitch-noest">Cenu nehnuteľnosti určíme po obhliadke a porovnaní s trhom.</div>
+          )}
+          <h2>Váš maklér</h2>
+          <section className="pitch-broker">
+            {b.photoUrl
+              // eslint-disable-next-line @next/next/no-img-element -- podpísaná adresa fotky, PDF z prehliadača
+              ? <img className="pitch-photo" src={b.photoUrl} alt={b.name} crossOrigin="anonymous" />
+              : <div className="pitch-photo" aria-hidden="true">{b.initials}</div>}
+            <div>
+              <h3>{b.name}</h3>
+              {b.experience && <p><strong>{b.experience}</strong></p>}
+              {b.intro && <p>{b.intro}</p>}
+              {contact}
+            </div>
+          </section>
+        </div>
+        <footer className="pitch-foot"><span>NajBývanie</span><span>Nezáväzný podklad, nie je zmluvou ani ponukou.</span></footer>
+      </section>
+
+      <section className="pitch-page">
+        <header className="pitch-head" style={{ padding: '24px 40px 26px' }}>
+          <Brand />
+          <h1 style={{ marginTop: 18, fontSize: 28, maxWidth: '100%' }}>Ako prebieha predaj</h1>
+          <p>Sedem krokov od dohody po uzavretie obchodu</p>
+        </header>
+        <div className="pitch-body">
+          <ol className="pitch-steps">
+            {doc.steps.map((s, i) => {
+              const { Icon, color } = STEP_ICONS[i] ?? STEP_ICONS[0]!;
+              return (
+                <li key={s.title}>
+                  <span className="pitch-ico" style={{ background: color }}><Icon size={28} aria-hidden="true" /></span>
+                  <div><h3><em>{i + 1}.</em>{s.title}</h3><p>{s.text}</p></div>
+                </li>
+              );
+            })}
+          </ol>
+          <p className="pitch-note">{doc.stepsNote}</p>
+          {doc.terms && <div className="pitch-terms"><h2 style={{ marginBottom: 6 }}>Podmienky spolupráce</h2><p>{doc.terms}</p></div>}
+        </div>
+        <div className="pitch-band">
+          <b>{b.name}</b>
+          <div>
+            {b.phone && <span><Phone size={18} aria-hidden="true" />{b.phone}</span>}
+            {b.email && <span><Mail size={18} aria-hidden="true" />{b.email}</span>}
           </div>
-        )}
-        <h2>Ako prebieha predaj</h2>
-        <ol className="pitch-steps">
-          {doc.steps.map((s, i) => (
-            <li key={s.title}><b aria-hidden="true">{i + 1}</b><div><h3>{s.title}</h3><p>{s.text}</p></div></li>
-          ))}
-        </ol>
-        <h2>Váš maklér</h2>
-        <section className="pitch-broker">
-          <h3>{doc.broker.name}</h3>
-          {doc.broker.intro && <p>{doc.broker.intro}</p>}
-          {doc.broker.lines.length > 0 && <p>{doc.broker.lines.join('\n')}</p>}
-        </section>
-        {doc.terms && (<><h2>Podmienky spolupráce</h2><p>{doc.terms}</p></>)}
-      </div>
-      <footer className="pitch-foot"><span>NajBývanie</span><span>Nezáväzný podklad, nie je zmluvou ani ponukou.</span></footer>
+        </div>
+        <footer className="pitch-foot"><span><Home size={16} aria-hidden="true" style={{ verticalAlign: '-2px' }} /> NajBývanie</span><span>Nezáväzný podklad, nie je zmluvou ani ponukou.</span></footer>
+      </section>
     </article>
   );
 }

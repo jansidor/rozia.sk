@@ -8,17 +8,19 @@ export const PITCH_LINE_MAX = 200;
 
 /** Postup predaja po slovensky pre majiteľa; zodpovedá 7 krokom obchodu v Rozii (lib/crm/deal.ts), bez sľubov o trvaní. */
 export const PITCH_STEPS: { title: string; text: string }[] = [
-  { title: 'Dohoda a príprava', text: 'Podpíšeme zmluvu o sprostredkovaní, overíme list vlastníctva, nafotíme nehnuteľnosť a pripravíme inzerát.' },
-  { title: 'Obhliadky a rezervácia', text: 'Predstavíme nehnuteľnosť záujemcom, o každej obhliadke vás informujeme. S vybraným kupujúcim podpíšete rezervačnú zmluvu.' },
-  { title: 'Úhrada rezervácie', text: 'Kupujúci uhradí rezervačný poplatok a vyrieši financovanie, napríklad hypotéku.' },
-  { title: 'Kúpna zmluva', text: 'Pripravíme kúpnu zmluvu, skontroluje ju advokát a obe strany ju podpíšu s úradne overenými podpismi. Kúpna cena sa zabezpečí v úschove alebo bankou.' },
-  { title: 'Vklad do katastra', text: 'Podáme návrh na vklad vlastníckeho práva a sledujeme konanie na katastri.' },
-  { title: 'Odovzdanie nehnuteľnosti', text: 'Odovzdáme nehnuteľnosť s protokolom, zapíšeme stavy meračov a pomôžeme s prepisom energií.' },
-  { title: 'Uzavretie obchodu', text: 'Kúpna cena sa vyplatí vám ako predávajúcemu a obchod sa uzavrie.' },
+  { title: 'Dohoda a príprava', text: 'Podpíše sa zmluva o sprostredkovaní, overí sa list vlastníctva a pripravia sa fotky a inzerát.' },
+  { title: 'Obhliadky a rezervácia', text: 'Nehnuteľnosť sa predstavuje záujemcom na obhliadkach. S vybraným kupujúcim sa podpisuje rezervačná zmluva.' },
+  { title: 'Úhrada rezervácie', text: 'Kupujúci uhradí rezervačný poplatok a rieši financovanie, napríklad hypotéku.' },
+  { title: 'Kúpna zmluva', text: 'Zmluva sa pripraví podľa údajov z rezervačnej zmluvy a podpisuje sa s úradne overenými podpismi. Kúpna cena sa zabezpečuje v úschove alebo cez banku.' },
+  { title: 'Vklad do katastra', text: 'Podáva sa návrh na vklad vlastníckeho práva na katastri a konanie sa sleduje až do povolenia vkladu.' },
+  { title: 'Odovzdanie nehnuteľnosti', text: 'Nehnuteľnosť sa odovzdáva s preberacím protokolom (stavy meračov, kľúče) a následne sa prepíšu energie.' },
+  { title: 'Uzavretie obchodu', text: 'Kúpna cena sa vyplatí predávajúcemu a obchod sa uzavrie.' },
 ];
 
+export const STEPS_NOTE = 'Postup môže byť podľa typu nehnuteľnosti a dohody mierne odlišný. Ide o všeobecný prehľad, nie o záväzný harmonogram.';
+
 export const ESTIMATE_NOTE =
-  'Vychádza z údajov, ktoré ste zadali, a z porovnania s trhom. Nie je znaleckým posudkom ani ponukou na kúpu. Presnejšiu cenu určíme po obhliadke nehnuteľnosti.';
+  'Odhad je orientačný a vychádza z údajov, ktoré ste zadali, a z porovnania s trhom. Nie je znaleckým posudkom ani ponukou na kúpu. Presnejšiu cenu určíme po obhliadke nehnuteľnosti.';
 
 export interface PitchOptions {
   /** Voľné predstavenie makléra, píše ho maklér. */
@@ -48,7 +50,7 @@ export interface PitchInput {
   areaM2: number | null;
   estimateLow: number | null;
   estimateHigh: number | null;
-  broker: { name: string; phone: string | null; email: string | null };
+  broker: { name: string; phone: string | null; email: string | null; photoUrl?: string | null };
   options: PitchOptions;
   date: Date;
 }
@@ -56,23 +58,26 @@ export interface PitchInput {
 export interface PitchDoc {
   title: string;
   facts: { label: string; value: string }[];
-  estimate: { text: string; note: string } | null;
+  estimate: { text: string; note: string; low: number | null; high: number | null } | null;
   steps: typeof PITCH_STEPS;
-  broker: { name: string; lines: string[]; intro: string };
+  broker: { name: string; initials: string; photoUrl: string | null; phone: string | null; email: string | null; experience: string; intro: string };
+  stepsNote: string;
   terms: string;
   dateText: string;
 }
 
-const eur = (n: number) => `${new Intl.NumberFormat('sk-SK', { maximumFractionDigits: 0 }).format(n).replace(/[\u00a0\u202f]/g, ' ')} €`;
+export const eurText = (n: number) => `${new Intl.NumberFormat('sk-SK', { maximumFractionDigits: 0 }).format(n).replace(/[\u00a0\u202f]/g, ' ')} €`;
 
 /** Odhad ako rozsah; ak sú hranice prehodené alebo nezmyselné, nezobrazí sa nič. */
 export function estimateText(low: number | null, high: number | null): string | null {
   const l = low != null && Number.isFinite(low) && low > 0 ? low : null;
   const h = high != null && Number.isFinite(high) && high > 0 ? high : null;
-  if (l != null && h != null) return l <= h ? `${eur(l)} až ${eur(h)}` : `${eur(h)} až ${eur(l)}`;
+  if (l != null && h != null) return l <= h ? `${eurText(l)} až ${eurText(h)}` : `${eurText(h)} až ${eurText(l)}`;
   const one = l ?? h;
-  return one == null ? null : `okolo ${eur(one)}`;
+  return one == null ? null : `okolo ${eurText(one)}`;
 }
+
+export const initials = (name: string): string => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
 
 export function buildPitch(i: PitchInput): PitchDoc {
   const facts: { label: string; value: string }[] = [{ label: 'Typ nehnuteľnosti', value: i.propertyLabel }];
@@ -80,13 +85,14 @@ export function buildPitch(i: PitchInput): PitchDoc {
   if (i.locality) facts.push({ label: 'Lokalita', value: i.locality });
   if (i.areaM2 != null && i.areaM2 > 0) facts.push({ label: 'Výmera', value: `${new Intl.NumberFormat('sk-SK', { maximumFractionDigits: 1 }).format(i.areaM2)} m²` });
   const est = estimateText(i.estimateLow, i.estimateHigh);
-  const lines = [i.options.experience, i.broker.phone ? `Telefón: ${i.broker.phone}` : '', i.broker.email ? `E-mail: ${i.broker.email}` : ''].filter(Boolean);
+  const lowHigh = i.estimateLow && i.estimateHigh ? ([Math.min(i.estimateLow, i.estimateHigh), Math.max(i.estimateLow, i.estimateHigh)] as const) : null;
   return {
-    title: 'Ako predáme vašu nehnuteľnosť',
+    title: 'Predaj vašej nehnuteľnosti',
     facts,
-    estimate: est ? { text: est, note: ESTIMATE_NOTE } : null,
+    estimate: est ? { text: est, note: ESTIMATE_NOTE, low: lowHigh?.[0] ?? null, high: lowHigh?.[1] ?? null } : null,
     steps: PITCH_STEPS,
-    broker: { name: i.broker.name, lines, intro: i.options.intro },
+    stepsNote: STEPS_NOTE,
+    broker: { name: i.broker.name, initials: initials(i.broker.name), photoUrl: i.broker.photoUrl ?? null, phone: i.broker.phone, email: i.broker.email, experience: i.options.experience, intro: i.options.intro },
     terms: i.options.terms,
     dateText: new Intl.DateTimeFormat('sk-SK', { timeZone: 'Europe/Bratislava', day: 'numeric', month: 'numeric', year: 'numeric' }).format(i.date),
   };

@@ -9,6 +9,8 @@ import { PitchDocument } from '@/components/pitch-document';
 import { PITCH_INTRO_MAX, PITCH_LINE_MAX, buildPitch, parsePitchOptions } from '@/lib/crm/pitch';
 import { propertyTypeLabel } from '@/lib/crm/mandate';
 import { localityName } from '@/lib/localities';
+import { signedUrls } from '@/lib/crm/service';
+import { STAFF_PHOTO_BUCKET } from '@/lib/crm/profile';
 
 export const metadata: Metadata = { title: 'Podklad na získanie náboru' };
 
@@ -23,11 +25,13 @@ export default async function PitchPage({ params, searchParams }: { params: Prom
 
   const [{ data }, { data: profile }] = await Promise.all([
     supa.from('valuations').select('id, property_type, city_slug, area_m2, estimate_low, estimate_high, payload').eq('id', id).eq('assigned_to', me.id).maybeSingle(),
-    supa.from('staff_profiles').select('phone').eq('staff_id', me.id).maybeSingle(),
+    supa.from('staff_profiles').select('phone, photo_path').eq('staff_id', me.id).maybeSingle(),
   ]);
   if (!data) notFound();
   const v = data as { property_type: string | null; city_slug: string | null; area_m2: number | null; estimate_low: number | null; estimate_high: number | null; payload: Record<string, unknown> | null };
   const p = v.payload ?? {};
+  const prof = one(profile as { phone: string | null; photo_path: string | null } | null);
+  const photoUrl = prof?.photo_path ? (await signedUrls(STAFF_PHOTO_BUCKET, [prof.photo_path])).get(prof.photo_path) ?? null : null;
   const options = parsePitchOptions(q);
   const address = typeof p.adresa === 'string' && p.adresa.trim() ? p.adresa.trim() : null;
   const doc = buildPitch({
@@ -37,7 +41,7 @@ export default async function PitchPage({ params, searchParams }: { params: Prom
     areaM2: v.area_m2 == null ? null : Number(v.area_m2),
     estimateLow: v.estimate_low == null ? null : Number(v.estimate_low),
     estimateHigh: v.estimate_high == null ? null : Number(v.estimate_high),
-    broker: { name: me.fullName, phone: one(profile as { phone: string | null } | null)?.phone ?? null, email: me.email },
+    broker: { name: me.fullName, phone: prof?.phone ?? null, email: me.email, photoUrl },
     options,
     date: new Date(),
   });
