@@ -518,3 +518,28 @@ describe('LV: dom na jednom LV a pozemok na druhom (vymyslené údaje)', () => {
     expect(mandateDraftFromLv(lv, 'pozemky', 0).lvNo).toBe('29');
   });
 });
+
+describe('LV: meno a adresa vlastníka pre zmluvy (vymyslené údaje)', () => {
+  it('meno z LV sa obráti na „Meno Priezvisko“, firmy ostanú', async () => {
+    const { givenNameFirst } = await import('../lib/crm/lv');
+    expect(givenNameFirst('Novák Ján')).toBe('Ján Novák');
+    expect(givenNameFirst('Vzorová Mária r. Nováková')).toBe('Mária Vzorová r. Nováková');
+    expect(givenNameFirst('Kováč Ján Peter')).toBe('Kováč Ján Peter');
+    expect(givenNameFirst('NajBývanie s.r.o.')).toBe('NajBývanie s.r.o.');
+    expect(givenNameFirst('Správa bytov Ružomberok')).toBe('Správa bytov Ružomberok');
+    expect(givenNameFirst('Ing. Novák')).toBe('Ing. Novák');
+    expect(givenNameFirst('Vzorová s.r.o.')).toBe('Vzorová s.r.o.');
+    expect(givenNameFirst('Slovenská republika')).toBe('Slovenská republika');
+    expect(givenNameFirst('Mesto Ružomberok')).toBe('Mesto Ružomberok');
+  });
+  it('rodné priezvisko za menom nie je súčasť adresy a patrí k menu', () => {
+    const lv = parseLvText(fx('lv-byt.txt'));
+    const o = toStoredOwners(lv, 0, 'byty');
+    expect(o[1]!.name).toBe('Nováková Mária r. Horváthová');
+    expect(o[1]!.address).toBe('Klačno 2000/25, 034 01 Ružomberok');
+  });
+  it('PSČ zalomené pod podiel (PDF z ESKN) sa nestratí', () => {
+    const lv = parseLvText(fx('lv-eskn-pozemok-2-vlastnici.txt'));
+    expect(toStoredOwners(lv, 0)[1]!.address).toBe('Hlavná 10/3, 034 01 Ružomberok');
+  });
+});

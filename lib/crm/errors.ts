@@ -244,6 +244,11 @@ export const KNOWN: readonly string[] = [
   'Neplatný dátum narodenia',
   'Neplatný podiel',
   'Klientom môže byť len jeden vlastník',
+  'Nemáte oprávnenie',
+  'Opíšte problém aspoň niekoľkými slovami',
+  'Hlásenie je príliš dlhé',
+  'Za poslednú hodinu ste poslali priveľa hlásení',
+  'Hlásenie neexistuje',
 ];
 
 /** Hlásenia, ktoré používateľ nikdy nemá vidieť (volá ich len server alebo ide o technickú chybu). */

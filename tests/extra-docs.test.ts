@@ -44,3 +44,32 @@ describe('ďalšie dokumenty', () => {
     expect(t).toContain('LV č. 2471');
   });
 });
+
+describe('ďalšie dokumenty: viac vlastníkov a tvary', () => {
+  const two = (doc: ExtraData['doc']): ExtraData => ({ ...base(doc), coSellers: [{ name: 'Peter Vzorový', address: null, phone: null, email: null }], lv: { ...lv, ownerShare: '1/2', ownerCount: 2 } });
+  it('plnomocenstvo na prevod: množné číslo', () => {
+    const t = text(two('plnomocenstvo-prevod'));
+    expect(t).toContain('Ako splnomocnitelia a spoluvlastníci');
+    expect(t).toContain('splnomocňujeme splnomocnenca, aby v našom mene');
+    expect(t).toContain('každý v podiele 1/2');
+    expect(t).toContain('Splnomocnitelia udeľujú');
+    expect(t).not.toMatch(/LV č\. 2471.*LV č\. 2471/);
+  });
+  it('plnomocenstvo energií: množné číslo', () => {
+    const t = text(two('plnomocenstvo-energie'));
+    expect(t).toContain('Splnomocnitelia previedli');
+    expect(t).toContain('v ich mene odhlásil');
+  });
+  it('miesto podpisu v 1. páde sa dá do 6. pádu', () => {
+    expect(text({ ...base('upi'), signPlace: 'Ružomberok' })).toContain('V Ružomberku dňa');
+  });
+  it('obhliadka: počet izieb v správnom tvare', () => {
+    expect(text({ ...base('obhliadka'), ws: { street: null, number: null, rooms: '5', floor: null } })).toContain('5 izieb');
+    expect(text({ ...base('obhliadka'), ws: { street: null, number: null, rooms: '1', floor: null } })).toContain('1 izba');
+  });
+  it('žiadosť o ÚPI: viac parciel v množnom čísle, druh malými', () => {
+    const t = text({ ...base('upi'), kind: 'pozemok', lv: { ...lv, buildings: [], units: [], parcels: [{ register: 'C', number: '1', areaM2: 10, kind: 'Záhrada' }, { register: 'C', number: '2', areaM2: 20, kind: 'Orná pôda' }] } });
+    expect(t).toContain('na pozemky: parcelné číslo 1, druh pozemku záhrada');
+    expect(t).toContain('ktoré sa nachádzajú');
+  });
+});
