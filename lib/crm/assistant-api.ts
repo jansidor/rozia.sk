@@ -9,7 +9,7 @@ export async function askAssistant(role: StaffRole, turns: Turn[], key: string, 
     method: 'POST',
     headers: anthropicHeaders(key),
     body: JSON.stringify({
-      model: EXTRACT_MODEL(), max_tokens: 500,
+      model: EXTRACT_MODEL(), max_tokens: 1000,
       system: [{ type: 'text', text: ASSISTANT_SYSTEM(role), cache_control: { type: 'ephemeral' } }],
       messages: turns,
     }),

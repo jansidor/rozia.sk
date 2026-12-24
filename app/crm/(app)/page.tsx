@@ -14,9 +14,8 @@ import { STAFF_PHOTO_BUCKET } from '@/lib/crm/profile';
 import { PageTitle } from '@/components/crm-ui';
 import { CountUp } from '@/components/count-up';
 import { CrmTicker, type TickerItem } from '@/components/crm-ticker';
-import { QuickActions, type QuickAction } from '@/components/crm-quick-actions';
 import { propertyTypeLabel } from '@/lib/crm/mandate';
-import { ArrowUpRight, Building2, Check, ClipboardList, Coins, Users } from 'lucide-react';
+import { ArrowUpRight, Building2, Check, ClipboardList, Coins } from 'lucide-react';
 import { TONE, type Tone } from '@/lib/crm/tone';
 import { hideStart } from '../actions';
 import { START_HIDDEN_COOKIE, showStart, startSteps } from '@/lib/crm/onboarding';
@@ -108,12 +107,6 @@ export default async function CrmHome({ searchParams }: { searchParams: Promise<
     })),
     ...((sold.data ?? []) as { id: string; title: string; closed_at: string }[]).map((m): TickerItem => ({ id: `m${m.id}`, kind: 'sold', date: m.closed_at, text: m.title })),
   ].sort((a, b) => b.date.localeCompare(a.date));
-
-  const actions: QuickAction[] = [];
-  if (me.role === 'broker' || me.role === 'admin') actions.push({ href: '/crm/nabory/', label: 'Nehnuteľnosti', icon: <Building2 className="size-5" /> });
-  actions.push({ href: '/crm/klienti/', label: 'Klienti', icon: <Users className="size-5" /> });
-  if (me.role === 'broker') actions.push({ href: '/crm/ocenenia/', label: 'Moje ocenenia', icon: <ClipboardList className="size-5" /> });
-  if (me.role === 'admin') actions.push({ href: '/crm/pridelenie/', label: 'Na pridelenie', icon: <ClipboardList className="size-5" /> });
 
   const dueList = ((dueTasks?.data ?? []) as { id: string; title: string; due_date: string }[]);
   const dueCount = (dueTasks as { count?: number | null } | null)?.count ?? 0;
@@ -259,7 +252,6 @@ export default async function CrmHome({ searchParams }: { searchParams: Promise<
           );
         })}
       </ul>
-      <QuickActions actions={actions} />
     </>
   );
 }

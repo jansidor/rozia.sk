@@ -2,13 +2,15 @@
 
 import { useActionState, useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
-import { Flag, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { reportIssue, type IssueState } from '@/app/crm/actions';
 import { ISSUE_MAX } from '@/lib/crm/issue-limits';
 
 const INITIAL: IssueState = {};
 
-/** Tlačidlo „Nahlásiť problém“ vpravo dole na každej stránke CRM. Posiela sa stránka (len cesta) a text, ktorý používateľ napíše. */
+export const REPORT_ISSUE_EVENT = 'rozia:report-issue';
+
+/** Okno „Nahlásiť problém“; otvára ho položka v tlačidle + (CrmFab) cez udalosť. Posiela sa stránka (len cesta) a text, ktorý používateľ napíše. */
 export function ReportIssue() {
   const pathname = usePathname();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -17,17 +19,13 @@ export function ReportIssue() {
 
   useEffect(() => { if (state.ok && area.current) area.current.value = ''; }, [state.ok]);
 
-  // Stránky s vlastnou pevnou spodnou lištou (pracovný list) tlačidlo nezakrývame; Pomoc a e-mail podpory ostávajú.
-  if (pathname.includes('/pracovny-list/')) return null;
+  useEffect(() => {
+    const open = () => dialog.current?.showModal();
+    window.addEventListener(REPORT_ISSUE_EVENT, open);
+    return () => window.removeEventListener(REPORT_ISSUE_EVENT, open);
+  }, []);
   return (
     <div className="no-print">
-      <button
-        type="button"
-        onClick={() => dialog.current?.showModal()}
-        className="fixed bottom-4 left-4 z-30 pb-0 lg:left-[19rem] inline-flex min-h-11 items-center gap-2 rounded-full border border-green-950/15 bg-white px-4 text-base font-semibold text-green-950 shadow-lg hover:bg-green-50"
-      >
-        <Flag aria-hidden className="size-4" /> Nahlásiť problém
-      </button>
       <dialog ref={dialog} aria-labelledby="hlasenie-nadpis" className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-2xl border border-subtle bg-white p-0 shadow-xl backdrop:bg-black/40">
         <form action={action} className="space-y-3 p-5">
           <input type="hidden" name="page" value={pathname} />
