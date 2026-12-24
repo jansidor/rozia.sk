@@ -1,4 +1,4 @@
-import { BadgeCheck, Eye, FileSignature, Home, KeyRound, Landmark, Mail, Phone, ScrollText, Wallet, type LucideIcon } from 'lucide-react';
+import { BadgeCheck, Eye, FileSignature, KeyRound, Landmark, Mail, Phone, ScrollText, Wallet, type LucideIcon } from 'lucide-react';
 import { eurText, type PitchDoc } from '@/lib/crm/pitch';
 
 /**
@@ -9,13 +9,12 @@ const CSS = `
 .pitch{--navy:#16226b;--blue:#2f6fde;--accent:#6fa8ff;--ink:#1b2236;--muted:#4b5468;--line:#dde3f0;font-family:var(--font-sans,'Inter Variable',system-ui,sans-serif);font-size:16px;line-height:1.5;color:var(--ink);max-width:794px;margin:0 auto}
 .pitch *{box-sizing:border-box}
 .pitch h1,.pitch h2,.pitch h3,.pitch p,.pitch ol,.pitch dl,.pitch dd{margin:0;padding:0}
-.pitch h1,.pitch h2,.pitch h3,.pitch-brand{font-family:var(--font-display,'Plus Jakarta Sans Variable',var(--font-sans,system-ui),sans-serif)}
+.pitch h1,.pitch h2,.pitch h3,.pitch-top{font-family:var(--font-display,'Plus Jakarta Sans Variable',var(--font-sans,system-ui),sans-serif)}
 .pitch-page{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:24px;position:relative;display:flex;flex-direction:column;min-height:1123px}
-.pitch-head{background:linear-gradient(135deg,#16226b 0%,#1f3a9a 100%);color:#fff;padding:30px 40px 34px;position:relative;overflow:hidden}
+.pitch-head{background:linear-gradient(135deg,#16226b 0%,#1f3a9a 100%);color:#fff;padding:28px 40px 40px;position:relative;overflow:hidden}
 .pitch-head svg.deco{position:absolute;right:-10px;bottom:-6px;opacity:.95}
-.pitch-brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:24px;letter-spacing:.01em}
-.pitch-brand svg{display:block}
-.pitch-head h1{font-size:34px;line-height:1.15;margin-top:30px;font-weight:800;max-width:70%}
+.pitch-top{background:#fff;padding:20px 40px 18px;border-bottom:4px solid var(--accent)}
+.pitch-head h1{font-size:34px;line-height:1.15;margin-top:0;font-weight:800;max-width:70%}
 .pitch-head p{margin-top:8px;color:#cfdcff}
 .pitch-body{padding:28px 40px;flex:1;display:flex;flex-direction:column;gap:22px}
 .pitch h2{font-size:21px;font-weight:800;color:var(--navy);display:flex;align-items:center;gap:10px}
@@ -50,7 +49,7 @@ const CSS = `
 .pitch-band b{font-size:19px;font-family:var(--font-display,inherit)}
 .pitch-band span{display:inline-flex;align-items:center;gap:8px;margin-left:18px}
 .pitch-foot{padding:12px 40px 18px;color:var(--muted);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
-@media (max-width:640px){.pitch-head,.pitch-body,.pitch-foot,.pitch-band{padding-left:20px;padding-right:20px}.pitch-head h1{max-width:none;font-size:28px}.pitch-head svg.deco{display:none}.pitch-facts{grid-template-columns:1fr}.pitch-broker{grid-template-columns:1fr;justify-items:center;text-align:center}.pitch-page{min-height:0}.pitch-est strong{font-size:30px}}
+@media (max-width:640px){.pitch-head,.pitch-body,.pitch-foot,.pitch-band{padding-left:20px;padding-right:20px}.pitch-head h1{max-width:none;font-size:28px}.pitch-head svg.deco{display:none}.pitch-top{padding-left:20px;padding-right:20px}.pitch-facts{grid-template-columns:1fr}.pitch-broker{grid-template-columns:1fr;justify-items:center;text-align:center}.pitch-page{min-height:0}.pitch-est strong{font-size:30px}}
 @media print{
   @page{size:A4;margin:0}
   .pitch{max-width:none}
@@ -72,9 +71,9 @@ const STEP_ICONS: { Icon: LucideIcon; color: string }[] = [
 
 function Brand() {
   return (
-    <div className="pitch-brand">
-      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="#6fa8ff" /><path d="M7 17 17 8l10 9v10h-6v-6h-8v6H7z" fill="#16226b" /></svg>
-      NajBývanie
+    <div className="pitch-top">
+      {/* eslint-disable-next-line @next/next/no-img-element -- logo firmy NajBývanie z public/, PDF z prehliadača */}
+      <img src="/najbyvanie-logo.png" alt="NajBývanie" height={50} style={{ height: 50, width: 'auto', display: 'block' }} />
     </div>
   );
 }
@@ -101,8 +100,8 @@ export function PitchDocument({ doc }: { doc: PitchDoc }) {
     <article className="pitch" aria-label="Podklad pre majiteľa nehnuteľnosti">
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
       <section className="pitch-page">
+        <Brand />
         <header className="pitch-head">
-          <Brand />
           <h1>{doc.title}</h1>
           <p>Odhad ceny, postup predaja a váš maklér · {doc.dateText}</p>
           <Deco />
@@ -145,9 +144,9 @@ export function PitchDocument({ doc }: { doc: PitchDoc }) {
       </section>
 
       <section className="pitch-page">
-        <header className="pitch-head" style={{ padding: '24px 40px 26px' }}>
-          <Brand />
-          <h1 style={{ marginTop: 18, fontSize: 28, maxWidth: '100%' }}>Ako prebieha predaj</h1>
+        <Brand />
+        <header className="pitch-head" style={{ padding: '22px 40px 24px' }}>
+          <h1 style={{ marginTop: 0, fontSize: 28, maxWidth: '100%' }}>Ako prebieha predaj</h1>
           <p>Sedem krokov od dohody po uzavretie obchodu</p>
         </header>
         <div className="pitch-body">
@@ -172,7 +171,7 @@ export function PitchDocument({ doc }: { doc: PitchDoc }) {
             {b.email && <span><Mail size={18} aria-hidden="true" />{b.email}</span>}
           </div>
         </div>
-        <footer className="pitch-foot"><span><Home size={16} aria-hidden="true" style={{ verticalAlign: '-2px' }} /> NajBývanie</span><span>Nezáväzný podklad, nie je zmluvou ani ponukou.</span></footer>
+        <footer className="pitch-foot"><span>NajBývanie</span><span>Nezáväzný podklad, nie je zmluvou ani ponukou.</span></footer>
       </section>
     </article>
   );
