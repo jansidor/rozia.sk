@@ -119,3 +119,13 @@ export function dropMissing<T extends { id: string; created_at: string }>(local:
 
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '?';
 export { initials as personInitials };
+
+/** Na mobile: najprv kolegovia s neprečítanými správami, doplnení najčerstvejšími rozhovormi do troch; ostatní po rozbalení. */
+export function splitPeople(people: ChatPerson[], keep = 3): { top: ChatPerson[]; rest: ChatPerson[] } {
+  const unread = people.filter((p) => p.unread > 0);
+  const others = people.filter((p) => p.unread === 0);
+  const top = [...unread, ...others.slice(0, Math.max(0, keep - unread.length))];
+  const ids = new Set(top.map((p) => p.id));
+  return { top, rest: people.filter((p) => !ids.has(p.id)) };
+}
+

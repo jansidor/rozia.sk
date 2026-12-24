@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dropMissing, mergeMessages, messageProblem, parseUnread, pollDelay, sensitiveHits, sensitiveWarning } from '../lib/crm/chat';
+import { dropMissing, mergeMessages, messageProblem, parseUnread, pollDelay, splitPeople, sensitiveHits, sensitiveWarning } from '../lib/crm/chat';
 import { CHAT_PUSH, DM_PUSH } from '../lib/crm/push-payload';
 
 const kinds = (t: string) => sensitiveHits(t).map((h) => h.kind);
@@ -85,5 +85,18 @@ describe('dopytovanie správ šetrí volania', () => {
   it('odhad: 16 ľudí za mesiac vychádza hlboko pod 100 tisíc volaní', () => {
     // pesimisticky: hodina aktívneho Prehľadu (40 volaní) a 15 minút otvorenej konverzácie (90 volaní) denne, 22 dní, 16 ľudí
     expect(16 * 22 * (40 + 90)).toBeLessThan(100_000);
+  });
+});
+
+describe('zoznam kolegov na mobile', () => {
+  const p = (id: string, unread: number) => ({ id, full_name: id, role: 'broker', unread, last_at: null });
+  it('neprečítaní navrchu, doplnení do troch, ostatní v zvyšku', () => {
+    const r = splitPeople([p('a', 0), p('b', 2), p('c', 0), p('d', 0), p('e', 0), p('f', 1)]);
+    expect(r.top.map((x) => x.id)).toEqual(['b', 'f', 'a']);
+    expect(r.rest.map((x) => x.id)).toEqual(['c', 'd', 'e']);
+  });
+  it('veľa neprečítaných sa nezkráti', () => {
+    const r = splitPeople([p('a', 1), p('b', 1), p('c', 1), p('d', 1), p('e', 0)]);
+    expect(r.top.map((x) => x.id)).toEqual(['a', 'b', 'c', 'd']);
   });
 });
