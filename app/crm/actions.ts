@@ -435,7 +435,7 @@ export async function setBranchActive(data: FormData): Promise<void> {
   await requireStaff('admin');
   const id = text(data, 'id');
   const active = text(data, 'active') === '1';
-  const SETTINGS = '/crm/nastavenia/';
+  const SETTINGS = text(data, 'from') === 'pobocky' ? '/crm/pobocky/' : '/crm/nastavenia/';
   if (!UUID.test(id)) redirect(back(SETTINGS, { chyba: GENERIC }));
   const supa = await crmClient();
   if (!active) {
@@ -449,6 +449,21 @@ export async function setBranchActive(data: FormData): Promise<void> {
   const { data: row, error } = await supa.from('branches').update({ active }).eq('id', id).select('id').maybeSingle();
   if (error || !row) redirect(back(SETTINGS, { chyba: error ? friendlyError(error.message) : NOT_FOUND }));
   redirect(back(SETTINGS, { ok: active ? 'Pobočka je zapnutá.' : 'Pobočka je vypnutá.' }));
+}
+
+/** Admin pridá alebo upraví pobočku (save_branch, 0079, so záznamom v audite). Pobočky sa nemažú, len vypínajú (setBranchActive). */
+export async function saveBranch(data: FormData): Promise<void> {
+  await requireStaff('admin');
+  const id = text(data, 'id');
+  const BRANCHES = '/crm/pobocky/';
+  if (id && !UUID.test(id)) redirect(back(BRANCHES, { chyba: GENERIC }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('save_branch', {
+    p_id: id || null, p_name: text(data, 'name'), p_city: text(data, 'city'), p_street: text(data, 'street'),
+    p_zip: text(data, 'zip'), p_phone: text(data, 'phone'), p_email: text(data, 'email'),
+  });
+  if (error) redirect(back(BRANCHES, { chyba: friendlyError(error.message) }));
+  redirect(back(BRANCHES, { ok: id ? 'Pobočka je uložená.' : 'Pobočka je pridaná.' }));
 }
 
 /** Admin pridá alebo zmení kariérnu úroveň (save_career_level, 0065). Nemení žiadnu províziu. */

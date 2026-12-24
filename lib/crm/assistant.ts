@@ -35,6 +35,7 @@ export const PAGE_GUIDE: Record<string, string> = {
   '/crm/sablony/': 'Šablóny (Vzory dokumentov): vzory zmlúv a dokumentov na stiahnutie.',
   '/crm/disk/': 'Google Disk: priečinok makléra s dokumentmi.',
   '/crm/tim/': 'Používatelia (Tím): správa účtov, rolí a pozvánok.',
+  '/crm/pobocky/': 'Pobočky: zoznam pobočiek s adresou, telefónom a e-mailom, pridanie, úprava a vypnutie (len admin).',
   '/crm/akademia/': 'NB Akadémia: školenia NajBývania.',
   '/crm/nastavenia/': 'Nastavenia systému pre admina.',
   '/crm/hlasenia/': 'Hlásenia problémov, ktoré makléri poslali tlačidlom Nahlásiť problém; admin ich označí ako vyriešené.',

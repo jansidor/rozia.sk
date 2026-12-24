@@ -4,6 +4,9 @@
  * Test (tests/crm.test.ts) kontroluje, že každé hlásenie v migráciách je tu alebo v INTERNAL, takže nové hlásenie sa nedá zabudnúť zaradiť.
  */
 export const KNOWN: readonly string[] = [
+  'Názov a mesto pobočky sú povinné.',
+  'Pobočka s týmto názvom už existuje.',
+  'Pobočka neexistuje.',
   'Manažér môže byť len maklér',
   'Hierarchia nesmie tvoriť kruh',
   'Nadriadený neexistuje',
@@ -263,6 +266,7 @@ export const KNOWN: readonly string[] = [
 
 /** Hlásenia, ktoré používateľ nikdy nemá vidieť (volá ich len server alebo ide o technickú chybu). */
 export const INTERNAL: readonly string[] = [
+  'Len admin môže spravovať pobočky.',
   'Chýba platné id leadu',
   'Faktúra sa nedá zmazať',
   'Faktúra sa nedá zmeniť',
