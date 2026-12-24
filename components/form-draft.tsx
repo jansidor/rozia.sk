@@ -1,9 +1,15 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { buildDraft, draftKey, DRAFT_PREFIX, isDraftKeyOf, isSettled, isStorable, markLost, parseDraft, shouldOffer, type Draft, type DraftValues } from '@/lib/crm/form-draft';
+import { usePathname } from 'next/navigation';
+import { buildDraft, draftKey, DRAFT_PREFIX, isDraftKeyOf, isSettled, isStorable, markLost, parseDraft, shouldOffer, type Draft, type PageState, type DraftValues } from '@/lib/crm/form-draft';
 
 const OFFLINE = 'Bez pripojenia sa formulár neuloží. Údaje ostali vo formulári, skúste to znova, keď sa pripojíte.';
+
+const pageState = (): PageState => {
+  const q = new URLSearchParams(location.search);
+  return { path: location.pathname, failed: q.has('chyba'), ok: q.has('ok') };
+};
 
 function collect(form: HTMLFormElement): DraftValues {
   const out: DraftValues = {};
@@ -59,8 +65,7 @@ export function FormDraft({ userId, formId }: { userId: string; formId: string }
 
     const stored = parseDraft(localStorage.getItem(key), now);
     if (stored) {
-      const failed = new URLSearchParams(location.search).has('chyba');
-      if (shouldOffer(stored, failed)) setOffer(stored);
+      if (shouldOffer(stored, pageState())) setOffer(stored);
       else localStorage.removeItem(key);
     }
 
@@ -80,7 +85,7 @@ export function FormDraft({ userId, formId }: { userId: string; formId: string }
         return;
       }
       submitting = true;
-      const d = buildDraft(collect(form), Date.now(), Date.now());
+      const d = buildDraft(collect(form), Date.now(), Date.now(), location.pathname);
       try { if (d) localStorage.setItem(key, JSON.stringify(d)); } catch { /* bez konceptu */ }
     };
     const onLeave = (e: BeforeUnloadEvent) => {
@@ -131,15 +136,16 @@ export function FormDraft({ userId, formId }: { userId: string; formId: string }
 
 /** Do layoutu CRM: po úspešnom uložení (stránka bez chyby) zmaže odoslané koncepty. */
 export function DraftSweeper() {
+  const pathname = usePathname();
   useEffect(() => {
-    if (new URLSearchParams(location.search).has('chyba')) return;
     const now = Date.now();
+    const page = pageState();
     for (const k of Object.keys(localStorage)) {
       if (!k.startsWith(DRAFT_PREFIX)) continue;
       const d = parseDraft(localStorage.getItem(k), now);
-      if (!d || isSettled(d)) localStorage.removeItem(k);
+      if (!d || isSettled(d, page)) localStorage.removeItem(k);
     }
-  }, []);
+  }, [pathname]);
   return null;
 }
 
