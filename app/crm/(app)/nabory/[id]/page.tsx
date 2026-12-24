@@ -6,6 +6,7 @@ import { notFound } from 'next/navigation';
 import { requireStaff } from '@/lib/crm/session';
 import { FINANCING_SK, Flash, PageTitle, STATUS_SK, dateTime, eur, one, mailHref } from '@/components/crm-ui';
 import { Button, ButtonLink } from '@/components/ui/button';
+import { FilePlus2 } from 'lucide-react';
 import { inputStyles } from '@/components/ui/field';
 import { PROPERTY_TYPES, TRANSACTIONS, propertyTypeLabel, transactionLabel } from '@/lib/crm/mandate';
 import { PreSignCheck } from '@/components/presign-check';
@@ -13,9 +14,7 @@ import { contractCheck } from '@/lib/crm/precheck';
 import { parseStoredLv } from '@/lib/crm/lv';
 import { worksheetFacts } from '@/lib/crm/worksheet-facts';
 import { DealTimeline } from '@/components/deal-timeline';
-import { ContractForm } from '@/components/contract-form';
 import { OwnersFromLv } from '@/components/owners-from-lv';
-import { ExtraDocsForm, HandoverForm, PurchaseForm, ReservationForm } from '@/components/document-forms';
 import { MandateDataForm } from '@/components/mandate-data-form';
 import { MandateDocumentation, type FileRow, type RequestRow } from '@/components/mandate-documentation';
 import { clampStep } from '@/lib/crm/deal';
@@ -40,6 +39,11 @@ import { matchesWish, describeWish, type OfferRow, type Wish } from '@/lib/crm/w
 import { addMandateNote, closeMandate, handoffMandate, restoreMandate, setFinancingWanted, setMandateClient, setMandateType } from '../../../actions';
 
 export const metadata: Metadata = { title: 'Nábor' };
+
+/** Jediná cesta k zmluvám a dokumentom: zoznam s tlačidlom Vytvoriť pri každom. */
+const DocsLink = ({ id }: { id: string }) => (
+  <p className="mt-2"><ButtonLink href={`/crm/nabory/${id}/zmluvy/`}><FilePlus2 aria-hidden className="size-5" /> Zmluvy a dokumenty</ButtonLink></p>
+);
 
 /** Dnešok v Bratislave (YYYY-MM-DD) pre predvolený dátum podpisu. */
 const todayIso = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Bratislava' }).format(new Date());
@@ -217,6 +221,7 @@ export default async function MandateDetail({ params, searchParams }: { params: 
         </span>
       </nav>
       <Flash ok={ok} error={chyba} />
+      {active && !m.anonymized_at && <div className="mb-4 no-print"><DocsLink id={m.id} /></div>}
 
       {tab === 'pripad' && !m.anonymized_at && (
         <CaseTerms d={{
@@ -245,8 +250,8 @@ export default async function MandateDetail({ params, searchParams }: { params: 
       {dealReady && m.status !== 'nedohodnuty' && !m.anonymized_at && (
         <DealTimeline
           id={m.id} current={current} view={view} done={doneChecks} editable={active} mandatePath={`/crm/nabory/${m.id}/`}
-          firstStepExtra={active ? <><ContractForm id={m.id} transaction={m.transaction} today={todayIso()} /><OwnersFromLv id={m.id} />{m.transaction === 'predaj' && <ExtraDocsForm id={m.id} today={todayIso()} />}</> : undefined}
-          stepExtras={active && m.transaction === 'predaj' ? { 2: <ReservationForm id={m.id} today={todayIso()} />, 4: <PurchaseForm id={m.id} today={todayIso()} price={m.asking_price == null ? null : Number(m.asking_price)} />, 6: <HandoverForm id={m.id} today={todayIso()} /> } : undefined}
+          firstStepExtra={active ? <><DocsLink id={m.id} /><OwnersFromLv id={m.id} /></> : undefined}
+          stepExtras={active && m.transaction === 'predaj' ? { 2: <DocsLink id={m.id} />, 4: <DocsLink id={m.id} />, 6: <DocsLink id={m.id} /> } : undefined}
           closedAt={closedAt} canReopen={me.role === 'admin'}
         />
       )}
@@ -402,6 +407,7 @@ export default async function MandateDetail({ params, searchParams }: { params: 
         )}
         {m.valuation_id && me.role === 'broker' && <p className="mt-3"><Link href={`/crm/ocenenia/${m.valuation_id}/podklad/`} className="font-semibold text-green-700 underline-offset-4 hover:underline">Podklad na získanie náboru (PDF pre majiteľa) →</Link></p>}
         <p className="mt-3"><Link href={`/crm/sablony/?typ=${encodeURIComponent(m.property_type ?? '')}&transakcia=${encodeURIComponent(m.transaction ?? 'predaj')}#povinne`} className="font-semibold text-green-700 underline-offset-4 hover:underline">Povinné a odporúčané vzory dokumentov pre tento nábor →</Link></p>
+        {active && !m.anonymized_at && <p className="mt-3"><Link href={`/crm/nabory/${m.id}/zmluvy/`} className="font-semibold text-green-700 underline-offset-4 hover:underline">Generátor zmlúv: všetky dokumenty na jednom mieste →</Link></p>}
         {!m.anonymized_at && <p className="mt-2 text-base text-muted">LV nahraté nižšie v Dokumentácii sa po nahratí prečíta v prehliadači: údaje o nehnuteľnosti sa uložia do zmlúv, vlastníci len so súhlasom klienta. Zmluvy z LV sa generujú v časti <Link href="?krok=1#obchod" className="text-green-700 underline">Obchod, krok 1</Link>.</p>}
       </section>
 

@@ -239,6 +239,7 @@ export const HELP_SECTIONS: HelpSection[] = [
   {
     id: 'dokumenty-firmy', title: 'Vzory dokumentov, Google Disk a Akadémia', roles: ['broker', 'admin'],
     body: [
+      'Zmluvy a dokumenty: v menu vyberiete nábor a pri každej zmluve (sprostredkovanie, rezervácia, kúpna, nájomná, plnomocenstvá, protokol) kliknete na Vytvoriť. Rozia ju vyplní z klienta, náboru a LV a stiahnete ju vo Worde. Čo nevie, ostane bodkované.',
       'Vzory dokumentov (Šablóny) sú prázdne vzory z firemnej knižnice na stiahnutie. Stiahnutím sa nič nevypĺňa ani neukladá ku klientovi.',
       'Google Disk je váš priečinok vo firemnom Google Disku NajBývania. Nahrávajte doň fotky a videá z nehnuteľností alebo na propagáciu. Firma vám tam necháva podklady a hotové videá a fotografie.',
       'NB Akadémia je vzdelávanie maklérov NajBývania.',

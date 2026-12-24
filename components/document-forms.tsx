@@ -1,10 +1,11 @@
 import { FileDown } from 'lucide-react';
 import { inputStyles } from '@/components/ui/field';
+import { DocShell } from '@/components/doc-shell';
 
 const radio = 'flex min-h-11 cursor-pointer items-center gap-3 rounded-xl bg-white px-3 ring-1 ring-subtle has-[:checked]:ring-2 has-[:checked]:ring-green-950';
 const submit = 'inline-flex min-h-11 items-center gap-2 rounded-xl bg-green-950 px-5 font-semibold text-white hover:bg-green-900';
 
-function SignFields({ id, today }: { id: string; today: string }) {
+function SignFields({ id, today, bare }: { id: string; today: string; bare?: boolean }) {
   return (
     <>
       <div>
@@ -20,12 +21,9 @@ function SignFields({ id, today }: { id: string; today: string }) {
 }
 
 /** 2. krok obchodu: rezervačná dohoda (expres alebo trojdohoda) vyplnená z náboru a LV (Word zo šablóny v knižnici). */
-export function ReservationForm({ id, today }: { id: string; today: string }) {
+export function ReservationForm({ id, today, bare }: { id: string; today: string; bare?: boolean }) {
   return (
-    <details className="mt-5 rounded-2xl bg-white p-4 ring-1 ring-subtle" open>
-      <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-semibold">
-        <FileDown aria-hidden className="size-5 text-green-700" /> Dohoda o rezervácii nehnuteľnosti (Word)
-      </summary>
+    <DocShell bare={bare} title="Dohoda o rezervácii nehnuteľnosti (Word)" open>
       <form method="get" action={`/crm/nabory/${id}/rezervacia/`} className="mt-3 space-y-4">
         <fieldset>
           <legend className="mb-1.5 text-base font-medium">Druh dohody</legend>
@@ -51,33 +49,27 @@ export function ReservationForm({ id, today }: { id: string; today: string }) {
         </p>
         <button type="submit" className={submit}><FileDown aria-hidden className="size-5" /> Stiahnuť dohodu</button>
       </form>
-    </details>
+    </DocShell>
   );
 }
 
 /** 6. krok obchodu: preberací protokol po predaji (Word), predávajúci a určenie nehnuteľnosti z náboru a LV. */
-export function HandoverForm({ id, today }: { id: string; today: string }) {
+export function HandoverForm({ id, today, bare }: { id: string; today: string; bare?: boolean }) {
   return (
-    <details className="mt-5 rounded-2xl bg-white p-4 ring-1 ring-subtle" open>
-      <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-semibold">
-        <FileDown aria-hidden className="size-5 text-green-700" /> Preberací protokol (Word)
-      </summary>
+    <DocShell bare={bare} title="Preberací protokol (Word)" open>
       <form method="get" action={`/crm/nabory/${id}/protokol/`} className="mt-3 space-y-4">
         <div className="grid gap-4 sm:grid-cols-2"><SignFields id={`pp-${id}`} today={today} /></div>
         <p className="text-muted">Doplní sa predávajúci a určenie nehnuteľnosti z LV. Kupujúceho, stavy meračov a kľúče vyplníte pri odovzdaní.</p>
         <button type="submit" className={submit}><FileDown aria-hidden className="size-5" /> Stiahnuť protokol</button>
       </form>
-    </details>
+    </DocShell>
   );
 }
 
 /** 4. krok obchodu: kúpna zmluva (Word) vyplnená z náboru, LV, vlastníkov a pracovného listu. Text je návrh na kontrolu právnikom. */
-export function PurchaseForm({ id, today, price }: { id: string; today: string; price: number | null }) {
+export function PurchaseForm({ id, today, price, bare }: { id: string; today: string; price: number | null; bare?: boolean }) {
   return (
-    <details className="mt-5 rounded-2xl bg-white p-4 ring-1 ring-subtle" open>
-      <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-semibold">
-        <FileDown aria-hidden className="size-5 text-green-700" /> Kúpna zmluva (Word)
-      </summary>
+    <DocShell bare={bare} title="Kúpna zmluva (Word)" open>
       <form method="get" action={`/crm/nabory/${id}/kupna-zmluva/`} className="mt-3 space-y-4">
         <fieldset>
           <legend className="mb-1.5 text-base font-medium">Úhrada zvyšku kúpnej ceny</legend>
@@ -116,12 +108,12 @@ export function PurchaseForm({ id, today, price }: { id: string; today: string; 
         </p>
         <button type="submit" className={submit}><FileDown aria-hidden className="size-5" /> Stiahnuť zmluvu</button>
       </form>
-    </details>
+    </DocShell>
   );
 }
 
 /** Ďalšie dokumenty k predaju (Word) vyplnené z náboru a LV: plnomocenstvá, záznam o obhliadke, žiadosť o ÚPI. Text je návrh na kontrolu právnikom. */
-export function ExtraDocsForm({ id, today }: { id: string; today: string }) {
+export function ExtraDocsForm({ id, today, bare, only }: { id: string; today: string; bare?: boolean; only?: string }) {
   const docs: [string, string][] = [
     ['plnomocenstvo-energie', 'Plnomocenstvo na prehlásenie energií a služieb (po predaji)'],
     ['plnomocenstvo-prevod', 'Plnomocenstvo na prevod nehnuteľnosti'],
@@ -129,23 +121,58 @@ export function ExtraDocsForm({ id, today }: { id: string; today: string }) {
     ['upi', 'Žiadosť o územnoplánovaciu informáciu (pozemok)'],
   ];
   return (
-    <details className="mt-5 rounded-2xl bg-white p-4 ring-1 ring-subtle">
-      <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-semibold">
-        <FileDown aria-hidden className="size-5 text-green-700" /> Ďalšie dokumenty z LV (Word)
-      </summary>
+    <DocShell bare={bare} title="Ďalšie dokumenty z LV (Word)">
       <form method="get" action={`/crm/nabory/${id}/dalsie-dokumenty/`} className="mt-3 space-y-4">
-        <fieldset>
+        {only && <input type="hidden" name="dok" value={only} />}
+        {!only && <fieldset>
           <legend className="mb-1.5 text-base font-medium">Dokument</legend>
           <div className="grid gap-2 sm:grid-cols-2">
             {docs.map(([v, label], i) => (
               <label key={v} className={radio}><input type="radio" name="dok" value={v} defaultChecked={i === 0} className="size-5 accent-green-950" /> {label}</label>
             ))}
           </div>
-        </fieldset>
+        </fieldset>}
         <div className="grid gap-4 sm:grid-cols-2"><SignFields id={`ed-${id}`} today={today} /></div>
         <p className="text-muted">Doplní sa predávajúci, nehnuteľnosť z LV (okres, obec, k. ú., LV, byt, parcely) a sprostredkovateľ. Splnomocnenec, záujemca, rodné čísla a doklady ostanú bodkované. Text je návrh, pred použitím ho má skontrolovať právnik.</p>
         <button type="submit" className={submit}><FileDown aria-hidden className="size-5" /> Stiahnuť dokument</button>
       </form>
-    </details>
+    </DocShell>
+  );
+}
+
+/** Prenájom: nájomná zmluva (Word) vyplnená z náboru, LV a pracovného listu. Text je návrh na kontrolu právnikom. */
+export function LeaseForm({ id, today, rent, bare }: { id: string; today: string; rent: number | null; bare?: boolean }) {
+  return (
+    <DocShell bare={bare} title="Nájomná zmluva (Word)" open>
+      <form method="get" action={`/crm/nabory/${id}/najomna-zmluva/`} className="mt-3 space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div>
+            <label htmlFor={`nz-n-${id}`} className="mb-1.5 block text-base font-medium">Mesačné nájomné (EUR)</label>
+            <input id={`nz-n-${id}`} name="najomne" inputMode="decimal" defaultValue={rent == null ? '' : String(rent)} className={inputStyles} />
+          </div>
+          <div>
+            <label htmlFor={`nz-s-${id}`} className="mb-1.5 block text-base font-medium">Preddavok na služby (EUR) <span className="font-normal text-muted">(nepovinné)</span></label>
+            <input id={`nz-s-${id}`} name="sluzby" inputMode="decimal" className={inputStyles} />
+          </div>
+          <div>
+            <label htmlFor={`nz-z-${id}`} className="mb-1.5 block text-base font-medium">Zábezpeka (EUR) <span className="font-normal text-muted">(nepovinné)</span></label>
+            <input id={`nz-z-${id}`} name="zabezpeka" inputMode="decimal" className={inputStyles} />
+          </div>
+          <div>
+            <label htmlFor={`nz-od-${id}`} className="mb-1.5 block text-base font-medium">Nájom od</label>
+            <input id={`nz-od-${id}`} type="date" name="od" className={inputStyles} />
+          </div>
+          <div>
+            <label htmlFor={`nz-do-${id}`} className="mb-1.5 block text-base font-medium">Nájom do <span className="font-normal text-muted">(prázdne = na neurčitý čas)</span></label>
+            <input id={`nz-do-${id}`} type="date" name="do" className={inputStyles} />
+          </div>
+          <SignFields id={`nz-${id}`} today={today} />
+        </div>
+        <p className="text-muted">
+          Z náboru a LV sa doplní prenajímateľ (aj spoluvlastníci), predmet nájmu, výmera, nájomné, zábezpeka, doba nájmu a podpis. Nájomca, rodné čísla, IBAN, splatnosť a výpovedná doba ostanú bodkované. Text je návrh, pred podpisom ho musí skontrolovať právnik.
+        </p>
+        <button type="submit" className={submit}><FileDown aria-hidden className="size-5" /> Stiahnuť zmluvu</button>
+      </form>
+    </DocShell>
   );
 }

@@ -32,6 +32,7 @@ export const PAGE_GUIDE: Record<string, string> = {
   '/crm/aml/': 'AML / KYC: záznamy o overení totožnosti strán obchodu.',
   '/crm/doklady/': 'Kontrola dokladov: ktoré doklady k náboru chýbajú.',
   '/crm/pravnik/': 'Žiadosti o zmluvy: zmluvy, ktoré právnik vypracúva.',
+  '/crm/zmluvy/': 'Zmluvy a dokumenty: vyberiete nábor a vytvoríte zmluvu alebo dokument vyplnený z klienta, náboru a LV (Word).',
   '/crm/sablony/': 'Šablóny (Vzory dokumentov): vzory zmlúv a dokumentov na stiahnutie.',
   '/crm/disk/': 'Google Disk: priečinok makléra s dokumentmi.',
   '/crm/tim/': 'Používatelia (Tím): správa účtov, rolí a pozvánok.',
