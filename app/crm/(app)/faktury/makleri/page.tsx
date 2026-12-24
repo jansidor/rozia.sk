@@ -8,6 +8,7 @@ import { inputStyles } from '@/components/ui/field';
 import { Button } from '@/components/ui/button';
 import { BROKER_INVOICE_STATUS_LABEL, MAX_PDF_BYTES, type BrokerInvoiceRow } from '@/lib/crm/broker-invoice';
 import { dateLabel, money } from '@/lib/crm/invoice';
+import { TONE } from '@/lib/crm/tone';
 
 export const metadata: Metadata = { title: 'Faktúry makléra' };
 export const dynamic = 'force-dynamic';
@@ -16,9 +17,9 @@ interface Mandate { title: string; address: string | null }
 interface Commission { mandate_id: string; broker_id: string; broker_amount: number; status: 'schvalena' | 'vyplatena'; mandate: Mandate | Mandate[] | null }
 
 const BADGE = {
-  nahrata: 'bg-warning-bg text-warning ring-warning/30',
-  prijata: 'bg-green-50 text-success ring-success/30',
-  vratena: 'bg-surface text-muted ring-subtle',
+  nahrata: TONE.sky.badge,
+  prijata: TONE.emerald.badge,
+  vratena: TONE.rose.badge,
 } as const;
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Bratislava' }).format(new Date());
 const download = (id: string) => `/crm/faktury/makleri/${id}/`;

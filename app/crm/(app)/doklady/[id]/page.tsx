@@ -7,16 +7,17 @@ import { Button } from '@/components/ui/button';
 import { inputStyles } from '@/components/ui/field';
 import { DOC_STATUS_LABEL, docLabel, summarize, type DocState } from '@/lib/crm/documents';
 import { checkMandateDocument, setMandateDocument } from '@/app/crm/actions';
+import { TONE } from '@/lib/crm/tone';
 
 export const metadata: Metadata = { title: 'Doklady náboru' };
 export const dynamic = 'force-dynamic';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BADGE: Record<string, string> = {
-  chyba: 'bg-warning-bg text-warning ring-warning/30',
-  prijaty: 'bg-info-bg text-info ring-info/30',
-  skontrolovany: 'bg-green-50 text-success ring-success/30',
-  nepotrebny: 'bg-surface text-muted ring-subtle',
+  chyba: TONE.amber.badge,
+  prijaty: TONE.sky.badge,
+  skontrolovany: TONE.emerald.badge,
+  nepotrebny: TONE.slate.badge,
 };
 
 export default async function MandateDocuments({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; chyba?: string }> }) {

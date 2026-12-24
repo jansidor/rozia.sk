@@ -9,6 +9,7 @@ import { Flash } from '@/components/crm-ui';
 import { PrintButton } from '@/components/print-button';
 import { Button } from '@/components/ui/button';
 import { INVOICE_KIND_LABEL, INVOICE_STATUS_LABEL, dateLabel, formatIban, money, type InvoiceRow, type PartySnapshot } from '@/lib/crm/invoice';
+import { TONE } from '@/lib/crm/tone';
 
 export const metadata: Metadata = { title: 'Faktúra' };
 export const dynamic = 'force-dynamic';
@@ -83,7 +84,7 @@ export default async function InvoiceDetail({ params, searchParams }: { params: 
             <h1 id="faktura-nadpis" className="text-2xl font-semibold">{INVOICE_KIND_LABEL[inv.kind]} č. {inv.number}</h1>
             {isCredit && creditedRef && <p className="text-muted">Opravuje faktúru č. {creditedRef.number} zo dňa {dateLabel(creditedRef.issue_date)}</p>}
           </div>
-          {!isCredit && <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-semibold ring-1 ring-inset no-print ${paid ? 'bg-green-50 text-success ring-success/30' : 'bg-warning-bg text-warning ring-warning/30'}`}>{INVOICE_STATUS_LABEL[inv.status]}</span>}
+          {!isCredit && <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-semibold ring-1 ring-inset no-print ${paid ? TONE.emerald.badge : TONE.amber.badge}`}>{INVOICE_STATUS_LABEL[inv.status]}</span>}
         </div>
 
         <div className="grid gap-6 py-4 sm:grid-cols-2">

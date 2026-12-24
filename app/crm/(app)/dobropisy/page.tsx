@@ -6,6 +6,7 @@ import { Empty, Flash, PageTitle } from '@/components/crm-ui';
 import { inputStyles } from '@/components/ui/field';
 import { Button } from '@/components/ui/button';
 import { dateLabel, money, type InvoiceRow } from '@/lib/crm/invoice';
+import { TONE } from '@/lib/crm/tone';
 
 export const metadata: Metadata = { title: 'Dobropisy' };
 export const dynamic = 'force-dynamic';
@@ -17,9 +18,9 @@ interface Request {
 type Inv = Pick<InvoiceRow, 'id' | 'kind' | 'number' | 'customer' | 'net' | 'gross' | 'broker_id' | 'issue_date' | 'credited_invoice_id'>;
 
 const STATUS: Record<Request['status'], { label: string; cls: string }> = {
-  caka: { label: 'Čaká na schválenie', cls: 'bg-warning-bg text-warning ring-warning/30' },
-  schvalena: { label: 'Schválená', cls: 'bg-green-50 text-success ring-success/30' },
-  zamietnuta: { label: 'Zamietnutá', cls: 'bg-surface text-muted ring-subtle' },
+  caka: { label: 'Čaká na schválenie', cls: TONE.amber.badge },
+  schvalena: { label: 'Schválená', cls: TONE.emerald.badge },
+  zamietnuta: { label: 'Zamietnutá', cls: TONE.rose.badge },
 };
 
 export default async function Credits({ searchParams }: { searchParams: Promise<{ ok?: string; chyba?: string }> }) {

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { requireStaff } from '@/lib/crm/session';
 import { Empty, Flash, PageTitle } from '@/components/crm-ui';
 import { docLabel, sortOverview, type OverviewRow } from '@/lib/crm/documents';
+import { TONE } from '@/lib/crm/tone';
 
 export const metadata: Metadata = { title: 'Kontrola dokladov' };
 export const dynamic = 'force-dynamic';
@@ -52,7 +53,7 @@ export default async function DocumentsOverview({ searchParams }: { searchParams
                   <Link href={`/crm/doklady/${r.mandate_id}/`} className="text-lg font-semibold underline-offset-4 hover:underline">{r.title}</Link>
                   {isAdmin && <span className="block text-muted">{names.get(r.broker_id) ?? 'Maklér'}</span>}
                 </div>
-                <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-semibold ring-1 ring-inset ${r.done >= r.required ? 'bg-green-50 text-success ring-success/30' : 'bg-warning-bg text-warning ring-warning/30'}`}>
+                <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-semibold ring-1 ring-inset ${r.done >= r.required ? TONE.emerald.badge : TONE.amber.badge}`}>
                   {r.done} z {r.required} povinných
                 </span>
               </div>

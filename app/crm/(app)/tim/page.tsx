@@ -14,6 +14,7 @@ import type { CareerStatus } from '@/lib/crm/career';
 import {
   USER_PAGE_SIZES, USER_STATUS_LABEL, buildUserRows, filterUsers, parseUserFilters, usersHref, type ProfileRaw, type StaffRaw, type UserStatus,
 } from '@/lib/crm/users';
+import { TONE } from '@/lib/crm/tone';
 
 export const metadata: Metadata = { title: 'Používatelia' };
 export const dynamic = 'force-dynamic';
@@ -21,8 +22,8 @@ export const dynamic = 'force-dynamic';
 interface Branch { id: string; name: string }
 
 const STATUS_STYLE: Record<UserStatus, string> = {
-  aktivny: 'bg-success-bg text-success ring-success/30', nepritomny: 'bg-warning-bg text-warning ring-warning/30',
-  neaktivny: 'bg-surface text-muted ring-subtle', vypnuty: 'bg-danger-bg text-danger ring-danger/30',
+  aktivny: TONE.emerald.badge, nepritomny: TONE.amber.badge,
+  neaktivny: TONE.slate.badge, vypnuty: TONE.rose.badge,
 };
 
 export default async function Team({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {

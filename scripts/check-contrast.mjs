@@ -47,8 +47,13 @@ const pairs = [
   ['info na info-bg', c.info, c.infoBg, 4.5],
   ['fokus green-950 na bielej (UI)', c.g950, c.white, 3],
   ['fokus green-400 na green-900 (UI)', c.g400, c.g900, 3],
-];
-// Zakázané kombinácie: musia zlyhať, inak je tabuľka tokenov nesprávna.
+  // farebné tóny CRM (lib/crm/tone.ts): text na pozadí odznaku, ikony na bielej a na tmavom paneli
+  ...[['emerald', '#14532d', '#e3f6ea', '#15803d', '#6ee7b7'], ['amber', '#7a3e00', '#fff3cf', '#b45309', '#fcd34d'], ['rose', '#9f1239', '#ffe6ec', '#be123c', '#fda4af'],
+    ['violet', '#5b21b6', '#efe8ff', '#6d28d9', '#c4b5fd'], ['teal', '#0f5a57', '#dcf5f2', '#0f766e', '#5eead4'], ['sky', '#075985', '#e0f2fe', '#0369a1', '#7dd3fc'],
+    ['orange', '#9a3412', '#ffecdc', '#c2410c', '#fdba74']].flatMap(([n, fg, bg, ic, dk]) => [
+    [`odznak ${n}: text na pozadí`, fg, bg, 4.5], [`ikona ${n} na bielej (UI)`, ic, c.white, 3], [`ikona ${n} na zafarbenom štvorčeku (UI)`, ic, bg, 3], [`ikona ${n} na green-950 (UI)`, dk, c.g950, 3],
+  ]),
+];// Zakázané kombinácie: musia zlyhať, inak je tabuľka tokenov nesprávna.
 const forbidden = [
   ['biely text na green-500', c.white, c.g500],
   ['biely text na green-400', c.white, c.g400],
