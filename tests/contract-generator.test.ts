@@ -128,3 +128,18 @@ describe('migrácia 0081', () => {
     for (const c of ['najomna-zmluva-(byt|dom|stavba)', 'kupna-zmluva-(byt|dom|pozemok|stavba)', 'dalsie-(plnomocenstvo-energie|plnomocenstvo-prevod|obhliadka|upi)', 'preberaci-protokol-predaj']) expect(sql).toContain(c);
   });
 });
+
+describe('nájomná zmluva: gramatika pri viacerých prenajímateľoch', () => {
+  it('podmet je v množnom čísle všade', () => {
+    const r = leaseBlocks({ kind: 'dom', landlords: [P('Anna Prvá'), P('Boris Druhý')], lv: { ...dom, ownerShare: '1/2', ownerCount: 2 }, ws: null, mandate: { lvNo: null, parcelNo: null, areaM2: null }, rent: 900, services: null, deposit: null, start: null, end: null, signPlace: null, signDate: null });
+    const t = text(r.blocks);
+    expect(t).toContain('Prenajímatelia sú podielovými spoluvlastníkmi');
+    expect(t).toContain('Prenajímatelia vyhlasujú');
+    expect(t).toContain('Prenajímatelia prenechávajú');
+    expect(t).toContain('Prenajímatelia odovzdajú');
+    expect(t).toContain('že sú oprávnení predmet nájmu prenechať');
+    expect(t).toContain('sú oprávnení zábezpeku');
+    expect(t).toContain('môžu nájom vypovedať');
+    expect(t).not.toMatch(/Prenajímateľ (sú|vyhlasujú|prenechávajú|odovzdajú|môžu)/);
+  });
+});

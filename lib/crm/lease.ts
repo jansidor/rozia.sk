@@ -62,6 +62,7 @@ export function leaseBlocks(d: LeaseData): PurchaseResult {
   const ll = d.landlords;
   const pl = ll.length > 1;
   const sg = (one: string, many: string) => (pl ? many : one);
+  const L = sg('Prenajímateľ', 'Prenajímatelia');
 
   add('title', 'NÁJOMNÁ ZMLUVA');
   add('sub', 'uzatvorená podľa § 663 a nasl. zákona č. 40/1964 Zb. Občiansky zákonník (ďalej len „zmluva“)');
@@ -72,7 +73,7 @@ export function leaseBlocks(d: LeaseData): PurchaseResult {
   });
   if (ll.slice(1).some((x) => nameOrderUnsure(x.name))) manual.push('poradie mena spoluvlastníka (viac než dve slová)');
   manual.push('rodné čísla');
-  add('p', pl ? '(ďalej spoločne len „prenajímateľ“)' : '(ďalej len „prenajímateľ“)');
+  add('p', pl ? '(ďalej spoločne len „prenajímatelia“)' : '(ďalej len „prenajímateľ“)');
   add('p', `Nájomca: meno a priezvisko: ${DOTS}, dátum narodenia: ${SHORT}, rodné číslo: ${DOTS}, štátna príslušnosť: ${SHORT}, druh a číslo dokladu totožnosti: ${DOTS}, trvalý pobyt: ${DOTS}, e-mail: ${DOTS}, tel. č.: ${SHORT}`);
   manual.push('nájomca (všetky údaje)');
   add('p', '(ďalej len „nájomca“; prenajímateľ a nájomca ďalej spoločne aj ako „zmluvné strany“)');
@@ -91,15 +92,15 @@ export function leaseBlocks(d: LeaseData): PurchaseResult {
       : known ? `podielovým spoluvlastníkom v podiele ${shareTxt}` : 'výlučným vlastníkom';
   if (pl && !allEqual) manual.push('podiely spoluvlastníkov');
   const prop = describeProperty({ lv: d.lv, kind: d.kind, mandate: d.mandate, address: street }, true);
-  add('p', `1. Prenajímateľ ${pl ? 'sú' : 'je'} ${own} nehnuteľnosti zapísanej v katastri nehnuteľností vedenom Okresným úradom ${office}, katastrálnym odborom, ${place}, na liste vlastníctva č. ${lvNo}, a to: ${v('nehnuteľnosť', prop)} (ďalej len „predmet nájmu“).`);
+  add('p', `1. ${L} ${pl ? 'sú' : 'je'} ${own} nehnuteľnosti zapísanej v katastri nehnuteľností vedenom Okresným úradom ${office}, katastrálnym odborom, ${place}, na liste vlastníctva č. ${lvNo}, a to: ${v('nehnuteľnosť', prop)} (ďalej len „predmet nájmu“).`);
   const areaVal = d.mandate.areaM2 ?? d.ws?.area ?? null;
   add('p', `2. Podlahová plocha predmetu nájmu je ${v('výmera', areaVal != null ? `${formatNumber(areaVal)} m²` : null, SHORT)}${d.ws?.rooms ? `, počet izieb: ${d.ws.rooms}` : ''}. Súčasťou predmetu nájmu je vybavenie a príslušenstvo uvedené v odovzdávacom protokole, ktorý je prílohou zmluvy.`);
   if (!d.ws?.rooms) manual.push('počet izieb');
-  add('p', `3. Prenajímateľ ${sg('vyhlasuje', 'vyhlasujú')}, že je oprávnený predmet nájmu prenechať do nájmu a že na predmete nájmu neviaznu práva tretích osôb, ktoré by nájomcu obmedzovali v jeho užívaní, s výnimkou: ${DOTS}.`);
+  add('p', `3. ${L} ${sg('vyhlasuje', 'vyhlasujú')}, že ${sg('je oprávnený', 'sú oprávnení')} predmet nájmu prenechať do nájmu a že na predmete nájmu neviaznu práva tretích osôb, ktoré by nájomcu obmedzovali v jeho užívaní, s výnimkou: ${DOTS}.`);
   manual.push('ťarchy a práva tretích osôb');
 
   add('h', 'Článok III – Účel a doba nájmu');
-  add('p', `1. Prenajímateľ ${sg('prenecháva', 'prenechávajú')} nájomcovi predmet nájmu do užívania na účel bývania nájomcu a osôb žijúcich s ním v spoločnej domácnosti a nájomca sa zaväzuje platiť nájomné a úhrady za služby podľa článku IV.`);
+  add('p', `1. ${L} ${sg('prenecháva', 'prenechávajú')} nájomcovi predmet nájmu do užívania na účel bývania nájomcu a osôb žijúcich s ním v spoločnej domácnosti a nájomca sa zaväzuje platiť nájomné a úhrady za služby podľa článku IV.`);
   const start = v('začiatok nájmu', d.start, SHORT);
   if (d.end) {
     add('p', `2. Nájom sa dojednáva na dobu určitú, od ${start} do ${d.end}. Ak nájomca po uplynutí dohodnutej doby užíva predmet nájmu ďalej a prenajímateľ ho v lehote jedného mesiaca nevyzve na vypratanie, nájom sa nepredlžuje a platí lehota podľa zákona.`);
@@ -125,21 +126,21 @@ export function leaseBlocks(d: LeaseData): PurchaseResult {
     add('p', `1. Nájomca zloží prenajímateľovi pri podpise tejto zmluvy zábezpeku (kauciu) vo výške ${DOTS} EUR.`);
     manual.push('zábezpeka');
   }
-  add('p', '2. Prenajímateľ je oprávnený zábezpeku použiť na úhradu nedoplatkov na nájomnom, službách a na úhradu škody spôsobenej na predmete nájmu. Nepoužitú časť zábezpeky vráti nájomcovi do 30 dní po skončení nájmu a odovzdaní predmetu nájmu.');
+  add('p', `2. ${L} ${sg('je oprávnený', 'sú oprávnení')} zábezpeku použiť na úhradu nedoplatkov na nájomnom, službách a na úhradu škody spôsobenej na predmete nájmu. Nepoužitú časť zábezpeky ${sg('vráti', 'vrátia')} nájomcovi do 30 dní po skončení nájmu a odovzdaní predmetu nájmu.`);
 
   add('h', 'Článok VI – Práva a povinnosti zmluvných strán');
-  add('p', `1. Prenajímateľ ${sg('odovzdá', 'odovzdajú')} nájomcovi predmet nájmu v stave spôsobilom na dohodnuté užívanie a spíše sa nájomcom odovzdávací protokol so stavmi meračov a počtom kľúčov.`);
+  add('p', `1. ${L} ${sg('odovzdá', 'odovzdajú')} nájomcovi predmet nájmu v stave spôsobilom na dohodnuté užívanie a spíše sa nájomcom odovzdávací protokol so stavmi meračov a počtom kľúčov.`);
   add('p', '2. Nájomca je povinný užívať predmet nájmu riadne, chrániť ho pred poškodením a dodržiavať domový poriadok. Drobné opravy a bežnú údržbu spojenú s užívaním hradí nájomca, ostatné opravy a údržbu hradí prenajímateľ.');
   add('p', `3. Nájomca nesmie predmet nájmu ani jeho časť prenechať do podnájmu tretej osobe ani vykonávať stavebné úpravy bez predchádzajúceho písomného súhlasu ${sg('prenajímateľa', 'prenajímateľov')}.`);
   add('p', `4. Nájomca umožní ${sg('prenajímateľovi', 'prenajímateľom')} po predchádzajúcom oznámení vstup do predmetu nájmu na účely kontroly a nevyhnutných opráv.`);
-  add('p', '5. Domácich zvierat môže nájomca chovať v predmete nájmu len s predchádzajúcim súhlasom prenajímateľa. Fajčenie v predmete nájmu: ' + `${DOTS} (dovolené / zakázané).`);
+  add('p', `5. Domácich zvierat môže nájomca chovať v predmete nájmu len s predchádzajúcim súhlasom ${sg('prenajímateľa', 'prenajímateľov')}. Fajčenie v predmete nájmu: ${DOTS} (dovolené / zakázané).`);
   manual.push('chov zvierat a fajčenie');
 
   add('h', 'Článok VII – Skončenie nájmu');
   add('p', '1. Nájom skončí uplynutím dohodnutej doby (ak je nájom dohodnutý na dobu určitú), dohodou zmluvných strán, výpoveďou alebo odstúpením od zmluvy.');
-  add('p', `2. Výpovedná doba je ${SHORT} mesiace a začína plynúť prvým dňom mesiaca nasledujúceho po doručení písomnej výpovede druhej zmluvnej strane. Prenajímateľ môže nájom vypovedať len z dôvodov ustanovených zákonom.`);
+  add('p', `2. Výpovedná doba je ${SHORT} mesiace a začína plynúť prvým dňom mesiaca nasledujúceho po doručení písomnej výpovede druhej zmluvnej strane. ${L} ${sg('môže', 'môžu')} nájom vypovedať len z dôvodov ustanovených zákonom.`);
   manual.push('výpovedná doba');
-  add('p', '3. Pri skončení nájmu nájomca vypratá predmet nájmu, odovzdá ho prenajímateľovi v stave zodpovedajúcom bežnému opotrebeniu a spíše sa o tom odovzdávací protokol.');
+  add('p', `3. Pri skončení nájmu nájomca vypratá predmet nájmu, odovzdá ho ${sg('prenajímateľovi', 'prenajímateľom')} v stave zodpovedajúcom bežnému opotrebeniu a spíše sa o tom odovzdávací protokol.`);
 
   add('h', 'Článok VIII – Záverečné ustanovenia');
   add('p', '1. Zmluva nadobúda platnosť dňom podpisu oboma zmluvnými stranami a účinnosť dňom začiatku nájmu.');
