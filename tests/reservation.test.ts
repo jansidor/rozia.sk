@@ -246,7 +246,7 @@ describe('LV rozdelený do viacerých súborov', () => {
   it('rôzne čísla LV → upozornenie, použije sa prvé', () => {
     const m = mergeLv([a, part({ lvNo: '999', parcels: [lv.parcels[1]!] })]);
     expect(m.lvNo).toBe('2471');
-    expect(m.warnings.join(' ')).toMatch(/rôznych listov vlastníctva \(č. 2471, 999\)/);
+    expect(m.warnings.join(' ')).toMatch(/rôznych listov vlastníctva: č. 2471 .*č. 999/);
   });
   it('sken v jednom súbore sa pripíše s názvom súboru', () => {
     const scan = parseLvText('  ');

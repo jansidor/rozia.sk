@@ -251,7 +251,7 @@ function parseB(b: string): (LvOwner & { line: number })[] {
       name = clean(name.replace(inName[0], ' ')) ?? name;
       birthDate ??= inName[1]!.replace(/\s/g, '');
     }
-    detail = clean(detail.replace(/(?:^|,\s*)Dátum\s+narodenia\s*:\s*-?\s*$/i, '')) ?? '';
+    detail = clean(detail.replace(/(?:^|,\s*)Dátum\s+narodenia\s*:\s*-?\s*$/i, '').replace(/[,\s]+$/, '')) ?? '';
     if (name && !/^(Priezvisko|Poradové)/i.test(name)) {
       owners.push({ order: Number(start[1]), lvOrder: Number(start[1]), name, detail, share: share[1]!.replace(/\s/g, ''), birthDate, line: i0 });
     }
@@ -438,13 +438,16 @@ export function mergeLv(parts: LvData[], names: string[] = []): LvData {
   const warnings: string[] = [];
   parts.forEach((p) => p.warnings.filter((w) => w.startsWith('Výpis je čiastočný')).forEach((w) => { if (!warnings.includes(w)) warnings.push(w); }));
   parts.forEach((p, i) => p.warnings.filter((w) => w.startsWith('Súbor neobsahuje')).forEach((w) => warnings.push(`${names[i] ?? `Súbor ${i + 1}`}: ${w}`)));
-  if (lvNos.length > 1) warnings.push(`Súbory sú z rôznych listov vlastníctva (č. ${lvNos.join(', ')}). Zmluva použije č. ${lvNos[0]}, ostatné skontrolujte.`);
   const empty = (p: LvData) => !p.lvNo && !p.owners.length && !p.parcels.length && !p.buildings.length && !p.units.length;
   warnings.push(...dataWarnings(merged, parts.every(empty)));
   const sources = lvNos.map((no) => {
     const ps = parts.filter((p) => p.lvNo === no);
     return { lvNo: no, buildings: ps.some((p) => p.buildings.length > 0), parcels: ps.some((p) => p.parcels.length > 0), units: ps.some((p) => p.units.length > 0) };
   });
+  if (lvNos.length > 1) {
+    const what = sources.map((x) => `č. ${x.lvNo} (${x.units ? 'byt' : x.buildings && x.parcels ? 'dom a pozemok' : x.buildings ? 'dom' : x.parcels ? 'pozemok' : 'bez nehnuteľností'})`).join(', ');
+    warnings.push(`Súbory sú z rôznych listov vlastníctva: ${what}. Podiel a číslo LV sa do zmluvy vyberú podľa typu nehnuteľnosti, ostatné skontrolujte.`);
+  }
   return { ...merged, warnings, ...(lvNos.length > 1 ? { sources } : {}) };
 }
 
@@ -483,8 +486,15 @@ export function ownerShareFor(lv: Pick<LvData, 'lvNo' | 'sources'>, o: LvOwner, 
   return o.shares.find((x) => x.lvNo === no)?.share ?? o.share;
 }
 
-/** Text podielov na zobrazenie: „5/27 (LV 29), 1/3 (LV 1855)“ alebo len „5/27“. */
-export const sharesLabel = (o: LvOwner): string => (o.shares && o.shares.length > 1 ? o.shares.map((x) => `${x.share} (LV ${x.lvNo ?? '?'})`).join(', ') : o.share);
+/** Text podielov na zobrazenie: „pozemok 5/27 (LV 29), dom 1/3 (LV 1855)“ alebo len „5/27“. Druh podľa toho, čo LV obsahuje. */
+export const sharesLabel = (o: LvOwner, lv?: Pick<LvData, 'sources'>): string => {
+  if (!o.shares || o.shares.length < 2) return o.share;
+  return o.shares.map((x) => {
+    const src = lv?.sources?.find((y) => y.lvNo === x.lvNo);
+    const kind = !src ? '' : src.units ? 'byt ' : src.buildings && src.parcels ? 'dom a pozemok ' : src.buildings ? 'dom ' : src.parcels ? 'pozemok ' : '';
+    return `${kind}${x.share} (LV ${x.lvNo ?? '?'})`;
+  }).join(', ');
+};
 
 /** Návrh údajov náboru z LV: číslo LV, parcela, výmera (len pri pozemkoch súčet parciel), adresa a poznámka pre kartu. */
 export function mandateDraftFromLv(full: LvData, propertyType: string | null, ownerIndex = 0): {
@@ -501,7 +511,7 @@ export function mandateDraftFromLv(full: LvData, propertyType: string | null, ow
   const address = [town, lv.buildings[0] ? `súp. č. ${lv.buildings[0].supisne}` : '', unit ? `byt č. ${unit.number}` : ''].filter(Boolean).join(', ');
   const lines = [
     `Z LV č. ${lv.sources?.length ? lv.sources.map((x) => x.lvNo).join(', ') : (lv.lvNo ?? '?')}${lv.cadastralArea ? `, k. ú. ${lv.cadastralArea}` : ''}${lv.district ? `, okres ${lv.district}` : ''}.`,
-    lv.owners.length ? `Vlastníci: ${lv.owners.map((o) => `${o.name} (${sharesLabel(o)})`).join('; ')}.` : '',
+    lv.owners.length ? `Vlastníci: ${lv.owners.map((o) => `${o.name} (${sharesLabel(o, lv)})`).join('; ')}.` : '',
     lv.parcels.length ? `Parcely: ${lv.parcels.map((p) => `${p.register} ${p.number}${p.areaM2 != null ? ` (${p.areaM2} m²)` : ''}`).join(', ')}.` : '',
     lv.buildings.length ? `Stavby: ${lv.buildings.map((b) => `súp. č. ${b.supisne} na parc. ${b.parcel}${b.description ? ` (${b.description})` : ''}`).join(', ')}.` : '',
     lv.units.length ? `Byty/NP: ${lv.units.map((u) => `č. ${u.number}${u.entrance ? `, vchod ${u.entrance}` : ''}${u.floor ? `, posch. ${u.floor}` : ''}`).join('; ')}.` : '',

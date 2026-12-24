@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { htmlToText, mandateDraftFromLv, mergeLv, parseLvText, parseStoredOwners, scopeLv, suggestPropertyType, toStoredLv, toStoredOwners, ownerAddress } from '../lib/crm/lv';
+import { sharesLabel, htmlToText, mandateDraftFromLv, mergeLv, parseLvText, parseStoredOwners, scopeLv, suggestPropertyType, toStoredLv, toStoredOwners, ownerAddress } from '../lib/crm/lv';
 
 const fx = (n: string) => readFileSync(new URL(`./fixtures/${n}`, import.meta.url), 'utf8');
 
@@ -485,6 +485,6 @@ describe('LV: súbory z dvoch LV (pozemok a dom), tá istá osoba (vymyslené ú
     expect(toStoredLv(lv, 0, 'pozemky').ownerShare).toBe('1/3');
     expect(toStoredOwners(lv, 0, 'domy')[0]!.share).toBe('1/2');
     expect(mandateDraftFromLv(lv, 'domy', 0).lvNo).toBe('1855');
-    expect(mandateDraftFromLv(lv, 'domy', 0).note).toContain('1/3 (LV 29), 1/2 (LV 1855)');
+    expect(mandateDraftFromLv(lv, 'domy', 0).note).toContain('pozemok 1/3 (LV 29), dom 1/2 (LV 1855)');
   });
 });

@@ -140,7 +140,7 @@ export function LvIntake({ type, transaction }: { type?: string | undefined; tra
                 <label key={`${o.order}-${o.name}`} className="flex cursor-pointer items-start gap-3 rounded-xl border-2 border-subtle p-3 has-[:checked]:border-green-950 has-[:checked]:bg-green-50">
                   <input type="radio" name="lv_owner" checked={owner === i} onChange={() => setOwner(i)} className="mt-1 size-5 shrink-0" />
                   <span>
-                    <span className="block font-semibold">{o.name} <span className="font-normal text-muted">· podiel {sharesLabel(o)}{unitLabel(lv, o.unit)}</span></span>
+                    <span className="block font-semibold">{o.name} <span className="font-normal text-muted">· podiel {sharesLabel(o, lv)}{unitLabel(lv, o.unit)}</span></span>
                     <span className="block text-muted">{[o.birthDate && `nar. ${o.birthDate}`, o.detail].filter(Boolean).join(' · ')}</span>
                   </span>
                 </label>
