@@ -9,7 +9,7 @@ import { formatNumber, floorOf, type ContractBroker } from './contract';
 import { describeProperty, facts, type Party, type PropertyKind } from './reservation';
 import { locativeSk } from './sk-locative';
 import type { Block, PurchaseResult } from './purchase';
-import type { StoredLv } from './lv';
+import { lvNoFor, ownerShareForKind, type StoredLv } from './lv';
 
 export const EXTRA_DOCS = {
   'plnomocenstvo-energie': 'Plnomocenstvo na prehlásenie energií a služieb',
@@ -55,7 +55,7 @@ export function extraBlocks(d: ExtraData): PurchaseResult {
   const people = [d.seller, ...(d.coSellers ?? [])];
   const place = `okres ${v('okres', f.district, SHORT)}, obec ${v('obec', f.muni, SHORT)}, katastrálne územie ${v('katastrálne územie', f.ku, SHORT)}`;
   const office = v('okresný úrad', f.office, SHORT);
-  const lvNo = v('číslo LV', f.lvNo, SHORT);
+  const lvNo = v('číslo LV', lvNoFor(d.lv, d.kind) ?? f.lvNo, SHORT);
   const street = [d.ws?.street, d.ws?.number].filter(Boolean).join(' ') || d.address || null;
   const signLoc = d.signPlace ?? locativeSk(f.muni);
   const signLine = `V ${v('miesto podpisu', signLoc, SHORT)} dňa ${v('dátum podpisu', d.signDate, SHORT)}`;
@@ -76,7 +76,7 @@ export function extraBlocks(d: ExtraData): PurchaseResult {
     add('p', party('Splnomocnenec', null));
     manual.push('splnomocnenec (všetky údaje)', 'rodné čísla a doklady totožnosti');
     const prop = describeProperty({ lv: d.lv, kind: d.kind, mandate: d.mandate, address: street });
-    const share = f.owners != null && f.owners > 1 && f.share ? ` v podiele ${f.share}` : '';
+    const share = f.owners != null && f.owners > 1 && (d.lv ? ownerShareForKind(d.lv, d.kind) : f.share) ? ` v podiele ${d.lv ? ownerShareForKind(d.lv, d.kind) : f.share}` : '';
     if (energie) {
       const unit = f.unit;
       const fl = floorOf(unit?.floor ?? d.ws?.floor ?? null);

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { sharesLabel, htmlToText, mandateDraftFromLv, mergeLv, parseLvText, parseStoredOwners, scopeLv, suggestPropertyType, toStoredLv, toStoredOwners, ownerAddress } from '../lib/crm/lv';
+import { lvNoFor, ownerShareForKind, parseStoredLv, sharesLabel, htmlToText, mandateDraftFromLv, mergeLv, parseLvText, parseStoredOwners, scopeLv, suggestPropertyType, toStoredLv, toStoredOwners, ownerAddress } from '../lib/crm/lv';
 
 const fx = (n: string) => readFileSync(new URL(`./fixtures/${n}`, import.meta.url), 'utf8');
 
@@ -484,7 +484,37 @@ describe('LV: súbory z dvoch LV (pozemok a dom), tá istá osoba (vymyslené ú
     expect(toStoredLv(lv, 0, 'domy').lvNo).toBe('1855');
     expect(toStoredLv(lv, 0, 'pozemky').ownerShare).toBe('1/3');
     expect(toStoredOwners(lv, 0, 'domy')[0]!.share).toBe('1/2');
-    expect(mandateDraftFromLv(lv, 'domy', 0).lvNo).toBe('1855');
+    expect(mandateDraftFromLv(lv, 'domy', 0).lvNo).toBe('1855 (stavba) a 29 (pozemok)');
     expect(mandateDraftFromLv(lv, 'domy', 0).note).toContain('pozemok 1/3 (LV 29), dom 1/2 (LV 1855)');
+  });
+});
+
+describe('LV: dom na jednom LV a pozemok na druhom (vymyslené údaje)', () => {
+  const land = ['Okres : 1 Testov', 'Obec : 2 Testovo', 'Katastrálne územie : 3 Testovo', 'VÝPIS Z LISTU VLASTNÍCTVA č. 29', 'ČASŤ A: MAJETKOVÁ PODSTATA',
+    'PARCELY registra "C" evidované na katastrálnej mape', '685 1278 Zastavaná plocha a nádvorie 15 1 1', 'Legenda', 'ČASŤ B: VLASTNÍCI', 'Počet vlastníkov: 2',
+    '1 Vzorová Anna r. Vzorová, Hlavná 1, Testovo, PSČ 000 00, SR,   5/27', 'Dátum narodenia: 01.02.1980',
+    '2 Vzorový Peter r. Vzorový, Hlavná 2, Testovo, PSČ 000 00, SR,   22/27', 'Dátum narodenia: 03.04.1975', 'ČASŤ C: ŤARCHY', 'Bez tiarch.'].join('\n');
+  const house = ['Okres : 1 Testov', 'Obec : 2 Testovo', 'Katastrálne územie : 3 Testovo', 'VÝPIS Z LISTU VLASTNÍCTVA č. 1855', 'ČASŤ A: MAJETKOVÁ PODSTATA',
+    'Stavby Počet stavieb: 1', '52 685 10 rodinný dom 1', 'Legenda', 'ČASŤ B: VLASTNÍCI', 'Počet vlastníkov: 1',
+    '1 Vzorová Anna r. Vzorová, Hlavná 1, Testovo, PSČ 000 00, SR,   1/3', 'Dátum narodenia: 01.02.1980', 'ČASŤ C: ŤARCHY', 'Bez tiarch.'].join('\n');
+  const lv = mergeLv([parseLvText(land), parseLvText(house)], ['a', 'b']);
+
+  it('uložený LV má číslo LV a podiel zvlášť pre pozemok a stavbu', () => {
+    const s = toStoredLv(lv, 0, 'domy');
+    expect(s).toMatchObject({ lvNo: '1855', ownerShare: '1/3', landLvNo: '29', buildingLvNo: '1855', landShare: '5/27', buildingShare: '1/3' });
+    expect(parseStoredLv(JSON.stringify(s))).not.toBeNull();
+    expect(lvNoFor(s, 'dom')).toBe('1855 (stavba) a č. 29 (pozemok)');
+    expect(lvNoFor(s, 'pozemok')).toBe('29');
+    expect(ownerShareForKind(s, 'dom')).toBe('1/3 k stavbe a 5/27 k pozemku');
+    expect(ownerShareForKind(s, 'pozemok')).toBe('5/27');
+  });
+  it('jeden LV: bez rozdelenia', () => {
+    const s = toStoredLv(parseLvText(land), 0, 'pozemky');
+    expect(s.landLvNo).toBeUndefined();
+    expect(lvNoFor(s, 'dom')).toBe('29');
+  });
+  it('karta náboru: obe čísla LV podľa typu', () => {
+    expect(mandateDraftFromLv(lv, 'domy', 0).lvNo).toBe('1855 (stavba) a 29 (pozemok)');
+    expect(mandateDraftFromLv(lv, 'pozemky', 0).lvNo).toBe('29');
   });
 });
