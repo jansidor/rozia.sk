@@ -25,8 +25,8 @@ interface Props {
   names: Record<string, string>;
   initial: Msg[];
   initialFull: boolean;
-  /** Menší rámček na Prehľade. */
-  compact?: boolean;
+  /** Ako často sa dopytuje: na Prehľade zriedkavejšie (pollDelay). */
+  pace?: PollPace;
   label: string;
 }
 
@@ -36,7 +36,7 @@ const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'scroll', 'touchstart'] as co
  * Okno chatu: správy sa dopytujú v kolách podľa aktivity, kým je karta viditeľná (bez Realtime a bez dopytovania naprázdno, aby sme nevyčerpali limity Free plánov),
  * a hneď po návrate na kartu. Po nečinnosti sa dopytovanie zastaví (pollDelay). Správa s heslom alebo rodným číslom sa pošle až po potvrdení.
  */
-export function ChatPanel({ mode, peerId, meId, isAdmin, names, initial, initialFull, compact = false, label }: Props) {
+export function ChatPanel({ mode, peerId, meId, isAdmin, names, initial, initialFull, pace = 'thread', label }: Props) {
   const [msgs, setMsgs] = useState<Msg[]>(initial);
   const [full, setFull] = useState(initialFull);
   const [text, setText] = useState('');
@@ -49,7 +49,6 @@ export function ChatPanel({ mode, peerId, meId, isAdmin, names, initial, initial
   const busy = useRef(false);
   const lastSeen = useRef<string | null>(initial[initial.length - 1]?.id ?? null);
 
-  const pace: PollPace = compact ? 'dashboard' : 'thread';
   const lastActive = useRef(Date.now());
   const lastPoll = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -149,7 +148,7 @@ export function ChatPanel({ mode, peerId, meId, isAdmin, names, initial, initial
         aria-live="polite"
         aria-label={label}
         tabIndex={0}
-        className={`${compact ? 'h-72' : 'h-[min(32rem,60dvh)]'} space-y-3 overflow-y-auto rounded-xl border border-subtle bg-green-50/50 p-3`}
+        className={`h-[min(32rem,60dvh)] space-y-3 overflow-y-auto rounded-xl border border-subtle bg-green-50/50 p-3`}
       >
         {full && <button type="button" onClick={older} className="mx-auto block min-h-11 rounded-lg px-3 font-semibold text-green-800 underline underline-offset-2">Načítať staršie správy</button>}
         {msgs.length === 0 && <p className="py-8 text-center text-muted">{mode === 'group' ? 'Zatiaľ tu nikto nič nenapísal. Začnite vy.' : 'Zatiaľ ste si nenapísali. Pošlite prvú správu.'}</p>}
@@ -181,10 +180,10 @@ export function ChatPanel({ mode, peerId, meId, isAdmin, names, initial, initial
       </div>
 
       <form onSubmit={(e) => { e.preventDefault(); lastActive.current = Date.now(); void send(false); }} className="mt-3 space-y-2">
-        <label htmlFor={`chat-${mode}-${compact ? 'p' : 's'}`} className="sr-only">{label}: napíšte správu</label>
+        <label htmlFor={`chat-${mode}-${pace}`} className="sr-only">{label}: napíšte správu</label>
         <div className="flex items-end gap-2">
           <textarea
-            id={`chat-${mode}-${compact ? 'p' : 's'}`}
+            id={`chat-${mode}-${pace}`}
             value={text}
             onChange={(e) => { setText(e.target.value); if (warn) setWarn(null); }}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(false); } }}

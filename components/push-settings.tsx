@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from 'react';
 import { Button } from '@/components/ui/button';
 import { removePushSubscription, savePushSubscription, sendTestPush, setPushKinds } from '@/app/crm/actions';
 
-export interface PushSub { endpoint: string; on_lead: boolean; on_match: boolean; on_morning: boolean; on_dm: boolean; on_announce: boolean; on_chat: boolean }
+export interface PushSub { endpoint: string; on_lead: boolean; on_match: boolean; on_morning: boolean; on_dm: boolean; on_chat: boolean }
 
 /** VAPID verejný kľúč (base64url) → bajty pre pushManager.subscribe. */
 function keyBytes(b64: string): Uint8Array<ArrayBuffer> {
@@ -28,7 +28,6 @@ export function PushSettings({ publicKey, subs }: { publicKey: string | null; su
   const [match, setMatch] = useState(true);
   const [morning, setMorning] = useState(true);
   const [dm, setDm] = useState(true);
-  const [announce, setAnnounce] = useState(true);
   const [chat, setChat] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
@@ -47,7 +46,7 @@ export function PushSettings({ publicKey, subs }: { publicKey: string | null; su
       if (!sub) return;
       setEndpoint(sub.endpoint);
       const mine = subs.find((s) => s.endpoint === sub.endpoint);
-      if (mine) { setLead(mine.on_lead); setMatch(mine.on_match); setMorning(mine.on_morning); setDm(mine.on_dm); setAnnounce(mine.on_announce); setChat(mine.on_chat); }
+      if (mine) { setLead(mine.on_lead); setMatch(mine.on_match); setMorning(mine.on_morning); setDm(mine.on_dm); setChat(mine.on_chat); }
     }).catch(() => undefined);
   }, [subs]);
 
@@ -84,11 +83,11 @@ export function PushSettings({ publicKey, subs }: { publicKey: string | null; su
     }
   });
 
-  const kinds = (n: { lead?: boolean; match?: boolean; morning?: boolean; dm?: boolean; announce?: boolean; chat?: boolean }) => start(async () => {
+  const kinds = (n: { lead?: boolean; match?: boolean; morning?: boolean; dm?: boolean; chat?: boolean }) => start(async () => {
     if (!endpoint) return;
-    const v = { lead, match, morning, dm, announce, chat, ...n };
-    setLead(v.lead); setMatch(v.match); setMorning(v.morning); setDm(v.dm); setAnnounce(v.announce); setChat(v.chat);
-    const res = await setPushKinds(endpoint, v.lead, v.match, v.morning, v.dm, v.announce, v.chat);
+    const v = { lead, match, morning, dm, chat, ...n };
+    setLead(v.lead); setMatch(v.match); setMorning(v.morning); setDm(v.dm); setChat(v.chat);
+    const res = await setPushKinds(endpoint, v.lead, v.match, v.morning, v.dm, v.chat);
     if (!res.ok) say(false, res.error);
   });
 
@@ -101,7 +100,7 @@ export function PushSettings({ publicKey, subs }: { publicKey: string | null; su
     <section className="rounded-2xl border border-subtle bg-white p-5 shadow-card md:col-span-2" aria-labelledby="push">
       <h2 id="push" className="text-xl font-semibold">Upozornenia do telefónu</h2>
       <p className="mt-1 text-muted">
-        Nový dopyt z webu, nová ponuka, ktorá sa hodí vášmu klientovi, ráno jeden prehľad dňa (len keď niečo máte), súkromné správy a oznamy vám prídu ako upozornenie. Upozornenie neobsahuje meno ani kontakt klienta ani text správy,
+        Nový dopyt z webu, nová ponuka, ktorá sa hodí vášmu klientovi, ráno jeden prehľad dňa (len keď niečo máte), súkromné správy a (ak chcete) nové správy v spoločnom chate vám prídu ako upozornenie. Upozornenie neobsahuje meno ani kontakt klienta ani text správy,
         len druh udalosti a počty. Zapínate si ich sami, na každom zariadení zvlášť, a môžete ich kedykoľvek vypnúť.
       </p>
       {!publicKey ? (
@@ -131,10 +130,6 @@ export function PushSettings({ publicKey, subs }: { publicKey: string | null; su
                 <label className="flex min-h-11 items-center gap-3">
                   <input type="checkbox" checked={dm} disabled={pending} onChange={(e) => kinds({ dm: e.target.checked })} className="size-5 shrink-0" />
                   Súkromná správa od kolegu (bez textu správy)
-                </label>
-                <label className="flex min-h-11 items-center gap-3">
-                  <input type="checkbox" checked={announce} disabled={pending} onChange={(e) => kinds({ announce: e.target.checked })} className="size-5 shrink-0" />
-                  Nový oznam od manažéra
                 </label>
                 <label className="flex min-h-11 items-center gap-3">
                   <input type="checkbox" checked={chat} disabled={pending} onChange={(e) => kinds({ chat: e.target.checked })} className="size-5 shrink-0" />

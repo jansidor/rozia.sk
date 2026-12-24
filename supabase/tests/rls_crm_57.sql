@@ -1,4 +1,4 @@
--- Testy k migrácii 0076 (oznamy, spoločný chat, súkromné správy). Spúšťa sa PO 0076. Beží v transakcii a vráti sa (ROLLBACK).
+-- Testy k migrácii 0076 (spoločný chat, súkromné správy). Spúšťa sa PO 0076. Beží v transakcii a vráti sa (ROLLBACK).
 -- Úspech = výsledok "VŠETKY TESTY 0076 PRESLI". Dáta sú vymyslené.
 begin;
 
@@ -27,45 +27,9 @@ declare
   b3 constant uuid := '00000000-0000-0000-0000-00000000bc03';
   a1 constant uuid := '00000000-0000-0000-0000-00000000bc04';
   x1 constant uuid := '00000000-0000-0000-0000-00000000bc05';
-  n int; failed boolean; ann uuid; ann2 uuid; m1 uuid; d1 uuid; i int; u record;
+  n int; failed boolean; m1 uuid; d1 uuid; i int; u record;
 begin
-  -- A. oznamy: píše len admin, čítajú všetci, admin vidí, kto čo prečítal
-  perform pg_temp.login(b1);
-  failed := false;
-  begin perform post_announcement('Test', 'Text', false); exception when others then failed := true; end;
-  assert failed, 'A1 maklér nepíše oznam';
-  perform pg_temp.login(a1);
-  ann := post_announcement('Vianočný oznam', 'Zajtra zatvorené.', true);
-  assert ann is not null, 'A2 admin napíše oznam';
-  failed := false;
-  begin perform post_announcement('', 'Text', false); exception when others then failed := true; end;
-  assert failed, 'A3 prázdny nadpis nejde';
-  perform pg_temp.login(b1);
-  select count(*) into n from announcements; assert n = 1, 'A4 maklér oznam číta';
-  select announce into n from chat_unread(); assert n = 1, 'A5 maklér ho má neprečítaný';
-  failed := false;
-  begin insert into announcements (title, body) values ('x', 'y'); exception when others then failed := true; end;
-  assert failed, 'A6 priamy insert nejde';
-  failed := false;
-  begin perform * from announcement_readers(array[ann]); exception when others then failed := true; end;
-  assert failed, 'A7 maklér nevidí, kto čítal';
-  perform mark_announcements_read(array[ann]);
-  select announce into n from chat_unread(); assert n = 0, 'A8 po prečítaní 0';
-  perform mark_announcements_read(array[ann]);
   perform pg_temp.login(b2);
-  select count(*) into n from announcement_reads; assert n = 0, 'A9 cudzie prečítania nevidí';
-  perform pg_temp.login(a1);
-  select count(*) into n from announcement_readers(array[ann]) where read_at is not null; assert n = 2, 'A10 admin vidí prečítali: autor a b1';
-  select count(*) into n from announcement_readers(array[ann]) where read_at is null; assert n = 2, 'A11 neprečítali b2 a b3';
-  select count(*) into n from announcement_readers(array[ann]) where staff_id = x1; assert n = 0, 'A12 neaktívny sa nepočíta';
-  perform pg_temp.login(b2);
-  failed := false;
-  begin perform delete_announcement(ann); exception when others then failed := true; end;
-  assert failed, 'A13 maklér nemaže oznam';
-  perform pg_temp.login(a1);
-  perform delete_announcement(ann);
-  perform pg_temp.login(b2);
-  select count(*) into n from announcements; assert n = 0, 'A14 zmazaný oznam nikto nevidí';
 
   -- B. spoločný chat
   m1 := send_chat_message('Ahoj všetci');
@@ -164,9 +128,9 @@ begin
   reset role;
   insert into push_subscriptions (staff_id, endpoint, p256dh, auth) values (b1, 'https://push.example/t57', 'AAAA', 'BBBB');
   perform pg_temp.login(b1);
-  perform set_push_kinds('https://push.example/t57', true, true, true, false, false, true);
+  perform set_push_kinds('https://push.example/t57', true, true, true, false, true);
   reset role;
-  select count(*) into n from push_subscriptions where endpoint = 'https://push.example/t57' and not on_dm and not on_announce and on_chat; assert n = 1, 'E1 druhy sa nastavia';
+  select count(*) into n from push_subscriptions where endpoint = 'https://push.example/t57' and not on_dm and on_chat; assert n = 1, 'E1 druhy sa nastavia';
   select count(*) into n from push_subscriptions where endpoint = 'https://push.example/t57' and on_morning; assert n = 1, 'E2 ostatné druhy ostali';
 end $$;
 

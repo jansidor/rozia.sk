@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { announcementProblem, dropMissing, mergeMessages, messageProblem, parseUnread, pollDelay, sensitiveHits, sensitiveWarning } from '../lib/crm/chat';
-import { ANNOUNCE_PUSH, CHAT_PUSH, DM_PUSH } from '../lib/crm/push-payload';
+import { dropMissing, mergeMessages, messageProblem, parseUnread, pollDelay, sensitiveHits, sensitiveWarning } from '../lib/crm/chat';
+import { CHAT_PUSH, DM_PUSH } from '../lib/crm/push-payload';
 
 const kinds = (t: string) => sensitiveHits(t).map((h) => h.kind);
 
@@ -36,17 +36,11 @@ describe('upozornenie na citlivé údaje v správe', () => {
   });
 });
 
-describe('správy a oznamy: kontrola vstupu', () => {
+describe('správy: kontrola vstupu', () => {
   it('prázdna alebo dlhá správa', () => {
     expect(messageProblem('   ')).not.toBeNull();
     expect(messageProblem('Ahoj')).toBeNull();
     expect(messageProblem('x'.repeat(2001))).not.toBeNull();
-  });
-  it('oznam potrebuje nadpis aj text', () => {
-    expect(announcementProblem('', 'text')).not.toBeNull();
-    expect(announcementProblem('Nadpis', '')).not.toBeNull();
-    expect(announcementProblem('Nadpis', 'Text')).toBeNull();
-    expect(announcementProblem('x'.repeat(121), 'Text')).not.toBeNull();
   });
 });
 
@@ -61,15 +55,15 @@ describe('zlučovanie správ a počty', () => {
     expect(dropMissing(local, '2026-01-01T10:00:00Z', new Set(['c'])).map((x) => x.id)).toEqual(['a', 'c']);
   });
   it('počty z databázy', () => {
-    expect(parseUnread([{ dm: 2, chat: 0, announce: 1 }])).toEqual({ dm: 2, chat: 0, announce: 1 });
-    expect(parseUnread(null)).toEqual({ dm: 0, chat: 0, announce: 0 });
-    expect(parseUnread([{ dm: -3, chat: 'x' }])).toEqual({ dm: 0, chat: 0, announce: 0 });
+    expect(parseUnread([{ dm: 2, chat: 0 }])).toEqual({ dm: 2, chat: 0 });
+    expect(parseUnread(null)).toEqual({ dm: 0, chat: 0 });
+    expect(parseUnread([{ dm: -3, chat: 'x' }])).toEqual({ dm: 0, chat: 0 });
   });
 });
 
 describe('upozornenie do telefónu bez textu správy', () => {
   it('nemá meno ani obsah a vedie len do CRM', () => {
-    for (const p of [DM_PUSH, ANNOUNCE_PUSH, CHAT_PUSH]) {
+    for (const p of [DM_PUSH, CHAT_PUSH]) {
       expect(p.url).toMatch(/^\/crm\/[a-z0-9/_-]*$/);
       expect(p.body.length).toBeLessThan(120);
     }

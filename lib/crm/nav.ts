@@ -32,7 +32,6 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/sablony/', label: 'Šablóny' },
         { href: '/crm/disk/', label: 'Google Disk' },
         { href: '/crm/akademia/', label: 'NB Akadémia' },
-        { href: '/crm/oznamy/', label: 'Oznamy' },
         { href: '/crm/spravy/', label: 'Správy' },
         { href: '/crm/notifikacie/', label: 'Notifikácie' },
         { href: '/crm/pomoc/', label: 'Pomoc' },
@@ -64,7 +63,6 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/akademia/', label: 'NB Akadémia' },
         { href: '/crm/nastavenia/', label: 'Nastavenia' },
         { href: '/crm/hlasenia/', label: 'Hlásenia problémov' },
-        { href: '/crm/oznamy/', label: 'Oznamy' },
         { href: '/crm/spravy/', label: 'Správy' },
         { href: '/crm/notifikacie/', label: 'Notifikácie' },
         { href: '/crm/pomoc/', label: 'Pomoc' },
@@ -74,7 +72,6 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/financovanie/', label: 'Financovanie' },
         { href: '/crm/faktury/', label: 'Faktúry' },
         { href: '/crm/dobropisy/', label: 'Dobropisy' },
-        { href: '/crm/oznamy/', label: 'Oznamy' },
         { href: '/crm/spravy/', label: 'Správy' },
         { href: '/crm/notifikacie/', label: 'Notifikácie' },
         { href: '/crm/pomoc/', label: 'Pomoc' },
@@ -82,7 +79,6 @@ export function navFor(role: StaffRole): NavItem[] {
     case 'lawyer':
       return [
         { href: '/crm/pravnik/', label: 'Žiadosti o zmluvy' },
-        { href: '/crm/oznamy/', label: 'Oznamy' },
         { href: '/crm/spravy/', label: 'Správy' },
         { href: '/crm/notifikacie/', label: 'Notifikácie' },
         { href: '/crm/pomoc/', label: 'Pomoc' },
@@ -104,7 +100,7 @@ export const isNavActive = (pathname: string, href: string): boolean => pathname
 export type NavIcon =
   | 'kpi' | 'academy' | 'overview' | 'pipeline' | 'valuation' | 'unassigned' | 'property' | 'listing' | 'clients' | 'contracts' | 'tasks' | 'calendar' | 'deadlines'
   | 'team' | 'financing' | 'commission' | 'statement' | 'revenue' | 'ledger' | 'invoice' | 'credit'
-  | 'aml' | 'docs-check' | 'bell' | 'settings' | 'help' | 'web-leads' | 'legal' | 'drive' | 'issue' | 'announce' | 'chat';
+  | 'aml' | 'docs-check' | 'bell' | 'settings' | 'help' | 'web-leads' | 'legal' | 'drive' | 'issue' | 'chat';
 
 export interface SidebarItem { label: string; icon: NavIcon; href?: string; badge?: number }
 /** `collapsible`: skupina sa dá zložiť a predvolene je zložená, kým v nej nie je aktívna stránka (menej položiek naraz pre nového makléra). */
@@ -114,12 +110,11 @@ export interface SidebarGroup { title: string | null; items: SidebarItem[]; coll
  * Menu zoradené podľa dňa makléra: hore to, čo rieši každý deň (Prehľad, Úlohy, Kalendár, Termíny), potom obchody,
  * peniaze a zvyšok zložené. Položky bez hotového modulu sa nezobrazujú (žiadne „Čoskoro“).
  */
-export function sidebarFor(role: StaffRole, unread = 0, urgentDeadlines = 0, messages: { dm?: number; chat?: number; announce?: number } = {}): SidebarGroup[] {
+export function sidebarFor(role: StaffRole, unread = 0, urgentDeadlines = 0, messages: { dm?: number; chat?: number } = {}): SidebarGroup[] {
   const real = new Map(navFor(role).map((i) => [i.href, i.label]));
   const link = (href: string, icon: NavIcon, label?: string): SidebarItem[] => (real.has(href) ? [{ href, label: label ?? real.get(href)!, icon }] : []);
   const withBadge = (items: SidebarItem[], n: number): SidebarItem[] => items.map((i) => (n > 0 ? { ...i, badge: n } : i));
   const talk: SidebarItem[] = [
-    ...withBadge(link('/crm/oznamy/', 'announce'), messages.announce ?? 0),
     ...withBadge(link('/crm/spravy/', 'chat'), (messages.dm ?? 0) + (messages.chat ?? 0)),
   ];
   const bell: SidebarItem[] = link('/crm/notifikacie/', 'bell').map((i) => (unread > 0 ? { ...i, badge: unread } : i));

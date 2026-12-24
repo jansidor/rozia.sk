@@ -1,11 +1,9 @@
 /**
- * Oznamy, spoločný chat a súkromné správy (migrácia 0076): čisté funkcie, bez prístupu do databázy.
+ * Spoločný chat a súkromné správy (migrácia 0076): čisté funkcie, bez prístupu do databázy.
  * Kontrola citlivých údajov je len upozornenie pre človeka (nie zámer ich zablokovať natvrdo): správu s heslom alebo rodným číslom
  * aplikácia nepošle, kým odosielateľ nepotvrdí, že to naozaj chce.
  */
 export const CHAT_MAX = 2000;
-export const ANNOUNCE_TITLE_MAX = 120;
-export const ANNOUNCE_BODY_MAX = 4000;
 /**
  * Ako často okno dopytuje nové správy. Každý dopyt je jedno volanie funkcie na Verceli (Hobby: podľa dokumentácie 1 milión volaní mesačne,
  * cenník uvádza 100 tisíc, preto počítame s tou nižšou hodnotou), preto sa dopytuje len, kým používateľ niečo robí:
@@ -93,25 +91,17 @@ export function messageProblem(v: string, max = CHAT_MAX): TextProblem {
   return null;
 }
 
-export function announcementProblem(title: string, body: string): TextProblem {
-  const t = title.trim(), b = body.trim();
-  if (t.length < 1 || t.length > ANNOUNCE_TITLE_MAX) return `Nadpis oznamu má mať 1 až ${ANNOUNCE_TITLE_MAX} znakov.`;
-  if (b.length < 1 || b.length > ANNOUNCE_BODY_MAX) return `Oznam má mať 1 až ${ANNOUNCE_BODY_MAX} znakov.`;
-  return null;
-}
-
 export interface ChatMessage { id: string; author_id: string; body: string; created_at: string }
 export interface DirectMessage { id: string; sender_id: string; recipient_id: string; body: string; created_at: string; read_at: string | null }
-export interface Announcement { id: string; title: string; body: string; pinned: boolean; created_at: string; author_id: string | null }
 export interface ChatPerson { id: string; full_name: string; role: string; unread: number; last_at: string | null }
-export interface ChatUnread { dm: number; chat: number; announce: number }
+export interface ChatUnread { dm: number; chat: number }
 
-export const NO_UNREAD: ChatUnread = { dm: 0, chat: 0, announce: 0 };
+export const NO_UNREAD: ChatUnread = { dm: 0, chat: 0 };
 
 export function parseUnread(v: unknown): ChatUnread {
   const r = (Array.isArray(v) ? v[0] : v) as Partial<Record<keyof ChatUnread, unknown>> | null | undefined;
   const n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x > 0 ? Math.floor(x) : 0);
-  return { dm: n(r?.dm), chat: n(r?.chat), announce: n(r?.announce) };
+  return { dm: n(r?.dm), chat: n(r?.chat) };
 }
 
 /** Nové správy pripojené ku starým: bez duplicít podľa id, od najstaršej po najnovšiu. */

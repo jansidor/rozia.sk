@@ -141,7 +141,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_55.sql
       - name: Testy (0072 - Nahlásiť problém)
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_56.sql
-      - name: Testy (0076 - oznamy, chat, súkromné správy)
+      - name: Testy (0076 - chat, súkromné správy)
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_57.sql
       - name: Migrácie sú opakovateľné (0003 až 0037, 0060 a 0062 druhýkrát) a seed pobočiek
         run: |

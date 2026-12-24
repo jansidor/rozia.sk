@@ -28,8 +28,8 @@ describe('menu CRM: Dopyty', () => {
 });
 
 describe('menu CRM: Právnik', () => {
-  it('právnik vidí len žiadosti o zmluvy, oznamy, správy, notifikácie a pomoc', () => {
-    expect(navFor('lawyer').map((i) => i.href)).toEqual(['/crm/pravnik/', '/crm/oznamy/', '/crm/spravy/', '/crm/notifikacie/', '/crm/pomoc/']);
+  it('právnik vidí len žiadosti o zmluvy, správy, notifikácie a pomoc', () => {
+    expect(navFor('lawyer').map((i) => i.href)).toEqual(['/crm/pravnik/', '/crm/spravy/', '/crm/notifikacie/', '/crm/pomoc/']);
   });
   it('žiadosti o zmluvy nemá maklér ani financie', () => {
     expect(navFor('broker').some((i) => i.href === '/crm/pravnik/')).toBe(false);
@@ -38,7 +38,7 @@ describe('menu CRM: Právnik', () => {
   });
   it('bočné menu právnika nemá žiadnu inú položku', () => {
     const hrefs = sidebarFor('lawyer', 2).flatMap((g) => g.items.map((i) => i.href));
-    expect(hrefs).toEqual(['/crm/pravnik/', '/crm/oznamy/', '/crm/spravy/', '/crm/notifikacie/', '/crm/pomoc/']);
+    expect(hrefs).toEqual(['/crm/pravnik/', '/crm/spravy/', '/crm/notifikacie/', '/crm/pomoc/']);
   });
 });
 
@@ -70,11 +70,10 @@ describe('menu CRM: prvý deň makléra', () => {
   });
 });
 
-describe('menu CRM: Oznamy a Správy', () => {
-  it('majú ich všetky roly a počty sa ukážu ako odznak', () => {
+describe('menu CRM: Správy', () => {
+  it('majú ich všetky roly a počet sa ukáže ako odznak', () => {
     for (const role of ['broker', 'admin', 'finance', 'lawyer'] as const) {
-      const items = sidebarFor(role, 0, 0, { dm: 2, chat: 1, announce: 4 }).flatMap((g) => g.items);
-      expect(items.find((i) => i.href === '/crm/oznamy/')?.badge).toBe(4);
+      const items = sidebarFor(role, 0, 0, { dm: 2, chat: 1 }).flatMap((g) => g.items);
       expect(items.find((i) => i.href === '/crm/spravy/')?.badge).toBe(3);
     }
   });

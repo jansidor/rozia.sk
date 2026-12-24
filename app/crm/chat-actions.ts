@@ -1,14 +1,13 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
 import { requireStaff } from '@/lib/crm/session';
 import { friendlyError } from '@/lib/crm/errors';
-import { ANNOUNCE_PUSH, CHAT_PUSH, DM_PUSH } from '@/lib/crm/push-payload';
+import { CHAT_PUSH, DM_PUSH } from '@/lib/crm/push-payload';
 import { pushTo } from '@/lib/crm/push';
-import { announcementProblem, messageProblem, sensitiveWarning, type ChatMessage, type DirectMessage } from '@/lib/crm/chat';
+import { messageProblem, sensitiveWarning, type ChatMessage, type DirectMessage } from '@/lib/crm/chat';
 
 /**
- * Oznamy, spoločný chat a súkromné správy (migrácia 0076). Všetko ide cez prihláseného používateľa, takže RLS rozhoduje, kto čo vidí.
+ * Spoločný chat a súkromné správy (migrácia 0076). Všetko ide cez prihláseného používateľa, takže RLS rozhoduje, kto čo vidí.
  * Súkromné správy sa NIKDY nečítajú servisným kľúčom. Upozornenie do telefónu nenesie text správy (push-payload.ts).
  */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -105,40 +104,4 @@ export async function markDirectRead(peer: string): Promise<void> {
   if (!UUID.test(String(peer))) return;
   const { supa } = await requireStaff();
   await supa.rpc('mark_direct_read', { p_peer: peer });
-}
-
-// ───────── Oznamy ─────────
-export interface AnnounceState { ok?: string; error?: string; warn?: string }
-
-/** Nový oznam (len admin; kontrolu robí aj databáza). Po uložení príde ostatným upozornenie do telefónu (bez textu oznamu). */
-export async function postAnnouncement(_prev: AnnounceState, data: FormData): Promise<AnnounceState> {
-  const title = String(data.get('title') ?? '').trim();
-  const body = String(data.get('body') ?? '').trim();
-  const problem = announcementProblem(title, body);
-  if (problem) return { error: problem };
-  const warn = sensitiveWarning(`${title}\n${body}`);
-  if (warn && data.get('confirm') !== '1') return { warn };
-  const { supa, me } = await requireStaff('admin');
-  const { error } = await supa.rpc('post_announcement', { p_title: title, p_body: body, p_pinned: data.get('pinned') === '1' });
-  if (error) return { error: friendlyError(error.message) };
-  await pushTo('announce', { exceptStaffId: me.id }, ANNOUNCE_PUSH, false, 24 * 3600);
-  revalidatePath('/crm/oznamy/');
-  revalidatePath('/crm/');
-  return { ok: 'Oznam je zverejnený. Kolegom príde upozornenie.' };
-}
-
-export async function removeAnnouncement(data: FormData): Promise<void> {
-  const id = String(data.get('id') ?? '');
-  if (!UUID.test(id)) return;
-  const { supa } = await requireStaff('admin');
-  await supa.rpc('delete_announcement', { p_id: id });
-  revalidatePath('/crm/oznamy/');
-  revalidatePath('/crm/');
-}
-
-export async function readAnnouncements(ids: string[]): Promise<void> {
-  const clean = (Array.isArray(ids) ? ids : []).filter((x) => UUID.test(String(x))).slice(0, 50);
-  if (clean.length === 0) return;
-  const { supa } = await requireStaff();
-  await supa.rpc('mark_announcements_read', { p_ids: clean });
 }
