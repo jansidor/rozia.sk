@@ -3,6 +3,7 @@ import { ArrowRight, Building2, CalendarX, Gift, Home, Trophy, UserRound } from 
 import { birthdayHref, birthdayLabel, daysUntilBirthday, type Birthday } from '@/lib/crm/birthdays';
 import { careerProgress, coefText, dealsNum, type CareerStatus } from '@/lib/crm/career';
 import { careerFooter, euroText, nearLevelLine } from '@/lib/crm/dashboard';
+import { TONE } from '@/lib/crm/tone';
 import { initials, RANKING_TABS, ratioText, type RankingKey, type RankingRow } from '@/lib/crm/ranking';
 
 const card = 'rounded-2xl border border-subtle bg-white shadow-card';
@@ -19,7 +20,7 @@ export function CongratsCard({ name, gross, net, career }: { name: string; gross
         <p className="text-muted">Hrubá odmena / netto odmena</p>
         {near && <p className="mt-3 text-lg">{near}</p>}
       </div>
-      <Trophy aria-hidden className="absolute right-4 top-1/2 size-20 -translate-y-1/2 text-green-500 sm:right-8 sm:size-28" strokeWidth={1.25} />
+      <Trophy aria-hidden className="absolute right-4 top-1/2 size-20 -translate-y-1/2 text-[#f59e0b] sm:right-8 sm:size-28" strokeWidth={1.25} />
     </section>
   );
 }
@@ -30,12 +31,12 @@ export function ListingsPair({ total, mine }: { total: number; mine: number }) {
   return (
     <section aria-label="Nehnuteľnosti" className={`${card} mb-6 grid grid-cols-2 divide-x divide-subtle`}>
       <Link href="/crm/nabory/" className={`${cell} hover:text-green-800`}>
-        <Building2 aria-hidden className="size-10 text-green-700" strokeWidth={1.5} />
+        <span aria-hidden className={`grid size-14 place-items-center rounded-2xl ${TONE.teal.tile}`}><Building2 className="size-8" strokeWidth={1.5} /></span>
         <span className="text-lg text-muted">Celkový počet nehnuteľností</span>
         <span className="text-3xl font-semibold">{total}</span>
       </Link>
       <Link href="/crm/nabory/" className={`${cell} hover:text-green-800`}>
-        <Home aria-hidden className="size-10 text-green-700" strokeWidth={1.5} />
+        <span aria-hidden className={`grid size-14 place-items-center rounded-2xl ${TONE.rose.tile}`}><Home className="size-8" strokeWidth={1.5} /></span>
         <span className="text-lg text-muted">Moje nehnuteľnosti</span>
         <span className="text-3xl font-semibold">{mine}</span>
       </Link>
@@ -50,7 +51,7 @@ export function BirthdaysCard({ items, tab, today, days, nameDays }: { items: Bi
   return (
     <section aria-labelledby="narodeniny" className={`${card} mb-6 p-5`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="narodeniny" className="flex items-center gap-3 text-2xl font-semibold"><Gift aria-hidden className="size-8 text-green-700" strokeWidth={1.5} />Narodeniny</h2>
+        <h2 id="narodeniny" className="flex items-center gap-3 text-2xl font-semibold"><Gift aria-hidden className={`size-8 ${TONE.rose.icon}`} strokeWidth={1.5} />Narodeniny</h2>
         <nav aria-label="Narodeniny pre" className="flex gap-1">
           <Link href="/crm/" replace aria-current={tab === 'kolega' ? 'true' : undefined} className={tabCls(tab === 'kolega')}>Spolupracovníci</Link>
           <Link href="/crm/?narodeniny=klienti" replace aria-current={tab === 'klient' ? 'true' : undefined} className={tabCls(tab === 'klient')}>Klienti</Link>
@@ -94,7 +95,7 @@ export function CareerCard({ career }: { career: CareerStatus | null }) {
       <h2 id="pozicia" className="text-center text-xl font-semibold">Aktuálna pozícia</h2>
       <div className="mt-3 rounded-xl bg-surface p-5 text-center">
         <span className="inline-block rounded-md bg-green-700 px-3 py-1 font-semibold text-white">{career.level_name ?? 'Zatiaľ bez úrovne'}</span>
-        <UserRound aria-hidden className="mx-auto mt-3 size-10 text-green-700" strokeWidth={1.5} />
+        <UserRound aria-hidden className={`mx-auto mt-3 size-10 ${TONE.sky.icon}`} strokeWidth={1.5} />
         {career.level_coef != null && <p className="mt-1 text-2xl font-semibold">{coefText(career.level_coef)}</p>}
       </div>
       {prog && career.next_name && (
@@ -110,9 +111,9 @@ export function CareerCard({ career }: { career: CareerStatus | null }) {
             <div className="h-full rounded-full bg-green-500" style={{ width: `${Math.round(prog.ratio * 100)}%` }} />
           </div>
           <h3 className="mt-6 text-center text-xl font-semibold">Budúca pozícia</h3>
-          <div className="mt-3 rounded-xl bg-green-50 p-5 text-center">
-            <span className="inline-block rounded-md bg-green-950 px-3 py-1 font-semibold text-white">{career.next_name}</span>
-            <Trophy aria-hidden className="mx-auto mt-3 size-10 text-green-700" strokeWidth={1.5} />
+          <div className="mt-3 rounded-xl bg-[#fff3cf] p-5 text-center">
+            <span className="inline-block rounded-md bg-[#7a3e00] px-3 py-1 font-semibold text-white">{career.next_name}</span>
+            <Trophy aria-hidden className={`mx-auto mt-3 size-10 ${TONE.amber.icon}`} strokeWidth={1.5} />
             {career.next_coef != null && <p className="mt-1 text-2xl font-semibold">{coefText(career.next_coef)}</p>}
           </div>
         </>

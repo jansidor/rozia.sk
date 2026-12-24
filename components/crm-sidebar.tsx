@@ -10,6 +10,7 @@ import {
   Scale, ShieldCheck, TrendingUp, Users, UserRound, X, type LucideIcon,
 } from 'lucide-react';
 import mark from '@/public/logo-mark.png';
+import { NAV_TONE, TONE } from '@/lib/crm/tone';
 import { activeSidebarHref, type NavIcon, type SidebarGroup } from '@/lib/crm/nav';
 
 const ICONS: Record<NavIcon, LucideIcon> = {
@@ -47,7 +48,7 @@ function Item({ i, current }: { i: SidebarGroup['items'][number]; current: strin
             : 'text-white/85 hover:bg-white/8 hover:text-white')
         }
       >
-        <Icon aria-hidden className={'size-[18px] shrink-0 ' + (active ? 'text-green-400' : '')} />
+        <Icon aria-hidden className={'size-[18px] shrink-0 ' + TONE[NAV_TONE[i.icon]].onDark} />
         <span className="flex-1">{i.label}</span>
         {i.badge ? <span className="rounded-full bg-green-400 px-2 py-0.5 text-base font-bold text-green-950" aria-label={i.icon === 'deadlines' ? `${i.badge} naliehavých` : `${i.badge} neprečítaných`}>{i.badge > 99 ? '99+' : i.badge}</span> : null}
       </Link>

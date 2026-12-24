@@ -9,6 +9,7 @@ import {
   COMMISSION_STATUS_LABEL, brokerSummary, levelShareInfo, pctLabel, suggestGross, type CommissionRow,
 } from '@/lib/crm/commission';
 import type { CareerStatus } from '@/lib/crm/career';
+import { TONE } from '@/lib/crm/tone';
 
 export const metadata: Metadata = { title: 'Provízie' };
 export const dynamic = 'force-dynamic';
@@ -216,7 +217,7 @@ export default async function Commissions({ searchParams }: { searchParams: Prom
                         {[isAdmin ? names.get(r.broker_id) : null, `uzavretý ${day(r.closed_at)}`].filter(Boolean).join(' · ')}
                       </span>
                     </div>
-                    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-semibold ring-1 ring-inset ${paid ? 'bg-green-50 text-success ring-success/30' : 'bg-warning-bg text-warning ring-warning/30'}`}>
+                    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-semibold ring-1 ring-inset ${paid ? TONE.emerald.badge : TONE.amber.badge}`}>
                       {COMMISSION_STATUS_LABEL[r.status]}{paid ? ` ${day(r.paid_at)}` : ''}
                     </span>
                   </div>

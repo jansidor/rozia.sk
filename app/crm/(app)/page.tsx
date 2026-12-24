@@ -16,7 +16,8 @@ import { CountUp } from '@/components/count-up';
 import { CrmTicker, type TickerItem } from '@/components/crm-ticker';
 import { QuickActions, type QuickAction } from '@/components/crm-quick-actions';
 import { propertyTypeLabel } from '@/lib/crm/mandate';
-import { ArrowUpRight, Building2, Check, ClipboardList, Users } from 'lucide-react';
+import { ArrowUpRight, Building2, Check, ClipboardList, Coins, Users } from 'lucide-react';
+import { TONE, type Tone } from '@/lib/crm/tone';
 import { hideStart } from '../actions';
 import { START_HIDDEN_COOKIE, showStart, startSteps } from '@/lib/crm/onboarding';
 import { addDaysIso, todayBratislava } from '@/lib/crm/tasks';
@@ -28,6 +29,8 @@ import { stalledDeals } from '@/lib/crm/pipeline';
 import { staleClients, staleLabel, STALE_DAYS, type StaleClient, type StaleTouch } from '@/lib/crm/stale';
 
 export const metadata: Metadata = { title: 'Prehľad' };
+
+const KPI_TONES: Tone[] = ['sky', 'teal', 'amber'];
 
 async function count(q: PromiseLike<{ count: number | null }>): Promise<number> {
   return (await q).count ?? 0;
@@ -173,9 +176,9 @@ export default async function CrmHome({ searchParams }: { searchParams: Promise<
           </div>
           <ol className="mt-4 grid gap-3 md:grid-cols-3">
             {steps.map((st, i) => (
-              <li key={st.key} className={'rounded-xl border p-4 ' + (st.done ? 'border-success bg-green-50' : 'border-subtle')}>
+              <li key={st.key} className={'rounded-xl border p-4 ' + (st.done ? 'border-[#16a34a] bg-[#e3f6ea]' : 'border-subtle')}>
                 <p className="flex items-center gap-2 font-semibold">
-                  <span aria-hidden className={'grid size-7 shrink-0 place-items-center rounded-full text-base ' + (st.done ? 'bg-success text-white' : 'bg-green-950 text-white')}>{st.done ? <Check className="size-4" /> : i + 1}</span>
+                  <span aria-hidden className={'grid size-7 shrink-0 place-items-center rounded-full text-base ' + (st.done ? 'bg-[#15803d] text-white' : 'bg-green-950 text-white')}>{st.done ? <Check className="size-4" /> : i + 1}</span>
                   {st.title}{st.done && <span className="sr-only"> (hotovo)</span>}
                 </p>
                 <p className="mt-2 text-muted">{st.hint}</p>
@@ -240,15 +243,21 @@ export default async function CrmHome({ searchParams }: { searchParams: Promise<
       {staffRole && <CareerCard career={career} />}
       {staffRole && rankRes?.data != null && <RankingCard rows={ranking} tab={rankTab} photos={photos} days={RANKING_DAYS} baseQuery={bdayTab === 'klient' ? 'narodeniny=klienti&' : ''} />}
       <ul className="grid gap-4 sm:grid-cols-3">
-        {cards.map((c) => (
+        {cards.map((c, i) => {
+          const tone: Tone = KPI_TONES[i % KPI_TONES.length]!;
+          const Icon = [ClipboardList, Building2, Coins][i % 3]!;
+          return (
           <li key={c.label}>
-            <Link href={c.href} className="crm-kpi lift group relative block overflow-hidden rounded-2xl border border-subtle bg-white p-5 shadow-card hover:border-green-700 hover:shadow-lift">
-              <ArrowUpRight aria-hidden className="absolute right-4 top-4 size-5 text-green-500 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+            <Link href={c.href} className="crm-kpi lift group relative block overflow-hidden rounded-2xl border border-subtle bg-white p-5 pt-6 shadow-card hover:border-green-700 hover:shadow-lift">
+              <span aria-hidden className={`absolute inset-x-0 top-0 h-1.5 ${TONE[tone].bar}`} />
+              <span aria-hidden className={`mb-3 grid size-11 place-items-center rounded-xl ${TONE[tone].tile}`}><Icon className="size-6" /></span>
+              <ArrowUpRight aria-hidden className="absolute right-4 top-5 size-5 text-control transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
               <span className="block text-4xl font-semibold"><CountUp value={c.value} /></span>
               <span className="mt-1 block text-muted">{c.label}</span>
             </Link>
           </li>
-        ))}
+          );
+        })}
       </ul>
       <QuickActions actions={actions} />
     </>

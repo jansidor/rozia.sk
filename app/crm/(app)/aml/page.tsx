@@ -3,15 +3,16 @@ import Link from 'next/link';
 import { requireStaff } from '@/lib/crm/session';
 import { Empty, Flash, PageTitle } from '@/components/crm-ui';
 import { AML_STATE_LABEL, amlState, sortAml, type AmlOverviewRow } from '@/lib/crm/aml';
+import { TONE } from '@/lib/crm/tone';
 
 export const metadata: Metadata = { title: 'AML / KYC' };
 export const dynamic = 'force-dynamic';
 
 const BADGE = {
-  chyba: 'bg-warning-bg text-warning ring-warning/30',
-  caka: 'bg-info-bg text-info ring-info/30',
-  zamietnuty: 'bg-danger-bg text-danger ring-danger/30',
-  ok: 'bg-green-50 text-success ring-success/30',
+  chyba: TONE.amber.badge,
+  caka: TONE.sky.badge,
+  zamietnuty: TONE.rose.badge,
+  ok: TONE.emerald.badge,
 } as const;
 
 export default async function AmlOverview({ searchParams }: { searchParams: Promise<{ chyba?: string; vsetky?: string }> }) {
