@@ -9,7 +9,7 @@
  * Funkcie sú čisté (bez siete a databázy), aby sa dali testovať.
  */
 
-import { hasCityDistricts, isTown, locativeSk, signPlaceSk } from './sk-locative';
+import { hasCityDistricts, isTown, locativeSk, signPlaceSk, titleCase } from './sk-locative';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { lvNoFor, lvIsSplit, nameOrderUnsure, type StoredLv } from './lv';
 
@@ -132,11 +132,7 @@ export function percentWordsSk(n: number): { words: string; unit: string } {
   return { words: w, unit: 'percent' };
 }
 
-/** Názov obce z LV (VEĽKÉ PÍSMENÁ) → Liptovský Trnovec. */
-export const titleCase = (s: string | null) =>
-  s ? s.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase())
-    // Predložky v názve ostávajú malé: Nové Mesto nad Váhom, Brezová pod Bradlom.
-    .replace(/(?<=\S\s)(Nad|Pod|Pri|Na|V)(?=\s)/g, (m) => m.toLowerCase()) : null;
+export { titleCase } from './sk-locative';
 /** Okresný úrad, katastrálny odbor sídli v okresnom meste: Bratislava II → Bratislava. */
 export const officeOf = (district: string | null) => (district ? district.replace(/\s+[IVX]+$/, '').trim() || null : null);
 export const floorOf = (f: string | null) => (f && /^\d+$/.test(f.trim()) ? (Number(f) === 0 ? 'prízemie' : `${Number(f)}.`) : f);

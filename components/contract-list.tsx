@@ -1,13 +1,18 @@
 import { FilePlus2 } from 'lucide-react';
 import { ContractForm } from '@/components/contract-form';
 import { ExtraDocsForm, HandoverForm, LeaseForm, PurchaseForm, ReservationForm } from '@/components/document-forms';
+import { ContractFiller, type FillerRow } from '@/components/contract-filler';
 import { GEN_GROUPS, type GenDoc } from '@/lib/crm/doc-generator';
+import { isDocKey } from '@/lib/crm/doc-fields';
 
 /** Jeden zoznam zmlúv a dokumentov náboru: pri každom štítok (návrh / šablóna firmy) a tlačidlo Vytvoriť, ktoré rozbalí možnosti a sťahovanie Wordu. */
-export function ContractList({ id, docs, ready, transaction, today, price }: {
+export function ContractList({ id, docs, ready, transaction, today, price, fill, sellers }: {
   id: string; docs: GenDoc[]; ready: Record<string, string>; transaction: string; today: string; price: number | null;
+  fill: Record<string, FillerRow[]>; sellers: number;
 }) {
   const form = (d: GenDoc) => {
+    const rows = fill[d.id];
+    if (rows && isDocKey(d.id)) return <ContractFiller id={id} doc={d.id} rows={rows} sellers={sellers} today={today} voiceTitle={d.title} />;
     switch (d.id) {
       case 'zmluva': return <ContractForm bare id={id} transaction={transaction} today={today} />;
       case 'rezervacia': return <ReservationForm bare id={id} today={today} />;

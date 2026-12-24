@@ -55,11 +55,15 @@ export async function currentBroker(supa: Awaited<ReturnType<typeof requireStaff
   };
 }
 
-export async function generate(request: Request, id: string, mode: 'rezervacia' | 'protokol' | 'kupna' | 'extra' | 'najom'): Promise<Response> {
+/** Hodnoty z formulára so zdrojmi (POST /zmluvy/vytvorit): `fields` podľa doc-fields.ts (dátumy „d. m. rrrr“), `dok` pre ďalšie dokumenty. */
+export interface GenerateOpts { fields: Record<string, string>; dok?: string }
+
+export async function generate(request: Request, id: string, mode: 'rezervacia' | 'protokol' | 'kupna' | 'extra' | 'najom', opts?: GenerateOpts): Promise<Response> {
   const { supa } = await requireStaff('broker', 'admin');
   if (!UUID.test(id)) return NextResponse.redirect(new URL('/crm/nabory/', request.url), 303);
   const back = (msg: string) => NextResponse.redirect(new URL(`/crm/nabory/${id}/zmluvy/?chyba=${encodeURIComponent(msg)}`, request.url), 303);
   const q = new URL(request.url).searchParams;
+  const FD = opts?.fields ?? null;
 
   const { data } = await supa
     .from('mandates')
@@ -81,7 +85,8 @@ export async function generate(request: Request, id: string, mode: 'rezervacia' 
   if (mode === 'rezervacia' && !kind) return back('Pre tento typ nehnuteľnosti nemáme šablónu rezervačnej dohody (len byt, dom, pozemok, stavba).');
   if (mode === 'kupna' && !kind) return back('Pre tento typ nehnuteľnosti nemáme kúpnu zmluvu (len byt, dom, pozemok, stavba).');
   if (mode === 'najom' && !isLeaseKind(kind)) return back('Nájomnú zmluvu máme pre byt, dom a stavbu.');
-  const extra = mode === 'extra' && isExtraDoc(q.get('dok')) ? (q.get('dok') as Parameters<typeof extraDocCode>[0]) : null;
+  const dokName = opts?.dok ?? q.get('dok');
+  const extra = mode === 'extra' && isExtraDoc(dokName ?? null) ? (dokName as Parameters<typeof extraDocCode>[0]) : null;
   if (mode === 'extra' && !extra) return back('Neznámy dokument.');
   const code = mode === 'najom' ? leaseTemplateCode(kind!) : extra ? extraDocCode(extra) : mode === 'kupna' ? purchaseTemplateCode(kind!) : mode === 'rezervacia' ? reservationTemplateCode(model, kind!) : HANDOVER_CODE;
 
@@ -106,8 +111,12 @@ export async function generate(request: Request, id: string, mode: 'rezervacia' 
     birthDate: skBirthDate(client.birth_date ?? owners.client?.birthDate ?? null),
   };
   const coSellers = owners.others.map((o) => ({ ...splitBirthName(o.name), address: o.address, phone: null, email: null, birthDate: skBirthDate(o.birthDate) }));
-  const signPlace = cleanText(q.get('podpis_v'));
-  const signDate = skDate(q.get('podpis_dna'));
+  const signPlace = FD ? cleanText(FD.sign_place ?? null) : cleanText(q.get('podpis_v'));
+  const signDate = FD ? (FD.sign_date ?? null) : skDate(q.get('podpis_dna'));
+  const fd = (k: string) => FD?.[k] ?? null;
+  // Výmera z formulára (po vyriešení konfliktu náboru a pracovného listu) má prednosť.
+  const areaForm = FD ? parseEuro(fd('area')) : null;
+  if (areaForm != null) { mandate.areaM2 = areaForm; if (ws) ws.area = areaForm; }
 
   let out: { bytes: Uint8Array; filled: string[]; warnings: string[] };
   try {
@@ -122,26 +131,26 @@ export async function generate(request: Request, id: string, mode: 'rezervacia' 
       const [broker, { data: rep }] = await Promise.all([currentBroker(supa), supa.from('staff').select('full_name').eq('id', m.broker_id).maybeSingle()]);
       const { blocks } = extraBlocks({
         doc: extra!, kind, seller, coSellers, lv, mandate, address: [ws.street, ws.number].filter(Boolean).join(' ') || m.address || null, ws,
-        broker, brokerRep: (rep as { full_name?: string } | null)?.full_name ?? null, signPlace, signDate,
+        broker, brokerRep: (rep as { full_name?: string } | null)?.full_name ?? null, signPlace, signDate, fields: FD ?? undefined,
       });
       out = { bytes: purchaseDocx(withDraftNotice(blocks)), filled: [], warnings: [] };
     } else if (mode === 'najom') {
       const broker = await currentBroker(supa);
       const { blocks } = leaseBlocks({
         kind: kind as 'byt' | 'dom' | 'stavba', broker, landlords: [seller, ...coSellers], lv, ws, mandate,
-        rent: parseEuro(q.get('najomne')) ?? (m.asking_price == null ? null : Number(m.asking_price)), services: parseEuro(q.get('sluzby')), deposit: parseEuro(q.get('zabezpeka')),
-        start: skDate(q.get('od')), end: skDate(q.get('do')), signPlace, signDate,
+        rent: FD ? parseEuro(fd('rent')) : (parseEuro(q.get('najomne')) ?? (m.asking_price == null ? null : Number(m.asking_price))), services: FD ? parseEuro(fd('services')) : parseEuro(q.get('sluzby')), deposit: FD ? parseEuro(fd('deposit')) : parseEuro(q.get('zabezpeka')),
+        start: FD ? fd('start') : skDate(q.get('od')), end: FD ? fd('end') : skDate(q.get('do')), signPlace, signDate, fields: FD ?? undefined,
       });
       out = { bytes: purchaseDocx(withDraftNotice(blocks)), filled: [], warnings: [] };
     } else if (mode === 'kupna') {
       const broker = await currentBroker(supa);
-      const u = q.get('uhrada');
+      const u = FD ? fd('payment') : q.get('uhrada');
       const payment: PaymentMode = u === 'ucet' || u === 'uver' ? u : 'uschova';
-      const pf = q.get('poplatok');
+      const pf = FD ? fd('fee') : q.get('poplatok');
       const fee: FeePayer = pf === 'predavajuci' || pf === 'polovica' ? pf : 'kupujuci';
       const { blocks } = purchaseBlocks({
         kind: kind!, broker, sellers: [seller, ...coSellers], lv, ws, mandate,
-        price: parseEuro(q.get('cena')) ?? (m.asking_price == null ? null : Number(m.asking_price)), deposit: parseEuro(q.get('zaloha')), payment, fee, signPlace, signDate,
+        price: FD ? parseEuro(fd('price')) : (parseEuro(q.get('cena')) ?? (m.asking_price == null ? null : Number(m.asking_price))), deposit: FD ? parseEuro(fd('deposit')) : parseEuro(q.get('zaloha')), payment, fee, signPlace, signDate, fields: FD ?? undefined,
       });
       out = { bytes: purchaseDocx(withDraftNotice(blocks)), filled: [], warnings: [] };
     } else {

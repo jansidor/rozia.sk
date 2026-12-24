@@ -35,6 +35,8 @@ export interface ExtraData {
   brokerRep?: string | null;
   signPlace: string | null;
   signDate: string | null;
+  /** Hodnoty z formulára (zdroj: LV / pracovný list / hlas / ručne); dátumy už ako „d. m. rrrr“. */
+  fields?: Record<string, string>;
 }
 
 const DOTS = '......................................';
@@ -49,6 +51,7 @@ export function extraBlocks(d: ExtraData): PurchaseResult {
     if (!manual.includes(label)) manual.push(label);
     return dots;
   };
+  const F = (k: string) => (d.fields?.[k] ?? '').trim() || null;
   const f = facts(d.lv, d.mandate);
   const b: Block[] = [];
   const add = (t: Block['t'], text: string) => b.push({ t, text });
@@ -59,9 +62,17 @@ export function extraBlocks(d: ExtraData): PurchaseResult {
   const street = [d.ws?.street, d.ws?.number].filter(Boolean).join(' ') || d.address || null;
   const signLoc = signPlaceSk(d.signPlace, [f.muni, d.broker?.city]) ?? locativeSk(f.muni);
   const signLine = `V ${v('miesto podpisu', signLoc, SHORT)} dňa ${v('dátum podpisu', d.signDate, SHORT)}`;
-  const party = (label: string, p: Party | null) => {
-    const name = p ? v('meno', p.name) : DOTS;
-    return `${label}: ${name}${p?.birthName ? `, rodený/á ${p.birthName}` : ''}, narodený/á: ${p ? v('dátum narodenia', p.birthDate, SHORT) : SHORT}, rodné číslo: ${DOTS}, trvale bytom: ${p ? v('adresa', p.address) : DOTS}, štátna príslušnosť: ${SHORT}, druh a číslo dokladu totožnosti: ${DOTS}`;
+  let rcMissing = false;
+  const rcOf = (k: string): string => { const x = F(k); if (x) return x; rcMissing = true; return DOTS; };
+  const party = (label: string, p: Party | null, pre: string, i = 0) => {
+    const key = (n: string) => (pre === 'seller' ? `seller${i + 1}_${n}` : `${pre}_${n}`);
+    const name = p ? v('meno', p.name) : v('splnomocnenec – meno', F('agent_name'));
+    const birth = p ? v('dátum narodenia', p.birthDate, SHORT) : v('splnomocnenec – dátum narodenia', F('agent_birth'), SHORT);
+    const addr = p ? v('adresa', p.address) : v('splnomocnenec – adresa', F('agent_address'));
+    const cit = v(p ? 'štátna príslušnosť splnomocniteľa' : 'splnomocnenec – štátna príslušnosť', F(key('citizenship')), SHORT);
+    const doc = p ? (F(key('doc')) ?? DOTS) : v('splnomocnenec – doklad totožnosti', F('agent_doc'));
+    if (p && !F(key('doc'))) rcMissing = true;
+    return `${label}: ${name}${p?.birthName ? `, rodený/á ${p.birthName}` : ''}, narodený/á: ${birth}, rodné číslo: ${rcOf(key('rc'))}, trvale bytom: ${addr}, štátna príslušnosť: ${cit}, druh a číslo dokladu totožnosti: ${doc}`;
   };
 
   // ───── Plnomocenstvá ─────
@@ -71,10 +82,10 @@ export function extraBlocks(d: ExtraData): PurchaseResult {
     add('sub', energie
       ? '(udelené splnomocnencovi podľa § 31 a nasl. Občianskeho zákonníka, zákon č. 40/1964 Zb., v znení neskorších predpisov)'
       : '(§ 31 a nasl. Občianskeho zákonníka, zákon č. 40/1964 Zb., v znení neskorších predpisov)');
-    people.forEach((p, i) => add('p', party(people.length > 1 ? `Splnomocniteľ ${i + 1}` : 'Splnomocniteľ', p)));
+    people.forEach((p, i) => add('p', party(people.length > 1 ? `Splnomocniteľ ${i + 1}` : 'Splnomocniteľ', p, 'seller', i)));
     add('p', 'a');
-    add('p', party('Splnomocnenec', null));
-    manual.push('splnomocnenec (všetky údaje)', 'rodné čísla a doklady totožnosti');
+    add('p', party('Splnomocnenec', null, 'agent'));
+    if (rcMissing) manual.push('rodné čísla a doklady totožnosti (len do Wordu)');
     const pl = people.length > 1;
     const prop = describeProperty({ lv: d.lv, kind: d.kind, mandate: d.mandate, address: street }, true);
     const shareOf = d.lv ? ownerShareForKind(d.lv, d.kind) : f.share;
@@ -84,13 +95,12 @@ export function extraBlocks(d: ExtraData): PurchaseResult {
     if (energie) {
       const unit = f.unit;
       const fl = floorOf(unit?.floor ?? d.ws?.floor ?? null);
-      add('p', `${pl ? 'Splnomocnitelia previedli' : 'Splnomocniteľ previedol'} zmluvou o prevode vlastníctva ${d.kind === 'byt' ? 'bytu' : 'nehnuteľnosti'} (kúpnou zmluvou) zo dňa ${SHORT} na splnomocnenca vlastnícke právo k ${d.kind === 'byt' ? `bytu č. ${v('číslo bytu', unit?.number, SHORT)}${fl ? `, na ${fl} nadzemnom podlaží` : ''}${unit?.entrance ? `, číslo vchodu ${unit.entrance}` : ''}, bytového domu so súp. číslom ${v('súpisné číslo', f.bld?.supisne, SHORT)}${street ? ` na ${street}` : ''}${f.muni ? `, ${f.muni}` : ''} (vrátane spoluvlastníckeho podielu na spoločných častiach, zariadeniach a pozemku)` : `nehnuteľnosti: ${v('nehnuteľnosť', prop)}`}${share}, tak ako je zapísaný na LV č. ${lvNo}, vedený Okresným úradom ${office}, katastrálny odbor, ${place} (ďalej len „${d.kind === 'byt' ? 'byt' : 'nehnuteľnosť'}“).`);
+      add('p', `${pl ? 'Splnomocnitelia previedli' : 'Splnomocniteľ previedol'} zmluvou o prevode vlastníctva ${d.kind === 'byt' ? 'bytu' : 'nehnuteľnosti'} (kúpnou zmluvou) zo dňa ${v('dátum prevodu nehnuteľnosti', F('transfer_date'), SHORT)} na splnomocnenca vlastnícke právo k ${d.kind === 'byt' ? `bytu č. ${v('číslo bytu', unit?.number, SHORT)}${fl ? `, na ${fl} nadzemnom podlaží` : ''}${unit?.entrance ? `, číslo vchodu ${unit.entrance}` : ''}, bytového domu so súp. číslom ${v('súpisné číslo', f.bld?.supisne, SHORT)}${street ? ` na ${street}` : ''}${f.muni ? `, ${f.muni}` : ''} (vrátane spoluvlastníckeho podielu na spoločných častiach, zariadeniach a pozemku)` : `nehnuteľnosti: ${v('nehnuteľnosť', prop)}`}${share}, tak ako je zapísaný na LV č. ${lvNo}, vedený Okresným úradom ${office}, katastrálny odbor, ${place} (ďalej len „${d.kind === 'byt' ? 'byt' : 'nehnuteľnosť'}“).`);
       add('p', `${pl ? 'Splnomocnitelia týmto splnomocňujú' : 'Splnomocniteľ týmto splnomocňuje'} splnomocnenca, aby v ${pl ? 'ich' : 'jeho'} mene odhlásil služby súvisiace s užívaním vyššie uvedenej nehnuteľnosti a tieto následne prehlásil na svoju osobu.`);
       add('p', `Za týmto účelom je splnomocnenec oprávnený v mene ${pl ? 'splnomocniteľov' : 'splnomocniteľa'} konať, podpisovať, podávať návrhy, žiadosti (oznámenia, podania a pod.) alebo ich brať späť, podávať riadne a mimoriadne opravné prostriedky, najmä vo vzťahu k:`);
-      if (d.kind === 'byt') add('li', `správcovi bytového domu – ${DOTS},`);
-      ['dodávateľovi vody', 'dodávateľovi elektrickej energie', 'dodávateľovi plynu', 'osobe uskutočňujúcej odvoz a likvidáciu odpadu', 'poskytovateľovi káblového televízneho pripojenia', 'poskytovateľovi telefonického pripojenia (pevné telefónne alebo internetové pripojenie)']
-        .forEach((x) => add('li', `${x} – ${DOTS},`));
-      manual.push('dodávatelia a správca');
+      if (d.kind === 'byt') add('li', `správcovi bytového domu – ${v('správca domu', F('manager_name'))},`);
+      ([['dodávateľovi vody', 'supplier_water'], ['dodávateľovi elektrickej energie', 'supplier_electricity'], ['dodávateľovi plynu', 'supplier_gas'], ['osobe uskutočňujúcej odvoz a likvidáciu odpadu', 'supplier_waste'], ['poskytovateľovi káblového televízneho pripojenia', 'supplier_tv'], ['poskytovateľovi telefonického pripojenia (pevné telefónne alebo internetové pripojenie)', 'supplier_phone']] as const)
+        .forEach(([x, k]) => add('li', `${x} – ${v(`dodávateľ: ${k.replace('supplier_', '')}`, F(k))},`));
       add('li', 'iným orgánom, spoločnostiam (inštitúciám), ktoré vykonávajú alebo majú vykonávať službu (služby), ktoré sa dotýkajú predmetnej nehnuteľnosti.');
       add('p', 'Splnomocnenec uvedené plnomocenstvo v plnom rozsahu prijíma a je povinný prihlásiť svoju osobu ako poberateľa, resp. prijímateľa/užívateľa služieb súvisiacich s užívaním nehnuteľnosti.');
     } else {
@@ -106,8 +116,7 @@ export function extraBlocks(d: ExtraData): PurchaseResult {
         'protokolárne odovzdal nehnuteľnosť kupujúcemu,',
         'konal a rokoval pred príslušnými orgánmi a osobami, uskutočňoval všetky právne úkony potrebné a spojené s prevodom nehnuteľnosti na tretiu osobu.',
       ].forEach((x) => add('li', pl ? x.replace('v mene splnomocniteľa', 'v mene splnomocniteľov') : x));
-      add('p', `${pl ? 'Splnomocnitelia udeľujú' : 'Splnomocniteľ udeľuje'} splnomocnencovi túto plnú moc najneskôr do ${SHORT}.`);
-      manual.push('platnosť plnomocenstva');
+      add('p', `${pl ? 'Splnomocnitelia udeľujú' : 'Splnomocniteľ udeľuje'} splnomocnencovi túto plnú moc najneskôr do ${v('platnosť plnomocenstva', F('validity_date'), SHORT)}.`);
       add('p', 'Splnomocnenec svojím podpisom potvrdzuje, že toto plnomocenstvo v plnom rozsahu prijíma.');
     }
     add('p', signLine);
@@ -124,17 +133,16 @@ export function extraBlocks(d: ExtraData): PurchaseResult {
     add('p', `IČO: ${v('IČO', br?.ico, SHORT)}, e-mail: ${v('e-mail kancelárie', br?.email, SHORT)}`);
     add('p', `v zastúpení makléra: ${v('maklér', d.brokerRep)}`);
     add('p', 'Obhliadka bola vykonaná so záujemcom:');
-    add('p', `Meno a priezvisko: ${DOTS}`);
-    add('p', `Bydlisko: ${DOTS}`);
-    add('p', `Tel. číslo: ${SHORT}, e-mail: ${DOTS}`);
-    manual.push('záujemca (všetky údaje)');
+    add('p', `Meno a priezvisko: ${v('záujemca – meno', F('visitor_name'))}`);
+    add('p', `Bydlisko: ${v('záujemca – bydlisko', F('visitor_address'))}`);
+    add('p', `Tel. číslo: ${v('záujemca – telefón', F('visitor_phone'), SHORT)}, e-mail: ${v('záujemca – e-mail', F('visitor_email'))}`);
     const prop = describeProperty({ lv: d.lv, kind: d.kind, mandate: d.mandate, address: street });
-    add('p', `Dňa ${v('dátum obhliadky', d.signDate, SHORT)} o ${SHORT} hod. vykonali zástupca realitnej kancelárie (maklér) a záujemca obhliadku nasledovnej nehnuteľnosti:`);
+    add('p', `Dňa ${v('dátum obhliadky', F('view_date') ?? d.signDate, SHORT)} o ${v('čas obhliadky', F('view_time'), SHORT)} hod. vykonali zástupca realitnej kancelárie (maklér) a záujemca obhliadku nasledovnej nehnuteľnosti:`);
     add('p', `Nehnuteľnosť: ${v('nehnuteľnosť', prop)}`);
     add('p', `Lokalita (ulica): ${v('ulica', street, DOTS)}${f.muni ? `, ${f.muni}` : ''}`);
     const areaTxt = d.mandate.areaM2 != null ? `výmera ${formatNumber(d.mandate.areaM2)} m²` : null;
     add('p', `Ďalšia charakteristika nehnuteľnosti: ${[areaTxt, d.ws?.rooms ? roomsSk(d.ws.rooms) : null].filter(Boolean).join(', ') || DOTS}`);
-    add('p', 'Dôvod obhliadky – záujem o:  ☐ kúpu    ☐ nájom');
+    add('p', `Dôvod obhliadky – záujem o:  ${F('interest') === 'kupa' ? '☒' : '☐'} kúpu    ${F('interest') === 'najom' ? '☒' : '☐'} nájom`);
     add('p', 'Záujemca potvrdzuje, že prijal informácie o nehnuteľnosti, ako aj o možnosti jej odkúpenia / nájmu.');
     add('p', 'Bol záujemca spokojný, ako mu maklér predstavil nehnuteľnosť?   ☐ Spokojný   ☐ Nespokojný   ☐ Neviem posúdiť');
     add('p', 'Máte záujem o kontaktovanie s ponukou iných nehnuteľností, ktoré má realitná kancelária v ponuke?   ☐ Áno a súhlasím so spracovaním svojich údajov na tento účel   ☐ Nie');
@@ -150,8 +158,7 @@ export function extraBlocks(d: ExtraData): PurchaseResult {
     const ba = muni != null && /^Bratislava/i.test(muni);
     const target = ba
       ? 'Magistrát hlavného mesta SR Bratislavy\noddelenie územného rozvoja mesta\nPrimaciálne nám. 1\nP. O. Box 192\n814 99 Bratislava 1'
-      : `Mesto / obec ${v('úrad', muni, DOTS)}\noddelenie územného plánovania (stavebný úrad)\n${DOTS}`;
-    if (!ba) manual.push('adresa úradu');
+      : `Mesto / obec ${v('úrad', muni, DOTS)}\noddelenie územného plánovania (stavebný úrad)\n${v('adresa úradu', F('office_address'))}`;
     add('p', `Žiadateľ: ${v('meno', d.seller.name)}, trvale bytom ${v('adresa', d.seller.address)}, tel. č.: ${v('telefón', d.seller.phone, SHORT)}`);
     add('p', target.replace(/\n/g, ' · '));
     add('p', `V ${v('miesto podpisu', signLoc, SHORT)} dňa ${v('dátum podpisu', d.signDate, SHORT)}`);

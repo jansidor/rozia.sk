@@ -564,6 +564,8 @@ export type StoredLv = Pick<LvData, 'lvNo' | 'district' | 'municipality' | 'cada
   /** Stav údajov výpisu (RRRR-MM-DD) a pri viacerých LV stav každého zvlášť. Migrácia 0073. */
   asOf?: string | null;
   asOfByLv?: { lvNo: string; asOf: string | null }[];
+  /** Ťarchy z časti C LV (a z poznámok) ako texty; prázdne pole = nič sa nenašlo. Chýba pri starších uloženiach. Migrácia 0083. */
+  encumbrances?: string[];
 };
 
 type DocKind = string | null | undefined;
@@ -608,6 +610,7 @@ const storedLvSchema = z.object({
   buildingShare: z.string().regex(/^\d{1,9}\/\d{1,9}$/).nullable().optional(),
   asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   asOfByLv: z.array(z.object({ lvNo: z.string().max(40), asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable() }).strict()).max(6).optional(),
+  encumbrances: z.array(z.string().max(400)).max(12).optional(),
 }).strict();
 
 export const toStoredLv = (full: LvData, fullIndex?: number, propertyType?: string | null): StoredLv => {
@@ -622,6 +625,8 @@ const storedLvOf = (lv: LvData, ownerIndex?: number, propertyType?: string | nul
   ...splitLvOf(lv, ownerIndex),
   asOf: lv.asOf ?? null,
   ...(lv.asOfByLv ? { asOfByLv: lv.asOfByLv.slice(0, 6) } : {}),
+  // Rodné čísla veriteľov a pod. sa z textov ťarchy nikdy neukladajú.
+  encumbrances: lv.encumbrances.slice(0, 12).map((e) => e.replace(/\b\d{6}\s*\/\s*\d{3,4}\b/g, '').replace(/\s{2,}/g, ' ').trim().slice(0, 400)).filter(Boolean),
 });
 
 /** Pozemok a stavba na rôznych LV: číslo LV a podiel klienta zvlášť (inak nič, dokumenty berú lvNo a ownerShare). */

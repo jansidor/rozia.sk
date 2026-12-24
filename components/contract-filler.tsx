@@ -1,0 +1,146 @@
+'use client';
+
+import { useId, useMemo, useState } from 'react';
+import { AlertTriangle, FileDown } from 'lucide-react';
+import { inputStyles } from '@/components/ui/field';
+import { VoiceCapture } from '@/components/voice-capture';
+import { SOURCE_LABEL, same, skDate, type Cand, type DocKey, type FieldDef, type Source } from '@/lib/crm/doc-fields';
+
+/**
+ * Jeden formulár pred stiahnutím zmluvy: každá hodnota je viditeľne označená zdrojom (LV, pracovný list, nábor, obchod, nahrávka, ručne).
+ * Ak sa dva zdroje líšia, pole ostane prázdne a maklér vyberie. Čo chýba, ostane vo Worde bodkované. Rodné čísla sa zadávajú len sem,
+ * idú len do Wordu a nikam sa neukladajú. Odoslanie je POST (hodnoty nejdú v adrese).
+ */
+export interface FillerRow { def: FieldDef; cands: Cand[] }
+
+const submit = 'inline-flex min-h-11 items-center gap-2 rounded-xl bg-green-950 px-5 font-semibold text-white hover:bg-green-900 disabled:cursor-not-allowed disabled:opacity-50';
+const badge = 'inline-flex items-center rounded-full px-2.5 py-0.5 text-base font-semibold ring-1 ring-inset';
+
+const initial = (rows: FillerRow[]) => {
+  const val: Record<string, string> = {}; const src: Record<string, Source | null> = {}; const cands: Record<string, Cand[]> = {};
+  for (const r of rows) {
+    cands[r.def.key] = r.cands;
+    val[r.def.key] = r.cands.length === 1 ? r.cands[0]!.value : '';
+    src[r.def.key] = r.cands.length === 1 ? r.cands[0]!.source : null;
+  }
+  return { val, src, cands };
+};
+
+export function ContractFiller({ id, doc, rows, sellers, today, voiceTitle }: { id: string; doc: DocKey; rows: FillerRow[]; sellers: number; today: string; voiceTitle: string }) {
+  const uid = useId();
+  const init = useMemo(() => initial(rows), [rows]);
+  const [val, setVal] = useState(init.val);
+  const [src, setSrc] = useState(init.src);
+  const [cands, setCands] = useState(init.cands);
+  const [voiceMsg, setVoiceMsg] = useState('');
+
+  const visible = (d: FieldDef) => !d.when || d.when.in.includes(val[d.when.key] ?? '');
+  const shown = rows.filter((r) => visible(r.def));
+  const conflictOf = (k: string) => (cands[k]?.length ?? 0) > 1 && !(val[k] ?? '').trim();
+  const conflicts = shown.filter((r) => conflictOf(r.def.key));
+  const missing = shown.filter((r) => !(val[r.def.key] ?? '').trim() && !conflictOf(r.def.key));
+
+  const edit = (k: string, v: string) => { setVal((s) => ({ ...s, [k]: v })); setSrc((s) => ({ ...s, [k]: v.trim() ? 'rucne' : null })); };
+  const pick = (k: string, c: Cand) => { setVal((s) => ({ ...s, [k]: c.value })); setSrc((s) => ({ ...s, [k]: c.source })); };
+
+  /** Hlas dopĺňa len prázdne polia; ak sa líši od hodnoty, ktorú už pole má, vznikne konflikt a vyberá maklér. */
+  const applyVoice = (values: Record<string, string | string[]>) => {
+    let added = 0; let clashes = 0;
+    const nv = { ...val }; const ns = { ...src }; const nc = { ...cands };
+    for (const [k, raw] of Object.entries(values)) {
+      const def = rows.find((r) => r.def.key === k)?.def;
+      const v = Array.isArray(raw) ? raw[0] : raw;
+      if (!def || def.sensitive || !v) continue;
+      const cur = nv[k] ?? '';
+      const existing = nc[k] ?? [];
+      if (!cur.trim() && existing.length <= 1) { nv[k] = v; ns[k] = 'hlas'; added += 1; continue; }
+      if (cur.trim() && same(cur, v)) continue;
+      if (!existing.some((c) => same(c.value, v))) {
+        const base: Cand[] = existing.length ? existing : cur.trim() ? [{ value: cur, source: ns[k] ?? 'rucne' }] : [];
+        nc[k] = [...base, { value: v, source: 'hlas' }];
+        nv[k] = ''; ns[k] = null; clashes += 1;
+      }
+    }
+    setVal(nv); setSrc(ns); setCands(nc);
+    setVoiceMsg(`Z nahrávky sa doplnilo ${added} údajov${clashes ? `, ${clashes} sa líši od toho, čo už Rozia vie. Vyberte správnu hodnotu.` : '.'} Skontrolujte ich nižšie.`);
+  };
+
+  const groups = [...new Set(shown.map((r) => r.def.group))];
+  return (
+    <div className="mt-3 space-y-4">
+      <VoiceCapture
+        endpoint={`/crm/nabory/${id}/zmluvy/hlas/`}
+        extra={{ doc, sellers: String(sellers) }}
+        title={`Nadiktovať údaje: ${voiceTitle}`}
+        lead="Nahovorte napríklad kupujúceho, cenu, zálohu, úschovu a lehoty. Rozia záznam prepíše a vyplní len to, čo je jasne povedané. Rodné čísla ani čísla účtov nenahovárajte, zadáte ich nižšie."
+        hint="Údaj z nahrávky sa nikdy nepoužije bez vašej kontroly. Ak sa líši od údaja z LV alebo náboru, vyberiete správny."
+        onResult={(values) => applyVoice(values)}
+      />
+      {voiceMsg && <p role="status" className="rounded-xl bg-info-bg p-3">{voiceMsg}</p>}
+
+      <form method="post" action={`/crm/nabory/${id}/zmluvy/vytvorit/`} className="space-y-5">
+        <input type="hidden" name="doc" value={doc} />
+        <input type="hidden" name="sellers" value={sellers} />
+        <p className="rounded-xl bg-green-50 p-3 text-base">
+          {conflicts.length > 0
+            ? <><strong>Vyberte správnu hodnotu pri {conflicts.length} {conflicts.length === 1 ? 'údaji' : 'údajoch'}</strong> (zdroje sa líšia). </>
+            : null}
+          {missing.length > 0 ? <>Chýba {missing.length} údajov, vo Worde ostanú bodkované. </> : <>Všetky údaje sú vyplnené. </>}
+          Pod každým poľom vidíte, odkiaľ hodnota je.
+        </p>
+        {groups.map((g) => (
+          <fieldset key={g} className="rounded-xl border border-subtle p-3 sm:p-4">
+            <legend className="px-1 text-lg font-semibold">{g}</legend>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {shown.filter((r) => r.def.group === g).map(({ def }) => {
+                const k = def.key; const fid = `${uid}-${k}`; const conflict = conflictOf(k); const empty = !(val[k] ?? '').trim();
+                const s = src[k];
+                return (
+                  <div key={k} className={def.key === 'encumbrances' ? 'sm:col-span-2' : ''}>
+                    <label htmlFor={fid} className="mb-1.5 block text-base font-medium">{def.label}</label>
+                    {conflict && (
+                      <div role="group" aria-label={`Vyberte hodnotu: ${def.label}`} className="mb-2 space-y-1.5 rounded-xl bg-warning-bg p-2 ring-1 ring-warning">
+                        <p className="flex items-center gap-2 text-base font-semibold"><AlertTriangle aria-hidden className="size-5" /> Zdroje sa líšia, vyberte:</p>
+                        {(cands[k] ?? []).map((c) => (
+                          <label key={c.source + c.value} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg bg-white px-3 ring-1 ring-subtle">
+                            <input type="radio" name={`${uid}-pick-${k}`} onChange={() => pick(k, c)} className="size-5 accent-green-950" />
+                            <span><strong>{c.value}</strong> <span className="text-muted">({SOURCE_LABEL[c.source]})</span></span>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                    {def.kind === 'choice' ? (
+                      <select id={fid} name={`f_${k}`} value={val[k] ?? ''} onChange={(e) => edit(k, e.target.value)} className={inputStyles}>
+                        <option value="">— nevybrané (ostane bodkované) —</option>
+                        {def.options!.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
+                      </select>
+                    ) : (
+                      <input
+                        id={fid} name={`f_${k}`} value={val[k] ?? ''} onChange={(e) => edit(k, e.target.value)}
+                        type={def.kind === 'date' ? 'date' : def.kind === 'time' ? 'time' : 'text'}
+                        inputMode={def.kind === 'money' || def.kind === 'number' ? 'decimal' : def.kind === 'int' ? 'numeric' : undefined}
+                        placeholder={def.placeholder} maxLength={def.kind === 'text' ? 200 : 40}
+                        autoComplete="off" data-voice={s === 'hlas' ? '1' : undefined} className={inputStyles}
+                      />
+                    )}
+                    <p className="mt-1 text-base">
+                      {conflict ? <span className={`${badge} bg-warning-bg text-green-950 ring-warning`}>Treba vybrať</span>
+                        : empty ? <span className={`${badge} bg-white text-muted ring-subtle`}>Chýba, ostane bodkované</span>
+                          : s ? <span className={`${badge} ${s === 'hlas' ? 'bg-info-bg' : 'bg-green-50'} text-green-950 ring-subtle`}>{SOURCE_LABEL[s][0]!.toUpperCase() + SOURCE_LABEL[s].slice(1)}</span> : null}
+                      {def.kind === 'date' && !empty && skDate(val[k]) ? <span className="ml-2 text-muted">{skDate(val[k])}</span> : null}
+                      {def.hint && <span className="ml-2 text-muted">{def.hint}</span>}
+                      {k === 'encumbrances' && cands[k]?.[0]?.value === 'žiadne' && s === 'lv' ? <span className="ml-2 text-muted">V časti C sme nič nenašli. Overte na aktuálnom LV.</span> : null}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </fieldset>
+        ))}
+        <p className="text-muted">Rodné čísla a doklady totožnosti sa len vložia do Wordu. Rozia ich neukladá ani nezapisuje do logov, po stiahnutí zmiznú. Dátumy: {today.split('-').reverse().join('. ')} je dnes.</p>
+        <button type="submit" disabled={conflicts.length > 0} className={submit}><FileDown aria-hidden className="size-5" /> Stiahnuť Word</button>
+        {conflicts.length > 0 && <p role="status" className="text-base">Najprv vyberte správnu hodnotu pri označených poliach, Rozia nehádže.</p>}
+      </form>
+    </div>
+  );
+}

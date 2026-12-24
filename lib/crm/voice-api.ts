@@ -1,5 +1,6 @@
 import 'server-only';
 import {
+  CONTRACT_SYSTEM, CONTRACT_TOOL, contractPrompt, type ContractVoiceField,
   EXTRACTION_SYSTEM, EXTRACTION_TOOL, MAX_AUDIO_BYTES, MAX_TRANSCRIPT_CHARS, NEW_MANDATE_SYSTEM, NEW_MANDATE_TOOL, detectAudio, extractionPrompt, newMandatePrompt,
   redactPersonalNumbers, sanitizeExtraction, sanitizeNewMandate, type NewMandateDraft,
 } from './voice';
@@ -92,6 +93,23 @@ export async function extractNewMandate(transcript: string, key: string, doFetch
   const json = (await res.json()) as { content?: { type: string; name?: string; input?: { values?: unknown } }[] };
   const block = (json.content ?? []).find((c) => c.type === 'tool_use' && c.name === NEW_MANDATE_TOOL.name);
   return sanitizeNewMandate(block?.input?.values);
+}
+
+/** Z prepisu vytiahne surové hodnoty polí zmluvy (Claude, nástroj fill_contract); prísnu kontrolu robí sanitizeVoiceFields. */
+export async function extractContractValues(fields: ContractVoiceField[], transcript: string, todayIso: string, key: string, doFetch: Fetch = fetch): Promise<unknown> {
+  const res = await doFetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: anthropicHeaders(key),
+    body: JSON.stringify({
+      model: EXTRACT_MODEL(), max_tokens: 2000, system: CONTRACT_SYSTEM,
+      tools: [CONTRACT_TOOL], tool_choice: { type: 'tool', name: CONTRACT_TOOL.name },
+      messages: [{ role: 'user', content: contractPrompt(fields, transcript.slice(0, MAX_TRANSCRIPT_CHARS), todayIso) }],
+    }),
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (!res.ok) throw new Error(await extractError(res));
+  const json = (await res.json()) as { content?: { type: string; name?: string; input?: { values?: unknown } }[] };
+  return (json.content ?? []).find((c) => c.type === 'tool_use' && c.name === CONTRACT_TOOL.name)?.input?.values;
 }
 
 export type TranscriptResult = { transcript: string } | { error: string; status: number };

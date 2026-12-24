@@ -74,7 +74,7 @@ describe('generátor: nájomná zmluva', () => {
     expect(t).toContain('byt č. 15');
     expect(t).toContain('V Ružomberku dňa 24. 12. 2026');
     expect(r.manual).toContain('nájomca (všetky údaje)');
-    expect(r.manual).toContain('IBAN a splatnosť nájomného');
+    expect(r.manual).toContain('IBAN prenajímateľa');
   });
   it('doba určitá s koncom', () => {
     expect(text(lease({ end: '31. 1. 2028' }).blocks)).toContain('na dobu určitú, od 1. 2. 2027 do 31. 1. 2028');

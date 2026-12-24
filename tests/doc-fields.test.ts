@@ -1,0 +1,157 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { purchaseBlocks, type PurchaseData } from '../lib/crm/purchase';
+import { leaseBlocks } from '../lib/crm/lease';
+import { extraBlocks } from '../lib/crm/extra-docs';
+import { buildRows, collectCands, defaultValue, fieldsFor, isConflict, readFormFields, sanitizeVoiceFields, voiceKeys, type FieldCtx } from '../lib/crm/doc-fields';
+import { contractPrompt, CONTRACT_SYSTEM } from '../lib/crm/voice';
+import { parseStoredLv, toStoredLv, type LvData } from '../lib/crm/lv';
+
+// Vymyslené prípady.
+const byt = { lvNo: '1500', district: 'Ružomberok', municipality: 'RUŽOMBEROK', cadastralArea: 'Ružomberok', parcels: [{ register: 'C' as const, number: '10/3', areaM2: 400, kind: 'Zastavané plochy a nádvoria' }], buildings: [{ supisne: '12', parcel: '10/3', description: 'bytový dom' }], units: [{ entrance: '2', floor: '3', number: '15', commonShare: '3200/100000' }], ownerShare: '1/1', ownerCount: 1 };
+const P = (name: string) => ({ name, address: 'Hlavná 1, Ružomberok', phone: null, email: null, birthDate: '1. 1. 1980' });
+const text = (b: { text: string }[]) => b.map((x) => x.text).join('\n');
+const ctx = (over: Partial<FieldCtx> = {}): FieldCtx => ({ doc: 'kupna', todayIso: '2026-12-24', askingPrice: 120000, salePrice: null, areaMandate: 64.5, areaWorksheet: 64.5, lv: byt, contractDue: null, brokerCity: 'Ružomberok', sellerCount: 1, sellerNames: ['Eva Vzorová'], ...over });
+const pur = (fields: Record<string, string>, over: Partial<PurchaseData> = {}) => purchaseBlocks({ kind: 'byt', sellers: [P('Eva Vzorová')], lv: byt, ws: null, mandate: { lvNo: null, parcelNo: null, areaM2: 64.5 }, price: 120000, deposit: 5000, payment: 'uschova', signPlace: 'Ružomberok', signDate: '24. 12. 2026', fields, ...over });
+
+describe('zdroje a konflikty', () => {
+  it('rovnaká cena z náboru a obchodu nie je konflikt, rôzna áno (pole ostane prázdne)', () => {
+    const ok = buildRows(ctx({ salePrice: 120000 })).find((r) => r.def.key === 'price')!;
+    expect(isConflict(ok)).toBe(false);
+    expect(defaultValue(ok)).toBe('120000');
+    const bad = buildRows(ctx({ salePrice: 115000 })).find((r) => r.def.key === 'price')!;
+    expect(isConflict(bad)).toBe(true);
+    expect(defaultValue(bad)).toBe('');
+    expect(bad.cands.map((c) => c.source)).toEqual(['nabor', 'obchod']);
+  });
+  it('výmera z náboru a pracovného listu: líšia sa → konflikt', () => {
+    const r = buildRows(ctx({ areaWorksheet: 62 })).find((x) => x.def.key === 'area')!;
+    expect(isConflict(r)).toBe(true);
+    expect(r.cands.map((c) => c.source)).toEqual(['nabor', 'pracovny-list']);
+  });
+  it('ťarchy z LV: uložené „nič“ → žiadne (LV); chýba kľúč → bez kandidáta; zoznam → text', () => {
+    expect(collectCands(ctx({ lv: { ...byt, encumbrances: [] } })).encumbrances).toEqual([{ value: 'žiadne', source: 'lv' }]);
+    expect(collectCands(ctx()).encumbrances).toBeUndefined();
+    expect(collectCands(ctx({ lv: { ...byt, encumbrances: ['Záložné právo v prospech banky X'] } })).encumbrances![0]!.value).toContain('Záložné právo');
+  });
+  it('miesto podpisu z LV, dátum dnes, alebo termín z obchodu', () => {
+    expect(collectCands(ctx()).sign_place).toEqual([{ value: 'Ružomberku', source: 'lv' }]);
+    expect(collectCands(ctx()).sign_date).toEqual([{ value: '2026-12-24', source: 'predvolene' }]);
+    expect(collectCands(ctx({ contractDue: '2027-01-15' })).sign_date).toEqual([{ value: '2027-01-15', source: 'obchod' }]);
+  });
+  it('rodné čísla nemajú žiadneho kandidáta a nie sú v hlase', () => {
+    const rows = buildRows(ctx({ sellerCount: 2 }));
+    const rc = rows.filter((r) => r.def.key.endsWith('_rc'));
+    expect(rc.length).toBe(3);
+    expect(rc.every((r) => r.def.sensitive && r.cands.length === 0)).toBe(true);
+    for (const d of ['kupna', 'najom', 'plnomocenstvo-energie', 'plnomocenstvo-prevod', 'obhliadka', 'upi'] as const) {
+      const keys = voiceKeys(d, { sellerCount: 2 });
+      expect(keys.filter((k) => /_rc$|_doc$|iban/i.test(k))).toEqual([]);
+    }
+  });
+});
+
+describe('hlas: kontrola odpovede modelu', () => {
+  it('prepustí platné hodnoty, zahodí citlivé, neplatné a neznáme', () => {
+    const out = sanitizeVoiceFields('kupna', {
+      buyer_name: 'Ján Kupujúci', buyer_rc: '800101/1234', seller_iban: 'SK1234567890123456789012', price: '118 500,50', payment: 'uver', bank: 'Banka X',
+      loan_amount: '90000', own_funds_deadline: '2027-02-10', loan_proof_deadline: '31.12.2026', loan_withdraw_days: '30', filing_days: 'veľa', fee: 'nikto',
+      buyer_phone: '0900 123 456', hack: 'x', escrow_agent: 'Advokát 800101/1234',
+    });
+    expect(out).toMatchObject({ buyer_name: 'Ján Kupujúci', price: '118500,50', payment: 'uver', bank: 'Banka X', loan_amount: '90000', own_funds_deadline: '2027-02-10', loan_withdraw_days: '30' });
+    expect(out.buyer_rc).toBeUndefined();
+    expect(out.seller_iban).toBeUndefined();
+    expect(out.loan_proof_deadline).toBeUndefined();
+    expect(out.filing_days).toBeUndefined();
+    expect(out.fee).toBeUndefined();
+    expect(out.hack).toBeUndefined();
+    expect(out.escrow_agent).toBeUndefined();
+    expect(out.buyer_phone).toBeUndefined();
+  });
+  it('nejasný prepis (prázdne hodnoty) nevyplní nič', () => {
+    expect(sanitizeVoiceFields('kupna', { buyer_name: '', price: 'asi nejaká cena', escrow_deadline: '2027-02-30' })).toEqual({});
+    expect(sanitizeVoiceFields('kupna', null)).toEqual({});
+  });
+  it('zadanie pre model zakazuje rodné čísla a IBAN a neponúka citlivé polia', () => {
+    expect(CONTRACT_SYSTEM).toMatch(/NIKDY neuvádzaj rodné čísla/);
+    const prompt = contractPrompt(fieldsFor('kupna', { sellerCount: 1 }).filter((f) => f.voice && !f.sensitive), 'text', '2026-12-24');
+    expect(prompt).not.toMatch(/buyer_rc|seller1_rc|seller_iban/);
+    expect(prompt).toContain('buyer_name');
+  });
+  it('čas obhliadky a výber voľby', () => {
+    expect(sanitizeVoiceFields('obhliadka', { view_time: '14.30', interest: 'najom', view_date: '2026-12-28', visitor_name: 'Ivan Záujemca' })).toEqual({ view_time: '14:30', interest: 'najom', view_date: '2026-12-28', visitor_name: 'Ivan Záujemca' });
+  });
+});
+
+describe('formulár: čítanie hodnôt', () => {
+  const get = (m: Record<string, string>) => (n: string) => m[n] ?? null;
+  it('dátumy na d. m. rrrr, skryté polia pri inej úhrade zahodí', () => {
+    const f = readFormFields('kupna', get({ f_payment: 'uschova', f_escrow_deadline: '2027-02-10', f_seller_iban: 'SK00', f_bank: 'X', f_price: '120 000', f_sign_date: '2026-12-24', f_deposit: 'abc' }));
+    expect(f).toMatchObject({ payment: 'uschova', escrow_deadline: '10. 2. 2027', price: '120000', sign_date: '24. 12. 2026' });
+    expect(f.seller_iban).toBeUndefined();
+    expect(f.bank).toBeUndefined();
+    expect(f.deposit).toBeUndefined();
+  });
+});
+
+describe('generátory s hodnotami z formulára', () => {
+  const full = { buyer_name: 'Ján Kupujúci', buyer_birth: '2. 3. 1985', buyer_rc: '850302/0001', buyer_citizenship: 'slovenská', buyer_marital: 'ženatý', buyer_address: 'Dlhá 5, Martin', buyer_email: 'jan@example.test', buyer_phone: '0900111222', seller1_rc: '800101/1234', seller1_citizenship: 'slovenská', seller1_marital: 'vydatá', encumbrances: 'žiadne', reservation_date: '1. 12. 2026', escrow_agent: 'JUDr. Vzorový, advokát', escrow_deadline: '10. 2. 2027', filing_by: 'kupujuci', filing_days: '5', handover_days: '7', copies: '4' };
+  it('kúpna zmluva: všetko vyplnené, nič neostane v zozname ručne okrem nenahraditeľného', () => {
+    const r = pur(full);
+    const t = text(r.blocks);
+    for (const x of ['Ján Kupujúci', '850302/0001', '800101/1234', 'JUDr. Vzorový', '10. 2. 2027', '1. 12. 2026', 'ženatý', 'vydatá', '7 dní']) expect(t).toContain(x);
+    expect(r.manual).not.toContain('ťarchy z časti C LV');
+    expect(r.manual.join('|')).not.toMatch(/kupujúci|rodné/);
+    expect(t).not.toMatch(/rodné číslo: \.{5,}/);
+  });
+  it('ťarchy: „žiadne“ a zoznam sa líšia vetou, chýbajúce ostane bodkované', () => {
+    const none = text(pur({ ...full, encumbrances: 'žiadne' }).blocks);
+    const some = text(pur({ ...full, encumbrances: 'Záložné právo banky X' }).blocks);
+    expect(some).toContain('okrem týchto: Záložné právo banky X');
+    expect(none).not.toContain('okrem týchto');
+    const miss = pur({ ...full, encumbrances: '' });
+    expect(miss.manual).toContain('ťarchy z časti C LV');
+  });
+  it('bez hodnôt ostáva všetko bodkované a v zozname ručne', () => {
+    const r = pur({});
+    expect(r.manual).toEqual(expect.arrayContaining(['ťarchy z časti C LV']));
+    expect(text(r.blocks)).toMatch(/rodné číslo: \.{5,}/);
+  });
+  it('nájomná zmluva s nájomcom a IBAN', () => {
+    const r = leaseBlocks({ kind: 'byt', landlords: [P('Eva Vzorová')], lv: byt, ws: null, mandate: { lvNo: null, parcelNo: null, areaM2: 52 }, rent: 650, services: 90, deposit: 1300, start: '1. 2. 2027', end: null, signPlace: 'Ružomberok', signDate: '24. 12. 2026', fields: { tenant_name: 'Mária Nájomníčka', tenant_rc: '900505/1111', lessor_iban: 'SK3112000000198742637541', pay_day: '5', notice_months: '3', smoking: 'zakazane', encumbrances: 'žiadne', copies: '2' } });
+    const t = text(r.blocks);
+    for (const x of ['Mária Nájomníčka', '900505/1111', 'SK3112000000198742637541', 'do 5. dňa', 'Výpovedná doba je 3 mesiace', 'zakázané']) expect(t).toContain(x);
+    expect(t).not.toMatch(/okrem|s výnimkou: \.\./);
+  });
+  it('plnomocenstvo: splnomocnenec, doklady a dodávatelia', () => {
+    const e = extraBlocks({ doc: 'plnomocenstvo-energie', kind: 'byt', seller: P('Eva Vzorová'), lv: byt, mandate: { lvNo: null, parcelNo: null, areaM2: null }, address: null, signPlace: 'Ružomberok', signDate: '24. 12. 2026', fields: { agent_name: 'Ján Kupujúci', agent_birth: '2. 3. 1985', agent_address: 'Dlhá 5, Martin', agent_doc: 'OP AB123456', seller1_rc: '800101/1234', seller1_citizenship: 'slovenská', seller1_doc: 'OP CD654321', supplier_water: 'Vodárne X', manager_name: 'Správca s.r.o.', transfer_date: '15. 1. 2027' } });
+    const t = text(e.blocks);
+    for (const x of ['Ján Kupujúci', 'OP AB123456', '800101/1234', 'OP CD654321', 'Vodárne X', 'Správca s.r.o.', '15. 1. 2027']) expect(t).toContain(x);
+  });
+  it('obhliadka: záujemca a čas, voľba záujmu', () => {
+    const e = extraBlocks({ doc: 'obhliadka', kind: 'byt', seller: P('Eva Vzorová'), lv: byt, mandate: { lvNo: null, parcelNo: null, areaM2: 64 }, address: null, signPlace: 'Ružomberok', signDate: '24. 12. 2026', fields: { visitor_name: 'Ivan Záujemca', view_time: '14:30', interest: 'kupa', view_date: '28. 12. 2026' } });
+    const t = text(e.blocks);
+    expect(t).toContain('Ivan Záujemca');
+    expect(t).toContain('28. 12. 2026 o 14:30 hod.');
+    expect(t).toContain('☒ kúpu');
+  });
+});
+
+describe('ťarchy v LV a migrácia 0083', () => {
+  const lvFull = (encumbrances: string[]): LvData => ({
+    lvNo: '1500', district: 'Ružomberok', municipality: 'RUŽOMBEROK', cadastralArea: 'Ružomberok', parcels: [], buildings: [], units: [], owners: [{ name: 'Eva Vzorová', share: '1/1' } as never], encumbrances, hasPlomba: false, warnings: [],
+  } as unknown as LvData);
+  it('ukladá sa a prežije overenie, rodné číslo veriteľa sa vymaže', () => {
+    const s = toStoredLv(lvFull(['Záložné právo v prospech Banky X, veriteľ 800101/1234']));
+    expect(s.encumbrances).toEqual(['Záložné právo v prospech Banky X, veriteľ']);
+    expect(parseStoredLv(JSON.stringify(s))?.encumbrances).toHaveLength(1);
+    expect(parseStoredLv(JSON.stringify(toStoredLv(lvFull([]))))?.encumbrances).toEqual([]);
+  });
+  it('SQL povolí pole a ponechá kontrolu rodných čísel', () => {
+    const sql = readFileSync('supabase/migrations/0083_lv_encumbrances.sql', 'utf8');
+    expect(sql).toContain("'asOfByLv', 'encumbrances')");
+    expect(sql).toContain("jsonb_array_length(p -> 'encumbrances') > 12");
+    expect(sql).toContain('Rodné číslo');
+    expect(sql).toContain("'ownerCount'");
+  });
+});
