@@ -6,7 +6,7 @@ import { eurText, type PitchDoc } from '@/lib/crm/pitch';
  * Štýly sú v dokumente, aby vyzeral rovnako na obrazovke, pri tlači aj v PDF z iPhonu (PrintButton). Písmo nie je pod 16 px.
  */
 const CSS = `
-.pitch{--navy:#16226b;--blue:#2f6fde;--accent:#6fa8ff;--ink:#1b2236;--muted:#4b5468;--line:#dde3f0;font-family:var(--font-sans,'Inter Variable',system-ui,sans-serif);font-size:16px;line-height:1.5;color:var(--ink);max-width:794px;margin:0 auto}
+.pitch{--navy:#16226b;--blue:#2f6fde;--accent:#6fa8ff;--red:#d32f4a;--ink:#1b2236;--muted:#4b5468;--line:#dde3f0;font-family:var(--font-sans,'Inter Variable',system-ui,sans-serif);font-size:16px;line-height:1.5;color:var(--ink);max-width:794px;margin:0 auto}
 .pitch *{box-sizing:border-box}
 .pitch h1,.pitch h2,.pitch h3,.pitch p,.pitch ol,.pitch dl,.pitch dd{margin:0;padding:0}
 .pitch h1,.pitch h2,.pitch h3,.pitch-top{font-family:var(--font-display,'Plus Jakarta Sans Variable',var(--font-sans,system-ui),sans-serif)}
@@ -14,12 +14,12 @@ const CSS = `
 .pitch-head{background:linear-gradient(135deg,#16226b 0%,#1f3a9a 100%);color:#fff;padding:28px 40px 40px;position:relative;overflow:hidden}
 .pitch-head svg.deco{position:absolute;right:-10px;bottom:-6px;opacity:.95}
 .pitch-head,.pitch-top,.pitch-band,.pitch-foot{flex-shrink:0}
-.pitch-top{background:#fff;padding:20px 40px 18px;border-bottom:4px solid var(--accent)}
+.pitch-top{background:#fff;padding:14px 40px 12px;border-bottom:4px solid var(--red)}
 .pitch-head h1{font-size:34px;line-height:1.15;margin-top:0;font-weight:800;max-width:70%}
 .pitch-head p{margin-top:8px;color:#cfdcff}
 .pitch-body{padding:24px 40px;flex:1;display:flex;flex-direction:column;gap:18px}
 .pitch h2{font-size:21px;font-weight:800;color:var(--navy);display:flex;align-items:center;gap:10px}
-.pitch h2::before{content:'';width:8px;height:22px;border-radius:3px;background:var(--accent)}
+.pitch h2::before{content:'';width:8px;height:22px;border-radius:3px;background:var(--red)}
 .pitch-facts{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
 .pitch-facts div{background:#f3f6fd;border-radius:10px;padding:10px 16px;border-left:5px solid var(--blue)}
 .pitch-facts dt{color:var(--muted)}
@@ -45,7 +45,7 @@ const CSS = `
 .pitch-steps h3 em{font-style:normal;color:var(--muted);font-size:16px;font-weight:700}
 .pitch-steps p{color:var(--muted)}
 .pitch p.pitch-note{color:var(--muted);background:#f3f6fd;border-radius:10px;padding:10px 16px}
-.pitch-terms{border-left:5px solid var(--accent);padding:6px 0 6px 16px}
+.pitch-terms{border-left:5px solid var(--red);padding:6px 0 6px 16px}
 .pitch-band{background:var(--navy);color:#fff;padding:18px 40px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
 .pitch-band b{font-size:19px;font-family:var(--font-display,inherit)}
 .pitch-band span{display:inline-flex;align-items:center;gap:8px;margin-left:18px}
@@ -70,11 +70,11 @@ const STEP_ICONS: { Icon: LucideIcon; color: string }[] = [
   { Icon: BadgeCheck, color: '#16226b' },
 ];
 
-function Brand() {
+function Brand({ src, height }: { src: string; height: number }) {
   return (
     <div className="pitch-top">
       {/* eslint-disable-next-line @next/next/no-img-element -- logo firmy NajBývanie z public/, PDF z prehliadača */}
-      <img src="/najbyvanie-logo.png" alt="NajBývanie" height={50} style={{ height: 50, width: 'auto', display: 'block' }} />
+      <img src={src} alt="NajBývanie" height={height} style={{ height, width: 'auto', display: 'block' }} />
     </div>
   );
 }
@@ -101,7 +101,7 @@ export function PitchDocument({ doc }: { doc: PitchDoc }) {
     <article className="pitch" aria-label="Podklad pre majiteľa nehnuteľnosti">
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
       <section className="pitch-page">
-        <Brand />
+        <Brand src={doc.logoSrc} height={doc.logoTall ? 96 : 60} />
         <header className="pitch-head">
           <h1>{doc.title}</h1>
           <p>Odhad ceny, postup predaja a váš maklér · {doc.dateText}</p>
@@ -145,7 +145,7 @@ export function PitchDocument({ doc }: { doc: PitchDoc }) {
       </section>
 
       <section className="pitch-page">
-        <Brand />
+        <Brand src={doc.logoSrc} height={doc.logoTall ? 64 : 52} />
         <header className="pitch-head" style={{ padding: '20px 40px 26px' }}>
           <h1 style={{ marginTop: 0, fontSize: 28, maxWidth: '100%' }}>Ako prebieha predaj</h1>
           <p>Sedem krokov od dohody po uzavretie obchodu</p>

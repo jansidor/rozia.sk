@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { buildPitch, estimateText, parsePitchOptions, PITCH_STEPS } from '../lib/crm/pitch';
+import { buildPitch, seasonalLogo, estimateText, parsePitchOptions, PITCH_STEPS } from '../lib/crm/pitch';
 import { STEP_COUNT } from '../lib/crm/deal';
 
-const base = { propertyLabel: 'Byt', locality: 'Ružomberok', address: 'Ukážková 1', areaM2: 62.5, estimateLow: 140000, estimateHigh: 155000, broker: { name: 'Ukážkový Maklér', phone: null, email: 'x@example.sk' }, options: { intro: '', experience: '', terms: '' }, date: new Date('2026-12-24T10:00:00Z') };
+const base = { propertyLabel: 'Byt', locality: 'Ružomberok', address: 'Ukážková 1', areaM2: 62.5, estimateLow: 140000, estimateHigh: 155000, broker: { name: 'Ukážkový Maklér', phone: null, email: 'x@example.sk' }, options: { intro: '', experience: '', terms: '', logo: 'auto' as const }, date: new Date('2026-12-24T10:00:00Z') };
 
 describe('podklad na získanie náboru', () => {
   it('má toľko krokov ako obchod v Rozii', () => expect(PITCH_STEPS).toHaveLength(STEP_COUNT));
@@ -22,6 +22,16 @@ describe('podklad na získanie náboru', () => {
     expect(d.broker.phone).toBeNull();
     expect(d.broker.experience).toBe('');
     expect(d.terms).toBe('');
+  });
+  it('logo podľa obdobia', () => {
+    expect(parsePitchOptions({ logo: 'x' }).logo).toBe('auto');
+    expect(parsePitchOptions({ logo: 'vianoce' }).logo).toBe('vianoce');
+    expect(seasonalLogo(new Date('2026-12-24T10:00:00Z'))).toBe('vianoce');
+    expect(seasonalLogo(new Date('2027-01-06T10:00:00Z'))).toBe('vianoce');
+    expect(seasonalLogo(new Date('2027-01-07T10:00:00Z'))).toBe('zakladne');
+    expect(seasonalLogo(new Date('2026-07-01T10:00:00Z'))).toBe('zakladne');
+    expect(buildPitch({ ...base, date: new Date('2026-07-01T10:00:00Z') }).logoSrc).toBe('/najbyvanie-logo.png');
+    expect(buildPitch({ ...base, options: { ...base.options, logo: 'zakladne' } }).logoSrc).toBe('/najbyvanie-logo.png');
   });
   it('texty z adresy sa očistia a skrátia', () => {
     const o = parsePitchOptions({ predstavenie: '<b>Ahoj</b>\u0007' + 'a'.repeat(900), prax: ['jeden', 'dva'] });

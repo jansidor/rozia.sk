@@ -6,7 +6,7 @@ import { PageTitle, one } from '@/components/crm-ui';
 import { Button } from '@/components/ui/button';
 import { PrintButton } from '@/components/print-button';
 import { PitchDocument } from '@/components/pitch-document';
-import { PITCH_INTRO_MAX, PITCH_LINE_MAX, buildPitch, parsePitchOptions } from '@/lib/crm/pitch';
+import { PITCH_LOGOS, PITCH_INTRO_MAX, PITCH_LINE_MAX, buildPitch, parsePitchOptions } from '@/lib/crm/pitch';
 import { propertyTypeLabel } from '@/lib/crm/mandate';
 import { localityName } from '@/lib/localities';
 import { signedUrls } from '@/lib/crm/service';
@@ -63,6 +63,12 @@ export default async function PitchPage({ params, searchParams }: { params: Prom
           <div>
             <label htmlFor="podmienky" className="mb-1.5 block text-base font-medium">Podmienky spolupráce (voliteľné)</label>
             <input id="podmienky" name="podmienky" maxLength={PITCH_LINE_MAX} defaultValue={options.terms} className={input} />
+          </div>
+          <div>
+            <label htmlFor="logo" className="mb-1.5 block text-base font-medium">Logo</label>
+            <select id="logo" name="logo" defaultValue={options.logo} className={input}>
+              {Object.entries(PITCH_LOGOS).map(([k, l]) => <option key={k} value={k}>{l.label}</option>)}
+            </select>
           </div>
           <div className="flex flex-wrap gap-3">
             <Button type="submit" variant="secondary">Obnoviť náhľad</Button>
