@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Banknote, BarChart3, ChevronDown, Bell, BookOpen, Building2, CalendarDays, Hourglass, ClipboardList, Coins, FileCheck2, FileMinus, FileSpreadsheet, FileText, FolderOpen,
-  HelpCircle, Inbox, KanbanSquare, LayoutDashboard, ListChecks, Mail, Megaphone, Menu, NotebookPen, ReceiptText, Settings,
+  Flag, HelpCircle, Inbox, KanbanSquare, LayoutDashboard, ListChecks, Mail, Megaphone, Menu, NotebookPen, ReceiptText, Settings,
   Scale, ShieldCheck, TrendingUp, Users, UserRound, X, type LucideIcon,
 } from 'lucide-react';
 import mark from '@/public/logo-mark.png';
@@ -19,7 +19,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   team: Users, financing: Banknote, commission: Coins, statement: FileSpreadsheet, revenue: TrendingUp, ledger: NotebookPen,
   invoice: ReceiptText, credit: FileMinus, aml: ShieldCheck, 'docs-check': FileCheck2, bell: Bell, settings: Settings, help: HelpCircle,
   'web-leads': Mail,
-  legal: Scale, drive: FolderOpen,
+  legal: Scale, drive: FolderOpen, issue: Flag,
 };
 
 function Brand() {

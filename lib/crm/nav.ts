@@ -61,6 +61,7 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/tim/', label: 'Používatelia' },
         { href: '/crm/akademia/', label: 'NB Akadémia' },
         { href: '/crm/nastavenia/', label: 'Nastavenia' },
+        { href: '/crm/hlasenia/', label: 'Hlásenia problémov' },
         { href: '/crm/notifikacie/', label: 'Notifikácie' },
         { href: '/crm/pomoc/', label: 'Pomoc' },
       ];
@@ -95,7 +96,7 @@ export const isNavActive = (pathname: string, href: string): boolean => pathname
 export type NavIcon =
   | 'kpi' | 'academy' | 'overview' | 'pipeline' | 'valuation' | 'unassigned' | 'property' | 'listing' | 'clients' | 'contracts' | 'tasks' | 'calendar' | 'deadlines'
   | 'team' | 'financing' | 'commission' | 'statement' | 'revenue' | 'ledger' | 'invoice' | 'credit'
-  | 'aml' | 'docs-check' | 'bell' | 'settings' | 'help' | 'web-leads' | 'legal' | 'drive';
+  | 'aml' | 'docs-check' | 'bell' | 'settings' | 'help' | 'web-leads' | 'legal' | 'drive' | 'issue';
 
 export interface SidebarItem { label: string; icon: NavIcon; href?: string; badge?: number }
 /** `collapsible`: skupina sa dá zložiť a predvolene je zložená, kým v nej nie je aktívna stránka (menej položiek naraz pre nového makléra). */
@@ -153,7 +154,7 @@ export function sidebarFor(role: StaffRole, unread = 0, urgentDeadlines = 0): Si
     ...link('/crm/dobropisy/', 'credit'),
     ...link('/crm/dennik/', 'ledger'),
   ];
-  const more: SidebarItem[] = [...bell, ...link('/crm/pomoc/', 'help')];
+  const more: SidebarItem[] = [...bell, ...link('/crm/hlasenia/', 'issue'), ...link('/crm/pomoc/', 'help')];
   // Finance a právnik majú málo položiek, tam skladanie nemá zmysel.
   const fold = role === 'broker' || role === 'admin';
   const groups: SidebarGroup[] = [
