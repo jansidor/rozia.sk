@@ -449,3 +449,42 @@ describe('LV: výpis z cica.vugk.sk s hlavičkou a pätičkou na každej strane 
     expect(parseLvText(text).warnings.join(' ')).toContain('Stavba súp. č. 66 na parcele 6/5 je na LV č. 1532');
   });
 });
+
+describe('LV: súbory z dvoch LV (pozemok a dom), tá istá osoba (vymyslené údaje)', () => {
+  const land = [
+    'Okres : 1 Testov', 'Obec : 2 Testovo', 'Katastrálne územie : 3 Testovo',
+    'VÝPIS Z LISTU VLASTNÍCTVA č. 29', 'ČASŤ A: MAJETKOVÁ PODSTATA',
+    'PARCELY registra "C" evidované na katastrálnej mape', '685 1278 Zastavaná plocha a nádvorie 15 1 1', 'Legenda',
+    'ČASŤ B: VLASTNÍCI', 'Počet vlastníkov: 2',
+    '1 Vzorová Anna r. Vzorová, Hlavná 1, Testovo, PSČ 000 00, SR,   1/3', 'Dátum narodenia: 01.02.1980',
+    '2 Vzorový Peter r. Vzorový, Hlavná 2, Testovo, PSČ 000 00, SR,   2/3', 'Dátum narodenia: 03.04.1975',
+    'ČASŤ C: ŤARCHY', 'Bez tiarch.',
+  ].join('\n');
+  const house = [
+    'Okres : 1 Testov', 'Obec : 2 Testovo', 'Katastrálne územie : 3 Testovo',
+    'VÝPIS Z LISTU VLASTNÍCTVA č. 1855 ČIASTOČNÝ', 'ČASŤ A: MAJETKOVÁ PODSTATA',
+    'Stavby Počet stavieb: 1', '52 685 10 rodinný dom 1', 'Legenda',
+    'ČASŤ B: VLASTNÍCI', 'Počet vlastníkov: 1',
+    '1 Vzorová Anna r. Vzorová, Hlavná 1, Testovo, PSČ 000 00, SR,   1/2', 'Dátum narodenia: 01.02.1980',
+    'Ostatní vlastníci nevyžiadaní.',
+    'ČASŤ C: ŤARCHY', 'Bez tiarch.',
+  ].join('\n');
+  const lv = mergeLv([parseLvText(land), parseLvText(house)], ['a', 'b']);
+
+  it('osoba je v zozname raz s podielom na každom LV', () => {
+    expect(lv.owners).toHaveLength(2);
+    expect(lv.owners[0]!.shares).toEqual([{ lvNo: '29', share: '1/3' }, { lvNo: '1855', share: '1/2' }]);
+    expect(lv.warnings.join(' ')).toContain('Vlastníkov je 2');
+  });
+  it('upozorní na čiastočný výpis', () => {
+    expect(lv.warnings.join(' ')).toMatch(/Výpis je čiastočný \(LV č\. 1855\).*1\/2/);
+  });
+  it('dom berie podiel a číslo z LV so stavbou, pozemok z LV s parcelami', () => {
+    expect(toStoredLv(lv, 0, 'domy').ownerShare).toBe('1/2');
+    expect(toStoredLv(lv, 0, 'domy').lvNo).toBe('1855');
+    expect(toStoredLv(lv, 0, 'pozemky').ownerShare).toBe('1/3');
+    expect(toStoredOwners(lv, 0, 'domy')[0]!.share).toBe('1/2');
+    expect(mandateDraftFromLv(lv, 'domy', 0).lvNo).toBe('1855');
+    expect(mandateDraftFromLv(lv, 'domy', 0).note).toContain('1/3 (LV 29), 1/2 (LV 1855)');
+  });
+});
