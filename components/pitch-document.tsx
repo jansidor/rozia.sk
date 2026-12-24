@@ -13,10 +13,11 @@ const CSS = `
 .pitch-page{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:24px;position:relative;display:flex;flex-direction:column;min-height:1123px}
 .pitch-head{background:linear-gradient(135deg,#16226b 0%,#1f3a9a 100%);color:#fff;padding:28px 40px 40px;position:relative;overflow:hidden}
 .pitch-head svg.deco{position:absolute;right:-10px;bottom:-6px;opacity:.95}
+.pitch-head,.pitch-top,.pitch-band,.pitch-foot{flex-shrink:0}
 .pitch-top{background:#fff;padding:20px 40px 18px;border-bottom:4px solid var(--accent)}
 .pitch-head h1{font-size:34px;line-height:1.15;margin-top:0;font-weight:800;max-width:70%}
 .pitch-head p{margin-top:8px;color:#cfdcff}
-.pitch-body{padding:28px 40px;flex:1;display:flex;flex-direction:column;gap:22px}
+.pitch-body{padding:24px 40px;flex:1;display:flex;flex-direction:column;gap:18px}
 .pitch h2{font-size:21px;font-weight:800;color:var(--navy);display:flex;align-items:center;gap:10px}
 .pitch h2::before{content:'';width:8px;height:22px;border-radius:3px;background:var(--accent)}
 .pitch-facts{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
@@ -37,13 +38,13 @@ const CSS = `
 .pitch-broker p{margin-top:8px;white-space:pre-line}
 .pitch-contact{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:12px;font-weight:700}
 .pitch-contact span{display:inline-flex;align-items:center;gap:8px}
-.pitch-steps{list-style:none;display:grid;gap:20px;position:relative}
+.pitch-steps{list-style:none;display:grid;gap:12px;position:relative}
 .pitch-steps li{display:grid;grid-template-columns:56px 1fr;gap:18px;align-items:start;break-inside:avoid}
 .pitch-ico{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;color:#fff}
 .pitch-steps h3{font-size:18px;font-weight:800;display:flex;gap:8px;align-items:baseline}
 .pitch-steps h3 em{font-style:normal;color:var(--muted);font-size:16px;font-weight:700}
 .pitch-steps p{color:var(--muted)}
-.pitch-note{color:var(--muted);background:#f3f6fd;border-radius:10px;padding:10px 16px}
+.pitch p.pitch-note{color:var(--muted);background:#f3f6fd;border-radius:10px;padding:10px 16px}
 .pitch-terms{border-left:5px solid var(--accent);padding:6px 0 6px 16px}
 .pitch-band{background:var(--navy);color:#fff;padding:18px 40px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
 .pitch-band b{font-size:19px;font-family:var(--font-display,inherit)}
@@ -145,7 +146,7 @@ export function PitchDocument({ doc }: { doc: PitchDoc }) {
 
       <section className="pitch-page">
         <Brand />
-        <header className="pitch-head" style={{ padding: '22px 40px 24px' }}>
+        <header className="pitch-head" style={{ padding: '24px 40px 32px' }}>
           <h1 style={{ marginTop: 0, fontSize: 28, maxWidth: '100%' }}>Ako prebieha predaj</h1>
           <p>Sedem krokov od dohody po uzavretie obchodu</p>
         </header>
