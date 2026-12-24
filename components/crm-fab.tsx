@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
-import { Building2, ClipboardList, Flag, Plus, Users, X } from 'lucide-react';
+import { Building2, ClipboardList, FilePlus2, Flag, Plus, Users, X } from 'lucide-react';
 import { AssistantChat, ASSISTANT_NOTE } from '@/components/help-assistant';
 import { REPORT_ISSUE_EVENT } from '@/components/report-issue';
 import type { StaffRole } from '@/lib/crm/nav';
@@ -21,6 +21,7 @@ const actionsFor = (role: StaffRole): Action[] => {
   const a: Action[] = [];
   if (role === 'broker' || role === 'admin') a.push({ href: '/crm/nabory/', label: 'Nehnuteľnosti', icon: <Building2 className="size-[17px] text-white" />, tone: 'teal' });
   if (role === 'broker' || role === 'admin') a.push({ href: '/crm/klienti/', label: 'Klienti', icon: <Users className="size-[17px] text-white" />, tone: 'sky' });
+  if (role === 'broker' || role === 'admin') a.push({ href: '/crm/zmluvy/', label: 'Vytvoriť zmluvu', icon: <FilePlus2 className="size-[17px] text-white" />, tone: 'violet' });
   if (role === 'broker') a.push({ href: '/crm/ocenenia/', label: 'Moje ocenenia', icon: <ClipboardList className="size-[17px] text-white" />, tone: 'sky' });
   if (role === 'admin') a.push({ href: '/crm/pridelenie/', label: 'Na pridelenie', icon: <ClipboardList className="size-[17px] text-white" />, tone: 'orange' });
   return a;
