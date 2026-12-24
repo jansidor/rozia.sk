@@ -42,6 +42,10 @@ export const STATUS_TONE: Record<string, Tone> = {
   rozpracovany: 'amber', rezervovany: 'sky', stiahnuty: 'slate',
 };
 
+/** Tón typu obchodu a poradia kroku v pipeline. */
+export const TRANSACTION_TONE: Record<string, Tone> = { predaj: 'emerald', prenajom: 'violet' };
+export const STEP_TONES: Tone[] = ['sky', 'teal', 'emerald', 'amber', 'orange', 'violet', 'rose'];
+
 /** Farba ikony v menu podľa témy položky. */
 import type { NavIcon } from './nav';
 export const NAV_TONE: Record<NavIcon, Tone> = {

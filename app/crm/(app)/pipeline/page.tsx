@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { TONE, STEP_TONES } from '@/lib/crm/tone';
 import { Clock } from 'lucide-react';
 import { requireStaff } from '@/lib/crm/session';
 import { Empty, Flash, PageTitle, eur } from '@/components/crm-ui';
@@ -27,16 +28,17 @@ export default async function Pipeline({ searchParams }: { searchParams: Promise
       <Flash error={sp.chyba ?? (error ? 'Obchody sa nepodarilo načítať.' : undefined)} />
 
       <dl className="mb-5 grid gap-3 sm:grid-cols-3">
-        <div className="rounded-2xl bg-white p-4 shadow-card ring-1 ring-subtle"><dt className="text-muted">Aktívne obchody</dt><dd className="tabular text-2xl font-semibold">{rows.length}</dd></div>
-        <div className="rounded-2xl bg-white p-4 shadow-card ring-1 ring-subtle"><dt className="text-muted">Očakávaná provízia (odhad)</dt><dd className="tabular text-2xl font-semibold">{eur(total)}</dd></div>
-        <div className="rounded-2xl bg-white p-4 shadow-card ring-1 ring-subtle"><dt className="text-muted">Stoja viac ako {STALE_DAYS} dní</dt><dd className={'tabular text-2xl font-semibold ' + (stale > 0 ? 'text-danger' : '')}>{stale}</dd></div>
+        <div className="relative overflow-hidden rounded-2xl bg-white p-4 pt-5 shadow-card ring-1 ring-subtle"><span aria-hidden className={`absolute inset-x-0 top-0 h-1.5 ${TONE.sky.bar}`} /><dt className="text-muted">Aktívne obchody</dt><dd className="tabular text-2xl font-semibold">{rows.length}</dd></div>
+        <div className="relative overflow-hidden rounded-2xl bg-white p-4 pt-5 shadow-card ring-1 ring-subtle"><span aria-hidden className={`absolute inset-x-0 top-0 h-1.5 ${TONE.emerald.bar}`} /><dt className="text-muted">Očakávaná provízia (odhad)</dt><dd className="tabular text-2xl font-semibold">{eur(total)}</dd></div>
+        <div className="relative overflow-hidden rounded-2xl bg-white p-4 pt-5 shadow-card ring-1 ring-subtle"><span aria-hidden className={`absolute inset-x-0 top-0 h-1.5 ${(stale > 0 ? TONE.rose : TONE.slate).bar}`} /><dt className="text-muted">Stoja viac ako {STALE_DAYS} dní</dt><dd className={'tabular text-2xl font-semibold ' + (stale > 0 ? 'text-danger' : '')}>{stale}</dd></div>
       </dl>
 
       {rows.length === 0 ? <Empty>Zatiaľ nemáte aktívne obchody. Vzniknú z nového náboru.</Empty> : (
         <div className="-mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
           <ol className="grid min-w-[72rem] grid-cols-7 gap-3">
             {cols.map((c) => (
-              <li key={c.n} className="rounded-2xl bg-surface p-2">
+              <li key={c.n} className="overflow-hidden rounded-2xl bg-surface p-2 pt-0">
+                <span aria-hidden className={`-mx-2 mb-1 block h-1.5 ${TONE[STEP_TONES[(c.n - 1) % STEP_TONES.length]!].bar}`} />
                 <h2 className="px-2 pb-2 pt-1 text-base font-semibold">
                   <span className="tabular mr-1 text-muted">{c.n}.</span>{c.title}
                   <span className="tabular ml-1 font-normal text-muted">({c.rows.length})</span>

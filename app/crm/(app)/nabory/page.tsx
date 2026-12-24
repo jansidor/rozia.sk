@@ -4,6 +4,7 @@ import { ViewTransition } from 'react';
 import { NAV_SLIDE } from '@/lib/crm/motion';
 import { Building2, Download, Pencil, Search, ScanSearch } from 'lucide-react';
 import { requireStaff } from '@/lib/crm/session';
+import { TONE, TRANSACTION_TONE } from '@/lib/crm/tone';
 import { Flash, PageTitle, StatusBadge, dateTime, eur } from '@/components/crm-ui';
 import { inputStyles } from '@/components/ui/field';
 import { STATUS_TABS, MANDATE_PAGE_SIZES, filterHref, parseFilters } from '@/lib/crm/listing';
@@ -105,14 +106,14 @@ export default async function Mandates({ searchParams }: { searchParams: Promise
                         // eslint-disable-next-line @next/next/no-img-element
                         ? <img src={thumb} alt="" loading="lazy" className="size-full object-cover" />
                         : <span className="grid size-full place-items-center text-green-700"><Building2 aria-hidden className="size-8" /></span>}
-                      <span className="absolute left-1.5 top-1.5 rounded bg-white/90 px-1.5 text-base font-semibold text-green-950">{caseLabel(r.caseNo)}</span>
+                      <span className="absolute left-1.5 top-1.5 rounded bg-[#ffe6ec] px-1.5 text-base font-semibold text-[#9f1239]">{caseLabel(r.caseNo)}</span>
                     </Link>
                   </td>
                   <td className="px-3 py-3">
                     <Link href={`/crm/nabory/${r.id}/`} transitionTypes={['nav-forward']} className="font-semibold underline-offset-4 hover:underline">{r.title}</Link>
                     <span className="block text-muted">{propertyTypeLabel(r.propertyType)}</span>
                     <span className="block">{eur(r.askingPrice)}</span>
-                    <span className="mt-1 inline-block rounded-md bg-green-950 px-2 text-base font-semibold text-white">{transactionLabel(r.transaction)}</span>
+                    <span className={`mt-1 inline-block rounded-md px-2 text-base font-semibold ring-1 ring-inset ${TONE[TRANSACTION_TONE[r.transaction] ?? 'slate'].badge}`}>{transactionLabel(r.transaction)}</span>
                   </td>
                   <td className="px-3 py-3"><StatusBadge status={r.status} /></td>
                   <td className="px-3 py-3">{r.address || '–'}</td>
