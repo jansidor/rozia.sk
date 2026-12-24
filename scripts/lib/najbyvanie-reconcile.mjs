@@ -26,8 +26,9 @@ const inc = (o, k, n = 1) => { o[k] = (o[k] ?? 0) + n; };
  * @param rows riadky CSV (id, agent_id, deleted, ...)
  * @param importedIds Set source_id, ktoré importér naozaj zaradil (records)
  * @param reasonOf (row) => dôvod preskočenia (text) pre riadok, ktorý importér nezaradil
+ * @param brokerFor (row) => e-mail makléra, ktorý sa naozaj použije (napr. vlastník klienta, keď nehnuteľnosť nemá makléra)
  */
-export function classify(rows, importedIds, users, reasonOf) {
+export function classify(rows, importedIds, users, reasonOf, brokerFor = null) {
   const out = new Map(); // broker → {total, expected, skipped:{dôvod:n}, ids:Set}
   const get = (b) => {
     if (!out.has(b)) out.set(b, { total: 0, expected: 0, skipped: {}, ids: new Set() });
@@ -36,7 +37,7 @@ export function classify(rows, importedIds, users, reasonOf) {
   for (const row of rows) {
     const id = clean(row.id);
     if (!id) continue;
-    const b = brokerOf(row.agent_id, users);
+    const b = (importedIds.has(id) && brokerFor?.(row)) || brokerOf(row.agent_id, users);
     const g = get(b);
     g.total += 1;
     if (importedIds.has(id)) { g.expected += 1; g.ids.add(id); }

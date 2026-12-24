@@ -11,6 +11,10 @@ begin
     raise exception 'Pobočka klienta sa neodvodila od makléra';
   end if;
 
+  if not exists (select 1 from clients where source = 'najbyvanie-import' and source_id = '101' and full_name = 'Upravené v Rozii' and phone = '+421900000000') then
+    raise exception 'Opakovaný import prepísal zmenu klienta spravenú v Rozii';
+  end if;
+
   select count(*) into n from mandates where source = 'najbyvanie-import';
   if n <> 4 then raise exception 'Nábory: čakal som 4, je %', n; end if;
   if not exists (select 1 from mandates m join clients c on c.id = m.client_id

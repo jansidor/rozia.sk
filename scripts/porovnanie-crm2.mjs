@@ -41,7 +41,9 @@ if (props) {
     categories: load('n_categories.csv'), subcategories: load('n_subcategories.csv'), actions: load('n_actions.csv'),
     statuses: load('n_statuses.csv'), districts: load('n_districts.csv'),
   });
-  expected.mandates = classify(props.rows, new Set(p.records.map((r) => r.source_id)), users, propertyReason({ linkOf, importedClients }));
+  const recById = new Map(p.records.map((r) => [r.source_id, r]));
+  const brokerFor = (row) => { const r = recById.get(String(row.id ?? '').trim()); return r ? (r.broker_email ?? ownerOf.get(r.client_source_id) ?? null) : null; };
+  expected.mandates = classify(props.rows, new Set(recById.keys()), users, propertyReason({ linkOf, importedClients }), brokerFor);
 }
 const inq = load('inquiries.csv');
 if (inq) {
