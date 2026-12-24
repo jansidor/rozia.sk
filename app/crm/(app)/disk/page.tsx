@@ -16,7 +16,8 @@ export default async function Drive({ searchParams }: { searchParams: Promise<{ 
   const { data, error } = await supa.from('staff').select('id, full_name, role, drive_folder_url').eq('active', true).order('full_name');
   const rows = (data ?? []) as { id: string; full_name: string; role: string; drive_folder_url: string | null }[];
   const mine = rows.find((r) => r.id === me.id)?.drive_folder_url ?? null;
-  const brokers = rows.filter((r) => r.role === 'broker');
+  // Admini, ktorí zároveň makléria (Radovan, Ján Sidor, Ján Černák), majú priečinok ako makléri.
+  const brokers = rows.filter((r) => r.role === 'broker' || r.role === 'admin');
 
   return (
     <>
@@ -37,15 +38,15 @@ export default async function Drive({ searchParams }: { searchParams: Promise<{ 
 
       {isAdmin && (
         <section>
-          <h2 className="mb-1 text-lg font-semibold">Priečinky maklérov</h2>
+          <h2 className="mb-1 text-lg font-semibold">Priečinky maklérov a adminov</h2>
           <p className="mb-3 text-muted">Priečinok založte na firemnom Disku, zdieľajte ho len s daným maklérom a vložte sem jeho odkaz. Maklér vidí iba svoj odkaz.</p>
           {brokers.length === 0 ? (
-            <Empty>Zatiaľ nie je žiadny aktívny maklér.</Empty>
+            <Empty>Zatiaľ nie je žiadny aktívny maklér ani admin.</Empty>
           ) : (
             <ul className="space-y-3">
               {brokers.map((b) => (
                 <li key={b.id} className="rounded-2xl border border-subtle bg-white p-4 shadow-card">
-                  <p className="text-lg font-semibold">{b.full_name}</p>
+                  <p className="text-lg font-semibold">{b.full_name}{b.role === 'admin' ? <span className="ml-2 text-base font-medium text-muted">admin</span> : null}</p>
                   <form action={setDriveFolder} className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-end">
                     <input type="hidden" name="id" value={b.id} />
                     <div className="flex-1">
