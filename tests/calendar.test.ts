@@ -100,3 +100,35 @@ describe('odber kalendára', () => {
     expect(sql).not.toMatch(/\bnote\b.*from crm_tasks/);
   });
 });
+
+import { addDays, buildItems, gridRange, itemsOn, parseDay, weekDays, type CalEvent } from '../lib/crm/calendar';
+
+const ev = (o: Partial<CalEvent> & { id: string }): CalEvent => ({ owner_id: 'u', owner_name: 'Kolega', mine: true, title: 'Udalosť', note: null, category: 'work', start_date: '2026-12-24', end_date: '2026-12-24', start_time: null, end_time: null, ...o });
+
+describe('kalendár: udalosti a pohľady', () => {
+  it('viacdňová udalosť sa ukáže v každom dni a cudzia nenesie poznámku ani úpravu', () => {
+    const items = buildItems([ev({ id: 'a', start_date: '2026-12-23', end_date: '2026-12-25', category: 'vacation' }), ev({ id: 'b', mine: false, note: null })], [], [], '2026-12-24');
+    expect(itemsOn(items, '2026-12-24').map((i) => i.key)).toEqual(['ea', 'eb']);
+    expect(itemsOn(items, '2026-12-26')).toHaveLength(0);
+    expect(items.find((i) => i.key === 'eb')).toMatchObject({ eventId: null, owner: 'Kolega' });
+  });
+  it('úloha po termíne je označená, splnená nie', () => {
+    const items = buildItems([], [t({ id: 'x', due_date: '2026-12-20' }), t({ id: 'y', due_date: '2026-12-20', done_at: 'z' })], [], '2026-12-24');
+    expect(items.map((i) => i.overdue)).toEqual([true, false]);
+  });
+  it('týždeň začína pondelkom a dni sa posúvajú cez hranicu roka', () => {
+    const w = weekDays('2026-12-24', '2026-12-24');
+    expect(w[0]!.date).toBe('2026-12-21'); expect(w[6]!.date).toBe('2026-12-27'); expect(w[3]!.isToday).toBe(true);
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+  });
+  it('rozsah mriežky a neplatný deň', () => {
+    const g = gridRange(2026, 12);
+    expect(g.from).toBe('2026-11-30'); expect(g.to).toBe('2027-01-04');
+    expect(parseDay('2026-02-30', 'x')).toBe('x'); expect(parseDay('2026-12-24', 'x')).toBe('2026-12-24');
+  });
+  it('.ics obsahuje len moje udalosti, bez poznámky', () => {
+    const out = buildIcs([], new Date('2026-12-24T10:00:00Z'), [], { events: [ev({ id: 'm', note: 'tajné', start_time: '09:00:00' }), ev({ id: 'c', mine: false })] });
+    expect(out).toContain('UID:m@rozia'); expect(out).not.toContain('c@rozia'); expect(out).not.toContain('tajné');
+    expect(out).toContain('DTSTART;TZID=Europe/Bratislava:20261224T090000');
+  });
+});
