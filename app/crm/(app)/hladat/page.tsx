@@ -22,7 +22,7 @@ export default async function Search({ searchParams }: { searchParams: Promise<{
   const has = (...v: (string | null | undefined)[]) => v.some((x) => x && normPlace(x).includes(needle));
   const [clients, mandates] = q.length >= 2
     ? await Promise.all([
-        supa.from('clients').select('id, full_name, phone, email, is_company, company_name').is('anonymized_at', null).order('full_name').limit(5000),
+        supa.from('clients').select('id, full_name, phone, email, is_company, company_name').is('anonymized_at', null).eq('is_placeholder', false).order('full_name').limit(5000),
         supa.from('mandates').select('id, title, address, status, lv_no').order('updated_at', { ascending: false }).limit(5000),
       ])
     : [null, null];

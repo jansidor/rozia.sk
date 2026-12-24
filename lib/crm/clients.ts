@@ -51,6 +51,7 @@ export async function loadClients(supa: SupabaseClient, f: ClientFilters, meId: 
     .from('clients')
     .select('id, full_name, phone, email, owner_id, source, is_company, company_name, created_at, mandates(count)', { count: 'exact' })
     .is('anonymized_at', null)
+    .eq('is_placeholder', false)
     .order('full_name', { ascending: true })
     .order('id', { ascending: true });
   if (f.view === 'moji') query = query.eq('owner_id', meId);
