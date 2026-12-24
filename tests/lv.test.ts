@@ -519,6 +519,26 @@ describe('LV: dom na jednom LV a pozemok na druhom (vymyslené údaje)', () => {
   });
 });
 
+describe('stav údajov výpisu (Údaje platné k)', () => {
+  const fx = (n: string) => readFileSync(`tests/fixtures/${n}.txt`, 'utf8');
+  it('berie stav údajov, nie dátum vyhotovenia', () => {
+    expect(parseLvText(fx('lv-eskn-pdf-3')).asOf).toBe('2025-12-30');
+    expect(parseLvText(fx('lv-eskn-2026')).asOf).toBe('2026-10-02');
+  });
+  it('bez dátumu stavu je null (dátum vyhotovenia sa nepoužije)', () => {
+    expect(parseLvText(fx('lv-byt')).asOf).toBeNull();
+  });
+  it('zlúčenie: najstarší dátum, pri viacerých LV zvlášť; chýbajúci dátum dá null', () => {
+    const a = parseLvText(fx('lv-eskn-pdf-3')), b = parseLvText(fx('lv-eskn-2026'));
+    const m = mergeLv([a, b]);
+    expect(m.asOf).toBe('2025-12-30');
+    expect(m.asOfByLv?.length).toBe(2);
+    expect(mergeLv([a, { ...b, asOf: null }]).asOf).toBeNull();
+    expect(toStoredLv(m).asOf).toBe('2025-12-30');
+    expect(parseStoredLv(JSON.stringify(toStoredLv(m)))?.asOfByLv?.length).toBe(2);
+  });
+});
+
 describe('LV: meno a adresa vlastníka pre zmluvy (vymyslené údaje)', () => {
   it('meno z LV sa obráti na „Meno Priezvisko“, firmy ostanú', async () => {
     const { givenNameFirst } = await import('../lib/crm/lv');

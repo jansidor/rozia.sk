@@ -8,6 +8,10 @@ import { FINANCING_SK, Flash, PageTitle, STATUS_SK, dateTime, eur, one, mailHref
 import { Button, ButtonLink } from '@/components/ui/button';
 import { inputStyles } from '@/components/ui/field';
 import { PROPERTY_TYPES, TRANSACTIONS, propertyTypeLabel, transactionLabel } from '@/lib/crm/mandate';
+import { PreSignCheck } from '@/components/presign-check';
+import { contractCheck } from '@/lib/crm/precheck';
+import { parseStoredLv } from '@/lib/crm/lv';
+import { worksheetFacts } from '@/lib/crm/worksheet-facts';
 import { DealTimeline } from '@/components/deal-timeline';
 import { ContractForm } from '@/components/contract-form';
 import { OwnersFromLv } from '@/components/owners-from-lv';
@@ -48,13 +52,14 @@ const TABS: { value: Tab; label: string; icon: string }[] = [
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+interface ClientRow { full_name: string; phone: string | null; email: string | null; address: string | null; birth_date: string | null }
 interface Mandate {
   id: string; title: string; status: string; property_type: string | null; transaction: string; address: string | null; parcel_no: string | null; lv_no: string | null; area_m2: number | null;
   asking_price: number | null; commission_pct: number | null; financing_status: string; financing_reason: string | null; created_at: string;
   archived_at: string | null; archive_reason: string | null; anonymized_at: string | null; valuation_id: string | null;
   deal_step: number | null; closed_at: string | null; financing_wanted: boolean | null;
   broker_id: string; branch_id: string | null; case_no: number; updated_at: string; cooperation: boolean; cooperation_share: number; tip: boolean; tip_pct: number; tipper_id: string | null;
-  client: { full_name: string; phone: string | null; email: string | null } | { full_name: string; phone: string | null; email: string | null }[] | null;
+  client: ClientRow | ClientRow[] | null;
 }
 interface Doc { template_code: string; requirement: string; title: string | null; template_missing: boolean }
 interface Colleague { id: string; full_name: string; branch_name: string | null; availability: string; away_until: string | null }
@@ -66,24 +71,42 @@ export default async function MandateDetail({ params, searchParams }: { params: 
   if (!UUID.test(id)) notFound();
   const { supa, me } = await requireStaff('broker', 'admin');
 
-  const { data } = await supa
+  // Nábor, jeho termíny (migrácia 0049) a odkaz pre klienta na stav obchodu (0052) idú naraz; kým migrácie nebežia, sekcie sa neukážu.
+  const [{ data }, { data: deadlineRows }, { data: shareRows, error: shareError }] = await Promise.all([
+    supa
     .from('mandates')
-    .select('id, title, status, property_type, transaction, address, parcel_no, lv_no, area_m2, asking_price, commission_pct, financing_status, financing_reason, created_at, archived_at, archive_reason, anonymized_at, valuation_id, deal_step, closed_at, financing_wanted, broker_id, branch_id, case_no, updated_at, cooperation, cooperation_share, tip, tip_pct, tipper_id, client:clients(full_name, phone, email)')
+    .select('id, title, status, property_type, transaction, address, parcel_no, lv_no, area_m2, asking_price, commission_pct, financing_status, financing_reason, created_at, archived_at, archive_reason, anonymized_at, valuation_id, deal_step, closed_at, financing_wanted, broker_id, branch_id, case_no, updated_at, cooperation, cooperation_share, tip, tip_pct, tipper_id, client:clients(full_name, phone, email, address, birth_date)')
     .eq('id', id)
-    .maybeSingle();
+    .maybeSingle(),
+    supa.from('mandate_deadlines').select('id, mandate_id, kind, due_date, label').eq('mandate_id', id).order('due_date').limit(50),
+    supa.from('deal_share_links').select('token').eq('mandate_id', id).is('revoked_at', null).gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }).limit(1),
+  ]);
   if (!data) notFound();
   const m = data as unknown as Mandate;
   const client = one(m.client);
   const active = m.status === 'aktivny';
   const archived = m.status === 'nedohodnuty';
 
-  // Termíny náboru (migrácia 0049); kým migrácia nebeží, sekcia sa neukáže.
-  const { data: deadlineRows } = await supa.from('mandate_deadlines').select('id, mandate_id, kind, due_date, label').eq('mandate_id', id).order('due_date').limit(50);
-
-  // Odkaz pre klienta na stav obchodu (migrácia 0052); kým migrácia nebeží, sekcia sa neukáže.
-  const { data: shareRows, error: shareError } = await supa.from('deal_share_links').select('token').eq('mandate_id', id).is('revoked_at', null).gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }).limit(1);
   const shareToken = ((shareRows ?? [])[0] as { token: string } | undefined)?.token ?? null;
 
+  const wsKind = m.property_type === 'chaty' ? 'domy' : m.property_type;
+  // Karty záložiek sa čítajú súbežne s obchodným prípadom (nezávisia od neho).
+  const detailP = Promise.all([
+    supa.rpc('suggest_documents', { p_mandate: id }),
+    // Dokumentácia a žiadosti pre právnika (migrácia 0029); kým migrácia nebeží, sekcia sa neukáže.
+    supa.from('mandate_files').select('id, kind, original_name, size_bytes, note, uploaded_by, created_at').eq('mandate_id', id).order('created_at', { ascending: false }).limit(100),
+    supa.from('legal_requests').select('id, contract_kind, status, instructions, lawyer_note, created_at, updated_at').eq('mandate_id', id).order('created_at', { ascending: false }).limit(20),
+    supa.from('mandate_notes').select('id, body, created_at').eq('mandate_id', id).order('created_at', { ascending: false }).limit(100),
+    supa.from('financing_notes').select('id, body, created_at').eq('mandate_id', id).order('created_at', { ascending: false }).limit(50),
+    active ? supa.rpc('list_colleagues') : Promise.resolve({ data: [] }),
+    isWorksheetKind(wsKind)
+      ? supa.from('mandate_worksheets').select('data, updated_at').eq('mandate_id', id).eq('kind', wsKind).maybeSingle()
+      : Promise.resolve({ data: null }),
+    // Postup obchodu (migrácia 0014). Kým migrácia nebeží, detail funguje ďalej, len bez časovej osi.
+    supa.from('deal_checks').select('item').eq('mandate_id', id),
+    // Inzerát (migrácia 0042); kým migrácia nebeží, sekcia sa neukáže.
+    supa.from('crm_listings').select('id, status').eq('mandate_id', id).maybeSingle(),
+  ]);
   // Obchodný prípad: maklér, pobočka, zaúčtovaná provízia, podiel makléra, URL z portálu a (na záložke Zhoda) dopyty klientov.
   const [{ data: commissionRow }, { data: brokerCommissions }, { data: brokerRow }, { data: branchRow }, { data: portalRow }, { data: tipperRows }, { data: staffRows }] = await Promise.all([
     supa.from('deal_commissions').select('sale_price, gross, status').eq('mandate_id', id).maybeSingle(),
@@ -124,23 +147,7 @@ export default async function MandateDetail({ params, searchParams }: { params: 
       .map((w) => ({ id: w.id, client_id: w.client_id, name: one(w.client)?.full_name ?? 'Klient', text: describeWish(w) }));
   }
 
-  const wsKind = m.property_type === 'chaty' ? 'domy' : m.property_type;
-  const [{ data: docs }, { data: fileRows }, { data: legalRows }, { data: notes }, { data: fnotes }, { data: colleagues }, { data: ws }, { data: checks, error: dealError }, { data: adRow, error: adError }] = await Promise.all([
-    supa.rpc('suggest_documents', { p_mandate: id }),
-    // Dokumentácia a žiadosti pre právnika (migrácia 0029); kým migrácia nebeží, sekcia sa neukáže.
-    supa.from('mandate_files').select('id, kind, original_name, size_bytes, note, uploaded_by, created_at').eq('mandate_id', id).order('created_at', { ascending: false }).limit(100),
-    supa.from('legal_requests').select('id, contract_kind, status, instructions, lawyer_note, created_at, updated_at').eq('mandate_id', id).order('created_at', { ascending: false }).limit(20),
-    supa.from('mandate_notes').select('id, body, created_at').eq('mandate_id', id).order('created_at', { ascending: false }).limit(100),
-    supa.from('financing_notes').select('id, body, created_at').eq('mandate_id', id).order('created_at', { ascending: false }).limit(50),
-    active ? supa.rpc('list_colleagues') : Promise.resolve({ data: [] }),
-    isWorksheetKind(wsKind)
-      ? supa.from('mandate_worksheets').select('data, updated_at').eq('mandate_id', id).eq('kind', wsKind).maybeSingle()
-      : Promise.resolve({ data: null }),
-    // Postup obchodu (migrácia 0014). Kým migrácia nebeží, detail funguje ďalej, len bez časovej osi.
-    supa.from('deal_checks').select('item').eq('mandate_id', id),
-    // Inzerát (migrácia 0042); kým migrácia nebeží, sekcia sa neukáže.
-    supa.from('crm_listings').select('id, status').eq('mandate_id', id).maybeSingle(),
-  ]);
+  const [{ data: docs }, { data: fileRows }, { data: legalRows }, { data: notes }, { data: fnotes }, { data: colleagues }, { data: ws }, { data: checks, error: dealError }, { data: adRow, error: adError }] = await detailP;
   const listing = adRow as { id: string; status: AdStatus } | null;
   const financingWanted = m.financing_wanted === true;
   const canFlagFinancing = !m.anonymized_at && (active || me.role === 'admin');
@@ -153,6 +160,28 @@ export default async function MandateDetail({ params, searchParams }: { params: 
   const wsRow = ws as { data: WorksheetData; updated_at: string } | null;
   const wsProgress = sheet ? progress(sheet.kind, wsRow?.data) : null;
   const documents = (docs ?? []) as Doc[];
+
+  // Kontrola pred podpisom (len predaj, aktívny nábor): údaje z náboru, LV, vlastníkov a pracovného listu.
+  let preCheck: ReturnType<typeof contractCheck> | null = null;
+  if (tab === 'pripad' && active && m.transaction === 'predaj' && !m.anonymized_at) {
+    const [{ data: lvRow }, { data: ownerRows }, { data: wsRows }] = await Promise.all([
+      supa.from('mandate_lv').select('data').eq('mandate_id', id).maybeSingle(),
+      supa.from('mandate_owners').select('share, address, birth_date, is_client').eq('mandate_id', id).order('position'),
+      supa.from('mandate_worksheets').select('data').eq('mandate_id', id),
+    ]);
+    const owners = (ownerRows ?? []) as { share: string | null; address: string | null; birth_date: string | null; is_client: boolean }[];
+    const own = owners.find((o) => o.is_client);
+    const wf = worksheetFacts((wsRows ?? []) as { data?: unknown }[]);
+    preCheck = contractCheck({
+      kind: m.property_type,
+      client: client ? { name: client.full_name, address: client.address ?? own?.address ?? null, birthDate: client.birth_date ?? own?.birth_date ?? null, phone: client.phone, email: client.email } : null,
+      mandate: { lvNo: m.lv_no, parcelNo: m.parcel_no, areaM2: m.area_m2 == null ? null : Number(m.area_m2), price: m.asking_price == null ? null : Number(m.asking_price) },
+      lv: parseStoredLv((lvRow as { data?: unknown } | null)?.data ?? null),
+      owners: owners.map((o) => ({ share: o.share, address: o.address, birthDate: o.birth_date })),
+      worksheet: { street: wf.street, number: wf.number, area: wf.area },
+      now: new Date(),
+    });
+  }
   const mates = ((colleagues ?? []) as Colleague[]).filter((k) => k.availability === 'available');
 
   return (
@@ -199,6 +228,7 @@ export default async function MandateDetail({ params, searchParams }: { params: 
       )}
       {tab === 'pripad' && (
 <>
+      {preCheck && <PreSignCheck items={preCheck} />}
       {dealReady && m.status !== 'nedohodnuty' && !m.anonymized_at && (
         <DealTimeline
           id={m.id} current={current} view={view} done={doneChecks} editable={active} mandatePath={`/crm/nabory/${m.id}/`}

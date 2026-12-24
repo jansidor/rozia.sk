@@ -18,15 +18,17 @@ const INFO: Record<string, string> = {
 export default async function Settings({ searchParams }: { searchParams: Promise<{ ok?: string; chyba?: string }> }) {
   const { ok, chyba } = await searchParams;
   const { supa } = await requireStaff('admin');
-  const { data } = await supa.from('app_settings').select('key, value, updated_at');
-  const { data: branchData } = await supa.from('branches').select('id, name, city, active').order('name');
+  const [{ data }, { data: branchData }, { data: tipperData }, { data: usedData }, { data: levelData }] = await Promise.all([
+    supa.from('app_settings').select('key, value, updated_at'),
+    supa.from('branches').select('id, name, city, active').order('name'),
+    supa.from('tippers').select('id, kind, full_name, contact, active').order('full_name'),
+    supa.from('mandates').select('tipper_id').not('tipper_id', 'is', null),
+    supa.from('career_levels').select('id, name, min_deals, coefficient').order('min_deals'),
+  ]);
   const branches = (branchData ?? []) as { id: string; name: string; city: string; active: boolean }[];
-  const { data: tipperData } = await supa.from('tippers').select('id, kind, full_name, contact, active').order('full_name');
-  const { data: usedData } = await supa.from('mandates').select('tipper_id').not('tipper_id', 'is', null);
   const usage = new Map<string, number>();
   for (const r of (usedData ?? []) as { tipper_id: string }[]) usage.set(r.tipper_id, (usage.get(r.tipper_id) ?? 0) + 1);
   const tippers = (tipperData ?? []) as { id: string; kind: string; full_name: string; contact: string | null; active: boolean }[];
-  const { data: levelData } = await supa.from('career_levels').select('id, name, min_deals, coefficient').order('min_deals');
   const levels = (levelData ?? []) as { id: string; name: string; min_deals: number; coefficient: number | null }[];
   const rows = (data ?? []) as { key: string; value: unknown; updated_at: string }[];
   const get = (k: string) => rows.find((r) => r.key === k);
