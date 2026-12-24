@@ -80,7 +80,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             <button type="submit" className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg border border-subtle bg-white" aria-label="Hľadať"><Search aria-hidden className="size-5" /></button>
           </form>
         )}
-        <main id="crm-obsah" tabIndex={-1} className="mx-auto max-w-[88rem] px-4 py-6 outline-none sm:px-6 lg:px-8 lg:py-8">{children}</main>
+        <main id="crm-obsah" tabIndex={-1} className="mx-auto max-w-[88rem] px-4 pb-24 pt-6 outline-none sm:px-6 lg:px-8 lg:pb-24 lg:pt-8">{children}</main>
       </div>
       <ReportIssue />
     </div>

@@ -17,12 +17,14 @@ export function ReportIssue() {
 
   useEffect(() => { if (state.ok && area.current) area.current.value = ''; }, [state.ok]);
 
+  // Stránky s vlastnou pevnou spodnou lištou (pracovný list) tlačidlo nezakrývame; Pomoc a e-mail podpory ostávajú.
+  if (pathname.includes('/pracovny-list/')) return null;
   return (
     <div className="no-print">
       <button
         type="button"
         onClick={() => dialog.current?.showModal()}
-        className="fixed bottom-4 right-4 z-30 inline-flex min-h-11 items-center gap-2 rounded-full border border-green-950/15 bg-white px-4 text-base font-semibold text-green-950 shadow-lg hover:bg-green-50"
+        className="fixed bottom-4 left-4 z-30 pb-0 lg:left-[19rem] inline-flex min-h-11 items-center gap-2 rounded-full border border-green-950/15 bg-white px-4 text-base font-semibold text-green-950 shadow-lg hover:bg-green-50"
       >
         <Flag aria-hidden className="size-4" /> Nahlásiť problém
       </button>
