@@ -11,7 +11,7 @@ import { loadMandateOwners } from '@/lib/crm/owners';
 import { loadWorksheetFacts } from '@/lib/crm/worksheet-facts';
 import { skBirthDate } from '@/lib/crm/contract';
 import { propertyKind } from '@/lib/crm/reservation';
-import { splitBirthName } from '@/lib/crm/doc-route';
+import { currentBroker, splitBirthName } from '@/lib/crm/doc-route';
 import { purchaseBlocks } from '@/lib/crm/purchase';
 import { leaseBlocks, isLeaseKind } from '@/lib/crm/lease';
 import { extraBlocks, type ExtraDoc } from '@/lib/crm/extra-docs';
@@ -23,6 +23,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const todayIso = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Bratislava' }).format(new Date());
 
 interface Row {
+  address: string | null; broker_id: string;
   id: string; title: string; status: string; transaction: string; property_type: string | null; lv_no: string | null; parcel_no: string | null;
   area_m2: number | null; asking_price: number | null; anonymized_at: string | null;
   client: { full_name: string; phone: string | null; email: string | null; address: string | null; birth_date: string | null } | { full_name: string; phone: string | null; email: string | null; address: string | null; birth_date: string | null }[] | null;
@@ -35,7 +36,7 @@ export default async function ContractGeneratorPage({ params, searchParams }: { 
   const { supa } = await requireStaff('broker', 'admin');
 
   const { data } = await supa.from('mandates')
-    .select('id, title, status, transaction, property_type, lv_no, parcel_no, area_m2, asking_price, anonymized_at, client:clients(full_name, phone, email, address, birth_date)')
+    .select('id, title, status, transaction, property_type, address, broker_id, lv_no, parcel_no, area_m2, asking_price, anonymized_at, client:clients(full_name, phone, email, address, birth_date)')
     .eq('id', id).maybeSingle();
   if (!data) notFound();
   const m = data as unknown as Row;
@@ -45,11 +46,14 @@ export default async function ContractGeneratorPage({ params, searchParams }: { 
     return <>{back}<PageTitle>Zmluvy a dokumenty</PageTitle><p>Dokumenty sa generujú len pre aktívny nábor, ktorý nie je anonymizovaný.</p></>;
   }
 
-  const [{ data: lvRow }, owners, ws] = await Promise.all([
+  const [{ data: lvRow }, owners, ws, broker, { data: repRow }] = await Promise.all([
     supa.from('mandate_lv').select('data').eq('mandate_id', id).maybeSingle(),
     loadMandateOwners(supa, id),
     loadWorksheetFacts(supa, id),
+    currentBroker(supa),
+    supa.from('staff').select('full_name').eq('id', m.broker_id).maybeSingle(),
   ]);
+  const brokerRep = (repRow as { full_name?: string } | null)?.full_name ?? null;
   const lv = parseStoredLv((lvRow as { data?: unknown } | null)?.data ?? null);
   const kind = propertyKind(m.property_type);
   const mandate = { lvNo: m.lv_no, parcelNo: m.parcel_no, areaM2: m.area_m2 == null ? null : Number(m.area_m2) };
@@ -72,7 +76,7 @@ export default async function ContractGeneratorPage({ params, searchParams }: { 
     const p = purchaseBlocks({ kind, sellers: people, lv, ws, mandate, price, deposit: null, payment: 'uschova', signPlace: null, signDate: null });
     ready.set('kupna', readinessText(p.filled, p.manual));
     (['plnomocenstvo-energie', 'plnomocenstvo-prevod', 'obhliadka', 'upi'] as ExtraDoc[]).forEach((doc) => {
-      const e = extraBlocks({ doc, kind, seller, coSellers, lv, mandate, address: null, ws, signPlace: null, signDate: null });
+      const e = extraBlocks({ doc, kind, seller, coSellers, lv, mandate, address: [ws.street, ws.number].filter(Boolean).join(' ') || m.address || null, ws, broker, brokerRep, signPlace: null, signDate: null });
       ready.set(doc, readinessText(e.filled, e.manual));
     });
   }
@@ -83,14 +87,19 @@ export default async function ContractGeneratorPage({ params, searchParams }: { 
 
   const today = todayIso();
   return (
-    <>
+    <div className="pb-24">
       {back}
       <PageTitle lead="Všetky zmluvy a dokumenty tohto náboru pod sebou. Pri každom kliknite na Vytvoriť, upravte možnosti a stiahnite Word. Čo Rozia nevie, ostane bodkované.">Zmluvy a dokumenty: {m.title}</PageTitle>
       <Flash error={chyba} />
-      {check && <PreSignCheck items={check} />}
-      <p className="mb-4 rounded-xl bg-warning-bg px-4 py-3 text-base"><strong>Návrh</strong>: {DRAFT_NOTICE} Táto veta je aj na prvom riadku takého dokumentu.</p>
+      <p className="mb-3 text-base text-muted">Dokumenty s odznakom Návrh nemá zatiaľ schválené právnik, preto majú na prvom riadku Wordu: „{DRAFT_NOTICE}“</p>
       <ContractList id={id} docs={docs} ready={Object.fromEntries(ready)} transaction={m.transaction} today={today} price={price} />
+      {check && (
+        <details className="mb-6 rounded-2xl border border-subtle bg-white p-4">
+          <summary className="min-h-11 cursor-pointer text-lg font-semibold">Kontrola pred podpisom ({check.filter((c) => c.level !== 'ok').length} upozornení)</summary>
+          <div className="mt-3"><PreSignCheck items={check} /></div>
+        </details>
+      )}
       <p className="text-base text-muted">Potrebujete zmluvu mimo tohto zoznamu? Pošlite žiadosť právnikovi v <Link href={`/crm/nabory/${id}/?zalozka=dokumentacia`} className="text-green-700 underline">Dokumentácii náboru</Link>.</p>
-    </>
+    </div>
   );
 }

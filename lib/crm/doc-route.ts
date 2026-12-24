@@ -35,7 +35,7 @@ export function parseEuro(v: string | null): number | null {
 }
 
 interface Row {
-  id: string; title: string; status: string; transaction: string; property_type: string | null; lv_no: string | null; parcel_no: string | null;
+  id: string; title: string; status: string; transaction: string; property_type: string | null; address?: string | null; lv_no: string | null; parcel_no: string | null;
   area_m2: number | null; asking_price: number | null; anonymized_at: string | null; broker_id: string;
   client: { full_name: string; phone: string | null; email: string | null; address: string | null; birth_date: string | null; is_placeholder?: boolean } | { full_name: string; phone: string | null; email: string | null; address: string | null; birth_date: string | null; is_placeholder?: boolean }[] | null;
 }
@@ -58,13 +58,12 @@ export async function currentBroker(supa: Awaited<ReturnType<typeof requireStaff
 export async function generate(request: Request, id: string, mode: 'rezervacia' | 'protokol' | 'kupna' | 'extra' | 'najom'): Promise<Response> {
   const { supa } = await requireStaff('broker', 'admin');
   if (!UUID.test(id)) return NextResponse.redirect(new URL('/crm/nabory/', request.url), 303);
-  const step = mode === 'extra' || mode === 'najom' ? 1 : mode === 'rezervacia' ? 2 : mode === 'kupna' ? 4 : 6;
-  const back = (msg: string) => NextResponse.redirect(new URL(`/crm/nabory/${id}/?krok=${step}&chyba=${encodeURIComponent(msg)}#obchod`, request.url), 303);
+  const back = (msg: string) => NextResponse.redirect(new URL(`/crm/nabory/${id}/zmluvy/?chyba=${encodeURIComponent(msg)}`, request.url), 303);
   const q = new URL(request.url).searchParams;
 
   const { data } = await supa
     .from('mandates')
-    .select('id, title, status, transaction, property_type, lv_no, parcel_no, area_m2, asking_price, anonymized_at, broker_id, client:clients(full_name, phone, email, address, birth_date, is_placeholder)')
+    .select('id, title, status, transaction, property_type, address, lv_no, parcel_no, area_m2, asking_price, anonymized_at, broker_id, client:clients(full_name, phone, email, address, birth_date, is_placeholder)')
     .eq('id', id)
     .maybeSingle();
   if (!data) return back('Nábor neexistuje');
@@ -122,7 +121,7 @@ export async function generate(request: Request, id: string, mode: 'rezervacia' 
     } else if (mode === 'extra') {
       const [broker, { data: rep }] = await Promise.all([currentBroker(supa), supa.from('staff').select('full_name').eq('id', m.broker_id).maybeSingle()]);
       const { blocks } = extraBlocks({
-        doc: extra!, kind, seller, coSellers, lv, mandate, address: [ws.street, ws.number].filter(Boolean).join(' ') || null, ws,
+        doc: extra!, kind, seller, coSellers, lv, mandate, address: [ws.street, ws.number].filter(Boolean).join(' ') || m.address || null, ws,
         broker, brokerRep: (rep as { full_name?: string } | null)?.full_name ?? null, signPlace, signDate,
       });
       out = { bytes: purchaseDocx(withDraftNotice(blocks)), filled: [], warnings: [] };

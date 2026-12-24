@@ -18,11 +18,11 @@ export type GenGroup = 'sprostredkovanie' | 'rezervacia' | 'zmluva' | 'ostatne' 
 export interface GenDoc { id: string; title: string; group: GenGroup; draft: boolean }
 
 export const GEN_GROUPS: Record<GenGroup, string> = {
-  sprostredkovanie: '1. Zmluva o sprostredkovaní',
-  rezervacia: '2. Rezervácia',
-  zmluva: '3. Zmluva o prevode alebo nájme',
-  ostatne: 'Ďalšie dokumenty',
-  odovzdanie: '4. Odovzdanie',
+  sprostredkovanie: 'Sprostredkovanie',
+  rezervacia: 'Rezervácia',
+  zmluva: 'Zmluva o prevode alebo nájme',
+  ostatne: 'Ďalší dokument',
+  odovzdanie: 'Odovzdanie',
 };
 
 /** Dokumenty dostupné pre nábor podľa transakcie a typu nehnuteľnosti. */
@@ -46,5 +46,5 @@ export function generatorDocs(transaction: string, kind: PropertyKind | null): G
 
 /** Súhrn z kontroly: koľko údajov Rozia doplnila a čo ostáva ručne (pre kartu dokumentu). */
 export function readinessText(filled: string[], manual: string[]): string {
-  return `Doplnené z Rozie: ${filled.length}. ${manual.length ? `Ručne ostáva: ${manual.join(', ')}.` : 'Nič ručne.'}`;
+  return manual.length ? `Rozia doplní ${filled.length} údajov. Chýba: ${manual.join(', ')}.` : `Rozia doplní všetky údaje (${filled.length}).`;
 }
