@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Send } from 'lucide-react';
 import { deleteChat, deleteDirect, markChatRead, markDirectRead, olderChat, olderDirect, pollChat, pollDirect, sendChat, sendDirect } from '@/app/crm/chat-actions';
-import { CHAT_MAX, POLL_MS, dropMissing, mergeMessages, personInitials, type ChatMessage, type DirectMessage } from '@/lib/crm/chat';
+import { CHAT_MAX, dropMissing, mergeMessages, personInitials, pollDelay, type PollPace, type ChatMessage, type DirectMessage } from '@/lib/crm/chat';
 
 type Msg = { id: string; author_id: string; body: string; created_at: string; read_at?: string | null };
 
@@ -30,9 +30,11 @@ interface Props {
   label: string;
 }
 
+const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'scroll', 'touchstart'] as const;
+
 /**
- * Okno chatu: správy sa dopytujú každých pár sekúnd, kým je karta otvorená a viditeľná (bez Realtime, aby sme nevyčerpali limity Free plánu),
- * a hneď po návrate na kartu. Správa s heslom alebo rodným číslom sa pošle až po potvrdení.
+ * Okno chatu: správy sa dopytujú v kolách podľa aktivity, kým je karta viditeľná (bez Realtime a bez dopytovania naprázdno, aby sme nevyčerpali limity Free plánov),
+ * a hneď po návrate na kartu. Po nečinnosti sa dopytovanie zastaví (pollDelay). Správa s heslom alebo rodným číslom sa pošle až po potvrdení.
  */
 export function ChatPanel({ mode, peerId, meId, isAdmin, names, initial, initialFull, compact = false, label }: Props) {
   const [msgs, setMsgs] = useState<Msg[]>(initial);
@@ -47,11 +49,16 @@ export function ChatPanel({ mode, peerId, meId, isAdmin, names, initial, initial
   const busy = useRef(false);
   const lastSeen = useRef<string | null>(initial[initial.length - 1]?.id ?? null);
 
+  const pace: PollPace = compact ? 'dashboard' : 'thread';
+  const lastActive = useRef(Date.now());
+  const lastPoll = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const markRead = useCallback(() => { void (mode === 'group' ? markChatRead() : markDirectRead(peerId ?? '')); }, [mode, peerId]);
 
   const poll = useCallback(async () => {
     if (busy.current) return;
     busy.current = true;
+    lastPoll.current = Date.now();
     try {
       const r = mode === 'group' ? await pollChat() : await pollDirect(peerId ?? '');
       const fresh = (r.messages as (ChatMessage & DirectMessage)[]).map((m) => (mode === 'group' ? fromChat(m) : fromDirect(m)));
@@ -65,14 +72,39 @@ export function ChatPanel({ mode, peerId, meId, isAdmin, names, initial, initial
     } catch { /* sieť vypadla: skúsi sa znova pri ďalšom kole */ } finally { busy.current = false; }
   }, [mode, peerId, meId, markRead]);
 
+  // Dopytovanie podľa aktivity (pollDelay): kým používateľ niečo robí, ide v kolách; po nečinnosti sa zastaví a obnoví sa pri ďalšej aktivite.
   useEffect(() => {
     markRead();
-    const tick = () => { if (document.visibilityState === 'visible') void poll(); };
-    const t = setInterval(tick, POLL_MS);
-    document.addEventListener('visibilitychange', tick);
-    window.addEventListener('focus', tick);
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick); window.removeEventListener('focus', tick); };
-  }, [poll, markRead]);
+    let stopped = false;
+    const schedule = () => {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+      if (stopped || document.visibilityState !== 'visible') return;
+      const wait = pollDelay(pace, Date.now() - lastActive.current);
+      if (wait === null) return;
+      timer.current = setTimeout(async () => { await poll(); schedule(); }, wait);
+    };
+    const wake = () => {
+      const wasIdle = timer.current === null;
+      lastActive.current = Date.now();
+      // Po prestávke (zastavené dopytovanie alebo návrat na kartu) sa doplní hneď, najviac raz za 5 s.
+      if (wasIdle && document.visibilityState === 'visible' && Date.now() - lastPoll.current > 5000) void poll();
+      if (wasIdle) schedule();
+    };
+    const onVisibility = () => { if (document.visibilityState === 'visible') wake(); else if (timer.current) { clearTimeout(timer.current); timer.current = null; } };
+    for (const ev of ACTIVITY_EVENTS) document.addEventListener(ev, wake, { passive: true });
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('focus', wake);
+    schedule();
+    return () => {
+      stopped = true;
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+      for (const ev of ACTIVITY_EVENTS) document.removeEventListener(ev, wake);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('focus', wake);
+    };
+  }, [poll, markRead, pace]);
 
   useEffect(() => { const el = list.current; if (el && stick.current) el.scrollTop = el.scrollHeight; }, [msgs]);
 
@@ -148,7 +180,7 @@ export function ChatPanel({ mode, peerId, meId, isAdmin, names, initial, initial
         })}
       </div>
 
-      <form onSubmit={(e) => { e.preventDefault(); void send(false); }} className="mt-3 space-y-2">
+      <form onSubmit={(e) => { e.preventDefault(); lastActive.current = Date.now(); void send(false); }} className="mt-3 space-y-2">
         <label htmlFor={`chat-${mode}-${compact ? 'p' : 's'}`} className="sr-only">{label}: napíšte správu</label>
         <div className="flex items-end gap-2">
           <textarea

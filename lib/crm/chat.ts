@@ -6,8 +6,21 @@
 export const CHAT_MAX = 2000;
 export const ANNOUNCE_TITLE_MAX = 120;
 export const ANNOUNCE_BODY_MAX = 4000;
-/** Ako často okno dopytuje nové správy, kým je otvorené a viditeľné (ms). */
-export const POLL_MS = 8000;
+/**
+ * Ako často okno dopytuje nové správy. Každý dopyt je jedno volanie funkcie na Verceli (Hobby: podľa dokumentácie 1 milión volaní mesačne,
+ * cenník uvádza 100 tisíc, preto počítame s tou nižšou hodnotou), preto sa dopytuje len, kým používateľ niečo robí:
+ *  - Prehľad: každých 90 s do 5 minút od poslednej aktivity, potom sa prestane (obnoví sa pri ďalšej aktivite),
+ *  - otvorená konverzácia: každých 10 s do 2 minút od poslednej aktivity, potom 60 s, po 10 minútach nečinnosti sa prestane.
+ * Skrytá karta nedopytuje nikdy. Vráti čakanie v ms, alebo null = nedopytovať.
+ */
+export type PollPace = 'dashboard' | 'thread';
+export function pollDelay(pace: PollPace, idleMs: number): number | null {
+  const min = 60_000;
+  if (pace === 'dashboard') return idleMs < 5 * min ? 90_000 : null;
+  if (idleMs < 2 * min) return 10_000;
+  if (idleMs < 10 * min) return 60_000;
+  return null;
+}
 
 export type SensitiveKind = 'rodne-cislo' | 'heslo' | 'karta';
 export interface SensitiveHit { kind: SensitiveKind; label: string }

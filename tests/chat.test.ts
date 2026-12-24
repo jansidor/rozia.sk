@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { announcementProblem, dropMissing, mergeMessages, messageProblem, parseUnread, sensitiveHits, sensitiveWarning } from '../lib/crm/chat';
+import { announcementProblem, dropMissing, mergeMessages, messageProblem, parseUnread, pollDelay, sensitiveHits, sensitiveWarning } from '../lib/crm/chat';
 import { ANNOUNCE_PUSH, CHAT_PUSH, DM_PUSH } from '../lib/crm/push-payload';
 
 const kinds = (t: string) => sensitiveHits(t).map((h) => h.kind);
@@ -73,5 +73,23 @@ describe('upozornenie do telefónu bez textu správy', () => {
       expect(p.url).toMatch(/^\/crm\/[a-z0-9/_-]*$/);
       expect(p.body.length).toBeLessThan(120);
     }
+  });
+});
+
+describe('dopytovanie správ šetrí volania', () => {
+  const min = 60_000;
+  it('Prehľad: 90 s a po 5 minútach nečinnosti stop', () => {
+    expect(pollDelay('dashboard', 0)).toBe(90_000);
+    expect(pollDelay('dashboard', 4 * min)).toBe(90_000);
+    expect(pollDelay('dashboard', 5 * min)).toBeNull();
+  });
+  it('konverzácia: 10 s, potom 60 s, po 10 minútach stop', () => {
+    expect(pollDelay('thread', 30_000)).toBe(10_000);
+    expect(pollDelay('thread', 3 * min)).toBe(60_000);
+    expect(pollDelay('thread', 10 * min)).toBeNull();
+  });
+  it('odhad: 16 ľudí za mesiac vychádza hlboko pod 100 tisíc volaní', () => {
+    // pesimisticky: hodina aktívneho Prehľadu (40 volaní) a 15 minút otvorenej konverzácie (90 volaní) denne, 22 dní, 16 ľudí
+    expect(16 * 22 * (40 + 90)).toBeLessThan(100_000);
   });
 });
