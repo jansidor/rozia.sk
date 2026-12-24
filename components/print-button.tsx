@@ -60,7 +60,7 @@ async function share(file: File): Promise<boolean> {
     return true;
   }
   try {
-    await navigator.share({ files: [file], title: file.name });
+    await navigator.share({ files: [file] });
     return true;
   } catch (e) {
     return e instanceof DOMException && e.name === 'AbortError';
