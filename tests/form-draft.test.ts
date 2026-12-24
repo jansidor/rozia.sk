@@ -26,16 +26,21 @@ describe('koncepty formulárov', () => {
     expect(parseDraft('{zle', 1)).toBeNull();
     expect(parseDraft(null, 1)).toBeNull();
   });
-  it('odoslaný koncept sa ponúkne len po chybe alebo vypršaní relácie', () => {
+  it('odoslaný koncept sa ponúkne po chybe, vypršaní relácie alebo prerušenom odoslaní', () => {
     const open = buildDraft({ a: ['x'] }, 1000)!;
-    const sent = buildDraft({ a: ['x'] }, 1000, 1001)!;
-    expect(shouldOffer(open, false)).toBe(true);
-    expect(shouldOffer(sent, false)).toBe(false);
-    expect(shouldOffer(sent, true)).toBe(true);
-    expect(isSettled(sent)).toBe(true);
+    const sent = buildDraft({ a: ['x'] }, 1000, 1001, '/crm/dopyty/novy/')!;
+    const away = { path: '/crm/dopyty/', failed: false, ok: false };
+    const same = { path: '/crm/dopyty/novy/', failed: false, ok: false };
+    expect(shouldOffer(open, away)).toBe(true);
+    expect(shouldOffer(sent, away)).toBe(false);
+    expect(isSettled(sent, away)).toBe(true);
+    expect(shouldOffer(sent, { ...away, failed: true })).toBe(true);
+    expect(shouldOffer(sent, same)).toBe(true);
+    expect(isSettled(sent, same)).toBe(false);
+    expect(shouldOffer(sent, { ...same, ok: true })).toBe(false);
     const lost = JSON.parse(markLost(JSON.stringify(sent), 2000)!);
-    expect(shouldOffer(lost, false)).toBe(true);
-    expect(isSettled(lost)).toBe(false);
+    expect(shouldOffer(lost, away)).toBe(true);
+    expect(isSettled(lost, away)).toBe(false);
     expect(markLost(JSON.stringify(open), 2000)).toBeNull();
   });
 });
