@@ -27,8 +27,8 @@ function PersonRow({ p }: { p: ChatPerson }) {
  * Spoločný chat a zoznam kolegov na súkromné správy; rovnaké je na stránke Správy aj na Prehľade (chat je aj nástenka).
  * Na mobile je chat navrchu a zoznam kratší (neprečítané, zvyšok po rozbalení); na počítači je zoznam vľavo s vlastným posúvaním.
  */
-export function MessagesBoard({ me, people, names, group, groupFull, onDashboard = false }: {
-  me: Me; people: ChatPerson[]; names: Record<string, string>; group: ChatMessage[]; groupFull: boolean; onDashboard?: boolean;
+export function MessagesBoard({ me, people, names, group, groupFull }: {
+  me: Me; people: ChatPerson[]; names: Record<string, string>; group: ChatMessage[]; groupFull: boolean;
 }) {
   const { top, rest } = splitPeople(people);
   return (
@@ -52,7 +52,7 @@ export function MessagesBoard({ me, people, names, group, groupFull, onDashboard
       </nav>
       <section aria-label="Spoločný chat" className="order-1 rounded-2xl border border-subtle bg-white p-4 shadow-card lg:order-2">
         <h2 className="mb-3 text-xl font-semibold">Spoločný chat a nástenka</h2>
-        <ChatPanel mode="group" meId={me.id} isAdmin={me.role === 'admin'} names={names} initial={group} initialFull={groupFull} label="Spoločný chat" pace={onDashboard ? 'dashboard' : 'thread'} />
+        <ChatPanel mode="group" meId={me.id} isAdmin={me.role === 'admin'} names={names} initial={group} initialFull={groupFull} label="Spoločný chat" />
         <p className="mt-3 text-base text-muted">Do chatu nepíšte heslá, rodné čísla ani údaje klientov. Správy v spoločnom chate vidia všetci kolegovia.</p>
       </section>
     </div>
