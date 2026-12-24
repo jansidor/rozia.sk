@@ -1314,9 +1314,12 @@ export async function savePushSubscription(raw: unknown): Promise<PushResult> {
 }
 
 /** Ktoré druhy upozornení chce toto zariadenie (nový dopyt, nová zhoda s klientom, ranný prehľad). */
-export async function setPushKinds(endpoint: string, lead: boolean, match: boolean, morning: boolean): Promise<PushResult> {
+export async function setPushKinds(endpoint: string, lead: boolean, match: boolean, morning: boolean, dm: boolean, chat: boolean): Promise<PushResult> {
   const { supa } = await requireStaff();
-  const { error } = await supa.rpc('set_push_kinds', { p_endpoint: String(endpoint).slice(0, 1000), p_lead: lead === true, p_match: match === true, p_morning: morning === true });
+  const { error } = await supa.rpc('set_push_kinds', {
+    p_endpoint: String(endpoint).slice(0, 1000), p_lead: lead === true, p_match: match === true, p_morning: morning === true,
+    p_dm: dm === true, p_chat: chat === true,
+  });
   if (error) return { ok: false, error: friendlyError(error.message) };
   revalidatePath(CRM_ACCOUNT);
   return { ok: true };

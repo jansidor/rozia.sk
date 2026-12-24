@@ -6,6 +6,8 @@ import { nameDayFor } from '@/lib/crm/name-days';
 import { parseRankingKey, RANKING_DAYS, type RankingRow } from '@/lib/crm/ranking';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Suspense } from 'react';
+import { DashboardMessages, DashboardMessagesSkeleton } from '@/components/dashboard-messages';
 import { redirect } from 'next/navigation';
 import { cookies } from 'next/headers';
 import { requireStaff } from '@/lib/crm/session';
@@ -231,7 +233,15 @@ export default async function CrmHome({ searchParams }: { searchParams: Promise<
       <div className="grid grid-cols-1 gap-x-6 xl:grid-cols-12">
       {staffRole && <CongratsCard name={me.fullName.split(' ')[0] ?? me.fullName} gross={prodGross} net={prodNet} career={career} />}
       {staffRole && totalRes?.data != null && <ListingsPair total={Number(totalRes?.data ?? 0)} mine={mineCount} />}
-      {staffRole && <BirthdaysCard items={birthdays} tab={bdayTab} today={today} days={BDAY_DAYS} nameDays={nameDays} />}
+      {/* Ľavý stĺpec: Narodeniny majú výšku svojho obsahu a chat pod nimi vyplní zvyšok, takže obe strany končia rovnako. Chat sa dotiahne až po hlavnom obsahu (Suspense). */}
+      {staffRole && (
+        <div className="mb-6 flex flex-col gap-6 xl:col-span-6">
+          <BirthdaysCard wrapped items={birthdays} tab={bdayTab} today={today} days={BDAY_DAYS} nameDays={nameDays} />
+          <Suspense fallback={<DashboardMessagesSkeleton />}>
+            <DashboardMessages supa={supa} me={me} />
+          </Suspense>
+        </div>
+      )}
       {staffRole && <CareerCard career={career} />}
       {staffRole && rankRes?.data != null && <RankingCard rows={ranking} tab={rankTab} photos={photos} days={RANKING_DAYS} baseQuery={bdayTab === 'klient' ? 'narodeniny=klienti&' : ''} />}
       </div>
@@ -252,6 +262,13 @@ export default async function CrmHome({ searchParams }: { searchParams: Promise<
           );
         })}
       </ul>
+      {!staffRole && (
+        <div className="mt-6 flex flex-col">
+          <Suspense fallback={<DashboardMessagesSkeleton />}>
+            <DashboardMessages supa={supa} me={me} />
+          </Suspense>
+        </div>
+      )}
     </>
   );
 }
