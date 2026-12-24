@@ -198,3 +198,18 @@ label[data-voice='1'] { outline: 3px dashed var(--color-green-500); outline-offs
     }
   }
 }
+
+/* Široké zoznamy na mobile: riadok tabuľky = karta (td nesie data-label). Na počítači ostáva tabuľka. */
+@media (max-width: 767px) {
+  .cards-sm, .cards-sm tbody { display: block; min-width: 0; }
+  .cards-sm thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .cards-sm tbody { padding: 0.5rem; }
+  .cards-sm tr { display: block; margin-bottom: 0.5rem; padding: 0.25rem 0; border: 1px solid var(--color-subtle, #e3e7f1); border-radius: 1rem; background: #fff; }
+  .cards-sm tr:last-child { margin-bottom: 0; }
+  .cards-sm td { display: block; padding: 0.375rem 0.75rem; text-align: left; }
+  .cards-sm td::before { content: attr(data-label); display: block; font-size: 1rem; font-weight: 600; color: var(--color-muted); }
+  .cards-sm td:empty { display: none; }
+  .cards-sm td[data-label='']::before { display: none; }
+  .cards-sm td:not([data-label]) { text-align: center; }
+  .cards-sm td:not([data-label])::before { content: none; }
+}

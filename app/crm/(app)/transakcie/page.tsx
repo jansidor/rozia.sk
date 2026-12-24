@@ -73,7 +73,7 @@ export default async function Transactions({ searchParams }: { searchParams: Pro
       </form>
 
       <div className="mt-4 overflow-x-auto rounded-2xl border border-subtle bg-white shadow-card">
-        <table className="tabular w-full min-w-[48rem] text-left">
+        <table className="tabular cards-sm w-full md:min-w-[48rem] text-left">
           <thead className="border-b border-subtle">
             <tr>
               <th scope="col" className={th}>Typ transakcie</th>
@@ -92,15 +92,15 @@ export default async function Transactions({ searchParams }: { searchParams: Pro
               <tr><td colSpan={9} className="px-4 py-6 text-center text-muted">Nie sú k dispozícii žiadne dáta.</td></tr>
             ) : shown.map((r) => (
               <tr key={r.id} className="border-t border-subtle">
-                <td className="px-3 py-3">{r.typ}</td>
-                <td className="px-3 py-3"><Link href={`/crm/nabory/${r.id}/`} className="font-semibold underline-offset-4 hover:underline">{r.title}</Link></td>
-                <td className="px-3 py-3">{r.brokerName}</td>
-                <td className="px-3 py-3">{r.branchId ? branchName.get(r.branchId) ?? '–' : '–'}</td>
-                <td className="px-3 py-3">{eur2(r.gross)}</td>
-                <td className="px-3 py-3">{r.share == null ? <span className="text-muted">čaká na zaúčtovanie</span> : pctLabel(r.share)}</td>
-                <td className="px-3 py-3 font-semibold">{eur2(r.net)}</td>
-                <td className="px-3 py-3">{eur(r.salePrice)}</td>
-                <td className="px-3 py-3">{day(r.closedAt)}</td>
+                <td data-label="Typ transakcie" className="px-3 py-3">{r.typ}</td>
+                <td data-label="Nehnuteľnosť" className="px-3 py-3"><Link href={`/crm/nabory/${r.id}/`} className="font-semibold underline-offset-4 hover:underline">{r.title}</Link></td>
+                <td data-label="Maklér" className="px-3 py-3">{r.brokerName}</td>
+                <td data-label="Pobočka" className="px-3 py-3">{r.branchId ? branchName.get(r.branchId) ?? '–' : '–'}</td>
+                <td data-label="Brutto odmena" className="px-3 py-3">{eur2(r.gross)}</td>
+                <td data-label="Koeficient RM" className="px-3 py-3">{r.share == null ? <span className="text-muted">čaká na zaúčtovanie</span> : pctLabel(r.share)}</td>
+                <td data-label="Netto odmena" className="px-3 py-3 font-semibold">{eur2(r.net)}</td>
+                <td data-label="Predaj" className="px-3 py-3">{eur(r.salePrice)}</td>
+                <td data-label="Ukončenie predaja" className="px-3 py-3">{day(r.closedAt)}</td>
               </tr>
             ))}
           </tbody>

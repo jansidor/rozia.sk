@@ -81,7 +81,7 @@ export default async function Mandates({ searchParams }: { searchParams: Promise
       </form>
 
       <div className="mt-4 overflow-x-auto rounded-2xl border border-subtle bg-white shadow-card">
-        <table className="tabular w-full min-w-[56rem] text-left">
+        <table className="tabular cards-sm w-full md:min-w-[56rem] text-left">
           <thead className="border-b border-subtle">
             <tr>
               <th scope="col" className={th}>Foto</th><th scope="col" className={th}>Názov / typ / cena</th><th scope="col" className={th}>Stav</th>
@@ -100,7 +100,7 @@ export default async function Mandates({ searchParams }: { searchParams: Promise
               const thumb = r.photoPath ? thumbs.get(r.photoPath) : undefined;
               return (
                 <tr key={r.id} className="border-t border-subtle align-middle">
-                  <td className="px-3 py-3">
+                  <td data-label="" className="px-3 py-3">
                     <Link href={`/crm/nabory/${r.id}/`} aria-label={`Detail: ${r.title}`} className="relative block h-[4.5rem] w-32 overflow-hidden rounded-lg bg-green-50">
                       {thumb
                         // eslint-disable-next-line @next/next/no-img-element
@@ -109,19 +109,19 @@ export default async function Mandates({ searchParams }: { searchParams: Promise
                       <span className="absolute left-1.5 top-1.5 rounded bg-[#ffe6ec] px-1.5 text-base font-semibold text-[#9f1239]">{caseLabel(r.caseNo)}</span>
                     </Link>
                   </td>
-                  <td className="px-3 py-3">
+                  <td data-label="Názov / typ / cena" className="px-3 py-3">
                     <Link href={`/crm/nabory/${r.id}/`} transitionTypes={['nav-forward']} className="font-semibold underline-offset-4 hover:underline">{r.title}</Link>
                     <span className="block text-muted">{propertyTypeLabel(r.propertyType)}</span>
                     <span className="block">{eur(r.askingPrice)}</span>
                     <span className={`mt-1 inline-block rounded-md px-2 text-base font-semibold ring-1 ring-inset ${TONE[TRANSACTION_TONE[r.transaction] ?? 'slate'].badge}`}>{transactionLabel(r.transaction)}</span>
                   </td>
-                  <td className="px-3 py-3"><StatusBadge status={r.status} /></td>
-                  <td className="px-3 py-3">{r.address || '–'}</td>
-                  <td className="px-3 py-3">{staff.get(r.brokerId) ?? (r.brokerId === me.id ? me.fullName : '–')}</td>
-                  <td className="px-3 py-3">{r.branchId ? branchName.get(r.branchId) ?? '–' : '–'}</td>
-                  <td className="whitespace-nowrap px-3 py-3">{eur2(r.gross)}</td>
-                  <td className="px-3 py-3"><span className="block">{dateTime(r.createdAt)}</span><span className="block text-muted">{dateTime(r.updatedAt)}</span></td>
-                  <td className="px-3 py-3">
+                  <td data-label="Stav" className="px-3 py-3"><StatusBadge status={r.status} /></td>
+                  <td data-label="Lokalita" className="px-3 py-3">{r.address || '–'}</td>
+                  <td data-label="Maklér" className="px-3 py-3">{staff.get(r.brokerId) ?? (r.brokerId === me.id ? me.fullName : '–')}</td>
+                  <td data-label="Pobočka" className="px-3 py-3">{r.branchId ? branchName.get(r.branchId) ?? '–' : '–'}</td>
+                  <td data-label="Brutto odmena" className="whitespace-nowrap px-3 py-3">{eur2(r.gross)}</td>
+                  <td data-label="Vytvorené / aktualizované" className="px-3 py-3"><span className="block">{dateTime(r.createdAt)}</span><span className="block text-muted">{dateTime(r.updatedAt)}</span></td>
+                  <td data-label="Akcie" className="px-3 py-3">
                     <span className="flex">
                       <Link href={`/crm/nabory/${r.id}/?zalozka=detail`} aria-label={`Detail nehnuteľnosti: ${r.title}`} title="Detail nehnuteľnosti" className={icon}><ScanSearch aria-hidden className="size-5" /></Link>
                       <Link href={`/crm/nabory/${r.id}/`} aria-label={`Upraviť: ${r.title}`} title="Upraviť" className={icon}><Pencil aria-hidden className="size-5" /></Link>
