@@ -1,5 +1,5 @@
--- Rozia CRM – 0072: LV uložené k náboru smie niesť aj stav údajov výpisu („Údaje platné k“), pre kontrolu pred podpisom.
--- Nadväzuje na 0071. Mení len kontrolu lv_data_ok: pribudnú 2 voliteľné polia: asOf (dátum RRRR-MM-DD alebo null) a
+-- Rozia CRM – 0073: LV uložené k náboru smie niesť aj stav údajov výpisu („Údaje platné k“), pre kontrolu pred podpisom.
+-- Nadväzuje na 0071 (0072 je iná migrácia). Mení len kontrolu lv_data_ok: pribudnú 2 voliteľné polia: asOf (dátum RRRR-MM-DD alebo null) a
 -- asOfByLv (pole objektov {lvNo, asOf} pri výpisoch z viacerých LV). Ostatné polia, zákaz rodných čísel a tvar údajov
 -- sú rovnaké ako doteraz. Nič nemaže ani nemení v existujúcich údajoch. Bezpečné spustiť opakovane.
 -- Najprv staging, potom prod (po potvrdení Radovana), až potom zlúčiť PR.

@@ -556,7 +556,7 @@ export type StoredLv = Pick<LvData, 'lvNo' | 'district' | 'municipality' | 'cada
   buildingLvNo?: string | null;
   landShare?: string | null;
   buildingShare?: string | null;
-  /** Stav údajov výpisu (RRRR-MM-DD) a pri viacerých LV stav každého zvlášť. Migrácia 0072. */
+  /** Stav údajov výpisu (RRRR-MM-DD) a pri viacerých LV stav každého zvlášť. Migrácia 0073. */
   asOf?: string | null;
   asOfByLv?: { lvNo: string; asOf: string | null }[];
 };
