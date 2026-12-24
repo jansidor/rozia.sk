@@ -8,6 +8,7 @@ import { signOut } from '../actions';
 import { LogOut, Plus, Search } from 'lucide-react';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { CrmSidebar } from '@/components/crm-sidebar';
+import { ReportIssue } from '@/components/report-issue';
 import { loadOpenDeadlines } from '@/lib/crm/deadline-load';
 import { urgentCount } from '@/lib/crm/deadlines';
 import { addDaysIso, todayBratislava } from '@/lib/crm/tasks';
@@ -81,6 +82,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         )}
         <main id="crm-obsah" tabIndex={-1} className="mx-auto max-w-[88rem] px-4 py-6 outline-none sm:px-6 lg:px-8 lg:py-8">{children}</main>
       </div>
+      <ReportIssue />
     </div>
   );
 }
