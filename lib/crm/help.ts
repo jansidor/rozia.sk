@@ -191,6 +191,47 @@ export const HELP_SECTIONS: HelpSection[] = [
     link: { href: '/crm/tim/', label: 'Používatelia' },
   },
   {
+    id: 'dennik-prace', title: 'Prehľad, hľadanie a Transakcie', roles: ['broker', 'admin'],
+    body: [
+      'Prehľad (Dashboard) je úvodná stránka: úlohy a termíny na dnes, novinky a rýchle akcie.',
+      'Hľadanie je v hornej lište na každej stránke. Nájde klientov a nehnuteľnosti podľa mena, telefónu, e-mailu, názvu, adresy alebo čísla LV.',
+      'Transakcie sú uzavreté obchody a ich provízia. Maklér vidí vlastné obchody, manažér a admin všetky. Sumy zapisuje admin v Províziách, tu sa len zobrazujú.',
+    ],
+    link: { href: '/crm/transakcie/', label: 'Transakcie' },
+  },
+  {
+    id: 'dopyty', title: 'Dopyty', roles: ['broker', 'admin'],
+    body: [
+      'Dopyty ukazujú, čo klienti hľadajú: dopyty zapísané v Rozii, správy z formulárov na webe rozia.sk aj ocenenia z nacenime.sk, všetko v jednom zozname.',
+    ],
+    link: { href: '/crm/dopyty/', label: 'Dopyty' },
+  },
+  {
+    id: 'kalendar', title: 'Kalendár a termíny', roles: ['broker', 'admin'],
+    steps: [
+      'Kalendár ukazuje termíny vašich úloh a náborov: lehotu rezervácie, koniec zmluvy o sprostredkovaní a ďalšie. Úlohu pridáte v Úlohách, termín náboru v detaile náboru alebo vygenerovaním zmluvy.',
+      'Termíny a lehoty zobrazia lehoty rezervácií a zmlúv vašich aktívnych náborov od najbližšej. Každé ráno vám príde aj e-mail s lehotami do 3 dní.',
+      'Kalendár si môžete odoberať vo vlastnom Google, Apple alebo Outlook kalendári cez súkromnú adresu v Kalendári. Prenáša sa len názov a dátum, kalendár slúži len na čítanie a zmeny sa objavia do niekoľkých hodín.',
+    ],
+    link: { href: '/crm/kalendar/', label: 'Kalendár' },
+  },
+  {
+    id: 'vykon', title: 'Výkon', roles: ['broker', 'admin'],
+    body: [
+      'Výkon ukazuje ocenenia, nábory, obchody a provízie za zvolené obdobie (30 dní, 90 dní, 12 mesiacov, rok alebo vlastný rozsah) a porovnanie s predošlým obdobím. Maklér vidí svoj výkon, admin výkon maklérov.',
+    ],
+    link: { href: '/crm/vykon/', label: 'Výkon' },
+  },
+  {
+    id: 'dokumenty-firmy', title: 'Vzory dokumentov, Google Disk a Akadémia', roles: ['broker', 'admin'],
+    body: [
+      'Vzory dokumentov (Šablóny) sú prázdne vzory z firemnej knižnice na stiahnutie. Stiahnutím sa nič nevypĺňa ani neukladá ku klientovi.',
+      'Google Disk je váš priečinok vo firemnom Google Disku NajBývania. Nahrávajte doň fotky a videá z nehnuteľností alebo na propagáciu. Firma vám tam necháva podklady a hotové videá a fotografie.',
+      'NB Akadémia je vzdelávanie maklérov NajBývania.',
+    ],
+    link: { href: '/crm/sablony/', label: 'Vzory dokumentov' },
+  },
+  {
     id: 'udaje', title: 'Ochrana osobných údajov',
     body: [
       'Rodné čísla a čísla dokladov do CRM nezadávajte, CRM ich neukladá ani nepotrebuje. Dopíšte ich ručne do dokumentu.',
@@ -200,7 +241,8 @@ export const HELP_SECTIONS: HelpSection[] = [
   {
     id: 'podpora', title: 'Niečo nefunguje?',
     body: [
-      `Napíšte na ${SUPPORT_EMAIL}. Uveďte, na ktorej stránke ste boli a čo ste klikli, pomôže aj snímka obrazovky. Heslá ani rodné čísla do správy nepíšte.`,
+      `Kliknite na „Nahlásiť problém“ vľavo dole na ľubovoľnej stránke a napíšte, čo nefunguje. Stránku, na ktorej ste, pošleme spolu s hlásením. Heslá, rodné čísla ani údaje klientov do hlásenia nepíšte.`,
+      `Radšej e-mailom? Napíšte na ${SUPPORT_EMAIL}. Uveďte, na ktorej stránke ste boli a čo ste klikli, pomôže aj snímka obrazovky.`,
     ],
   },
 ];

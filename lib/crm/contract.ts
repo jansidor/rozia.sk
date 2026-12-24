@@ -11,7 +11,7 @@
 
 import { hasCityDistricts, isTown, locativeSk, signPlaceSk } from './sk-locative';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
-import { lvNoFor, lvIsSplit, type StoredLv } from './lv';
+import { lvNoFor, lvIsSplit, nameOrderUnsure, type StoredLv } from './lv';
 
 export type ContractPlace = 'mimo-priestorov' | 'v-priestoroch';
 export interface ContractVariant { transaction: 'predaj' | 'prenajom'; place: ContractPlace; exclusive: boolean }
@@ -143,6 +143,9 @@ export const floorOf = (f: string | null) => (f && /^\d+$/.test(f.trim()) ? (Num
 /** „Na LV sú 2 vlastníci“ / „je 5 vlastníkov“. */
 export const countSk = (n: number, one: string, few: string, many: string) => (n === 1 ? `je 1 ${one}` : n >= 2 && n <= 4 ? `sú ${n} ${few}` : `je ${n} ${many}`);
 /** Zoznam „a, b a c“. */
+/** Počet izieb s tvarom podstatného mena: 1 izba, 3 izby, 5 izieb. */
+export const roomsSk = (n: number | string): string => { const k = Number(n); return k === 1 ? '1 izba' : k >= 2 && k <= 4 ? `${k} izby` : `${k} izieb`; };
+
 export const listSk = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} a ${xs[xs.length - 1]}`);
 
 const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -319,6 +322,15 @@ export function replaceCellText(cellXml: string, value: string, rPr: string): st
   return cellXml.replace(pm[0], `${open}${pPr}<w:r>${rPr}<w:t xml:space="preserve">${encode(value)}</w:t></w:r></w:p>`);
 }
 
+/** „Mária Vzorová r. Nováková“ → „Mária Vzorová, rod. Nováková“; rodné priezvisko rovnaké ako priezvisko sa vynechá. */
+export function contractPersonName(raw: string): string {
+  const m = raw.match(/^(.*?)\s+r\.\s+(\S.*)$/);
+  if (!m) return raw;
+  const name = m[1]!.trim();
+  const birth = m[2]!.trim();
+  return birth.toLowerCase() === name.split(/\s+/).pop()!.toLowerCase() || birth.toLowerCase() === name.split(/\s+/)[0]!.toLowerCase() ? name : `${name}, rod. ${birth}`;
+}
+
 function fillClientTables(xml: string, c: ContractData['client'], filled: string[]): string {
   let seen = 0;
   return xml.replace(/<w:tbl>[\s\S]*?<\/w:tbl>/g, (tbl) => {
@@ -336,7 +348,7 @@ function fillClientTables(xml: string, c: ContractData['client'], filled: string
       if (!key || valueCell === undefined) return;
       const existing = norm(paraText(valueCell)).replace(BLANK, '').trim();
       if (existing) throw new TemplateError('Šablóna už obsahuje údaje iného záujemcu. Použite čistú šablónu.');
-      const value = key === 'birth' ? c.birthDate ?? null : c[key];
+      const value = key === 'birth' ? c.birthDate ?? null : key === 'name' ? contractPersonName(c.name) : c[key];
       if (!value) return;
       const rPr = cells[i]!.match(/<w:rPr>[\s\S]*?<\/w:rPr>/)?.[0] ?? '';
       next[i + 1] = fillCell(valueCell, value, rPr);
@@ -470,7 +482,7 @@ export function addCoOwners(filledXml: string, blankXml: string, owners: number,
       let add = '';
       for (let k = 2; k <= extra + 1; k++) {
         const r1 = line!.replace(lc[0]!, blankCell(lc[0]!)).replace(lc[2]!, lc[2]!);
-        const r2 = label!.replace(bc[0]!, blankCell(bc[0]!)).replace(bc[2]!, setText(bc[2]!, co[k - 2] ? `Záujemca (${co[k - 2]!.name})` : `Záujemca (spoluvlastník č. ${k})`));
+        const r2 = label!.replace(bc[0]!, blankCell(bc[0]!)).replace(bc[2]!, setText(bc[2]!, co[k - 2] ? `Záujemca (${contractPersonName(co[k - 2]!.name)})` : `Záujemca (spoluvlastník č. ${k})`));
         add += stripIds(r1) + stripIds(r2);
       }
       const end = sign.index! + sign[0].length - '</w:tbl>'.length;
@@ -567,6 +579,7 @@ export function fillContractXml(xml: string, d: ContractData): FillResult {
     if (missing.length) warnings.push(`V hlavičke chýbajú údaje sprostredkovateľa: ${missing.join(', ')}. Doplňte ich v Financie → Faktúry (vystavovateľ) alebo ručne.`);
   }
 
+  for (const c of d.coOwners ?? []) if (nameOrderUnsure(c.name)) { const n = c.name; warnings.push(`Meno spoluvlastníka „${n}“ má viac než dve slová, poradie priezviska a mena z LV nie je isté, ostalo ako na LV. Skontrolujte ho.`); }
   const muni = titleCase(d.lv?.municipality ?? null);
   const signPlace = signPlaceSk(d.signPlace, [muni, d.broker?.city]);
   if (d.signPlace && !signPlace) warnings.push(`Miesto podpisu „${d.signPlace}“ sme nevedeli dať do 6. pádu („V … dňa“). Doplňte ho ručne.`);

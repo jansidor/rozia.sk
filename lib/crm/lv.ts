@@ -267,6 +267,11 @@ function parseB(b: string): (LvOwner & { line: number })[] {
       birthDate ??= inName[1]!.replace(/\s/g, '');
     }
     detail = clean(detail.replace(/(?:^|,\s*)Dátum\s+narodenia\s*:\s*-?\s*$/i, '').replace(/[,\s]+$/, '')) ?? '';
+    // PDF z ESKN zalomí adresu za „PSČ“ a PSČ stojí až na riadku pod podielom („…, Ružomberok, PSČ   1/2“ / „034 01, SR, Dátum narodenia: …“).
+    if (/PSČ\s*$/i.test(detail)) {
+      const zip = lines.slice(i + 1, i + 3).map((l) => l.match(/^\s*(\d{3}\s?\d{2})(?=[,\s]|$)/)).find(Boolean);
+      if (zip) detail = `${detail} ${zip[1]}`;
+    }
     if (name && !/^(Priezvisko|Poradové)/i.test(name)) {
       owners.push({ order: Number(start[1]), lvOrder: Number(start[1]), name, detail, share: share[1]!.replace(/\s/g, ''), birthDate, line: i0 });
     }
@@ -689,6 +694,27 @@ export interface StoredOwner {
   isClient: boolean;
 }
 
+/** Rodné priezvisko v zápise „Novák Ján, r. Novák, Klačno 1, …“ (nie je to súčasť adresy). */
+const BIRTH_SURNAME = /^r\.\s*\S/i;
+
+/**
+ * Meno z LV je „Priezvisko Meno [r. Rodné]“; v zmluve sa píše „Meno Priezvisko“. Obráti sa len tvar z dvoch slov (priezvisko a meno); pri troch a viac slovách nie je poradie isté, ostane z LV (pozri `nameOrderUnsure`). Firmy, obce, štát a mená s číslicami sa nemenia. Časť „r. …“ ostáva na konci.
+ */
+export const nameOrderUnsure = (full: string): boolean => {
+  const base = full.replace(/\s+r\.\s+.+$/, '').trim();
+  return base.split(/\s+/).length > 2 && givenNameFirst(base) === base && !/\d|s\.\s?r\.\s?o|a\.\s?s\.|družstvo|fond|slovensk|obec|mesto|štát|republik|banka|nadácia|združenie|cirkev|farnosť/i.test(base);
+};
+
+export function givenNameFirst(full: string): string {
+  const m = full.match(/^(.*?)(\s+r\.\s+.+)?$/);
+  const base = (m?.[1] ?? full).trim();
+  const tail = m?.[2] ?? '';
+  const org = /\d|s\.\s?r\.\s?o|a\.\s?s\.|k\.\s?s\.|v\.\s?o\.\s?s|spol\.|[,;]|družstvo|fond|slovensk|obec|mesto|štát|republik|banka|nadácia|združenie|cirkev|farnosť|s\.\s?p\./i;
+  const tokens = base.split(/\s+/);
+  if (tokens.length !== 2 || org.test(base) || tokens.some((t) => /\.$/.test(t))) return full;
+  return `${tokens.slice(1).join(' ')} ${tokens[0]}${tail}`;
+}
+
 const TITLE_TOKEN = /^(?:ing|mgr|bc|judr|mudr|phdr|rndr|paeddr|mvdr|mddr|doc|prof|dr|phd|csc|drsc|mba|mga|artd|arch|akad)\.?$/i;
 
 /** Adresa trvalého pobytu z textu za menom vlastníka („Mgr., Hlavná 1, Ružomberok, PSČ 034 01, SR“). Tituly, štát a zvyšky hlavičky preč. */
@@ -697,7 +723,7 @@ export function ownerAddress(detail: string): string | null {
     .split(',')
     .map((t) => t.replace(/\s+/g, ' ').trim())
     .filter(Boolean)
-    .filter((t) => !TITLE_TOKEN.test(t) && !/^(SR|Slovenská\s+republika|BSM)$/i.test(t) && !/^(Dátum|narodenia)/i.test(t))
+    .filter((t) => !TITLE_TOKEN.test(t) && !/^(SR|Slovenská\s+republika|BSM)$/i.test(t) && !/^(Dátum|narodenia)/i.test(t) && !BIRTH_SURNAME.test(t))
     .map((t) => t.replace(/^PSČ\s*/i, ''));
   // „Ružomberok, 034 01“ → „034 01 Ružomberok“ (slovenský zápis adresy).
   const zipAt = parts.findIndex((t, i) => i > 0 && /^\d{3} ?\d{2}$/.test(t));
@@ -715,11 +741,17 @@ const isoBirth = (v: string | null): string | null => {
   return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 };
 
+/** Meno vlastníka tak, ako sa ukladá k náboru (poradie z LV: „Priezvisko Meno r. Rodné“). Rodné priezvisko z tvaru „Novák Ján, r. Novák, …“ sa pripojí k menu ako pri „Vzorová Mária r. Vzorová“. */
+export function storedOwnerName(o: Pick<LvOwner, 'name' | 'detail'>): string {
+  const birth = /\sr\.\s/.test(o.name) ? null : o.detail.split(',')[0]!.trim().match(/^r\.\s*(\S.*)$/i)?.[1];
+  return birth ? `${o.name} r. ${birth}` : o.name;
+}
+
 /** Všetci vlastníci z LV na uloženie k náboru. `clientIndex` je vybraný klient (zmluvná strana). Najviac 12 vlastníkov. */
 export function toStoredOwners(full: LvData, fullIndex: number, propertyType?: string | null): StoredOwner[] {
   const { lv, ownerIndex: clientIndex } = scopeLv(full, fullIndex);
   return lv.owners.slice(0, 12).map((o, i) => ({
-    name: o.name.slice(0, 160),
+    name: storedOwnerName(o).slice(0, 160),
     address: ownerAddress(o.detail),
     birthDate: isoBirth(o.birthDate),
     share: /^\d{1,9}\/\d{1,9}$/.test(ownerShareFor(lv, o, propertyType)) ? ownerShareFor(lv, o, propertyType) : null,

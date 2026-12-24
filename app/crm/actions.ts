@@ -12,7 +12,7 @@ import { parseHierarchy, parseProfile } from '@/lib/crm/profile';
 import { authAdmin, removePrivateFile } from '@/lib/crm/service';
 import { MANDATE_FILE_BUCKET, isContractKind } from '@/lib/crm/legal';
 import { safeBack } from '@/lib/crm/legal-paths';
-import { isRole } from '@/lib/crm/nav';
+import { isRole, ROLE_LABEL } from '@/lib/crm/nav';
 import { isPropertyType, isTransaction } from '@/lib/crm/mandate';
 import { mandateValues, type MandateFormState } from '@/lib/crm/mandate-form';
 import { parseCommissionForm } from '@/lib/crm/commission';
@@ -20,6 +20,7 @@ import { parseEntityForm } from '@/lib/crm/invoice';
 import { parseAmount } from '@/lib/crm/commission';
 import { isSettable } from '@/lib/crm/documents';
 import { sendFinanceMail } from '@/lib/crm/finance-mail';
+import { cleanIssuePage, issueMessageProblem, notifyIssue } from '@/lib/crm/issue';
 import { isDecision, isMethod, isParty, isRisk } from '@/lib/crm/aml';
 import { parseDue, parseTime, todayBratislava } from '@/lib/crm/tasks';
 import { FOLLOW_UP_MAX, FOLLOW_UP_TITLE } from '@/lib/crm/visit';
@@ -1245,7 +1246,7 @@ export async function importClients(rows: unknown): Promise<ClientImportDone> {
  */
 export async function createClient(data: FormData): Promise<void> {
   const { supa } = await requireStaff('broker', 'admin');
-  const row = [{ full_name: text(data, 'full_name'), phone: text(data, 'phone'), email: text(data, 'email'), address: '' }];
+  const row = [{ full_name: text(data, 'full_name'), phone: text(data, 'phone'), email: text(data, 'email'), address: text(data, 'address') }];
   const fail = (m: string) => redirect(back('/crm/klienti/novy/', { chyba: m }));
   if (!row[0]!.full_name.trim()) fail('Zadajte meno klienta.');
   if (!row[0]!.phone.trim() && !row[0]!.email.trim()) fail('Zadajte telefón alebo e-mail klienta.');
@@ -1358,4 +1359,30 @@ export async function disconnectGoogle(): Promise<void> {
   const { error } = await supa.rpc('disconnect_google_calendar');
   if (error) redirect(`${back('/crm/ucet/', { chyba: friendlyError(error.message) })}#google`);
   redirect(`${back('/crm/ucet/', { ok: 'Google kalendár je odpojený. Udalosti, ktoré už v ňom sú, môžete zmazať sami.' })}#google`);
+}
+
+export interface IssueState { ok?: string; error?: string }
+
+/** Hlásenie problému (report_issue, 0072): uloží sa v CRM, adminom príde upozornenie, e-mail a voliteľne Discord. */
+export async function reportIssue(_prev: IssueState, data: FormData): Promise<IssueState> {
+  const message = text(data, 'message');
+  const problem = issueMessageProblem(message);
+  if (problem) return { error: problem };
+  const { supa, me } = await requireStaff();
+  const page = cleanIssuePage(text(data, 'page'));
+  const { error } = await supa.rpc('report_issue', { p_page: page, p_message: message });
+  if (error) return { error: friendlyError(error.message) };
+  await notifyIssue({ who: me.fullName, role: ROLE_LABEL[me.role], page, message });
+  return { ok: 'Ďakujeme, hlásenie sme dostali.' };
+}
+
+/** Admin označí hlásenie ako vyriešené alebo ho vráti späť (resolve_issue, 0072). */
+export async function resolveIssue(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(back('/crm/hlasenia/', { chyba: GENERIC }));
+  const { supa } = await requireStaff('admin');
+  const { error } = await supa.rpc('resolve_issue', { p_id: id, p_resolved: text(data, 'resolved') === '1' });
+  if (error) redirect(back('/crm/hlasenia/', { chyba: friendlyError(error.message) }));
+  revalidatePath('/crm/hlasenia/');
+  redirect('/crm/hlasenia/');
 }

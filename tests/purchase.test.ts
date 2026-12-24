@@ -16,6 +16,17 @@ const base = (over: Partial<PurchaseData> = {}): PurchaseData => ({
 });
 const all = (d: PurchaseData) => purchaseBlocks(d).blocks.map((b) => b.text).join('\n');
 
+describe('kúpna zmluva: miesto podpisu a jeden predávajúci', () => {
+  it('miesto podpisu v 1. páde sa dá do 6. pádu', () => {
+    expect(all(base({ signPlace: 'Ružomberok' }))).toContain('V Ružomberku dňa 15. 12. 2026');
+  });
+  it('jeden predávajúci: jednotné číslo', () => {
+    const t = all(base({ sellers: [base().sellers[0]!], lv: { ...lv, ownerCount: 1, ownerShare: '1/1' } }));
+    expect(t).toContain('Predávajúci vyhlasuje, že na predmete kúpy neviaznu');
+    expect(t).not.toContain('predávajú predmet');
+  });
+});
+
 describe('kúpna zmluva', () => {
   it('kód šablóny a audit', () => {
     expect(purchaseTemplateCode('byt')).toBe('kupna-zmluva-byt');
@@ -31,7 +42,9 @@ describe('kúpna zmluva', () => {
     expect(t).toContain('149 900 EUR (slovom: stoštyridsaťdeväťtisíc deväťsto eur)');
     expect(t).toContain('3 000 EUR (slovom: tritisíc eur)');
     expect(t).toContain('146 900 EUR');
-    expect(t).toContain('podielovým spoluvlastníkom v podiele 1/2');
+    expect(t).toContain('podielovými spoluvlastníkmi, každý v podiele 1/2');
+    expect(t).toContain('Predávajúci predávajú predmet kúpy');
+    expect(t).toContain('Predávajúci vyhlasujú, že na predmete kúpy neviaznu');
     expect(t).toContain('Liptovská Teplá');
   });
   it('dva predávajúci → číslované strany, dva podpisy + kupujúci', () => {
@@ -53,14 +66,14 @@ describe('kúpna zmluva', () => {
     expect(dom).toContain('parcela č. 501/5');
     expect(dom).toContain('výlučným vlastníkom');
     const poz = all(base({ kind: 'pozemok', lv: { ...lv, buildings: [], units: [] } }));
-    expect(poz).toContain('parcela č. 501/4 (register C), Zastavané plochy a nádvoria, o výmere 612 m²');
+    expect(poz).toContain('parcela č. 501/4 (register C), zastavané plochy a nádvoria, o výmere 612 m²');
   });
   it('čl. III bod 1: vlastníctvo podľa LV, nie pevná fráza', () => {
     const poz = all(base({ kind: 'pozemok', sellers: [base().sellers[0]!], lv: { ...lv, buildings: [], units: [], ownerCount: 1, ownerShare: '1/1' } }));
     expect(poz).toContain('že je výlučným vlastníkom predmetu kúpy');
     expect(poz).not.toContain('resp. podielovým');
     const spolu = all(base({ kind: 'pozemok', lv: { ...lv, buildings: [], units: [] } }));
-    expect(spolu).toContain('Predávajúci vyhlasujú, že sú podielovým spoluvlastníkom v podiele 1/2 predmetu kúpy');
+    expect(spolu).toContain('Predávajúci vyhlasujú, že sú podielovými spoluvlastníkmi, každý v podiele 1/2 predmetu kúpy');
   });
   it('bez LV, ceny a zálohy ostanú bodky, bez pádu', () => {
     const r = purchaseBlocks(base({ lv: null, price: null, deposit: null, signDate: null, signPlace: null }));
