@@ -1313,10 +1313,10 @@ export async function savePushSubscription(raw: unknown): Promise<PushResult> {
   return error ? { ok: false, error: friendlyError(error.message) } : { ok: true };
 }
 
-/** Ktoré druhy upozornení chce toto zariadenie (nový dopyt, nová zhoda s klientom). */
-export async function setPushKinds(endpoint: string, lead: boolean, match: boolean): Promise<PushResult> {
+/** Ktoré druhy upozornení chce toto zariadenie (nový dopyt, nová zhoda s klientom, ranný prehľad). */
+export async function setPushKinds(endpoint: string, lead: boolean, match: boolean, morning: boolean): Promise<PushResult> {
   const { supa } = await requireStaff();
-  const { error } = await supa.rpc('set_push_kinds', { p_endpoint: String(endpoint).slice(0, 1000), p_lead: lead === true, p_match: match === true });
+  const { error } = await supa.rpc('set_push_kinds', { p_endpoint: String(endpoint).slice(0, 1000), p_lead: lead === true, p_match: match === true, p_morning: morning === true });
   if (error) return { ok: false, error: friendlyError(error.message) };
   revalidatePath(CRM_ACCOUNT);
   return { ok: true };
