@@ -88,7 +88,7 @@ describe('formulár: čítanie hodnôt', () => {
   it('dátumy na d. m. rrrr, skryté polia pri inej úhrade zahodí', () => {
     const f = readFormFields('kupna', get({ f_payment: 'uschova', f_escrow_deadline: '2027-02-10', f_seller_iban: 'SK00', f_bank: 'X', f_price: '120 000', f_sign_date: '2026-12-24', f_deposit: 'abc' }));
     expect(f).toMatchObject({ payment: 'uschova', escrow_deadline: '10. 2. 2027', price: '120000', sign_date: '24. 12. 2026' });
-    expect(f.seller_iban).toBeUndefined();
+    expect(f.seller_iban).toBe('SK00');
     expect(f.bank).toBeUndefined();
     expect(f.deposit).toBeUndefined();
   });
