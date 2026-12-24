@@ -1,78 +1,89 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ChevronLeft, CalendarSync, ChevronRight, Download } from 'lucide-react';
+import { CalendarSync, Download } from 'lucide-react';
 import { requireStaff } from '@/lib/crm/session';
-import { PageTitle } from '@/components/crm-ui';
-import { monthGrid, monthKey, monthLabel, parseMonth, shiftMonth, type CalTask } from '@/lib/crm/calendar';
-import { timeLabel, todayBratislava } from '@/lib/crm/tasks';
+import { Flash, PageTitle } from '@/components/crm-ui';
+import { CalendarBoard } from '@/components/calendar-board';
+import {
+  addDays, buildItems, gridRange, isCalView, monthKey, monthLabel, parseDay, parseMonth, shiftMonth, weekDays, weekLabel,
+  type CalDeadline, type CalTask, type CalView, type DayCell,
+} from '@/lib/crm/calendar';
+import { todayBratislava } from '@/lib/crm/tasks';
 import { loadMyDeadlines } from '@/lib/crm/deadline-load';
+import { loadEvents } from '@/lib/crm/event-load';
 
 export const metadata: Metadata = { title: 'Kalendár' };
 export const dynamic = 'force-dynamic';
 
-const WEEKDAYS = ['Po', 'Ut', 'St', 'Št', 'Pi', 'So', 'Ne'];
+type Params = { v?: string; m?: string; d?: string; ok?: string; chyba?: string };
+const href = (v: CalView, extra: { m?: string; d?: string }): string => {
+  const q = new URLSearchParams({ v, ...extra });
+  return `/crm/kalendar/?${q.toString()}`;
+};
 
-export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
+export default async function CalendarPage({ searchParams }: { searchParams: Promise<Params> }) {
   const sp = await searchParams;
   const { supa, me } = await requireStaff('broker', 'admin');
-  const { year, month } = parseMonth(sp.m);
   const today = todayBratislava();
-  const from = `${monthKey(year, month)}-01`;
-  const next = shiftMonth(year, month, 1);
-  const to = `${monthKey(next.year, next.month)}-01`;
-  const { data, error } = await supa.from('crm_tasks').select('id, title, note, due_date, due_time, done_at')
-    .eq('owner_id', me.id).gte('due_date', from).lt('due_date', to).order('due_date').limit(500);
-  const deadlines = await loadMyDeadlines(supa, me.id, from, to);
-  const days = monthGrid(year, month, (data ?? []) as CalTask[], today, deadlines);
-  const prev = shiftMonth(year, month, -1);
-  const navLink = 'inline-flex min-h-11 items-center gap-1 rounded-xl bg-white px-3 font-medium shadow-card ring-1 ring-subtle hover:bg-green-50';
+  const view: CalView = isCalView(sp.v) ? sp.v : 'mesiac';
+  // Týždeň sa riadi dňom (?d), Mesiac a Zoznam mesiacom (?m). Dátum bez mesiaca určí mesiac, aby prepínanie pohľadov držalo miesto.
+  const anchor = parseDay(sp.d, sp.m ? `${monthKey(parseMonth(sp.m).year, parseMonth(sp.m).month)}-01` : today);
+  const { year, month } = sp.m ? parseMonth(sp.m) : { year: Number(anchor.slice(0, 4)), month: Number(anchor.slice(5, 7)) };
+
+  let days: DayCell[]; let from: string; let to: string; let title: string;
+  let prevHref: string; let nextHref: string; let todayHref: string;
+  const cur = monthKey(year, month);
+  if (view === 'tyzden') {
+    days = weekDays(anchor, today); from = days[0]!.date; to = addDays(days[6]!.date, 1); title = weekLabel(days);
+    prevHref = href(view, { d: addDays(anchor, -7) }); nextHref = href(view, { d: addDays(anchor, 7) }); todayHref = href(view, { d: today });
+  } else {
+    const g = gridRange(year, month);
+    days = g.days.map((d) => ({ ...d, isToday: d.date === today })); from = g.from; to = g.to; title = monthLabel(year, month);
+    const pv = shiftMonth(year, month, -1), nx = shiftMonth(year, month, 1);
+    prevHref = href(view, { m: monthKey(pv.year, pv.month) }); nextHref = href(view, { m: monthKey(nx.year, nx.month) });
+    todayHref = href(view, { m: today.slice(0, 7) });
+  }
+
+  const [{ data: tasks, error }, deadlines, ev] = await Promise.all([
+    supa.from('crm_tasks').select('id, title, note, due_date, due_time, done_at').eq('owner_id', me.id).gte('due_date', from).lt('due_date', to).order('due_date').limit(500),
+    loadMyDeadlines(supa, me.id, from, to),
+    loadEvents(supa, from, to),
+  ]);
+  const items = buildItems(ev.events, (tasks ?? []) as CalTask[], deadlines as CalDeadline[], today);
+
+  const mini = gridRange(year, month);
+  const mp = shiftMonth(year, month, -1), mn = shiftMonth(year, month, 1);
+  const miniSelected = view === 'tyzden' ? anchor : '';
+  const defaultDate = view === 'tyzden' ? anchor : (today.startsWith(cur) ? today : `${cur}-01`);
+  const baseMonth = view === 'tyzden' ? anchor.slice(0, 7) : cur;
+  const nowWeekAnchor = view === 'tyzden' ? anchor : defaultDate;
 
   return (
     <>
-      <PageTitle lead="Termíny vašich úloh a náborov: lehota rezervácie, koniec zmluvy o sprostredkovaní a ďalšie. Úlohu pridáte v Úlohách, termín náboru v detaile náboru alebo vygenerovaním zmluvy.">Kalendár</PageTitle>
-      {error && <p role="alert" className="mb-4 rounded-xl bg-danger-bg p-3 text-danger">Kalendár sa nepodarilo načítať.</p>}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Link href={`/crm/kalendar/?m=${monthKey(prev.year, prev.month)}`} className={navLink} aria-label="Predošlý mesiac"><ChevronLeft aria-hidden className="size-4" /></Link>
-          <h2 className="min-w-40 text-center text-xl font-semibold capitalize">{monthLabel(year, month)}</h2>
-          <Link href={`/crm/kalendar/?m=${monthKey(next.year, next.month)}`} className={navLink} aria-label="Nasledujúci mesiac"><ChevronRight aria-hidden className="size-4" /></Link>
-          <Link href="/crm/kalendar/" className={navLink}>Dnes</Link>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href="/crm/ucet/#kalendar" className={navLink}><CalendarSync aria-hidden className="size-4" /> Prepojiť s mojím kalendárom</Link>
-          <a href="/crm/kalendar/ics/" className={navLink}><Download aria-hidden className="size-4" /> Stiahnuť .ics</a>
-        </div>
+      <PageTitle lead="Vaše udalosti, úlohy s termínom a termíny náborov na jednom mieste. Súkromné udalosti vidíte len vy.">Kalendár</PageTitle>
+      <Flash ok={sp.ok} error={sp.chyba} />
+      {(error || ev.failed) && <p role="alert" className="mb-4 rounded-xl bg-danger-bg p-3 text-danger">{error ? 'Kalendár sa nepodarilo načítať.' : 'Udalosti sa zatiaľ nepodarilo načítať, úlohy a termíny vidíte.'}</p>}
+      <CalendarBoard
+        view={view} items={items} days={days} today={today} title={title}
+        prevHref={prevHref} nextHref={nextHref} todayHref={todayHref}
+        viewHrefs={{
+          mesiac: href('mesiac', { m: baseMonth }),
+          tyzden: href('tyzden', { d: nowWeekAnchor }),
+          zoznam: href('zoznam', { m: baseMonth }),
+        }}
+        mini={{
+          label: monthLabel(year, month),
+          prevHref: href(view, view === 'tyzden' ? { d: `${monthKey(mp.year, mp.month)}-01` } : { m: monthKey(mp.year, mp.month) }),
+          nextHref: href(view, view === 'tyzden' ? { d: `${monthKey(mn.year, mn.month)}-01` } : { m: monthKey(mn.year, mn.month) }),
+          days: mini.days.map((d) => ({ ...d, isToday: d.date === today, href: href('tyzden', { d: d.date }) })),
+          selected: miniSelected,
+        }}
+        defaultDate={defaultDate} back={{ v: view, m: baseMonth, d: view === 'tyzden' ? anchor : '' }} weekPrefix="/crm/kalendar/?v=tyzden&d="
+      />
+      <div className="mt-6 flex flex-wrap gap-2">
+        <Link href="/crm/ucet/#kalendar" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-3 font-medium shadow-card ring-1 ring-subtle hover:bg-green-50"><CalendarSync aria-hidden className="size-4" /> Prepojiť s mojím kalendárom</Link>
+        <a href="/crm/kalendar/ics/" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-3 font-medium shadow-card ring-1 ring-subtle hover:bg-green-50"><Download aria-hidden className="size-4" /> Stiahnuť .ics</a>
       </div>
-
-      <div className="hidden grid-cols-7 gap-px overflow-hidden rounded-2xl bg-subtle ring-1 ring-subtle md:grid">
-        {WEEKDAYS.map((w) => <div key={w} className="bg-white px-2 py-1 text-center font-medium text-muted">{w}</div>)}
-        {days.map((d) => (
-          <div key={d.date} className={'min-h-28 p-1.5 ' + (d.inMonth ? 'bg-white' : 'bg-surface text-muted')}>
-            <span className={'tabular inline-flex size-7 items-center justify-center rounded-full font-medium ' + (d.isToday ? 'bg-green-950 text-white' : '')}>{Number(d.date.slice(8))}</span>
-            <ul className="mt-1 space-y-1">
-              {d.deadlines.map((x) => (
-                <li key={x.id}><Link href={`/crm/nabory/${x.mandate_id}/`} className="block truncate rounded-md bg-warning-bg px-1.5 py-0.5 font-medium text-warning hover:underline" title={x.title}>{x.title}</Link></li>
-              ))}
-              {d.tasks.map((t) => (
-                <li key={t.id}><Link href="/crm/ulohy/" className={'block truncate rounded-md px-1.5 py-0.5 hover:bg-green-50 ' + (t.done_at ? 'text-muted line-through' : d.date < today ? 'bg-danger-bg text-danger' : 'bg-green-50 text-green-950')} title={t.title}>{t.due_time ? `${timeLabel(t.due_time)} ` : ''}{t.title}</Link></li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
-
-      <ul className="space-y-2 md:hidden">
-        {days.filter((d) => d.inMonth && (d.tasks.length > 0 || d.deadlines.length > 0)).map((d) => (
-          <li key={d.date} className="rounded-2xl border border-subtle bg-white p-3 shadow-card">
-            <p className={'font-semibold ' + (d.isToday ? 'text-green-700' : '')}>{Number(d.date.slice(8))}. {Number(d.date.slice(5, 7))}.{d.isToday ? ' · dnes' : ''}</p>
-            <ul className="mt-1 space-y-1">
-              {d.deadlines.map((x) => <li key={x.id}><Link href={`/crm/nabory/${x.mandate_id}/`} className="font-medium text-warning">{x.title}</Link></li>)}
-              {d.tasks.map((t) => <li key={t.id}><Link href="/crm/ulohy/" className={t.done_at ? 'text-muted line-through' : d.date < today ? 'text-danger' : ''}>{t.due_time ? `${timeLabel(t.due_time)} ` : ''}{t.title}</Link></li>)}
-            </ul>
-          </li>
-        ))}
-        {days.every((d) => !d.inMonth || (d.tasks.length === 0 && d.deadlines.length === 0)) && <li className="rounded-2xl border border-subtle bg-white p-4 text-muted shadow-card">V tomto mesiaci nemáte žiadne úlohy s termínom.</li>}
-      </ul>
     </>
   );
 }

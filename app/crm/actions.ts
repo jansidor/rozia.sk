@@ -23,6 +23,7 @@ import { sendFinanceMail } from '@/lib/crm/finance-mail';
 import { cleanIssuePage, issueMessageProblem, notifyIssue } from '@/lib/crm/issue';
 import { isDecision, isMethod, isParty, isRisk } from '@/lib/crm/aml';
 import { parseDue, parseTime, todayBratislava } from '@/lib/crm/tasks';
+import { isCalView, isEventCategory, parseDay } from '@/lib/crm/calendar';
 import { FOLLOW_UP_MAX, FOLLOW_UP_TITLE } from '@/lib/crm/visit';
 import { parseWishForm } from '@/lib/crm/wishes';
 import { parseCaseForm } from '@/lib/crm/case';
@@ -993,6 +994,49 @@ export async function addTask(data: FormData): Promise<void> {
   if (error) redirect(back(TASKS, { chyba: friendlyError(error.message) }));
   revalidatePath('/crm', 'layout');
   redirect(back(TASKS, { ok: 'Úloha je uložená.' }));
+}
+
+/** Adresa Kalendára so zachovaným pohľadom (len overené hodnoty z formulára, nie voľné presmerovanie). */
+function calendarPage(data: FormData, params: Record<string, string> = {}): string {
+  const v = text(data, 'v'), m = text(data, 'm'), d = text(data, 'd');
+  const q: Record<string, string> = {};
+  if (isCalView(v)) q.v = v;
+  if (/^\d{4}-(0[1-9]|1[0-2])$/.test(m)) q.m = m;
+  if (d && parseDay(d, '') === d) q.d = d;
+  return back('/crm/kalendar/', { ...q, ...params });
+}
+
+/** Pridá alebo upraví vlastnú udalosť v Kalendári (save_crm_event, 0077). */
+export async function saveEvent(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  const start = parseDue(text(data, 'start'));
+  const end = parseDue(text(data, 'end') || text(data, 'start'));
+  const startTime = parseTime(text(data, 'start_time'));
+  const endTime = parseTime(text(data, 'end_time'));
+  const category = text(data, 'category');
+  if (id && !UUID.test(id)) redirect(calendarPage(data, { chyba: GENERIC }));
+  if (!start || !end) redirect(calendarPage(data, { chyba: 'Dátum zadajte ako dátum.' }));
+  if (startTime === undefined || endTime === undefined) redirect(calendarPage(data, { chyba: 'Čas zadajte ako HH:MM.' }));
+  if (!isEventCategory(category)) redirect(calendarPage(data, { chyba: GENERIC }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('save_crm_event', {
+    p_id: id || null, p_title: text(data, 'title'), p_category: category, p_start: start, p_end: end,
+    p_start_time: startTime, p_end_time: endTime, p_note: text(data, 'note') || null,
+  });
+  if (error) redirect(calendarPage(data, { chyba: friendlyError(error.message) }));
+  revalidatePath('/crm/kalendar', 'page');
+  redirect(calendarPage(data, { ok: id ? 'Udalosť je upravená.' : 'Udalosť je uložená.' }));
+}
+
+/** Zmaže vlastnú udalosť (delete_crm_event, 0077). */
+export async function deleteEvent(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(calendarPage(data, { chyba: GENERIC }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('delete_crm_event', { p_id: id });
+  if (error) redirect(calendarPage(data, { chyba: friendlyError(error.message) }));
+  revalidatePath('/crm/kalendar', 'page');
+  redirect(calendarPage(data, { ok: 'Udalosť je zmazaná.' }));
 }
 
 /** Splní alebo znovu otvorí úlohu (set_crm_task_done, 0045). */
