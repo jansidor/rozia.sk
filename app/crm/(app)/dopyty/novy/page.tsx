@@ -20,6 +20,7 @@ export default async function NewInquiry({ searchParams }: { searchParams: Promi
     .from('clients')
     .select('id, full_name, is_company, company_name')
     .is('anonymized_at', null)
+    .eq('is_placeholder', false)
     .order('full_name', { ascending: true })
     .limit(1000);
   const clients = (data ?? []) as { id: string; full_name: string; is_company: boolean | null; company_name: string | null }[];

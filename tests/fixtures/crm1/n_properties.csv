@@ -1,0 +1,6 @@
+id,object_id,agent_id,title,street,street_number,category_id,subcategory_id,action,status,price,deleted
+301,111,2,Byt so známym majiteľom,Skúšobná,1,1,0,1,1,125000,0
+302,112,3,Dom bez majiteľa predaný,Ulica,2,2,0,1,4,90000,0
+303,113,5,Zmazaný maklér,,,1,0,1,1,1000,0
+304,114,2,Zmazaná,,,1,0,1,1,1000,1
+305,115,3,Zrušená prenájom,,,1,0,3,5,,0

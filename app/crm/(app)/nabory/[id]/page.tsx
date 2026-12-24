@@ -36,7 +36,7 @@ import { CHANNELS, type ChannelMessage } from '@/lib/crm/channels';
 import { caseLabel } from '@/lib/crm/case';
 import { brokerSummary, type CommissionRow } from '@/lib/crm/commission';
 import { matchesWish, describeWish, type OfferRow, type Wish } from '@/lib/crm/wishes';
-import { addMandateNote, closeMandate, handoffMandate, restoreMandate, setFinancingWanted, setMandateType } from '../../../actions';
+import { addMandateNote, closeMandate, handoffMandate, restoreMandate, setFinancingWanted, setMandateClient, setMandateType } from '../../../actions';
 
 export const metadata: Metadata = { title: 'Nábor' };
 
@@ -59,7 +59,7 @@ const TABS: { value: Tab; label: string; icon: string }[] = [
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-interface ClientRow { full_name: string; phone: string | null; email: string | null; address: string | null; birth_date: string | null }
+interface ClientRow { is_placeholder?: boolean; full_name: string; phone: string | null; email: string | null; address: string | null; birth_date: string | null }
 interface Mandate {
   id: string; title: string; status: string; property_type: string | null; transaction: string; address: string | null; parcel_no: string | null; lv_no: string | null; area_m2: number | null;
   asking_price: number | null; commission_pct: number | null; financing_status: string; financing_reason: string | null; created_at: string;
@@ -82,7 +82,7 @@ export default async function MandateDetail({ params, searchParams }: { params: 
   const [{ data }, { data: deadlineRows }, { data: shareRows, error: shareError }] = await Promise.all([
     supa
     .from('mandates')
-    .select('id, title, status, property_type, transaction, address, parcel_no, lv_no, area_m2, asking_price, commission_pct, financing_status, financing_reason, created_at, archived_at, archive_reason, anonymized_at, valuation_id, deal_step, closed_at, financing_wanted, broker_id, branch_id, case_no, updated_at, cooperation, cooperation_share, tip, tip_pct, tipper_id, client:clients(full_name, phone, email, address, birth_date)')
+    .select('id, title, status, property_type, transaction, address, parcel_no, lv_no, area_m2, asking_price, commission_pct, financing_status, financing_reason, created_at, archived_at, archive_reason, anonymized_at, valuation_id, deal_step, closed_at, financing_wanted, broker_id, branch_id, case_no, updated_at, cooperation, cooperation_share, tip, tip_pct, tipper_id, client:clients(full_name, phone, email, address, birth_date, is_placeholder)')
     .eq('id', id)
     .maybeSingle(),
     supa.from('mandate_deadlines').select('id, mandate_id, kind, due_date, label').eq('mandate_id', id).order('due_date').limit(50),
@@ -93,6 +93,11 @@ export default async function MandateDetail({ params, searchParams }: { params: 
   const client = one(m.client);
   const active = m.status === 'aktivny';
   const archived = m.status === 'nedohodnuty';
+
+  // Výber majiteľa pre nábor so zástupným majiteľom (len vtedy sa číta zoznam klientov).
+  const ownerChoices: { id: string; full_name: string }[] = client?.is_placeholder && tab === 'strany'
+    ? (((await supa.from('clients').select('id, full_name').is('anonymized_at', null).eq('is_placeholder', false).eq('owner_id', m.broker_id).order('full_name').limit(1000)).data ?? []) as { id: string; full_name: string }[])
+    : [];
 
   const shareToken = ((shareRows ?? [])[0] as { token: string } | undefined)?.token ?? null;
 
@@ -265,6 +270,19 @@ export default async function MandateDetail({ params, searchParams }: { params: 
             {client.email && <> · <a className="text-green-700 underline" href={mailHref(client.email)}>{client.email}</a></>}
           </p>
         ) : <p className="mt-1 text-muted">Údaje klienta nie sú dostupné.</p>}
+        {client?.is_placeholder && (
+          <form action={setMandateClient} className="mt-3 rounded-xl border border-subtle bg-surface p-3">
+            <p className="text-base">Majiteľ tejto nehnuteľnosti zo starého CRM nie je známy. Vyberte skutočného klienta, inak sa nedá vytvoriť zmluva ani dokument.</p>
+            <input type="hidden" name="id" value={m.id} />
+            <label className="mt-2 block text-base font-medium" htmlFor="owner-client">Klient (majiteľ)</label>
+            <select id="owner-client" name="client" required className="mt-1 block w-full max-w-md rounded-xl border border-subtle bg-white px-3 py-2 text-base">
+              <option value="">Vyberte klienta…</option>
+              {ownerChoices.map((c) => <option key={c.id} value={c.id}>{c.full_name}</option>)}
+            </select>
+            <Button type="submit" variant="secondary" className="mt-2">Zmeniť majiteľa</Button>
+            <p className="mt-2 text-base text-muted">Klient ešte nie je v zozname? Najprv ho <Link href="/crm/klienti/novy/" className="text-green-700 underline">pridajte</Link>.</p>
+          </form>
+        )}
         <p className="mt-2 text-base text-muted">Financovanie: {FINANCING_SK[m.financing_status] ?? m.financing_status}{m.financing_reason ? ` (${m.financing_reason})` : ''}</p>
         <div className={`mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 ${financingWanted ? 'border-green-700 bg-green-50' : 'border-subtle'}`}>
           <p className="text-base">

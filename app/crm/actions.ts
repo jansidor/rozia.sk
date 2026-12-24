@@ -1237,6 +1237,20 @@ export async function sendSellerReport(data: FormData): Promise<void> {
   redirect(back(page, { ok: 'Správu ste poslali predávajúcemu e-mailom.' }));
 }
 
+/** Zmení zástupného majiteľa „Majiteľ neurčený (import)“ na skutočného klienta makléra (set_mandate_client, 0082). */
+export async function setMandateClient(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  const client = text(data, 'client');
+  if (!UUID.test(id) || !UUID.test(client)) redirect(back('/crm/nabory/', { chyba: GENERIC }));
+  const page = mandatePage(id, 'strany');
+  await requireStaff('broker', 'admin');
+  const supa = await crmClient();
+  const { error } = await supa.rpc('set_mandate_client', { p_mandate: id, p_client: client });
+  if (error) redirect(back(page, { chyba: friendlyError(error.message) }));
+  revalidatePath(page);
+  redirect(back(page, { ok: 'Majiteľ náboru je zmenený.' }));
+}
+
 /** Nastaví alebo zruší cieľ makléra na aktuálny štvrťrok (set_broker_goal, 0047). */
 export async function setBrokerGoal(data: FormData): Promise<void> {
   const page = '/crm/vykon/';

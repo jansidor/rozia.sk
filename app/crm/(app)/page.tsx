@@ -80,12 +80,12 @@ export default async function CrmHome({ searchParams }: { searchParams: Promise<
     // Maklér: čo je dnes na rade a (kým nie je hotové) tri kroky k prvému úžitku.
     isBroker ? supa.from('crm_tasks').select('id, title, due_date', { count: 'exact' }).eq('owner_id', me.id).is('done_at', null).not('due_date', 'is', null).lte('due_date', today).order('due_date').limit(5) : none,
     isBroker ? loadOpenDeadlines(supa, me.id, addDaysIso(today, 4)) : Promise.resolve([]),
-    isBroker ? count(supa.from('clients').select('id', head).eq('owner_id', me.id).is('anonymized_at', null)) : Promise.resolve(0),
+    isBroker ? count(supa.from('clients').select('id', head).eq('owner_id', me.id).is('anonymized_at', null).eq('is_placeholder', false)) : Promise.resolve(0),
     isBroker ? count(supa.from('mandates').select('id', head)) : Promise.resolve(0),
     isBroker ? count(supa.from('crm_tasks').select('id', head).eq('owner_id', me.id)) : Promise.resolve(0),
     isBroker ? cookies().then((c) => c.get(START_HIDDEN_COOKIE)?.value === '1') : Promise.resolve(true),
     // Klienti bez kontaktu 21+ dní (poznámka alebo úloha), bez otvorenej úlohy; najviac 200 najstarších klientov makléra.
-    isBroker ? supa.from('clients').select('id, full_name, created_at').eq('owner_id', me.id).is('anonymized_at', null).lte('created_at', staleCutoff + 'T23:59:59Z').order('created_at').limit(200) : none,
+    isBroker ? supa.from('clients').select('id, full_name, created_at').eq('owner_id', me.id).is('anonymized_at', null).eq('is_placeholder', false).lte('created_at', staleCutoff + 'T23:59:59Z').order('created_at').limit(200) : none,
     // Obchody makléra, ktoré stoja v jednom kroku 14+ dní.
     isBroker ? supa.from('mandates').select('id, title, deal_step_at, updated_at').eq('broker_id', me.id).eq('status', 'aktivny').limit(200) : none,
     // Nové dopyty pridelené maklérovi za posledné 3 dni (čakajú na prvý kontakt).

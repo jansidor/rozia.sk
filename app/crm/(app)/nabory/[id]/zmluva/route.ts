@@ -24,7 +24,7 @@ const asciiSlug = (s: string) =>
 interface Row {
   id: string; title: string; status: string; transaction: string; property_type: string | null; lv_no: string | null; parcel_no: string | null;
   area_m2: number | null; asking_price: number | null; commission_pct: number | null; anonymized_at: string | null;
-  client: { full_name: string; phone: string | null; email: string | null; address: string | null; birth_date: string | null } | { full_name: string; phone: string | null; email: string | null; address: string | null; birth_date: string | null }[] | null;
+  client: { full_name: string; phone: string | null; email: string | null; address: string | null; birth_date: string | null; is_placeholder?: boolean } | { full_name: string; phone: string | null; email: string | null; address: string | null; birth_date: string | null; is_placeholder?: boolean }[] | null;
 }
 
 interface BrokerRow {
@@ -56,13 +56,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
   const { data } = await supa
     .from('mandates')
-    .select('id, title, status, transaction, property_type, lv_no, parcel_no, area_m2, asking_price, commission_pct, anonymized_at, client:clients(full_name, phone, email, address, birth_date)')
+    .select('id, title, status, transaction, property_type, lv_no, parcel_no, area_m2, asking_price, commission_pct, anonymized_at, client:clients(full_name, phone, email, address, birth_date, is_placeholder)')
     .eq('id', id)
     .maybeSingle();
   if (!data) return back('Nábor neexistuje');
   const m = data as unknown as Row;
   const client = Array.isArray(m.client) ? m.client[0] : m.client;
   if (m.anonymized_at || !client) return back('Nábor je anonymizovaný');
+  if (client.is_placeholder) return back('Najprv zmeňte majiteľa náboru z „Majiteľ neurčený“ na skutočného klienta (karta Strany).');
   if (m.status !== 'aktivny') return back('Nábor nie je aktívny');
 
   const variant = { transaction: m.transaction === 'prenajom' ? 'prenajom' as const : 'predaj' as const, place, exclusive };
