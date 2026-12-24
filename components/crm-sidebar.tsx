@@ -42,13 +42,13 @@ function Item({ i, current }: { i: SidebarGroup['items'][number]; current: strin
         href={i.href ?? '/crm/'}
         aria-current={active ? 'page' : undefined}
         className={
-          'relative flex min-h-11 items-center gap-3 rounded-lg px-3 text-base font-medium transition-colors ' +
+          'group/nav relative flex min-h-12 items-center gap-3 rounded-xl px-2.5 text-base font-medium transition-colors ' +
           (active
-            ? 'crm-nav-active bg-white/12 text-white before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-green-400'
-            : 'text-white/85 hover:bg-white/8 hover:text-white')
+            ? 'crm-nav-active bg-gradient-to-r from-white/20 to-white/5 text-white shadow-sm ring-1 ring-white/15 before:absolute before:inset-y-2 before:-left-1.5 before:w-1 before:rounded-full before:bg-green-400'
+            : 'text-white/90 hover:bg-white/10 hover:text-white')
         }
       >
-        <Icon aria-hidden className={'size-[18px] shrink-0 ' + TONE[NAV_TONE[i.icon]].onDark} />
+        <span aria-hidden className={'grid size-8 shrink-0 place-items-center rounded-lg shadow-sm ring-1 ring-white/20 transition-transform group-hover/nav:scale-110 ' + TONE[NAV_TONE[i.icon]].chip}><Icon className="size-[17px] text-white" /></span>
         <span className="flex-1">{i.label}</span>
         {i.badge ? <span className="rounded-full bg-green-400 px-2 py-0.5 text-base font-bold text-green-950" aria-label={i.icon === 'deadlines' ? `${i.badge} naliehavých` : `${i.badge} neprečítaných`}>{i.badge > 99 ? '99+' : i.badge}</span> : null}
       </Link>
@@ -95,7 +95,7 @@ function Groups({ groups, pathname }: { groups: SidebarGroup[]; pathname: string
           <FoldGroup key={g.title} g={g} current={current} />
         ) : (
           <div key={g.title ?? gi}>
-            {g.title && <p className="mb-1.5 px-3 text-base font-semibold uppercase tracking-[0.08em] text-green-400">{g.title}</p>}
+            {g.title && <p className="mb-1.5 flex items-center gap-2 px-3 text-base font-semibold uppercase tracking-[0.08em] text-green-400"><span aria-hidden className="size-1.5 rounded-full bg-gradient-to-r from-[#6fa8ff] to-[#5eead4]" />{g.title}</p>}
             <ul className="flex flex-col gap-0.5">
               {g.items.map((i) => <Item key={i.href ?? i.label} i={i} current={current} />)}
             </ul>
@@ -180,7 +180,7 @@ export function CrmSidebar({ groups, account, action }: { groups: SidebarGroup[]
         ref={panel}
         id="crm-sidebar"
         className={
-          'on-dark fixed inset-y-0 left-0 z-50 flex w-72 no-print flex-col bg-green-950 text-white transition-transform duration-200 lg:z-20 lg:translate-x-0 ' +
+          'on-dark fixed inset-y-0 left-0 z-50 flex w-72 no-print flex-col bg-green-950 bg-[radial-gradient(ellipse_at_top_left,rgb(111_168_255/0.28),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgb(13_148_136/0.22),transparent_50%)] text-white transition-transform duration-200 lg:z-20 lg:translate-x-0 ' +
           (open ? 'visible translate-x-0 shadow-lift' : 'invisible -translate-x-full lg:visible')
         }
         aria-label="Bočný panel"
