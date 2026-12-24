@@ -328,7 +328,7 @@ export function closedState(raw) {
  * uzavreté obchody a súčet sale_count (čiastočný predaj = menej ako 1). Nič osobné sa nečíta ani nevypisuje.
  * @returns {{ report: object, byBroker: Map<string, {rows: number, closed: number, sale_sum: number}> }}
  */
-export function analyzeTransactions({ transactions, users, types }) {
+export function analyzeTransactions({ transactions, users, types, saleType = /provizi|predaj|prenaj/ }) {
   const typeNames = codebook(types);
   const userById = new Map((users?.rows ?? []).map((u) => [clean(u.id), u]));
   const byBroker = new Map();
@@ -336,7 +336,7 @@ export function analyzeTransactions({ transactions, users, types }) {
     rows_total: transactions.rows.length, skipped_duplicate_id: 0,
     closed_values: { otvoreny: 0, uzavrety: 0, neznamy: 0 },
     by_type: {}, broker_empty: 0, broker_unknown: 0, broker_deleted: 0,
-    closed_total: 0, sale_sum_closed: 0, sale_count_missing: 0,
+    closed_total: 0, sale_sum_closed: 0, sale_count_missing: 0, closed_other_types: 0,
     ignored_columns: transactions.columns.filter((c) => TRANSACTION_NEVER_IMPORT.includes(c)),
     missing_columns: ['id', 'agent_id', 'closed'].filter((c) => !transactions.columns.includes(c)),
   };
@@ -358,7 +358,10 @@ export function analyzeTransactions({ transactions, users, types }) {
     else key = emailOk(u.email ?? '');
     const g = byBroker.get(key ?? '(bez makléra)') ?? { rows: 0, closed: 0, sale_sum: 0 };
     g.rows += 1;
-    if (state === 'uzavrety') {
+    const typeName = typeNames.get(clean(row.type_id)) ?? '';
+    const isSale = !typeNames.size || saleType.test(fold(typeName));
+    if (state === 'uzavrety' && !isSale) report.closed_other_types += 1;
+    if (state === 'uzavrety' && isSale) {
       let sc = Number(clean(row.sale_count).replace(',', '.'));
       if (!Number.isFinite(sc) || clean(row.sale_count) === '') { report.sale_count_missing += 1; sc = 1; }
       g.closed += 1; g.sale_sum += sc;
