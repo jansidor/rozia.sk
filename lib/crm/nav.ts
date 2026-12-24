@@ -60,6 +60,7 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/sablony/', label: 'Šablóny' },
         { href: '/crm/disk/', label: 'Google Disk' },
         { href: '/crm/tim/', label: 'Používatelia' },
+        { href: '/crm/pobocky/', label: 'Pobočky' },
         { href: '/crm/akademia/', label: 'NB Akadémia' },
         { href: '/crm/nastavenia/', label: 'Nastavenia' },
         { href: '/crm/hlasenia/', label: 'Hlásenia problémov' },
@@ -99,7 +100,7 @@ export const isNavActive = (pathname: string, href: string): boolean => pathname
  */
 export type NavIcon =
   | 'kpi' | 'academy' | 'overview' | 'pipeline' | 'valuation' | 'unassigned' | 'property' | 'listing' | 'clients' | 'contracts' | 'tasks' | 'calendar' | 'deadlines'
-  | 'team' | 'financing' | 'commission' | 'statement' | 'revenue' | 'ledger' | 'invoice' | 'credit'
+  | 'team' | 'branch' | 'financing' | 'commission' | 'statement' | 'revenue' | 'ledger' | 'invoice' | 'credit'
   | 'aml' | 'docs-check' | 'bell' | 'settings' | 'help' | 'web-leads' | 'legal' | 'drive' | 'issue' | 'chat';
 
 export interface SidebarItem { label: string; icon: NavIcon; href?: string; badge?: number }
@@ -141,6 +142,7 @@ export function sidebarFor(role: StaffRole, unread = 0, urgentDeadlines = 0, mes
   ];
   const admin: SidebarItem[] = [
     ...link('/crm/tim/', 'team'),
+    ...link('/crm/pobocky/', 'branch'),
     ...link('/crm/akademia/', 'academy'),
     ...link('/crm/nastavenia/', 'settings'),
   ];

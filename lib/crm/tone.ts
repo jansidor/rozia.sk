@@ -52,7 +52,7 @@ export const STEP_TONES: Tone[] = ['sky', 'teal', 'emerald', 'amber', 'orange', 
 import type { NavIcon } from './nav';
 export const NAV_TONE: Record<NavIcon, Tone> = {
   overview: 'blue', kpi: 'violet', academy: 'amber', pipeline: 'teal', valuation: 'sky', unassigned: 'orange', property: 'teal', listing: 'rose',
-  clients: 'sky', contracts: 'violet', tasks: 'emerald', calendar: 'amber', deadlines: 'rose', team: 'violet', financing: 'emerald', commission: 'amber',
+  clients: 'sky', contracts: 'violet', tasks: 'emerald', calendar: 'amber', deadlines: 'rose', team: 'violet', branch: 'teal', financing: 'emerald', commission: 'amber',
   statement: 'emerald', revenue: 'emerald', ledger: 'teal', invoice: 'sky', credit: 'rose', aml: 'rose', 'docs-check': 'emerald', bell: 'amber',
   settings: 'slate', help: 'sky', 'web-leads': 'orange', legal: 'violet', drive: 'sky', issue: 'orange', chat: 'teal',
 };

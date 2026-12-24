@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Banknote, BarChart3, ChevronDown, Bell, BookOpen, Building2, CalendarDays, Hourglass, ClipboardList, Coins, FileCheck2, FileMinus, FileSpreadsheet, FileText, FolderOpen,
   Flag, HelpCircle, MessageSquare, Inbox, KanbanSquare, LayoutDashboard, ListChecks, Mail, Megaphone, Menu, NotebookPen, ReceiptText, Settings,
-  Scale, ShieldCheck, TrendingUp, Users, UserRound, X, type LucideIcon,
+  Scale, ShieldCheck, Store, TrendingUp, Users, UserRound, X, type LucideIcon,
 } from 'lucide-react';
 import mark from '@/public/logo-mark.png';
 import { NAV_TONE, TONE } from '@/lib/crm/tone';
@@ -16,7 +16,7 @@ import { activeSidebarHref, type NavIcon, type SidebarGroup } from '@/lib/crm/na
 const ICONS: Record<NavIcon, LucideIcon> = {
   kpi: BarChart3, academy: BookOpen, overview: LayoutDashboard, pipeline: KanbanSquare, valuation: ClipboardList, unassigned: Inbox,
   property: Building2, listing: Megaphone, clients: UserRound, contracts: FileText, tasks: ListChecks, calendar: CalendarDays, deadlines: Hourglass,
-  team: Users, financing: Banknote, commission: Coins, statement: FileSpreadsheet, revenue: TrendingUp, ledger: NotebookPen,
+  team: Users, branch: Store, financing: Banknote, commission: Coins, statement: FileSpreadsheet, revenue: TrendingUp, ledger: NotebookPen,
   invoice: ReceiptText, credit: FileMinus, aml: ShieldCheck, 'docs-check': FileCheck2, bell: Bell, settings: Settings, help: HelpCircle,
   'web-leads': Mail,
   legal: Scale, drive: FolderOpen, issue: Flag, chat: MessageSquare,

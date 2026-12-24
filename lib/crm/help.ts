@@ -200,7 +200,7 @@ export const HELP_SECTIONS: HelpSection[] = [
   {
     id: 'tim', title: 'Tím a nastavenia', roles: ['admin'],
     body: [
-      'V Tíme pozývate ľudí, nastavujete roly, pobočky a dostupnosť. Každá zmena ide do auditu. Nastavenia riadia prideľovanie ocenení a lehoty uchovávania údajov.',
+      'V Tíme pozývate ľudí, nastavujete roly, pobočky a dostupnosť. Zoznam pobočiek s adresou, telefónom a e-mailom je v Pobočkách; tam ich admin pridáva a upravuje. Pobočku, v ktorej sú ľudia alebo záznamy, nemažeme, len ju vypneme. Každá zmena ide do auditu. Nastavenia riadia prideľovanie ocenení a lehoty uchovávania údajov.',
     ],
     link: { href: '/crm/tim/', label: 'Používatelia' },
   },
