@@ -51,3 +51,15 @@ Rozhodnutie 2. 12. 2026: klientov zatiaľ nekontaktujeme (import len do dátovej
 3. Súbory: `node scripts/seed-templates.mjs <priečinok> --upload --yes-staging` (premenné stagingu v prostredí, nikdy v repe).
 4. Riadky: vygenerované SQL v SQL Editore. Kontrola: `select count(*) from document_templates;` a `select count(*) from storage.objects where bucket_id = 'crm-templates';` majú rovnaký počet.
 Pri knižnici zo 4. 12. 2026: 84 súborov, 73 na import, 3 duplikáty, 6 log, 2 tabuľky xlsx (Manažérstvo).
+
+## Porovnanie so starým CRM (v deň prechodu)
+Po importe sa dá overiť, že každý maklér má v Rozii to, čo v starom CRM: klienti, nehnuteľnosti (nábory) a dopyty, s dôvodom, prečo sa niečo nenačítalo.
+1. V SQL Editore Rozie (staging alebo prod) spusti a ulož výsledok ako `import-data/rozia-ids.csv` (mimo repa, len id a e-mail zamestnanca):
+```sql
+select 'clients' as entity, c.source_id, lower(s.email) as broker_email from clients c left join staff s on s.id = c.owner_id where c.source = 'najbyvanie-import'
+union all select 'mandates', m.source_id, lower(s.email) from mandates m left join staff s on s.id = m.broker_id where m.source = 'najbyvanie-import'
+union all select 'inquiries', i.source_id, lower(s.email) from buyer_inquiries i left join staff s on s.id = i.broker_id where i.source = 'najbyvanie-import';
+```
+2. `node scripts/porovnanie-crm2.mjs --dir import-data --rozia import-data/rozia-ids.csv` (voliteľne `--list-ids` vypíše id chýbajúcich záznamov, `--json súbor` uloží výsledok). Návratový kód 0 = zhoda, 1 = rozdiel.
+3. Stĺpce: v starom CRM, má sa načítať, v Rozii, chýba (malo sa načítať, nie je), navyše (v Rozii je, v exporte nie), iný maklér (záznam je, ale u iného makléra, napr. po ručnom pridelení), dôvody nenačítania (zmazaný, zrušený, bez väzby na klienta, klient sa nenačítal, bez makléra).
+Obchody (transakcie) pribudnú, keď bude známa štruktúra tabuľky `transactions`.

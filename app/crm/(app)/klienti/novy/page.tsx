@@ -5,6 +5,7 @@ import { requireStaff } from '@/lib/crm/session';
 import { Flash, PageTitle } from '@/components/crm-ui';
 import { Button } from '@/components/ui/button';
 import { inputStyles } from '@/components/ui/field';
+import { IdPhotoFill } from '@/components/id-photo-fill';
 import { createClient } from '@/app/crm/actions';
 
 export const metadata: Metadata = { title: 'Pridať klienta' };
@@ -20,7 +21,9 @@ export default async function NewClient({ searchParams }: { searchParams: Promis
       <PageTitle lead="Po uložení sa vrátite k dopytu s vybraným klientom. Viac klientov naraz pridáte importom z CSV.">Pridať klienta</PageTitle>
       <Flash error={sp.chyba} />
       <form action={createClient} className="max-w-3xl space-y-5 rounded-2xl border border-subtle bg-white p-6 shadow-card">
+        <IdPhotoFill />
         <div><label htmlFor="full_name" className={label}>Meno a priezvisko</label><input id="full_name" name="full_name" required maxLength={200} autoComplete="off" className={inputStyles} /></div>
+        <div><label htmlFor="address" className={label}>Adresa (nepovinné)</label><input id="address" name="address" maxLength={300} autoComplete="off" className={inputStyles} /></div>
         <div className="grid gap-5 sm:grid-cols-2">
           <div><label htmlFor="phone" className={label}>Telefón</label><input id="phone" name="phone" type="tel" maxLength={40} autoComplete="off" className={inputStyles} /></div>
           <div><label htmlFor="email" className={label}>E-mail</label><input id="email" name="email" type="email" maxLength={254} autoComplete="off" className={inputStyles} /></div>

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { requireStaff } from '@/lib/crm/session';
 import { PageTitle } from '@/components/crm-ui';
+import { HelpAssistant } from '@/components/help-assistant';
 import { SUPPORT_EMAIL, helpFor } from '@/lib/crm/help';
 
 export const metadata: Metadata = { title: 'Pomoc' };
@@ -24,6 +25,7 @@ export default async function Help() {
           </ul>
         </nav>
         <div className="space-y-5">
+          <HelpAssistant />
           {sections.map((s) => (
             <section key={s.id} id={s.id} aria-labelledby={`h-${s.id}`} className="scroll-mt-20 rounded-2xl border border-subtle bg-white p-5 shadow-card">
               <h2 id={`h-${s.id}`} className="text-xl font-semibold">{s.title}</h2>
