@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
-import { desiredEvents, eventBody, googleAuthUrl, googleConfigured, googleRedirectUri, plusHour, planSync, GOOGLE_SCOPE } from '../lib/crm/google-calendar';
+import { desiredEvents, eventBody, spanBody, googleAuthUrl, googleConfigured, googleRedirectUri, plusHour, planSync, GOOGLE_SCOPE } from '../lib/crm/google-calendar';
 import { openSecret, sealAvailable, sealSecret } from '../lib/crm/secret-box';
 
 const task = (o: Partial<{ id: string; title: string; due_date: string | null; due_time: string | null; done_at: string | null }> & { id: string }) =>
@@ -73,5 +73,22 @@ describe('migrácia 0070', () => {
     expect(sql).toMatch(/grant select \(staff_id, calendar_id, created_at, last_sync_at, last_error\) on google_calendar_links to authenticated;/);
     expect(sql).not.toMatch(/grant select[^;]*enc_token[^;]*to authenticated/);
     expect(sql).toMatch(/revoke all on google_calendar_events from anon, authenticated;/);
+  });
+});
+
+describe('Google kalendár: vlastné udalosti', () => {
+  const ev = (o: Partial<{ id: string; title: string; start_date: string; end_date: string; start_time: string | null; end_time: string | null }> = {}) =>
+    ({ id: 'e1', title: 'Dovolenka', start_date: '2026-12-28', end_date: '2026-12-30', start_time: null, end_time: null, ...o });
+  it('celodenná viacdňová končí deň po poslednom dni', () => {
+    expect(spanBody(ev())).toMatchObject({ start: { date: '2026-12-28' }, end: { date: '2026-12-31' } });
+  });
+  it('s časom: koniec podľa end_time, bez neho o hodinu (jeden deň)', () => {
+    expect(spanBody(ev({ start_date: '2026-12-28', end_date: '2026-12-28', start_time: '09:00:00' })).end).toEqual({ dateTime: '2026-12-28T10:00:00', timeZone: 'Europe/Bratislava' });
+    expect(spanBody(ev({ start_time: '09:00:00', end_time: '17:30:00' })).end).toEqual({ dateTime: '2026-12-30T17:30:00', timeZone: 'Europe/Bratislava' });
+  });
+  it('udalosti sa zaradia ako event a poznámka sa nikdy neposiela', () => {
+    const d = desiredEvents([], [], [{ ...ev(), note: 'tajná poznámka' } as never]);
+    expect([...d.keys()]).toEqual(['event:e1']);
+    expect(JSON.stringify([...d.values()])).not.toContain('tajná');
   });
 });
