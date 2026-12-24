@@ -11,7 +11,7 @@
 
 import { hasCityDistricts, isTown, locativeSk, signPlaceSk } from './sk-locative';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
-import type { StoredLv } from './lv';
+import { lvNoFor, lvIsSplit, type StoredLv } from './lv';
 
 export type ContractPlace = 'mimo-priestorov' | 'v-priestoroch';
 export interface ContractVariant { transaction: 'predaj' | 'prenajom'; place: ContractPlace; exclusive: boolean }
@@ -495,7 +495,7 @@ function bytValues(d: ContractData, warnings: string[]): (string | null)[] {
     unit?.number ?? null, floorInSentence(unit?.floor ?? null) ?? floorInSentence(d.ws?.floor ?? null), bld?.supisne ?? null,
     [d.ws?.street, d.ws?.number].filter(Boolean).join(' ') || null, unit?.entrance ?? null,
     titleCase(lv?.municipality ?? null), null, lv?.district ?? null, lv?.cadastralArea ?? null,
-    bld?.parcel ?? d.mandate.parcelNo, shareA ?? null, shareB ?? null, lv?.lvNo ?? d.mandate.lvNo, officeOf(lv?.district ?? null),
+    bld?.parcel ?? d.mandate.parcelNo, shareA ?? null, shareB ?? null, lvNoFor(lv, 'byt') ?? d.mandate.lvNo, officeOf(lv?.district ?? null),
   ];
 }
 
@@ -511,7 +511,7 @@ function domValues(d: ContractData, warnings: string[]): (string | null)[] {
   return [
     bld?.supisne ?? null, d.ws?.street ?? null, d.ws?.number ?? null, locative, under,
     others[0]?.number ?? null, area(others[0]?.areaM2), others[1]?.number ?? null, area(others[1]?.areaM2),
-    lv?.cadastralArea ?? null, titleCase(lv?.municipality ?? null), null, lv?.district ?? null, lv?.lvNo ?? d.mandate.lvNo, officeOf(lv?.district ?? null),
+    lv?.cadastralArea ?? null, titleCase(lv?.municipality ?? null), null, lv?.district ?? null, lvNoFor(lv, 'dom') ?? d.mandate.lvNo, officeOf(lv?.district ?? null),
   ];
 }
 
@@ -529,7 +529,7 @@ function pozemokValues(d: ContractData): (string | null)[] {
     : null;
   return [
     nums, areas, kinds, lv?.cadastralArea ?? null, titleCase(lv?.municipality ?? null), null, lv?.district ?? null,
-    lv?.lvNo ?? d.mandate.lvNo, officeOf(lv?.district ?? null),
+    lvNoFor(lv, 'pozemok') ?? d.mandate.lvNo, officeOf(lv?.district ?? null),
   ];
 }
 
@@ -660,6 +660,7 @@ export function fillContractXml(xml: string, d: ContractData): FillResult {
   }
   out = polishParagraphs(out, commonFixes(d.lv ? muni : null)).xml;
   if (d.lv && hasCityDistricts(muni)) warnings.push('Nehnuteľnosť je v meste s mestskými časťami: doplňte mestskú časť.');
+  if (d.lv && lvIsSplit(d.lv)) warnings.push(`Stavba je na LV č. ${d.lv.buildingLvNo} a pozemok na LV č. ${d.lv.landLvNo}. V zmluve sú uvedené obe čísla, skontrolujte vetu o liste vlastníctva.`);
   return { xml: out, filled: [...new Set(filled)], warnings };
 }
 

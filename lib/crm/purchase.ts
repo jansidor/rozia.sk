@@ -13,7 +13,7 @@ import { strToU8, zipSync } from 'fflate';
 import { DEFAULT_BROKER, encode, floorOf, formatNumber, type ContractBroker } from './contract';
 import { eurWordsSk, facts, type Party, type PropertyKind } from './reservation';
 import { locativeSk } from './sk-locative';
-import type { StoredLv } from './lv';
+import { lvIsSplit, lvNoFor, ownerShareForKind, type StoredLv } from './lv';
 
 export const PURCHASE_CODE = /^kupna-zmluva-(byt|dom|pozemok|stavba)$/;
 export const purchaseTemplateCode = (kind: PropertyKind) => `kupna-zmluva-${kind}`;
@@ -83,14 +83,20 @@ export function purchaseBlocks(d: PurchaseData): PurchaseResult {
 
   // ───── II. Predmet zmluvy ─────
   add('h', 'Článok II – Predmet zmluvy');
-  const lvNo = v('číslo LV', f.lvNo, SHORT);
+  const lvNo = v('číslo LV', lvNoFor(d.lv, d.kind) ?? f.lvNo, SHORT);
+  const shareTxt = d.lv ? ownerShareForKind(d.lv, d.kind) : f.share;
   const place = `okres ${v('okres', f.district, SHORT)}, obec ${v('obec', f.muni, SHORT)}, katastrálne územie ${v('katastrálne územie', f.ku, SHORT)}`;
   const office = v('okresný úrad', f.office, SHORT);
   const owners = f.owners;
-  const own = owners != null && owners > 1 && f.share
-    ? `podielovým spoluvlastníkom v podiele ${f.share}`
-    : sellers.length > 1 ? 'podielovými spoluvlastníkmi v podieloch ...../.....' : 'výlučným vlastníkom';
-  if (sellers.length > 1 && !(owners != null && owners > 1 && f.share)) manual.push('podiely spoluvlastníkov');
+  // Dom a pozemok na dvoch LV: podiely sú rôzne (stavba / pozemok) a viac predávajúcich ich má každý iný, preto sa nevypisuje jeden podiel za všetkých.
+  const split = lvIsSplit(d.lv) && sellers.length > 1;
+  const known = owners != null && owners > 1 && shareTxt;
+  const own = split
+    ? (shareTxt ? `podielovými spoluvlastníkmi (podiel predávajúceho 1: ${shareTxt}; podiely ostatných predávajúcich: ...../.....)` : 'podielovými spoluvlastníkmi v podieloch ...../.....')
+    : known
+      ? `podielovým spoluvlastníkom v podiele ${shareTxt}`
+      : sellers.length > 1 ? 'podielovými spoluvlastníkmi v podieloch ...../.....' : 'výlučným vlastníkom';
+  if (sellers.length > 1 && (split || !known)) manual.push('podiely spoluvlastníkov');
   add('p', `1. Predávajúci ${sellers.length > 1 ? 'sú' : 'je'} ${own} nehnuteľností zapísaných v katastri nehnuteľností vedenom Okresným úradom ${office}, katastrálnym odborom, ${place}, na liste vlastníctva č. ${lvNo}, a to:`);
 
   const parcelLine = (p: StoredLv['parcels'][number]) => `parcela č. ${p.number}${p.register === 'E' ? ' (register E)' : p.register === 'C' ? ' (register C)' : ''}, ${p.kind || 'druh pozemku ......'}${p.areaM2 != null ? `, o výmere ${formatNumber(p.areaM2)} m²` : ''}`;
@@ -114,7 +120,7 @@ export function purchaseBlocks(d: PurchaseData): PurchaseResult {
     else { manual.push('parcely'); add('li', `a) pozemok – parcela č. ${SHORT}, ${DOTS} (ďalej len „predmet kúpy“).`); }
     v('parcely', f.parcels.length ? 'áno' : null);
   }
-  add('p', `2. Predávajúci predáva predmet kúpy${owners != null && owners > 1 && f.share ? ` v rozsahu svojho spoluvlastníckeho podielu ${f.share}` : ''} kupujúcemu do výlučného vlastníctva a kupujúci predmet kúpy${owners != null && owners > 1 && f.share ? ' v tomto rozsahu' : ''} od predávajúceho kupuje a zaväzuje sa zaplatiť kúpnu cenu podľa článku IV tejto zmluvy.`);
+  add('p', `2. Predávajúci predáva predmet kúpy${split ? ' v rozsahu ich spoluvlastníckych podielov' : known ? ` v rozsahu svojho spoluvlastníckeho podielu ${shareTxt}` : ''} kupujúcemu do výlučného vlastníctva a kupujúci predmet kúpy${split || known ? ' v tomto rozsahu' : ''} od predávajúceho kupuje a zaväzuje sa zaplatiť kúpnu cenu podľa článku IV tejto zmluvy.`);
 
   // ───── III. Vyhlásenia ─────
   add('h', 'Článok III – Vyhlásenia zmluvných strán');
