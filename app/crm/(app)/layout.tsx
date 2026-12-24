@@ -29,11 +29,15 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     );
   }
 
-  const { data: unreadData } = await s.supa.rpc('unread_notifications');
-  const unread = typeof unreadData === 'number' ? unreadData : 0;
   const today = todayBratislava();
   const isBroker = s.me.role === 'broker' || s.me.role === 'admin';
-  const urgentDeadlines = isBroker ? urgentCount(await loadOpenDeadlines(s.supa, s.me.id, addDaysIso(today, 4)), today) : 0;
+  // Dva dotazy do menu naraz (predtým po jednom za sebou, každá stránka tak čakala o jedno kolo dlhšie).
+  const [{ data: unreadData }, openDeadlines] = await Promise.all([
+    s.supa.rpc('unread_notifications'),
+    isBroker ? loadOpenDeadlines(s.supa, s.me.id, addDaysIso(today, 4)) : Promise.resolve([]),
+  ]);
+  const unread = typeof unreadData === 'number' ? unreadData : 0;
+  const urgentDeadlines = isBroker ? urgentCount(openDeadlines, today) : 0;
   const canMandate = s.me.role === 'broker' || s.me.role === 'admin';
   const account = (
     <div className="flex items-center gap-3">

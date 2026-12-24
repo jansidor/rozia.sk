@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CalDeadline } from './calendar';
 import { deadlineTitle, type DeadlineKind, type OpenDeadline } from './deadlines';
@@ -27,7 +28,8 @@ export async function loadMyDeadlines(supa: SupabaseClient, brokerId: string, fr
 }
 
 /** Otvorené termíny pre prehľad Termíny: makléra, alebo všetkých (brokerId null, len admin cez RLS). `before` je výlučne (RRRR-MM-DD). */
-export async function loadOpenDeadlines(supa: SupabaseClient, brokerId: string | null, before?: string): Promise<(OpenDeadline & { brokerId: string })[]> {
+/** Cache platí len v rámci jednej požiadavky (menu aj stránka Prehľad ho volajú s rovnakými údajmi, dotaz tak ide raz). */
+export const loadOpenDeadlines = cache(async (supa: SupabaseClient, brokerId: string | null, before?: string): Promise<(OpenDeadline & { brokerId: string })[]> => {
   const rows = await load(supa, brokerId, undefined, before);
   return rows.map((r) => ({ id: r.id, mandate_id: r.mandate_id, kind: r.kind, label: r.label, due_date: r.due_date, mandateTitle: one(r.mandates)?.title ?? 'Nábor', brokerId: one(r.mandates)?.broker_id ?? '' }));
-}
+});
