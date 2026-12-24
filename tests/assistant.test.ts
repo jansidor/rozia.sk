@@ -45,3 +45,16 @@ describe('AI pomocník v Pomoci', () => {
     expect(rateLimited('u1', now + 3_700_000)).toBe(false);
   });
 });
+
+import { pageNote } from '../lib/crm/assistant';
+describe('pageNote', () => {
+  it('pozná stránku roly aj podstránku', () => {
+    expect(pageNote('broker', '/crm/kalendar/')).toContain('/crm/kalendar/');
+    expect(pageNote('broker', '/crm/nabory/123/')).toContain('/crm/nabory/');
+  });
+  it('cudziu alebo neplatnú stránku ignoruje', () => {
+    expect(pageNote('lawyer', '/crm/provizie/')).toBe('');
+    expect(pageNote('broker', 42)).toBe('');
+    expect(pageNote('broker', '<script>')).toBe('');
+  });
+});

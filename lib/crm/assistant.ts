@@ -117,3 +117,13 @@ export function rateLimited(userId: string, now = Date.now()): boolean {
   return false;
 }
 
+
+/** Poznámka pre model, na ktorej stránke používateľ je (len známe adresy z menu roly, inak prázdne). */
+export function pageNote(role: StaffRole, page: unknown): string {
+  if (typeof page !== 'string') return '';
+  const p = page.length > 80 ? '' : page.endsWith('/') ? page : `${page}/`;
+  const known = allowedLinks(role).filter((h) => p === h || (h !== '/crm/' && p.startsWith(h)))
+    .sort((a, b) => b.length - a.length)[0];
+  if (!known) return p === '/crm/' ? '[Používateľ je na Prehľade.]' : '';
+  return `[Používateľ je práve na stránke ${known}${PAGE_GUIDE[known] ? ` (${PAGE_GUIDE[known]})` : ''}.]`;
+}

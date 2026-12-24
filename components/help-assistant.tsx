@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useRef, useState, type ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { inputStyles } from '@/components/ui/field';
 
@@ -14,8 +15,9 @@ function withLinks(text: string, links: string[]): ReactNode[] {
   );
 }
 
-/** Pomocník v Pomoci: otázka o práci v Rozii. Nevidí záznamy klientov ani obchodov. */
-export function HelpAssistant() {
+/** Rozhovor s pomocníkom. Posiela sa aj adresa stránky, na ktorej používateľ je, aby vedel odpovedať k veci. */
+export function AssistantChat({ autoFocus = false }: { autoFocus?: boolean }) {
+  const pathname = usePathname();
   const [msgs, setMsgs] = useState<(Msg & { links?: string[] })[]>([]);
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
@@ -31,7 +33,7 @@ export function HelpAssistant() {
     try {
       const res = await fetch('/crm/pomoc/ask/', {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ messages: next.map(({ role, content }) => ({ role, content })) }),
+        body: JSON.stringify({ page: pathname, messages: next.map(({ role, content }) => ({ role, content })) }),
       });
       const j = (await res.json().catch(() => ({}))) as { text?: string; links?: string[]; error?: string };
       if (res.ok && j.text) setMsgs([...next, { role: 'assistant', content: j.text, links: j.links ?? [] }]);
@@ -45,11 +47,9 @@ export function HelpAssistant() {
   }
 
   return (
-    <section aria-labelledby="h-asistent" className="rounded-2xl border border-subtle bg-white p-5 shadow-card">
-      <h2 id="h-asistent" className="text-xl font-semibold">Opýtajte sa pomocníka (AI)</h2>
-      <p className="mt-1 text-muted">Poradí, kde v Rozii čo nájdete a ako postupovať. Nevidí vaše záznamy ani klientov a môže sa mýliť. Nepíšte doňho osobné údaje.</p>
+    <div>
       {msgs.length > 0 && (
-        <div className="mt-4 space-y-3" aria-live="polite">
+        <div className="mt-3 space-y-3" aria-live="polite">
           {msgs.map((m, i) => (
             <div key={i} className={m.role === 'user' ? 'ml-auto max-w-[85%] rounded-xl bg-green-50 p-3' : 'max-w-[95%] whitespace-pre-line rounded-xl border border-subtle p-3'}>
               {m.role === 'assistant' ? withLinks(m.content, m.links ?? []) : m.content}
@@ -60,12 +60,25 @@ export function HelpAssistant() {
         </div>
       )}
       {error && <p role="alert" className="mt-3 text-danger">{error}</p>}
-      <form onSubmit={send} className="mt-4 flex flex-wrap gap-3">
+      <form onSubmit={send} className="mt-3 flex flex-wrap gap-3">
         <label className="sr-only" htmlFor="asistent-q">Vaša otázka</label>
-        <input id="asistent-q" value={q} onChange={(e) => setQ(e.target.value)} maxLength={600} placeholder="Napr. Kde nájdem blížiace sa lehoty?" className={`${inputStyles} min-w-0 flex-1`} autoComplete="off" />
+        <input id="asistent-q" autoFocus={autoFocus} value={q} onChange={(e) => setQ(e.target.value)} maxLength={600} placeholder="Napr. Kde nájdem blížiace sa lehoty?" className={`${inputStyles} min-w-0 flex-1`} autoComplete="off" />
         <Button type="submit" disabled={busy || !q.trim()}>Opýtať sa</Button>
       </form>
       {msgs.length > 0 && <button type="button" onClick={() => { setMsgs([]); setError(''); }} className="mt-3 text-green-700 underline underline-offset-4">Nový rozhovor</button>}
+    </div>
+  );
+}
+
+export const ASSISTANT_NOTE = 'Poradí, kde v Rozii čo nájdete a ako postupovať. Nevidí vaše záznamy ani klientov a môže sa mýliť. Nepíšte doňho osobné údaje.';
+
+/** Pomocník v Pomoci: otázka o práci v Rozii. Nevidí záznamy klientov ani obchodov. */
+export function HelpAssistant() {
+  return (
+    <section aria-labelledby="h-asistent" className="rounded-2xl border border-subtle bg-white p-5 shadow-card">
+      <h2 id="h-asistent" className="text-xl font-semibold">Opýtajte sa AI Rozia</h2>
+      <p className="mt-1 text-muted">{ASSISTANT_NOTE}</p>
+      <AssistantChat />
     </section>
   );
 }
