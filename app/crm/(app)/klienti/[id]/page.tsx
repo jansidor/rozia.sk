@@ -11,6 +11,7 @@ import { describeWish, matchOffers, type OfferRow, type Wish } from '@/lib/crm/w
 import { PROPERTY_TYPES } from '@/lib/crm/mandate';
 import { eur } from '@/components/crm-ui';
 import { CallNote } from '@/components/call-note';
+import { QuickMessage } from '@/components/quick-message';
 import { todayBratislava } from '@/lib/crm/tasks';
 
 export const metadata: Metadata = { title: 'Klient' };
@@ -22,7 +23,7 @@ interface ClientRow {
   id: string; full_name: string; phone: string | null; email: string | null; address: string | null; owner_id: string | null; source: string;
   is_company: boolean | null; company_name: string | null; created_at: string; anonymized_at: string | null; gdpr_purpose_financing: boolean;
 }
-interface MandateRow { id: string; title: string; status: string; transaction: string; created_at: string }
+interface MandateRow { id: string; title: string; status: string; transaction: string; created_at: string; address: string | null }
 interface InquiryRow { id: string; status: string; state_label: string | null; categories: string[]; broker_id: string | null; created_at: string }
 interface NoteRow { id: string; author_id: string | null; body: string; created_at: string }
 
@@ -42,7 +43,7 @@ export default async function ClientDetail({ params, searchParams }: { params: P
   if (!c) notFound();
   const client = c as ClientRow;
   const [{ data: mData }, { data: nData }, { data: staffData }, { data: iData }, { data: wData }] = await Promise.all([
-    supa.from('mandates').select('id, title, status, transaction, created_at').eq('client_id', id).order('created_at', { ascending: false }).limit(50),
+    supa.from('mandates').select('id, title, status, transaction, created_at, address').eq('client_id', id).order('created_at', { ascending: false }).limit(50),
     supa.from('client_notes').select('id, author_id, body, created_at').eq('client_id', id).order('created_at', { ascending: false }).limit(100),
     supa.from('staff').select('id, full_name, role, active').limit(500),
     supa.from('buyer_inquiries').select('id, status, state_label, categories, broker_id, created_at').eq('client_id', id).order('created_at', { ascending: false }).limit(50),
@@ -58,6 +59,7 @@ export default async function ClientDetail({ params, searchParams }: { params: P
   const hasNew = offers.some((o) => !sentAt.has(o.id));
   const inquiries = (iData ?? []) as InquiryRow[];
   const mandates = (mData ?? []) as MandateRow[];
+  const mandateAddress = mandates.find((m) => m.status === 'aktivny' && m.address)?.address ?? null;
   const notes = (nData ?? []) as NoteRow[];
   const staff = ((staffData ?? []) as { id: string; full_name: string; role: string; active: boolean }[]);
   const names = new Map(staff.map((s) => [s.id, s.full_name]));
@@ -88,6 +90,14 @@ export default async function ClientDetail({ params, searchParams }: { params: P
         </dl>
         {anonymized && <p className="mt-2 text-muted">Klient je anonymizovaný, údaje sa už nemenia.</p>}
       </section>
+
+      {!anonymized && (isAdmin || client.owner_id === me.id) && (
+        <section className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="hotove-spravy">
+          <h2 id="hotove-spravy" className="mb-2 text-xl font-semibold">Hotové správy</h2>
+          <p className="mb-3 text-muted">Potvrdenie obhliadky, pripomienka alebo poďakovanie. Otvorí sa WhatsApp alebo SMS s vyplneným textom, odošlete ho sami.</p>
+          <QuickMessage clientName={client.full_name} phone={client.phone} brokerName={me.fullName} address={mandateAddress} today={todayBratislava()} label="Pripraviť správu" />
+        </section>
+      )}
 
       {isAdmin && !anonymized && (
         <section className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="pridelenie">
