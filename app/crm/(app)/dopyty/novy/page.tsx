@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowLeft, CirclePlus, Plus } from 'lucide-react';
+import { FormDraft } from '@/components/form-draft';
 import { requireStaff } from '@/lib/crm/session';
 import { Flash, PageTitle } from '@/components/crm-ui';
 import { Button } from '@/components/ui/button';
@@ -14,7 +15,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function NewInquiry({ searchParams }: { searchParams: Promise<{ chyba?: string; klient?: string }> }) {
   const sp = await searchParams;
-  const { supa } = await requireStaff('broker', 'admin');
+  const { supa, me } = await requireStaff('broker', 'admin');
   const { data } = await supa
     .from('clients')
     .select('id, full_name, is_company, company_name')
@@ -32,6 +33,7 @@ export default async function NewInquiry({ searchParams }: { searchParams: Promi
       <Flash error={sp.chyba} />
       <form action={saveClientWish} className="max-w-3xl space-y-5 rounded-2xl border border-subtle bg-white p-6 shadow-card">
         <input type="hidden" name="from" value="dopyty" />
+        <FormDraft userId={me.id} formId="dopyt-novy" />
         <div>
           <label htmlFor="id" className={label}>Klient</label>
           <select id="id" name="id" required defaultValue={sp.klient ?? ''} className={inputStyles}>

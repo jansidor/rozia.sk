@@ -5,6 +5,8 @@ import { currentSession } from '@/lib/crm/session';
 import { CRM_LOGIN } from '@/lib/crm/guard';
 import { ROLE_LABEL, sidebarFor } from '@/lib/crm/nav';
 import { signOut } from '../actions';
+import { LogoutForm } from '@/components/logout-form';
+import { DraftSweeper } from '@/components/form-draft';
 import { LogOut, Plus, Search } from 'lucide-react';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { CrmSidebar } from '@/components/crm-sidebar';
@@ -26,7 +28,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <main className="mx-auto max-w-md px-4 py-16">
         <h1 className="text-2xl font-semibold">Účet nemá pridelenú rolu</h1>
         <p className="mt-2 text-muted">Ste prihlásený, ale váš účet ešte nie je zaradený medzi zamestnancov. Požiadajte správcu o pridelenie roly.</p>
-        <form action={signOut} className="mt-6"><Button type="submit" variant="secondary">Odhlásiť</Button></form>
+        <LogoutForm action={signOut} className="mt-6"><Button type="submit" variant="secondary">Odhlásiť</Button></LogoutForm>
       </main>
     );
   }
@@ -51,16 +53,17 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           <span className="block text-base text-white/70">{ROLE_LABEL[s.me.role]} · Môj účet</span>
         </span>
       </Link>
-      <form action={signOut}>
+      <LogoutForm action={signOut}>
         <button type="submit" className="inline-flex size-11 items-center justify-center rounded-lg text-white/80 hover:bg-white/10 hover:text-white" aria-label="Odhlásiť" title="Odhlásiť">
           <LogOut aria-hidden className="size-5" />
         </button>
-      </form>
+      </LogoutForm>
     </div>
   );
 
   return (
     <div className="min-h-dvh bg-surface print:bg-white">
+      <DraftSweeper />
       <a href="#crm-obsah" className="skip-link no-print">Preskočiť na obsah</a>
       <CrmSidebar
         groups={sidebarFor(s.me.role, unread, urgentDeadlines, parseUnread(msgData))}

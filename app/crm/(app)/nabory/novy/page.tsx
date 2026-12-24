@@ -8,6 +8,7 @@ import { MandateFields } from '@/components/mandate-fields';
 import { LvIntake } from '@/components/lv-intake';
 import { VoiceIntake } from '@/components/voice-intake';
 import { isPropertyType, isTransaction } from '@/lib/crm/mandate';
+import { FormDraft } from '@/components/form-draft';
 import { GuardedForm } from '@/components/guarded-form';
 
 export const metadata: Metadata = { title: 'Nábor nehnuteľnosti' };
@@ -20,7 +21,7 @@ const MODES = [
 
 export default async function NewMandate({ searchParams }: { searchParams: Promise<{ chyba?: string; typ?: string; transakcia?: string; rezim?: string }> }) {
   const { chyba, typ, transakcia, rezim } = await searchParams;
-  await requireStaff('broker', 'admin');
+  const { me } = await requireStaff('broker', 'admin');
   const type = isPropertyType(typ) ? typ : undefined;
   const transaction = isTransaction(transakcia) ? transakcia : 'predaj';
   const mode = rezim === 'rucne' ? 'rucne' : rezim === 'hlas' ? 'hlas' : 'lv';
@@ -58,6 +59,7 @@ export default async function NewMandate({ searchParams }: { searchParams: Promi
         <VoiceIntake type={type} transaction={transaction} />
       ) : (
         <GuardedForm action="/crm/nabory/novy/vytvorit/" pendingLabel="Vytváram nábor a pripravujem pracovný list. Počkajte, nekliknite znova." className="space-y-6">
+          <FormDraft userId={me.id} formId="nabor-novy" />
           <MandateFields d={{ type, transaction }} />
           <Button type="submit" size="lg">Vytvoriť nábor a otvoriť pracovný list</Button>
         </GuardedForm>
