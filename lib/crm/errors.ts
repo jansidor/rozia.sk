@@ -203,6 +203,7 @@ export const KNOWN: readonly string[] = [
   'Klient neexistuje',
   'Klient je anonymizovaný',
   'Klient nie je váš',
+  'Majiteľa možno zmeniť len pri nábore s neurčeným majiteľom',
   'Zadajte meno klienta',
   'Zadajte telefón alebo e-mail klienta',
   'Tento telefón alebo e-mail už v kancelárii eviduje iný klient',
