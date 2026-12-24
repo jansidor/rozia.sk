@@ -8,6 +8,10 @@ import { FINANCING_SK, Flash, PageTitle, STATUS_SK, dateTime, eur, one, mailHref
 import { Button, ButtonLink } from '@/components/ui/button';
 import { inputStyles } from '@/components/ui/field';
 import { PROPERTY_TYPES, TRANSACTIONS, propertyTypeLabel, transactionLabel } from '@/lib/crm/mandate';
+import { PreSignCheck } from '@/components/presign-check';
+import { contractCheck } from '@/lib/crm/precheck';
+import { parseStoredLv } from '@/lib/crm/lv';
+import { worksheetFacts } from '@/lib/crm/worksheet-facts';
 import { DealTimeline } from '@/components/deal-timeline';
 import { ContractForm } from '@/components/contract-form';
 import { OwnersFromLv } from '@/components/owners-from-lv';
@@ -48,13 +52,14 @@ const TABS: { value: Tab; label: string; icon: string }[] = [
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+interface ClientRow { full_name: string; phone: string | null; email: string | null; address: string | null; birth_date: string | null }
 interface Mandate {
   id: string; title: string; status: string; property_type: string | null; transaction: string; address: string | null; parcel_no: string | null; lv_no: string | null; area_m2: number | null;
   asking_price: number | null; commission_pct: number | null; financing_status: string; financing_reason: string | null; created_at: string;
   archived_at: string | null; archive_reason: string | null; anonymized_at: string | null; valuation_id: string | null;
   deal_step: number | null; closed_at: string | null; financing_wanted: boolean | null;
   broker_id: string; branch_id: string | null; case_no: number; updated_at: string; cooperation: boolean; cooperation_share: number; tip: boolean; tip_pct: number; tipper_id: string | null;
-  client: { full_name: string; phone: string | null; email: string | null } | { full_name: string; phone: string | null; email: string | null }[] | null;
+  client: ClientRow | ClientRow[] | null;
 }
 interface Doc { template_code: string; requirement: string; title: string | null; template_missing: boolean }
 interface Colleague { id: string; full_name: string; branch_name: string | null; availability: string; away_until: string | null }
@@ -70,7 +75,7 @@ export default async function MandateDetail({ params, searchParams }: { params: 
   const [{ data }, { data: deadlineRows }, { data: shareRows, error: shareError }] = await Promise.all([
     supa
     .from('mandates')
-    .select('id, title, status, property_type, transaction, address, parcel_no, lv_no, area_m2, asking_price, commission_pct, financing_status, financing_reason, created_at, archived_at, archive_reason, anonymized_at, valuation_id, deal_step, closed_at, financing_wanted, broker_id, branch_id, case_no, updated_at, cooperation, cooperation_share, tip, tip_pct, tipper_id, client:clients(full_name, phone, email)')
+    .select('id, title, status, property_type, transaction, address, parcel_no, lv_no, area_m2, asking_price, commission_pct, financing_status, financing_reason, created_at, archived_at, archive_reason, anonymized_at, valuation_id, deal_step, closed_at, financing_wanted, broker_id, branch_id, case_no, updated_at, cooperation, cooperation_share, tip, tip_pct, tipper_id, client:clients(full_name, phone, email, address, birth_date)')
     .eq('id', id)
     .maybeSingle(),
     supa.from('mandate_deadlines').select('id, mandate_id, kind, due_date, label').eq('mandate_id', id).order('due_date').limit(50),
@@ -155,6 +160,28 @@ export default async function MandateDetail({ params, searchParams }: { params: 
   const wsRow = ws as { data: WorksheetData; updated_at: string } | null;
   const wsProgress = sheet ? progress(sheet.kind, wsRow?.data) : null;
   const documents = (docs ?? []) as Doc[];
+
+  // Kontrola pred podpisom (len predaj, aktívny nábor): údaje z náboru, LV, vlastníkov a pracovného listu.
+  let preCheck: ReturnType<typeof contractCheck> | null = null;
+  if (tab === 'pripad' && active && m.transaction === 'predaj' && !m.anonymized_at) {
+    const [{ data: lvRow }, { data: ownerRows }, { data: wsRows }] = await Promise.all([
+      supa.from('mandate_lv').select('data').eq('mandate_id', id).maybeSingle(),
+      supa.from('mandate_owners').select('share, address, birth_date, is_client').eq('mandate_id', id).order('position'),
+      supa.from('mandate_worksheets').select('data').eq('mandate_id', id),
+    ]);
+    const owners = (ownerRows ?? []) as { share: string | null; address: string | null; birth_date: string | null; is_client: boolean }[];
+    const own = owners.find((o) => o.is_client);
+    const wf = worksheetFacts((wsRows ?? []) as { data?: unknown }[]);
+    preCheck = contractCheck({
+      kind: m.property_type,
+      client: client ? { name: client.full_name, address: client.address ?? own?.address ?? null, birthDate: client.birth_date ?? own?.birth_date ?? null, phone: client.phone, email: client.email } : null,
+      mandate: { lvNo: m.lv_no, parcelNo: m.parcel_no, areaM2: m.area_m2 == null ? null : Number(m.area_m2), price: m.asking_price == null ? null : Number(m.asking_price) },
+      lv: parseStoredLv((lvRow as { data?: unknown } | null)?.data ?? null),
+      owners: owners.map((o) => ({ share: o.share, address: o.address, birthDate: o.birth_date })),
+      worksheet: { street: wf.street, number: wf.number, area: wf.area },
+      now: new Date(),
+    });
+  }
   const mates = ((colleagues ?? []) as Colleague[]).filter((k) => k.availability === 'available');
 
   return (
@@ -201,6 +228,7 @@ export default async function MandateDetail({ params, searchParams }: { params: 
       )}
       {tab === 'pripad' && (
 <>
+      {preCheck && <PreSignCheck items={preCheck} />}
       {dealReady && m.status !== 'nedohodnuty' && !m.anonymized_at && (
         <DealTimeline
           id={m.id} current={current} view={view} done={doneChecks} editable={active} mandatePath={`/crm/nabory/${m.id}/`}
