@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
@@ -44,7 +45,9 @@ export function CrmFab({ role }: { role: StaffRole }) {
       {chat && (
         <section role="dialog" aria-labelledby="ai-nadpis" className={`fixed right-5 z-50 flex max-h-[75dvh] w-[min(28rem,calc(100vw-2.5rem))] flex-col overflow-y-auto rounded-2xl border border-subtle bg-white p-4 shadow-lift ${lift === 'bottom-24' ? 'bottom-44' : 'bottom-24'}`}>
           <div className="flex items-start justify-between gap-3">
-            <h2 id="ai-nadpis" className="flex items-center gap-2 text-lg font-semibold"><Sparkles aria-hidden className="size-5 text-green-700" /> AI Rozia</h2>
+            <h2 id="ai-nadpis" className="m-0">
+              <Image src="/rozia-ai-logo.png" alt="Rozia AI, inteligentná asistentka pre maklérov" width={480} height={480} className="h-28 w-28 object-contain" />
+            </h2>
             <button type="button" onClick={() => setChat(false)} aria-label="Zavrieť AI Rozia" className="inline-flex size-11 items-center justify-center rounded-lg hover:bg-green-50"><X aria-hidden className="size-5" /></button>
           </div>
           <p className="text-muted">{ASSISTANT_NOTE}</p>
