@@ -5,7 +5,7 @@ import { AlertTriangle, CheckCircle2, FileUp, Loader2, RotateCcw } from 'lucide-
 import { MandateFields } from '@/components/mandate-fields';
 import { Button } from '@/components/ui/button';
 import { GuardedForm } from '@/components/guarded-form';
-import { MAX_LV_BYTES, htmlToText, mandateDraftFromLv, mergeLv, parseLvText, suggestPropertyType, toStoredLv, toStoredOwners, unitKey, type LvData } from '@/lib/crm/lv';
+import { MAX_LV_BYTES, htmlToText, mandateDraftFromLv, mergeLv, parseLvText, suggestPropertyType, sharesLabel, toStoredLv, toStoredOwners, unitKey, givenNameFirst, storedOwnerName, type LvData } from '@/lib/crm/lv';
 
 type State =
   | { step: 'idle'; error?: string }
@@ -140,7 +140,7 @@ export function LvIntake({ type, transaction }: { type?: string | undefined; tra
                 <label key={`${o.order}-${o.name}`} className="flex cursor-pointer items-start gap-3 rounded-xl border-2 border-subtle p-3 has-[:checked]:border-green-950 has-[:checked]:bg-green-50">
                   <input type="radio" name="lv_owner" checked={owner === i} onChange={() => setOwner(i)} className="mt-1 size-5 shrink-0" />
                   <span>
-                    <span className="block font-semibold">{o.name} <span className="font-normal text-muted">· podiel {o.share}{unitLabel(lv, o.unit)}</span></span>
+                    <span className="block font-semibold">{o.name} <span className="font-normal text-muted">· podiel {sharesLabel(o, lv)}{unitLabel(lv, o.unit)}</span></span>
                     <span className="block text-muted">{[o.birthDate && `nar. ${o.birthDate}`, o.detail].filter(Boolean).join(' · ')}</span>
                   </span>
                 </label>
@@ -158,15 +158,15 @@ export function LvIntake({ type, transaction }: { type?: string | undefined; tra
 
       <GuardedForm action="/crm/nabory/novy/vytvorit/" pendingLabel="Vytváram nábor a pripravujem pracovný list. Počkajte, nekliknite znova." className="space-y-6" key={`${name}-${owner}`}>
         <input type="hidden" name="source" value="lv" />
-        <input type="hidden" name="lv_data" value={JSON.stringify(toStoredLv(lv, owner))} />
+        <input type="hidden" name="lv_data" value={JSON.stringify(toStoredLv(lv, owner, ptype))} />
         <MandateFields
           withLv
           onTypeChange={setPtype}
-          d={{ type: ptype, transaction, fullName: chosen?.name ?? '', address: draft.address, lvNo: draft.lvNo, parcelNo: draft.parcelNo, areaM2: draft.areaM2, lvNote: draft.note }}
+          d={{ type: ptype, transaction, fullName: chosen ? givenNameFirst(storedOwnerName(chosen)) : '', address: draft.address, lvNo: draft.lvNo, parcelNo: draft.parcelNo, areaM2: draft.areaM2, lvNote: draft.note }}
         />
         {lv.owners.length > 0 && (
           <fieldset className="rounded-xl border-2 border-subtle p-3">
-            <input type="hidden" name="owners_data" value={JSON.stringify(toStoredOwners(lv, owner))} />
+            <input type="hidden" name="owners_data" value={JSON.stringify(toStoredOwners(lv, owner, ptype))} />
             <label className="flex cursor-pointer items-start gap-3">
               <input type="checkbox" name="owners_consent" value="1" className="mt-1 size-5 shrink-0" />
               <span>

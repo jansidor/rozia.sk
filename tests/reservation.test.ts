@@ -185,7 +185,7 @@ describe('rezervácia: vzorový opis bytu zo šablóny', () => {
   it('počet izieb z pracovného listu sa doplní, zvyšok ostane bodkovaný', () => {
     const x = `<w:document xmlns:w="x"><w:body>${p(r('byt pozostáva z:'))}${p(r('2 izieb, kúpeľne, kuchyne, WC, pivnice,...'))}</w:body></w:document>`;
     const o = fillReservationXml(x, base({ ws: { rooms: '3', floor: null } }));
-    expect(text(o.xml)).toContain('3 izieb, ....');
+    expect(text(o.xml)).toContain('3 izby, ....');
     expect(text(o.xml)).not.toContain('kúpeľne');
   });
 });
@@ -246,7 +246,7 @@ describe('LV rozdelený do viacerých súborov', () => {
   it('rôzne čísla LV → upozornenie, použije sa prvé', () => {
     const m = mergeLv([a, part({ lvNo: '999', parcels: [lv.parcels[1]!] })]);
     expect(m.lvNo).toBe('2471');
-    expect(m.warnings.join(' ')).toMatch(/rôznych listov vlastníctva \(č. 2471, 999\)/);
+    expect(m.warnings.join(' ')).toMatch(/rôznych listov vlastníctva: č. 2471 .*č. 999/);
   });
   it('sken v jednom súbore sa pripíše s názvom súboru', () => {
     const scan = parseLvText('  ');

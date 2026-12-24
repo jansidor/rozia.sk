@@ -106,9 +106,9 @@ export default async function InvoiceDetail({ params, searchParams }: { params: 
               <tr>
                 <th scope="col" className="py-2 pr-3 font-medium">Popis</th>
                 <th scope="col" className="py-2 pr-3 text-right font-medium">Množstvo</th>
-                <th scope="col" className="py-2 pr-3 text-right font-medium">Cena bez DPH</th>
-                <th scope="col" className="py-2 pr-3 text-right font-medium">DPH</th>
-                <th scope="col" className="py-2 text-right font-medium">Spolu bez DPH</th>
+                <th scope="col" className="py-2 pr-3 text-right font-medium">{vatPayer ? 'Cena bez DPH' : 'Cena'}</th>
+                {vatPayer && <th scope="col" className="py-2 pr-3 text-right font-medium">DPH</th>}
+                <th scope="col" className="py-2 text-right font-medium">{vatPayer ? 'Spolu bez DPH' : 'Spolu'}</th>
               </tr>
             </thead>
             <tbody>
@@ -117,7 +117,7 @@ export default async function InvoiceDetail({ params, searchParams }: { params: 
                   <td className="py-2 pr-3">{l.description}</td>
                   <td className="py-2 pr-3 text-right">{Number(l.qty)}</td>
                   <td className="py-2 pr-3 text-right whitespace-nowrap">{money(l.unit_net)}</td>
-                  <td className="py-2 pr-3 text-right">{Number(l.vat_rate)} %</td>
+                  {vatPayer && <td className="py-2 pr-3 text-right">{Number(l.vat_rate)} %</td>}
                   <td className="py-2 text-right whitespace-nowrap">{sign}{money(l.line_net)}</td>
                 </tr>
               ))}
@@ -126,8 +126,8 @@ export default async function InvoiceDetail({ params, searchParams }: { params: 
         </div>
 
         <dl className="tabular mt-4 ml-auto grid max-w-sm grid-cols-2 gap-x-4 gap-y-1 border-t-2 border-green-950 pt-3 text-right">
-          <dt className="text-left text-muted">Základ dane</dt><dd>{sign}{money(inv.net)}</dd>
-          <dt className="text-left text-muted">DPH {Number(inv.vat_rate)} %</dt><dd>{sign}{money(inv.vat)}</dd>
+          {vatPayer && <><dt className="text-left text-muted">Základ dane</dt><dd>{sign}{money(inv.net)}</dd>
+          <dt className="text-left text-muted">DPH {Number(inv.vat_rate)} %</dt><dd>{sign}{money(inv.vat)}</dd></>}
           <dt className="text-left text-xl font-semibold">{isCredit ? 'Dobropis spolu' : 'Na úhradu'}</dt><dd className="text-xl font-semibold">{sign}{money(inv.gross)}</dd>
         </dl>
 

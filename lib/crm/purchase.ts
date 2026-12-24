@@ -12,8 +12,8 @@
 import { strToU8, zipSync } from 'fflate';
 import { DEFAULT_BROKER, encode, floorOf, formatNumber, type ContractBroker } from './contract';
 import { eurWordsSk, facts, type Party, type PropertyKind } from './reservation';
-import { locativeSk } from './sk-locative';
-import type { StoredLv } from './lv';
+import { locativeSk, signPlaceSk } from './sk-locative';
+import { lvIsSplit, lvNoFor, nameOrderUnsure, ownerShareForKind, type StoredLv } from './lv';
 
 export const PURCHASE_CODE = /^kupna-zmluva-(byt|dom|pozemok|stavba)$/;
 export const purchaseTemplateCode = (kind: PropertyKind) => `kupna-zmluva-${kind}`;
@@ -62,6 +62,9 @@ export function purchaseBlocks(d: PurchaseData): PurchaseResult {
   const b: Block[] = [];
   const add = (t: Block['t'], text: string) => b.push({ t, text });
   const sellers = d.sellers;
+  /** Viac predávajúcich: slovesá a zámená v množnom čísle („Predávajúci predávajú“, „na ich účet“). */
+  const pl = sellers.length > 1;
+  const sg = (one: string, many: string) => (pl ? many : one);
 
   add('title', 'KÚPNA ZMLUVA');
   add('sub', d.kind === 'byt'
@@ -74,6 +77,7 @@ export function purchaseBlocks(d: PurchaseData): PurchaseResult {
     const head = sellers.length > 1 ? `Predávajúci ${i + 1}` : 'Predávajúci';
     add('p', `${head}: ${v('meno predávajúceho', s.name)}${s.birthName ? `, rodený/á ${s.birthName}` : ''}, dátum narodenia: ${v('dátum narodenia predávajúceho', s.birthDate, SHORT)}, rodné číslo: ${DOTS}, štátna príslušnosť: ${SHORT}, rodinný stav: ${SHORT}, trvalý pobyt: ${v('adresa predávajúceho', s.address)}${s.email ? `, e-mail: ${s.email}` : ''}${s.phone ? `, tel. č.: ${s.phone}` : ''}`);
   });
+  if (sellers.slice(1).some((x) => nameOrderUnsure(x.name))) manual.push('poradie mena spoluvlastníka (viac než dve slová)');
   manual.push('rodné čísla', 'štátna príslušnosť a rodinný stav predávajúcich');
   add('p', sellers.length > 1 ? '(ďalej spoločne len „predávajúci“)' : '(ďalej len „predávajúci“)');
   add('p', `Kupujúci: meno a priezvisko: ${DOTS}, dátum narodenia: ${SHORT}, rodné číslo: ${DOTS}, štátna príslušnosť: ${SHORT}, rodinný stav: ${SHORT}, trvalý pobyt: ${DOTS}, e-mail: ${DOTS}, tel. č.: ${SHORT}`);
@@ -83,17 +87,29 @@ export function purchaseBlocks(d: PurchaseData): PurchaseResult {
 
   // ───── II. Predmet zmluvy ─────
   add('h', 'Článok II – Predmet zmluvy');
-  const lvNo = v('číslo LV', f.lvNo, SHORT);
+  const lvNo = v('číslo LV', lvNoFor(d.lv, d.kind) ?? f.lvNo, SHORT);
+  const shareTxt = d.lv ? ownerShareForKind(d.lv, d.kind) : f.share;
   const place = `okres ${v('okres', f.district, SHORT)}, obec ${v('obec', f.muni, SHORT)}, katastrálne územie ${v('katastrálne územie', f.ku, SHORT)}`;
   const office = v('okresný úrad', f.office, SHORT);
   const owners = f.owners;
-  const own = owners != null && owners > 1 && f.share
-    ? `podielovým spoluvlastníkom v podiele ${f.share}`
-    : sellers.length > 1 ? 'podielovými spoluvlastníkmi v podieloch ...../.....' : 'výlučným vlastníkom';
-  if (sellers.length > 1 && !(owners != null && owners > 1 && f.share)) manual.push('podiely spoluvlastníkov');
+  // Dom a pozemok na dvoch LV: podiely sú rôzne (stavba / pozemok) a viac predávajúcich ich má každý iný, preto sa nevypisuje jeden podiel za všetkých.
+  const split = lvIsSplit(d.lv) && sellers.length > 1;
+  const known = owners != null && owners > 1 && shareTxt;
+  // Všetci spoluvlastníci predávajú a majú rovnaký podiel (1/2 pri dvoch, 1/3 pri troch…): „každý v podiele 1/2“. Inak podiel klienta a ostatné na doplnenie.
+  const allEqual = pl && !split && known && owners === sellers.length && shareTxt === `1/${owners}`;
+  const own = split
+    ? (shareTxt ? `podielovými spoluvlastníkmi (podiel predávajúceho 1: ${shareTxt}; podiely ostatných predávajúcich: ...../.....)` : 'podielovými spoluvlastníkmi v podieloch ...../.....')
+    : allEqual
+      ? `podielovými spoluvlastníkmi, každý v podiele ${shareTxt}`
+      : pl
+        ? (shareTxt ? `podielovými spoluvlastníkmi (podiel predávajúceho 1: ${shareTxt}; podiely ostatných predávajúcich: ...../.....)` : 'podielovými spoluvlastníkmi v podieloch ...../.....')
+        : known
+          ? `podielovým spoluvlastníkom v podiele ${shareTxt}`
+          : 'výlučným vlastníkom';
+  if (pl && !allEqual) manual.push('podiely spoluvlastníkov');
   add('p', `1. Predávajúci ${sellers.length > 1 ? 'sú' : 'je'} ${own} nehnuteľností zapísaných v katastri nehnuteľností vedenom Okresným úradom ${office}, katastrálnym odborom, ${place}, na liste vlastníctva č. ${lvNo}, a to:`);
 
-  const parcelLine = (p: StoredLv['parcels'][number]) => `parcela č. ${p.number}${p.register === 'E' ? ' (register E)' : p.register === 'C' ? ' (register C)' : ''}, ${p.kind || 'druh pozemku ......'}${p.areaM2 != null ? `, o výmere ${formatNumber(p.areaM2)} m²` : ''}`;
+  const parcelLine = (p: StoredLv['parcels'][number]) => `parcela č. ${p.number}${p.register === 'E' ? ' (register E)' : p.register === 'C' ? ' (register C)' : ''}, ${p.kind ? p.kind.toLowerCase() : 'druh pozemku ......'}${p.areaM2 != null ? `, o výmere ${formatNumber(p.areaM2)} m²` : ''}`;
   const addr = [d.ws?.street, d.ws?.number].filter(Boolean).join(' ');
   if (d.kind === 'byt') {
     const u = f.unit;
@@ -114,19 +130,19 @@ export function purchaseBlocks(d: PurchaseData): PurchaseResult {
     else { manual.push('parcely'); add('li', `a) pozemok – parcela č. ${SHORT}, ${DOTS} (ďalej len „predmet kúpy“).`); }
     v('parcely', f.parcels.length ? 'áno' : null);
   }
-  add('p', `2. Predávajúci predáva predmet kúpy${owners != null && owners > 1 && f.share ? ` v rozsahu svojho spoluvlastníckeho podielu ${f.share}` : ''} kupujúcemu do výlučného vlastníctva a kupujúci predmet kúpy${owners != null && owners > 1 && f.share ? ' v tomto rozsahu' : ''} od predávajúceho kupuje a zaväzuje sa zaplatiť kúpnu cenu podľa článku IV tejto zmluvy.`);
+  add('p', `2. Predávajúci ${sg('predáva', 'predávajú')} predmet kúpy${pl ? ' v rozsahu ich spoluvlastníckych podielov' : known ? ` v rozsahu svojho spoluvlastníckeho podielu ${shareTxt}` : ''} kupujúcemu do výlučného vlastníctva a kupujúci predmet kúpy${pl || known ? ' v tomto rozsahu' : ''} od ${sg('predávajúceho', 'predávajúcich')} kupuje a zaväzuje sa zaplatiť kúpnu cenu podľa článku IV tejto zmluvy.`);
 
   // ───── III. Vyhlásenia ─────
   add('h', 'Článok III – Vyhlásenia zmluvných strán');
   add('p', sellers.length > 1
     ? `1. Predávajúci vyhlasujú, že sú ${own} predmetu kúpy v rozsahu podľa článku II, že sú oprávnení s ním nakladať a že im nie je známe nič, čo by prevodu bránilo.`
     : `1. Predávajúci vyhlasuje, že je ${own} predmetu kúpy v rozsahu podľa článku II, že je oprávnený s ním nakladať a že mu nie je známe nič, čo by prevodu bránilo.`);
-  add('p', `2. Predávajúci vyhlasuje, že na predmete kúpy neviaznu záložné práva, vecné bremená, predkupné práva, nájomné práva ani iné ťarchy a obmedzenia, a že nie je vedené exekučné ani iné konanie, ktoré by mohlo mať vplyv na prevod, okrem týchto: ${DOTS}. (Doplniť podľa časti C listu vlastníctva a skutočného stavu; ak žiadne nie sú, vety za slovom „okrem“ vyškrtnúť.)`);
+  add('p', `2. Predávajúci ${sg('vyhlasuje', 'vyhlasujú')}, že na predmete kúpy neviaznu záložné práva, vecné bremená, predkupné práva, nájomné práva ani iné ťarchy a obmedzenia, a že nie je vedené exekučné ani iné konanie, ktoré by mohlo mať vplyv na prevod, okrem týchto: ${DOTS}. (Doplniť podľa časti C listu vlastníctva a skutočného stavu; ak žiadne nie sú, vety za slovom „okrem“ vyškrtnúť.)`);
   manual.push('ťarchy z časti C LV');
   add('p', '3. Kupujúci vyhlasuje, že sa s predmetom kúpy oboznámil obhliadkou, pozná jeho stav a s ohľadom na stav a na kúpnu cenu ho kupuje tak, ako stojí a leží, a že voči jeho stavu nemá výhrady.');
   add('p', d.kind === 'byt'
-    ? '4. Predávajúci vyhlasuje, že ku dňu odovzdania nemá voči správcovi ani spoločenstvu vlastníkov bytov nedoplatky na zálohách za plnenia spojené s užívaním bytu ani na príspevkoch do fondu prevádzky, údržby a opráv. Ak také nedoplatky ku dňu odovzdania existujú, uhradí ich predávajúci.'
-    : '4. Predávajúci vyhlasuje, že ku dňu odovzdania nemá nedoplatky na daniach, poplatkoch ani na platbách za energie a služby spojené s predmetom kúpy. Ak také nedoplatky ku dňu odovzdania existujú, uhradí ich predávajúci.');
+    ? '4. Predávajúci ' + sg('vyhlasuje', 'vyhlasujú') + ', že ku dňu odovzdania ' + sg('nemá', 'nemajú') + ' voči správcovi ani spoločenstvu vlastníkov bytov nedoplatky na zálohách za plnenia spojené s užívaním bytu ani na príspevkoch do fondu prevádzky, údržby a opráv. Ak také nedoplatky ku dňu odovzdania existujú, ' + sg('uhradí', 'uhradia') + ' ich predávajúci.'
+    : '4. Predávajúci ' + sg('vyhlasuje', 'vyhlasujú') + ', že ku dňu odovzdania ' + sg('nemá', 'nemajú') + ' nedoplatky na daniach, poplatkoch ani na platbách za energie a služby spojené s predmetom kúpy. Ak také nedoplatky ku dňu odovzdania existujú, ' + sg('uhradí', 'uhradia') + ' ich predávajúci.');
 
   // ───── IV. Kúpna cena ─────
   add('h', 'Článok IV – Kúpna cena a platobné podmienky');
@@ -145,18 +161,18 @@ export function purchaseBlocks(d: PurchaseData): PurchaseResult {
     manual.push('záloha a dátum rezervačnej dohody');
   }
   if (d.payment === 'uschova') {
-    add('p', `3. Zvyšok kúpnej ceny kupujúci najneskôr do ${SHORT} uloží do úschovy u ${DOTS} (advokát / notár / banka) (ďalej len „úschovník“) na základe samostatnej zmluvy o úschove, ktorú zmluvné strany uzavrú súčasne s touto zmluvou. Úschovník vyplatí zvyšok kúpnej ceny predávajúcemu na jeho účet IBAN ${DOTS} po splnení podmienok dohodnutých v zmluve o úschove, najmä po podaní návrhu na vklad vlastníckeho práva do katastra nehnuteľností a po predložení dokladu o jeho povolení.`);
+    add('p', `3. Zvyšok kúpnej ceny kupujúci najneskôr do ${SHORT} uloží do úschovy u ${DOTS} (advokát / notár / banka) (ďalej len „úschovník“) na základe samostatnej zmluvy o úschove, ktorú zmluvné strany uzavrú súčasne s touto zmluvou. Úschovník vyplatí zvyšok kúpnej ceny ${sg('predávajúcemu', 'predávajúcim')} na ${sg('jeho', 'ich')} účet IBAN ${DOTS} po splnení podmienok dohodnutých v zmluve o úschove, najmä po podaní návrhu na vklad vlastníckeho práva do katastra nehnuteľností a po predložení dokladu o jeho povolení.`);
     manual.push('úschovník, lehota uloženia do úschovy, IBAN predávajúceho');
   } else if (d.payment === 'uver') {
-    add('p', `3. Zvyšok kúpnej ceny, resp. jeho časť vo výške ${DOTS} EUR, zaplatí kupujúci z úveru poskytnutého bankou ${DOTS} (ďalej len „banka“) na základe zmluvy o úvere. Zvyšok kúpnej ceny vo výške ${DOTS} EUR zaplatí kupujúci z vlastných zdrojov najneskôr do ${SHORT}. Banka vyplatí úver ${DOTS} (na účet predávajúceho IBAN ${DOTS} / do úschovy u ${DOTS}) po splnení podmienok banky, najmä po podaní návrhu na vklad záložného práva v jej prospech.`);
+    add('p', `3. Zvyšok kúpnej ceny, resp. jeho časť vo výške ${DOTS} EUR, zaplatí kupujúci z úveru poskytnutého bankou ${DOTS} (ďalej len „banka“) na základe zmluvy o úvere. Zvyšok kúpnej ceny vo výške ${DOTS} EUR zaplatí kupujúci z vlastných zdrojov najneskôr do ${SHORT}. Banka vyplatí úver ${DOTS} (na účet ${sg('predávajúceho', 'predávajúcich')} IBAN ${DOTS} / do úschovy u ${DOTS}) po splnení podmienok banky, najmä po podaní návrhu na vklad záložného práva v jej prospech.`);
     add('p', `4. Kupujúci sa zaväzuje najneskôr do ${SHORT} doložiť predávajúcemu písomné potvrdenie banky o schválení úveru (úverový prísľub). Predávajúci súhlasí so zriadením záložného práva v prospech banky na predmete kúpy na zabezpečenie úveru kupujúceho, ktoré sa do katastra nehnuteľností navrhne spolu s vkladom vlastníckeho práva kupujúceho, a poskytne banke potrebnú súčinnosť (najmä umožní obhliadku a ocenenie predmetu kúpy).`);
     add('p', `5. Ak banka úver neschváli alebo ho nevyplatí z dôvodu, ktorý nezavinil predávajúci, najneskôr do ${SHORT} dní od podpisu zmluvy, je predávajúci aj kupujúci oprávnený od zmluvy odstúpiť písomným oznámením druhej strane. V takom prípade predávajúci vráti kupujúcemu zaplatenú zálohu do 7 dní od odstúpenia a žiadna zo zmluvných strán nemá voči druhej nárok na náhradu škody ani zmluvnú pokutu.`);
     manual.push('banka, výška úveru a vlastných zdrojov, lehoty hypotéky, spôsob výplaty úveru');
   } else {
-    add('p', `3. Zvyšok kúpnej ceny zaplatí kupujúci bezhotovostným prevodom na účet predávajúceho vedený v ${DOTS}, IBAN ${DOTS}, najneskôr do ${SHORT}. Zvyšok kúpnej ceny sa považuje za zaplatený dňom jeho pripísania na účet predávajúceho.`);
+    add('p', `3. Zvyšok kúpnej ceny zaplatí kupujúci bezhotovostným prevodom na účet ${sg('predávajúceho', 'predávajúcich')} vedený v ${DOTS}, IBAN ${DOTS}, najneskôr do ${SHORT}. Zvyšok kúpnej ceny sa považuje za zaplatený dňom jeho pripísania na účet ${sg('predávajúceho', 'predávajúcich')}.`);
     manual.push('IBAN predávajúceho, lehota úhrady');
   }
-  add('p', `${d.payment === 'uver' ? '6' : '4'}. Daň z príjmu z predaja predmetu kúpy a ďalšie povinnosti voči daňovému úradu si vysporiada predávajúci vo vlastnej zodpovednosti.`);
+  add('p', `${d.payment === 'uver' ? '6' : '4'}. Daň z príjmu z predaja predmetu kúpy a ďalšie povinnosti voči daňovému úradu si ${sg('vysporiada', 'vysporiadajú')} predávajúci ${sg('vo vlastnej', 'každý vo vlastnej')} zodpovednosti.`);
 
   // ───── V. Vklad ─────
   add('h', 'Článok V – Vklad do katastra a prechod vlastníckeho práva');
@@ -166,14 +182,14 @@ export function purchaseBlocks(d: PurchaseData): PurchaseResult {
   const after = d.payment === 'uschova' ? 'uloženia zvyšku kúpnej ceny do úschovy' : d.payment === 'uver' ? 'schválenia úveru bankou' : 'úhrady kúpnej ceny';
   add('p', `2. Návrh na vklad vlastníckeho práva do katastra nehnuteľností podajú zmluvné strany spoločne, resp. ${DOTS} (kupujúci / predávajúci) v ich mene, najneskôr do ${SHORT} dní odo dňa ${after}. Správny poplatok za návrh na vklad hradí ${feeText}.`);
   manual.push('kto podá návrh na vklad');
-  add('p', '3. Zmluvné strany sa zaväzujú poskytnúť si súčinnosť potrebnú na vkladové konanie, najmä odstrániť prípadné nedostatky návrhu v lehote určenej okresným úradom. Ak katastrálny odbor návrh na vklad zamietne alebo konanie zastaví z dôvodu, ktorý nezavinil kupujúci, predávajúci vráti kupujúcemu už zaplatenú kúpnu cenu do 7 dní od doručenia rozhodnutia.');
+  add('p', `3. Zmluvné strany sa zaväzujú poskytnúť si súčinnosť potrebnú na vkladové konanie, najmä odstrániť prípadné nedostatky návrhu v lehote určenej okresným úradom. Ak katastrálny odbor návrh na vklad zamietne alebo konanie zastaví z dôvodu, ktorý nezavinil kupujúci, predávajúci ${sg('vráti', 'vrátia')} kupujúcemu už zaplatenú kúpnu cenu do 7 dní od doručenia rozhodnutia.`);
   add('p', '4. Podpisy zmluvných strán na tejto zmluve musia byť úradne osvedčené.');
 
   // ───── VI. Odovzdanie ─────
   add('h', 'Článok VI – Odovzdanie predmetu kúpy');
-  add('p', `1. Predávajúci odovzdá predmet kúpy kupujúcemu najneskôr do ${SHORT} ${d.payment === 'uschova' ? 'odo dňa vyplatenia kúpnej ceny z úschovy' : d.payment === 'uver' ? 'odo dňa vyplatenia úveru bankou' : 'odo dňa úhrady kúpnej ceny'}, a to spolu s kľúčmi, dokladmi k predmetu kúpy a v stave podľa čl. III bodu 3. O odovzdaní sa spíše preberací protokol so stavmi meračov energií a vody.`);
+  add('p', `1. Predávajúci ${sg('odovzdá', 'odovzdajú')} predmet kúpy kupujúcemu najneskôr do ${SHORT} ${d.payment === 'uschova' ? 'odo dňa vyplatenia kúpnej ceny z úschovy' : d.payment === 'uver' ? 'odo dňa vyplatenia úveru bankou' : 'odo dňa úhrady kúpnej ceny'}, a to spolu s kľúčmi, dokladmi k predmetu kúpy a v stave podľa čl. III bodu 3. O odovzdaní sa spíše preberací protokol so stavmi meračov energií a vody.`);
   manual.push('lehota odovzdania');
-  add('p', '2. Náklady spojené s užívaním predmetu kúpy znáša do dňa odovzdania predávajúci a odo dňa odovzdania kupujúci. Zmluvné strany si súčinnosť pri odhlásení a prihlásení odberu energií a služieb poskytnú v preberacom protokole.');
+  add('p', `2. Náklady spojené s užívaním predmetu kúpy ${sg('znáša', 'znášajú')} do dňa odovzdania predávajúci a odo dňa odovzdania kupujúci. Zmluvné strany si súčinnosť pri odhlásení a prihlásení odberu energií a služieb poskytnú v preberacom protokole.`);
   add('p', '3. Nebezpečenstvo škody na predmete kúpy prechádza na kupujúceho dňom jeho odovzdania.');
 
   // ───── VII. Sprostredkovanie ─────
@@ -191,7 +207,7 @@ export function purchaseBlocks(d: PurchaseData): PurchaseResult {
   add('p', '6. Zmluvné strany berú na vedomie, že ich osobné údaje v rozsahu nevyhnutnom na uzavretie a splnenie tejto zmluvy a na vkladové konanie sa spracúvajú podľa nariadenia (EÚ) 2016/679 (GDPR) a zákona č. 18/2018 Z. z.');
 
   // ───── Podpisy ─────
-  const loc = d.signPlace ?? locativeSk(f.muni);
+  const loc = signPlaceSk(d.signPlace, [f.muni, br.city]) ?? locativeSk(f.muni);
   add('p', `V ${v('miesto podpisu', loc, SHORT)} dňa ${v('dátum podpisu', d.signDate, SHORT)}`);
   const signs = [...sellers.map((s, i) => `${sellers.length > 1 ? `Predávajúci ${i + 1}` : 'Predávajúci'}\n${s.name}`), 'Kupujúci'];
   add('sign', signs.join('\n\n'));

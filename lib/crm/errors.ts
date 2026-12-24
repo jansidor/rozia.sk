@@ -4,6 +4,9 @@
  * Test (tests/crm.test.ts) kontroluje, že každé hlásenie v migráciách je tu alebo v INTERNAL, takže nové hlásenie sa nedá zabudnúť zaradiť.
  */
 export const KNOWN: readonly string[] = [
+  'Názov a mesto pobočky sú povinné.',
+  'Pobočka s týmto názvom už existuje.',
+  'Pobočka neexistuje.',
   'Manažér môže byť len maklér',
   'Hierarchia nesmie tvoriť kruh',
   'Nadriadený neexistuje',
@@ -37,6 +40,9 @@ export const KNOWN: readonly string[] = [
   'Neplatný podiel spolupráce',
   'Neplatné tipérstvo',
   'Napíšte správu',
+  'Správa je príliš dlhá',
+  'Píšete príliš rýchlo, chvíľu počkajte',
+  'Správa neexistuje',
   'Do správy nezadávajte rodné číslo ani číslo dokladu',
   'Názov úrovne má mať 2 až 60 znakov',
   'Neplatná hranica úrovne',
@@ -207,6 +213,13 @@ export const KNOWN: readonly string[] = [
   'Napíšte úlohu',
   'Úloha je príliš dlhá',
   'Do úlohy nezadávajte rodné číslo ani číslo dokladu',
+  'Napíšte názov udalosti',
+  'Názov udalosti je príliš dlhý',
+  'Neplatný druh udalosti',
+  'Skontrolujte dátum udalosti',
+  'Skontrolujte čas udalosti',
+  'Do udalosti nezadávajte rodné číslo ani číslo dokladu',
+  'Udalosť nie je vaša',
   'Úlohu môžete pridať len sebe',
   'Úloha neexistuje',
   'Úloha nie je vaša',
@@ -244,10 +257,16 @@ export const KNOWN: readonly string[] = [
   'Neplatný dátum narodenia',
   'Neplatný podiel',
   'Klientom môže byť len jeden vlastník',
+  'Nemáte oprávnenie',
+  'Opíšte problém aspoň niekoľkými slovami',
+  'Hlásenie je príliš dlhé',
+  'Za poslednú hodinu ste poslali priveľa hlásení',
+  'Hlásenie neexistuje',
 ];
 
 /** Hlásenia, ktoré používateľ nikdy nemá vidieť (volá ich len server alebo ide o technickú chybu). */
 export const INTERNAL: readonly string[] = [
+  'Len admin môže spravovať pobočky.',
   'Chýba platné id leadu',
   'Faktúra sa nedá zmazať',
   'Faktúra sa nedá zmeniť',

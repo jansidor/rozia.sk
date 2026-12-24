@@ -28,6 +28,13 @@ export function matchPush(listingId: string, listingTitle: string, count: number
   };
 }
 
+/**
+ * Správy medzi kolegami (0076). Text správy ani meno odosielateľa sa do upozornenia NEDÁVAJÚ:
+ * upozornenie sa ukáže aj na zamknutej obrazovke.
+ */
+export const DM_PUSH: PushPayload = { title: 'Nová správa v Rozii', body: 'Máte novú súkromnú správu. Otvorte Rozia a prečítajte si ju.', url: '/crm/spravy/', tag: 'dm' };
+export const CHAT_PUSH: PushPayload = { title: 'Nové správy v chate', body: 'V spoločnom chate Rozie sú nové správy.', url: '/crm/spravy/', tag: 'chat' };
+
 export const TEST_PUSH: PushPayload = { title: 'Rozia', body: 'Upozornenia fungujú. Takto budete dostávať nové dopyty.', url: '/crm/ucet/', tag: 'test' };
 
 /** Adresa z upozornenia smie viesť len do CRM (stráži aj service worker). */

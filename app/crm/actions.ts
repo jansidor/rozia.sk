@@ -12,7 +12,7 @@ import { parseHierarchy, parseProfile } from '@/lib/crm/profile';
 import { authAdmin, removePrivateFile } from '@/lib/crm/service';
 import { MANDATE_FILE_BUCKET, isContractKind } from '@/lib/crm/legal';
 import { safeBack } from '@/lib/crm/legal-paths';
-import { isRole } from '@/lib/crm/nav';
+import { isRole, ROLE_LABEL } from '@/lib/crm/nav';
 import { isPropertyType, isTransaction } from '@/lib/crm/mandate';
 import { mandateValues, type MandateFormState } from '@/lib/crm/mandate-form';
 import { parseCommissionForm } from '@/lib/crm/commission';
@@ -20,12 +20,15 @@ import { parseEntityForm } from '@/lib/crm/invoice';
 import { parseAmount } from '@/lib/crm/commission';
 import { isSettable } from '@/lib/crm/documents';
 import { sendFinanceMail } from '@/lib/crm/finance-mail';
+import { cleanIssuePage, issueMessageProblem, notifyIssue } from '@/lib/crm/issue';
 import { isDecision, isMethod, isParty, isRisk } from '@/lib/crm/aml';
 import { parseDue, parseTime, todayBratislava } from '@/lib/crm/tasks';
+import { isCalView, isEventCategory, parseDay } from '@/lib/crm/calendar';
 import { FOLLOW_UP_MAX, FOLLOW_UP_TITLE } from '@/lib/crm/visit';
 import { parseWishForm } from '@/lib/crm/wishes';
 import { parseCaseForm } from '@/lib/crm/case';
 import { sendOfferMail, type OfferMailItem } from '@/lib/crm/offer-mail';
+import { SELLER_REPORT_MAX, sendSellerReportMail } from '@/lib/crm/seller-report';
 import { parseGoalForm, quarterOf } from '@/lib/crm/goals';
 import { isDeadlineKind, isoDateOrNull, type DeadlineKind } from '@/lib/crm/deadlines';
 import { sendLegalMail } from '@/lib/crm/legal-mail';
@@ -432,7 +435,7 @@ export async function setBranchActive(data: FormData): Promise<void> {
   await requireStaff('admin');
   const id = text(data, 'id');
   const active = text(data, 'active') === '1';
-  const SETTINGS = '/crm/nastavenia/';
+  const SETTINGS = text(data, 'from') === 'pobocky' ? '/crm/pobocky/' : '/crm/nastavenia/';
   if (!UUID.test(id)) redirect(back(SETTINGS, { chyba: GENERIC }));
   const supa = await crmClient();
   if (!active) {
@@ -446,6 +449,21 @@ export async function setBranchActive(data: FormData): Promise<void> {
   const { data: row, error } = await supa.from('branches').update({ active }).eq('id', id).select('id').maybeSingle();
   if (error || !row) redirect(back(SETTINGS, { chyba: error ? friendlyError(error.message) : NOT_FOUND }));
   redirect(back(SETTINGS, { ok: active ? 'Pobočka je zapnutá.' : 'Pobočka je vypnutá.' }));
+}
+
+/** Admin pridá alebo upraví pobočku (save_branch, 0079, so záznamom v audite). Pobočky sa nemažú, len vypínajú (setBranchActive). */
+export async function saveBranch(data: FormData): Promise<void> {
+  await requireStaff('admin');
+  const id = text(data, 'id');
+  const BRANCHES = '/crm/pobocky/';
+  if (id && !UUID.test(id)) redirect(back(BRANCHES, { chyba: GENERIC }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('save_branch', {
+    p_id: id || null, p_name: text(data, 'name'), p_city: text(data, 'city'), p_street: text(data, 'street'),
+    p_zip: text(data, 'zip'), p_phone: text(data, 'phone'), p_email: text(data, 'email'),
+  });
+  if (error) redirect(back(BRANCHES, { chyba: friendlyError(error.message) }));
+  redirect(back(BRANCHES, { ok: id ? 'Pobočka je uložená.' : 'Pobočka je pridaná.' }));
 }
 
 /** Admin pridá alebo zmení kariérnu úroveň (save_career_level, 0065). Nemení žiadnu províziu. */
@@ -993,6 +1011,49 @@ export async function addTask(data: FormData): Promise<void> {
   redirect(back(TASKS, { ok: 'Úloha je uložená.' }));
 }
 
+/** Adresa Kalendára so zachovaným pohľadom (len overené hodnoty z formulára, nie voľné presmerovanie). */
+function calendarPage(data: FormData, params: Record<string, string> = {}): string {
+  const v = text(data, 'v'), m = text(data, 'm'), d = text(data, 'd');
+  const q: Record<string, string> = {};
+  if (isCalView(v)) q.v = v;
+  if (/^\d{4}-(0[1-9]|1[0-2])$/.test(m)) q.m = m;
+  if (d && parseDay(d, '') === d) q.d = d;
+  return back('/crm/kalendar/', { ...q, ...params });
+}
+
+/** Pridá alebo upraví vlastnú udalosť v Kalendári (save_crm_event, 0077). */
+export async function saveEvent(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  const start = parseDue(text(data, 'start'));
+  const end = parseDue(text(data, 'end') || text(data, 'start'));
+  const startTime = parseTime(text(data, 'start_time'));
+  const endTime = parseTime(text(data, 'end_time'));
+  const category = text(data, 'category');
+  if (id && !UUID.test(id)) redirect(calendarPage(data, { chyba: GENERIC }));
+  if (!start || !end) redirect(calendarPage(data, { chyba: 'Dátum zadajte ako dátum.' }));
+  if (startTime === undefined || endTime === undefined) redirect(calendarPage(data, { chyba: 'Čas zadajte ako HH:MM.' }));
+  if (!isEventCategory(category)) redirect(calendarPage(data, { chyba: GENERIC }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('save_crm_event', {
+    p_id: id || null, p_title: text(data, 'title'), p_category: category, p_start: start, p_end: end,
+    p_start_time: startTime, p_end_time: endTime, p_note: text(data, 'note') || null,
+  });
+  if (error) redirect(calendarPage(data, { chyba: friendlyError(error.message) }));
+  revalidatePath('/crm/kalendar', 'page');
+  redirect(calendarPage(data, { ok: id ? 'Udalosť je upravená.' : 'Udalosť je uložená.' }));
+}
+
+/** Zmaže vlastnú udalosť (delete_crm_event, 0077). */
+export async function deleteEvent(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(calendarPage(data, { chyba: GENERIC }));
+  const supa = await crmClient();
+  const { error } = await supa.rpc('delete_crm_event', { p_id: id });
+  if (error) redirect(calendarPage(data, { chyba: friendlyError(error.message) }));
+  revalidatePath('/crm/kalendar', 'page');
+  redirect(calendarPage(data, { ok: 'Udalosť je zmazaná.' }));
+}
+
 /** Splní alebo znovu otvorí úlohu (set_crm_task_done, 0045). */
 export async function setTaskDone(data: FormData): Promise<void> {
   const id = text(data, 'id');
@@ -1154,6 +1215,28 @@ export async function sendOfferSelection(data: FormData): Promise<void> {
   redirect(back(page, { ok: channel === 'email' ? 'Výber ste poslali klientovi e-mailom.' : 'Výber je označený ako odoslaný.' }));
 }
 
+/** Odošle správu predávajúcemu (klientovi nábora) e-mailom. Text maklér predtým skontroloval a upravil vo formulári; po odoslaní sa to zapíše ako poznámka k náboru. */
+export async function sendSellerReport(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  const body = String(data.get('body') ?? '').replace(/\r\n/g, '\n').trim();
+  if (!UUID.test(id)) redirect(back('/crm/nabory/', { chyba: GENERIC }));
+  const page = mandatePage(id, 'komunikacia');
+  if (body.length === 0 || body.length > SELLER_REPORT_MAX) redirect(back(page, { chyba: 'Správa je prázdna alebo príliš dlhá.' }));
+  const { me } = await requireStaff('broker', 'admin');
+  const supa = await crmClient();
+  const { data: m } = await supa.from('mandates').select('id, status, anonymized_at, client:clients(email)').eq('id', id).maybeSingle();
+  const row = m as { status: string; anonymized_at: string | null; client: { email: string | null } | { email: string | null }[] | null } | null;
+  const email = (Array.isArray(row?.client) ? row?.client[0] : row?.client)?.email ?? null;
+  if (!row || row.anonymized_at) redirect(back('/crm/nabory/', { chyba: GENERIC }));
+  if (!email) redirect(back(page, { chyba: 'Klient nemá e-mail. Použite Kopírovať alebo SMS.' }));
+  const sent = await sendSellerReportMail(email as string, me.email, 'Ako sa darí predaju Vašej nehnuteľnosti', body);
+  if (!sent) redirect(back(page, { chyba: 'E-mail sa nepodarilo odoslať, skúste to znova alebo správu skopírujte.' }));
+  const { data: auth } = await supa.auth.getUser();
+  if (auth.user) await supa.from('mandate_notes').insert({ mandate_id: id, author: auth.user.id, body: 'Správa pre predávajúceho odoslaná e-mailom.' });
+  revalidatePath(page);
+  redirect(back(page, { ok: 'Správu ste poslali predávajúcemu e-mailom.' }));
+}
+
 /** Nastaví alebo zruší cieľ makléra na aktuálny štvrťrok (set_broker_goal, 0047). */
 export async function setBrokerGoal(data: FormData): Promise<void> {
   const page = '/crm/vykon/';
@@ -1245,7 +1328,7 @@ export async function importClients(rows: unknown): Promise<ClientImportDone> {
  */
 export async function createClient(data: FormData): Promise<void> {
   const { supa } = await requireStaff('broker', 'admin');
-  const row = [{ full_name: text(data, 'full_name'), phone: text(data, 'phone'), email: text(data, 'email'), address: '' }];
+  const row = [{ full_name: text(data, 'full_name'), phone: text(data, 'phone'), email: text(data, 'email'), address: text(data, 'address') }];
   const fail = (m: string) => redirect(back('/crm/klienti/novy/', { chyba: m }));
   if (!row[0]!.full_name.trim()) fail('Zadajte meno klienta.');
   if (!row[0]!.phone.trim() && !row[0]!.email.trim()) fail('Zadajte telefón alebo e-mail klienta.');
@@ -1289,10 +1372,13 @@ export async function savePushSubscription(raw: unknown): Promise<PushResult> {
   return error ? { ok: false, error: friendlyError(error.message) } : { ok: true };
 }
 
-/** Ktoré druhy upozornení chce toto zariadenie (nový dopyt, nová zhoda s klientom). */
-export async function setPushKinds(endpoint: string, lead: boolean, match: boolean): Promise<PushResult> {
+/** Ktoré druhy upozornení chce toto zariadenie (nový dopyt, nová zhoda s klientom, ranný prehľad). */
+export async function setPushKinds(endpoint: string, lead: boolean, match: boolean, morning: boolean, dm: boolean, chat: boolean): Promise<PushResult> {
   const { supa } = await requireStaff();
-  const { error } = await supa.rpc('set_push_kinds', { p_endpoint: String(endpoint).slice(0, 1000), p_lead: lead === true, p_match: match === true });
+  const { error } = await supa.rpc('set_push_kinds', {
+    p_endpoint: String(endpoint).slice(0, 1000), p_lead: lead === true, p_match: match === true, p_morning: morning === true,
+    p_dm: dm === true, p_chat: chat === true,
+  });
   if (error) return { ok: false, error: friendlyError(error.message) };
   revalidatePath(CRM_ACCOUNT);
   return { ok: true };
@@ -1358,4 +1444,30 @@ export async function disconnectGoogle(): Promise<void> {
   const { error } = await supa.rpc('disconnect_google_calendar');
   if (error) redirect(`${back('/crm/ucet/', { chyba: friendlyError(error.message) })}#google`);
   redirect(`${back('/crm/ucet/', { ok: 'Google kalendár je odpojený. Udalosti, ktoré už v ňom sú, môžete zmazať sami.' })}#google`);
+}
+
+export interface IssueState { ok?: string; error?: string }
+
+/** Hlásenie problému (report_issue, 0072): uloží sa v CRM, adminom príde upozornenie, e-mail a voliteľne Discord. */
+export async function reportIssue(_prev: IssueState, data: FormData): Promise<IssueState> {
+  const message = text(data, 'message');
+  const problem = issueMessageProblem(message);
+  if (problem) return { error: problem };
+  const { supa, me } = await requireStaff();
+  const page = cleanIssuePage(text(data, 'page'));
+  const { error } = await supa.rpc('report_issue', { p_page: page, p_message: message });
+  if (error) return { error: friendlyError(error.message) };
+  await notifyIssue({ who: me.fullName, role: ROLE_LABEL[me.role], page, message });
+  return { ok: 'Ďakujeme, hlásenie sme dostali.' };
+}
+
+/** Admin označí hlásenie ako vyriešené alebo ho vráti späť (resolve_issue, 0072). */
+export async function resolveIssue(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(back('/crm/hlasenia/', { chyba: GENERIC }));
+  const { supa } = await requireStaff('admin');
+  const { error } = await supa.rpc('resolve_issue', { p_id: id, p_resolved: text(data, 'resolved') === '1' });
+  if (error) redirect(back('/crm/hlasenia/', { chyba: friendlyError(error.message) }));
+  revalidatePath('/crm/hlasenia/');
+  redirect('/crm/hlasenia/');
 }

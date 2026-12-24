@@ -46,11 +46,11 @@ export function ListingsPair({ total, mine }: { total: number; mine: number }) {
 }
 
 /** Narodeniny s prepínačom Spolupracovníci / Klienti a menami na dnes a zajtra. */
-export function BirthdaysCard({ items, tab, today, days, nameDays }: { items: Birthday[]; tab: 'kolega' | 'klient'; today: string; days: number; nameDays: { today: string | null; tomorrow: string | null } | null }) {
+export function BirthdaysCard({ items, tab, today, days, nameDays, wrapped = false }: { wrapped?: boolean; items: Birthday[]; tab: 'kolega' | 'klient'; today: string; days: number; nameDays: { today: string | null; tomorrow: string | null } | null }) {
   const shown = items.filter((b) => b.kind === tab);
   const tabCls = (on: boolean) => 'inline-flex min-h-11 items-center rounded-lg px-4 font-semibold ' + (on ? 'bg-green-950 text-white' : 'text-green-900 hover:bg-green-50');
   return (
-    <section aria-labelledby="narodeniny" className={`${card} mb-6 p-5 xl:col-span-6`}>
+    <section aria-labelledby="narodeniny" className={`${card} p-5 ${wrapped ? '' : 'mb-6 xl:col-span-6'}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="narodeniny" className="flex items-center gap-3 text-2xl font-semibold"><span aria-hidden className="grid size-11 place-items-center rounded-xl bg-[#fff1f4]"><GiftArt className="size-8" /></span>Narodeniny</h2>
         <nav aria-label="Narodeniny pre" className="flex gap-1">

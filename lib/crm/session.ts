@@ -37,6 +37,20 @@ export async function crmClient(): Promise<SupabaseClient> {
   });
 }
 
+/** Id používateľa z cookie relácie bez volania siete (nie je overené; používa sa len na predbežné načítanie, pozri currentSession). */
+async function sessionUserId(supa: SupabaseClient): Promise<string | null> {
+  try {
+    const { data } = await supa.auth.getSession();
+    const token = data.session?.access_token;
+    const payload = token?.split('.')[1];
+    if (!payload) return null;
+    const sub = (JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { sub?: unknown }).sub;
+    return typeof sub === 'string' && /^[0-9a-f-]{36}$/i.test(sub) ? sub : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface Me {
   id: string;
   fullName: string;
@@ -52,13 +66,15 @@ export type Session = { supa: SupabaseClient; me: Me } | { supa: SupabaseClient;
 /** Jedna požiadavka = jedno overenie používateľa a jeden dotaz na zamestnanca, aj keď ho volá layout aj stránka (cache() platí na požiadavku). */
 export const currentSession = cache(async (): Promise<Session> => {
   const supa = await crmClient();
-  const { data: auth } = await supa.auth.getUser();
+  // Riadok zamestnanca sa začne čítať hneď, súbežne s overením používateľa na serveri Supabase (ušetrí jedno kolo).
+  // Id z neoverenej relácie slúži len na to; výsledok sa použije, až keď overený používateľ má presne to isté id.
+  // Dotaz aj tak beží s JWT používateľa, takže RLS platí rovnako.
+  const guess = await sessionUserId(supa);
+  const staffQuery = (id: string) =>
+    supa.from('staff').select('id, full_name, email, role, branch_id, availability, active').eq('id', id).maybeSingle();
+  const [{ data: auth }, early] = await Promise.all([supa.auth.getUser(), guess ? staffQuery(guess) : Promise.resolve(null)]);
   if (!auth.user) return { supa, me: null, reason: 'anonymous' };
-  const { data } = await supa
-    .from('staff')
-    .select('id, full_name, email, role, branch_id, availability, active')
-    .eq('id', auth.user.id)
-    .maybeSingle();
+  const { data } = early && guess === auth.user.id ? early : await staffQuery(auth.user.id);
   if (!data || !data.active || !isRole(data.role)) return { supa, me: null, reason: 'no-staff' };
   return {
     supa,

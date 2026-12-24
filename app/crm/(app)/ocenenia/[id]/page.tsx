@@ -118,6 +118,8 @@ export default async function ValuationDetail({ params, searchParams }: { params
         </section>
       )}
 
+      <p className="mb-6"><Link href={`/crm/ocenenia/${id}/podklad/`} className="font-semibold text-green-700 underline-offset-4 hover:underline">Podklad na získanie náboru (PDF pre majiteľa) →</Link></p>
+
       <section aria-labelledby="nabor">
         <h2 id="nabor" className="mb-2 text-lg font-semibold">Nábor</h2>
         {mandate ? (

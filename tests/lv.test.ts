@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { htmlToText, mandateDraftFromLv, mergeLv, parseLvText, parseStoredOwners, scopeLv, suggestPropertyType, toStoredLv, toStoredOwners, ownerAddress } from '../lib/crm/lv';
+import { lvNoFor, ownerShareForKind, parseStoredLv, sharesLabel, htmlToText, mandateDraftFromLv, mergeLv, parseLvText, parseStoredOwners, scopeLv, suggestPropertyType, toStoredLv, toStoredOwners, ownerAddress } from '../lib/crm/lv';
 
 const fx = (n: string) => readFileSync(new URL(`./fixtures/${n}`, import.meta.url), 'utf8');
 
@@ -395,5 +395,171 @@ describe('LV: nový výpis (ESKN) – pozemok, dvaja vlastníci po 1/2 s titulom
     expect(lv.parcels).toEqual([{ register: 'C', number: '2000/3', areaM2: 365, kind: 'Zastavaná plocha a nádvorie' }]);
     expect(lv.owners.map((o) => [o.share, o.birthDate])).toEqual([['1/2', '01.01.1970'], ['1/2', '02.02.1980']]);
     expect(lv.encumbrances).toEqual([]);
+  });
+});
+
+describe('LV: výpis z cica.vugk.sk s hlavičkou a pätičkou na každej strane (vymyslené údaje)', () => {
+  const text = [
+    'LV 100 https://cica.vugk.sk/LV_ED.aspx',
+    'Okres : 508 Ružomberok Dátum vyhotovenia : 16.03.2025',
+    'Obec : 510530 TESTOVO Čas vyhotovenia : 18:04',
+    'Katastrálne územie : 822981 Testovo Údaje platné k : 14.03.2025 18:00',
+    'VÝPIS Z LISTU VLASTNÍCTVA č. 100',
+    'ČASŤ A: MAJETKOVÁ PODSTATA',
+    'PARCELY registra "C" evidované na katastrálnej mape',
+    'Počet parciel: 1',
+    '6/5 217 zastavaná plocha a nádvorie 15 1 1 0',
+    'Iné údaje',
+    'právny vzťah k stavbe súpisné číslo 66 na parcele 6/5 je evidovaný na LV 1532',
+    'Legenda',
+    'ČASŤ B: VLASTNÍCI A INÉ OPRÁVNENÉ OSOBY',
+    'Počet vlastníkov: 1',
+    'Por. číslo Spoluvlastnícky podiel',
+    'Vzorový Jozef r. Vzorový, Mgr., Hlavná 1, Testovo, PSČ 000 00, SR , Dátum',
+    '1 1/1',
+    'narodenia:01.01.1960 ',
+    'Tituly nadobudnutia',
+    'Darovacia zmluva; V 1/2020; Vklad povolený 21. 07. 2020;',
+    'Poznámky',
+    '1 z 2 16. 3. 2025, 18:06',
+    'LV 100 https://cica.vugk.sk/LV_ED.aspx',
+    'Bez zápisu',
+    'Správcovia',
+    'Bez zápisu',
+    'ČASŤ C: Ťarchy',
+    'K pozemku,',
+    'k stavbe, k   Znenie ťarchy',
+    'vlastníkovi',
+    'Bez zápisu',
+    'VÝPIS JE NEPOUŽITEĽNÝ NA PRÁVNE ÚKONY',
+    '2 z 2 16. 3. 2025, 18:06',
+  ].join('\n');
+
+  it('pätička s dátumom nie je ťarcha ani poznámka', () => {
+    const lv = parseLvText(text);
+    expect(lv.encumbrances).toEqual([]);
+    expect(lv.warnings.join(' ')).not.toMatch(/ťarch|Poznámkach/);
+    expect(lv.owners).toHaveLength(1);
+    expect(lv.owners[0]!.share).toBe('1/1');
+    expect(lv.owners[0]!.birthDate).toBe('01.01.1960');
+    expect(lv.parcels).toHaveLength(1);
+  });
+
+  it('upozorní na stavbu zapísanú na inom LV', () => {
+    expect(parseLvText(text).warnings.join(' ')).toContain('Stavba súp. č. 66 na parcele 6/5 je na LV č. 1532');
+  });
+});
+
+describe('LV: súbory z dvoch LV (pozemok a dom), tá istá osoba (vymyslené údaje)', () => {
+  const land = [
+    'Okres : 1 Testov', 'Obec : 2 Testovo', 'Katastrálne územie : 3 Testovo',
+    'VÝPIS Z LISTU VLASTNÍCTVA č. 29', 'ČASŤ A: MAJETKOVÁ PODSTATA',
+    'PARCELY registra "C" evidované na katastrálnej mape', '685 1278 Zastavaná plocha a nádvorie 15 1 1', 'Legenda',
+    'ČASŤ B: VLASTNÍCI', 'Počet vlastníkov: 2',
+    '1 Vzorová Anna r. Vzorová, Hlavná 1, Testovo, PSČ 000 00, SR,   1/3', 'Dátum narodenia: 01.02.1980',
+    '2 Vzorový Peter r. Vzorový, Hlavná 2, Testovo, PSČ 000 00, SR,   2/3', 'Dátum narodenia: 03.04.1975',
+    'ČASŤ C: ŤARCHY', 'Bez tiarch.',
+  ].join('\n');
+  const house = [
+    'Okres : 1 Testov', 'Obec : 2 Testovo', 'Katastrálne územie : 3 Testovo',
+    'VÝPIS Z LISTU VLASTNÍCTVA č. 1855 ČIASTOČNÝ', 'ČASŤ A: MAJETKOVÁ PODSTATA',
+    'Stavby Počet stavieb: 1', '52 685 10 rodinný dom 1', 'Legenda',
+    'ČASŤ B: VLASTNÍCI', 'Počet vlastníkov: 1',
+    '1 Vzorová Anna r. Vzorová, Hlavná 1, Testovo, PSČ 000 00, SR,   1/2', 'Dátum narodenia: 01.02.1980',
+    'Ostatní vlastníci nevyžiadaní.',
+    'ČASŤ C: ŤARCHY', 'Bez tiarch.',
+  ].join('\n');
+  const lv = mergeLv([parseLvText(land), parseLvText(house)], ['a', 'b']);
+
+  it('osoba je v zozname raz s podielom na každom LV', () => {
+    expect(lv.owners).toHaveLength(2);
+    expect(lv.owners[0]!.shares).toEqual([{ lvNo: '29', share: '1/3' }, { lvNo: '1855', share: '1/2' }]);
+    expect(lv.warnings.join(' ')).toContain('Vlastníkov je 2');
+  });
+  it('upozorní na čiastočný výpis', () => {
+    expect(lv.warnings.join(' ')).toMatch(/Výpis je čiastočný \(LV č\. 1855\).*1\/2/);
+  });
+  it('dom berie podiel a číslo z LV so stavbou, pozemok z LV s parcelami', () => {
+    expect(toStoredLv(lv, 0, 'domy').ownerShare).toBe('1/2');
+    expect(toStoredLv(lv, 0, 'domy').lvNo).toBe('1855');
+    expect(toStoredLv(lv, 0, 'pozemky').ownerShare).toBe('1/3');
+    expect(toStoredOwners(lv, 0, 'domy')[0]!.share).toBe('1/2');
+    expect(mandateDraftFromLv(lv, 'domy', 0).lvNo).toBe('1855 (stavba) a 29 (pozemok)');
+    expect(mandateDraftFromLv(lv, 'domy', 0).note).toContain('pozemok 1/3 (LV 29), dom 1/2 (LV 1855)');
+  });
+});
+
+describe('LV: dom na jednom LV a pozemok na druhom (vymyslené údaje)', () => {
+  const land = ['Okres : 1 Testov', 'Obec : 2 Testovo', 'Katastrálne územie : 3 Testovo', 'VÝPIS Z LISTU VLASTNÍCTVA č. 29', 'ČASŤ A: MAJETKOVÁ PODSTATA',
+    'PARCELY registra "C" evidované na katastrálnej mape', '685 1278 Zastavaná plocha a nádvorie 15 1 1', 'Legenda', 'ČASŤ B: VLASTNÍCI', 'Počet vlastníkov: 2',
+    '1 Vzorová Anna r. Vzorová, Hlavná 1, Testovo, PSČ 000 00, SR,   5/27', 'Dátum narodenia: 01.02.1980',
+    '2 Vzorový Peter r. Vzorový, Hlavná 2, Testovo, PSČ 000 00, SR,   22/27', 'Dátum narodenia: 03.04.1975', 'ČASŤ C: ŤARCHY', 'Bez tiarch.'].join('\n');
+  const house = ['Okres : 1 Testov', 'Obec : 2 Testovo', 'Katastrálne územie : 3 Testovo', 'VÝPIS Z LISTU VLASTNÍCTVA č. 1855', 'ČASŤ A: MAJETKOVÁ PODSTATA',
+    'Stavby Počet stavieb: 1', '52 685 10 rodinný dom 1', 'Legenda', 'ČASŤ B: VLASTNÍCI', 'Počet vlastníkov: 1',
+    '1 Vzorová Anna r. Vzorová, Hlavná 1, Testovo, PSČ 000 00, SR,   1/3', 'Dátum narodenia: 01.02.1980', 'ČASŤ C: ŤARCHY', 'Bez tiarch.'].join('\n');
+  const lv = mergeLv([parseLvText(land), parseLvText(house)], ['a', 'b']);
+
+  it('uložený LV má číslo LV a podiel zvlášť pre pozemok a stavbu', () => {
+    const s = toStoredLv(lv, 0, 'domy');
+    expect(s).toMatchObject({ lvNo: '1855', ownerShare: '1/3', landLvNo: '29', buildingLvNo: '1855', landShare: '5/27', buildingShare: '1/3' });
+    expect(parseStoredLv(JSON.stringify(s))).not.toBeNull();
+    expect(lvNoFor(s, 'dom')).toBe('1855 (stavba) a č. 29 (pozemok)');
+    expect(lvNoFor(s, 'pozemok')).toBe('29');
+    expect(ownerShareForKind(s, 'dom')).toBe('1/3 k stavbe a 5/27 k pozemku');
+    expect(ownerShareForKind(s, 'pozemok')).toBe('5/27');
+  });
+  it('jeden LV: bez rozdelenia', () => {
+    const s = toStoredLv(parseLvText(land), 0, 'pozemky');
+    expect(s.landLvNo).toBeUndefined();
+    expect(lvNoFor(s, 'dom')).toBe('29');
+  });
+  it('karta náboru: obe čísla LV podľa typu', () => {
+    expect(mandateDraftFromLv(lv, 'domy', 0).lvNo).toBe('1855 (stavba) a 29 (pozemok)');
+    expect(mandateDraftFromLv(lv, 'pozemky', 0).lvNo).toBe('29');
+  });
+});
+
+describe('stav údajov výpisu (Údaje platné k)', () => {
+  const fx = (n: string) => readFileSync(`tests/fixtures/${n}.txt`, 'utf8');
+  it('berie stav údajov, nie dátum vyhotovenia', () => {
+    expect(parseLvText(fx('lv-eskn-pdf-3')).asOf).toBe('2025-12-30');
+    expect(parseLvText(fx('lv-eskn-2026')).asOf).toBe('2026-10-02');
+  });
+  it('bez dátumu stavu je null (dátum vyhotovenia sa nepoužije)', () => {
+    expect(parseLvText(fx('lv-byt')).asOf).toBeNull();
+  });
+  it('zlúčenie: najstarší dátum, pri viacerých LV zvlášť; chýbajúci dátum dá null', () => {
+    const a = parseLvText(fx('lv-eskn-pdf-3')), b = parseLvText(fx('lv-eskn-2026'));
+    const m = mergeLv([a, b]);
+    expect(m.asOf).toBe('2025-12-30');
+    expect(m.asOfByLv?.length).toBe(2);
+    expect(mergeLv([a, { ...b, asOf: null }]).asOf).toBeNull();
+    expect(toStoredLv(m).asOf).toBe('2025-12-30');
+    expect(parseStoredLv(JSON.stringify(toStoredLv(m)))?.asOfByLv?.length).toBe(2);
+  });
+});
+
+describe('LV: meno a adresa vlastníka pre zmluvy (vymyslené údaje)', () => {
+  it('meno z LV sa obráti na „Meno Priezvisko“, firmy ostanú', async () => {
+    const { givenNameFirst } = await import('../lib/crm/lv');
+    expect(givenNameFirst('Novák Ján')).toBe('Ján Novák');
+    expect(givenNameFirst('Vzorová Mária r. Nováková')).toBe('Mária Vzorová r. Nováková');
+    expect(givenNameFirst('Kováč Ján Peter')).toBe('Kováč Ján Peter');
+    expect(givenNameFirst('NajBývanie s.r.o.')).toBe('NajBývanie s.r.o.');
+    expect(givenNameFirst('Správa bytov Ružomberok')).toBe('Správa bytov Ružomberok');
+    expect(givenNameFirst('Ing. Novák')).toBe('Ing. Novák');
+    expect(givenNameFirst('Vzorová s.r.o.')).toBe('Vzorová s.r.o.');
+    expect(givenNameFirst('Slovenská republika')).toBe('Slovenská republika');
+    expect(givenNameFirst('Mesto Ružomberok')).toBe('Mesto Ružomberok');
+  });
+  it('rodné priezvisko za menom nie je súčasť adresy a patrí k menu', () => {
+    const lv = parseLvText(fx('lv-byt.txt'));
+    const o = toStoredOwners(lv, 0, 'byty');
+    expect(o[1]!.name).toBe('Nováková Mária r. Horváthová');
+    expect(o[1]!.address).toBe('Klačno 2000/25, 034 01 Ružomberok');
+  });
+  it('PSČ zalomené pod podiel (PDF z ESKN) sa nestratí', () => {
+    const lv = parseLvText(fx('lv-eskn-pozemok-2-vlastnici.txt'));
+    expect(toStoredOwners(lv, 0)[1]!.address).toBe('Hlavná 10/3, 034 01 Ružomberok');
   });
 });

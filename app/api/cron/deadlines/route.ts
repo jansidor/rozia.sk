@@ -1,8 +1,9 @@
 import { handleRetention } from '@/lib/cron';
 import { sendDeadlineDigests } from '@/lib/crm/deadline-mail';
+import { sendMorningPushes } from '@/lib/crm/morning';
 import { todayBratislava } from '@/lib/crm/tasks';
 
-/** Denné upozornenie maklérov na lehoty náborov (Vercel Cron, vercel.json). Rovnaké overenie ako denná údržba (CRON_SECRET). */
+/** Ranný prehľad do telefónu a denné upozornenie maklérov na lehoty náborov (Vercel Cron, vercel.json). Rovnaké overenie ako denná údržba (CRON_SECRET). */
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -12,6 +13,12 @@ export async function GET(request: Request): Promise<Response> {
   return handleRetention(request, {
     secret: configured ? (process.env.CRON_SECRET ?? '') : '',
     failure: 'deadline_digest_failed',
-    run: async () => sendDeadlineDigests(todayBratislava()),
+    run: async () => {
+      const today = todayBratislava();
+      // Najprv ranný push do telefónu; kto ho dostal, e-mail s lehotami už nedostane (nie dvakrát to isté). Chyba pushu e-mail nezastaví.
+      const push = await sendMorningPushes(today).catch(() => ({ brokers: 0, sent: 0, notified: new Set<string>() }));
+      const mail = await sendDeadlineDigests(today, push.notified);
+      return { ...mail, push_brokers: push.brokers, push_sent: push.sent };
+    },
   });
 }

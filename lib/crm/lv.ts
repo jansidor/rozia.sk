@@ -19,6 +19,8 @@ export interface LvOwner {
   unit?: string | null;
   /** Poradové číslo na LV (`order` sa po zlúčení zápisov prečísluje); podľa neho sa k vlastníkovi priraďujú ťarchy. */
   lvOrder?: number;
+  /** Podiely jednej osoby na viacerých LV (pri zlúčení súborov z rôznych LV): osoba je v zozname raz. */
+  shares?: { lvNo: string | null; share: string }[];
 }
 export const unitKey = (u: Pick<LvUnit, 'entrance' | 'number'>) => `${u.entrance ?? ''}|${u.number}`;
 
@@ -34,7 +36,24 @@ export interface LvData {
   encumbrances: string[];
   hasPlomba: boolean;
   warnings: string[];
+  /** Pri zlúčení súborov z rôznych LV: čo je na ktorom LV (podľa toho sa vyberá podiel a číslo LV pre typ nehnuteľnosti). */
+  sources?: { lvNo: string; buildings: boolean; parcels: boolean; units: boolean }[];
+  /** Stav údajov („Údaje platné k“) výpisu, RRRR-MM-DD; null, ak sa vo výpise nenašiel. Pri viacerých súboroch najstarší. */
+  asOf?: string | null;
+  /** Pri výpisoch z viacerých LV stav údajov každého LV zvlášť (najstarší zo súborov toho LV). */
+  asOfByLv?: { lvNo: string; asOf: string | null }[];
 }
+
+/** „Údaje platné k : 30.12.2025 18:00:00“ → „2025-12-30“. Dátum vyhotovenia sa nepoužíva, rozhoduje stav údajov. */
+export function parseDataAsOf(text: string): string | null {
+  const m = text.match(/Údaje\s+platné\s+k\s*:?\s*(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})/i);
+  if (!m) return null;
+  const [d, mo, y] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+  return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+const oldest = (dates: (string | null | undefined)[]): string | null => (dates.some((d) => !d) ? null : dates.reduce<string | null>((a, d) => (a == null || d! < a ? d! : a), null));
 
 /** Minimálna dĺžka textu, pod ktorou ide skoro iste o sken bez textovej vrstvy. */
 export const MIN_TEXT = 120;
@@ -247,7 +266,12 @@ function parseB(b: string): (LvOwner & { line: number })[] {
       name = clean(name.replace(inName[0], ' ')) ?? name;
       birthDate ??= inName[1]!.replace(/\s/g, '');
     }
-    detail = clean(detail.replace(/(?:^|,\s*)Dátum\s+narodenia\s*:\s*-?\s*$/i, '')) ?? '';
+    detail = clean(detail.replace(/(?:^|,\s*)Dátum\s+narodenia\s*:\s*-?\s*$/i, '').replace(/[,\s]+$/, '')) ?? '';
+    // PDF z ESKN zalomí adresu za „PSČ“ a PSČ stojí až na riadku pod podielom („…, Ružomberok, PSČ   1/2“ / „034 01, SR, Dátum narodenia: …“).
+    if (/PSČ\s*$/i.test(detail)) {
+      const zip = lines.slice(i + 1, i + 3).map((l) => l.match(/^\s*(\d{3}\s?\d{2})(?=[,\s]|$)/)).find(Boolean);
+      if (zip) detail = `${detail} ${zip[1]}`;
+    }
     if (name && !/^(Priezvisko|Poradové)/i.test(name)) {
       owners.push({ order: Number(start[1]), lvOrder: Number(start[1]), name, detail, share: share[1]!.replace(/\s/g, ''), birthDate, line: i0 });
     }
@@ -256,7 +280,11 @@ function parseB(b: string): (LvOwner & { line: number })[] {
 }
 
 /** Pätička strany („1 z 2“) a opakovaná poznámka výpisu; nie sú to údaje. */
-const PAGE_FOOTER = /^\s*(\d{1,3}\s+z\s+\d{1,3}|Výpis\s+je\s+nepoužiteľný.*)\s*$/i;
+const PAGE_FOOTER = /^\s*(\d{1,3}\s+z\s+\d{1,3}(?:\s+\d{1,2}\.\s?\d{1,2}\.\s?\d{4},?\s+\d{1,2}:\d{2})?|Výpis\s+je\s+nepoužiteľný.*|V\s*Ý\s*P\s*I\s*S\s+JE\s+NEPOUŽITEĽNÝ.*)\s*$/i;
+/** Hlavička opakovaná na každej strane výpisu z cica.vugk.sk („LV 1331 https://cica.vugk.sk/LV_ED.aspx“). */
+const PAGE_HEADER = /^\s*LV\s+\d+\s+https?:\/\/\S+\s*$/i;
+/** Hlavička a pätička strán sa zo vstupu vyhodia hneď, aby sa nikdy nedostali do zápisov, ktoré pokračujú na ďalšej strane. */
+const stripPageFurniture = (t: string) => t.split('\n').filter((l) => !PAGE_FOOTER.test(l) && !PAGE_HEADER.test(l)).join('\n');
 
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 
@@ -342,7 +370,7 @@ function dataWarnings(d: LvCore, notLv: boolean): string[] {
 }
 
 export function parseLvText(input: string): LvData {
-  const text = input.replace(/\r\n?/g, '\n').normalize('NFC');
+  const text = stripPageFurniture(input.replace(/\r\n?/g, '\n').normalize('NFC'));
   const warnings: string[] = [];
   const empty: LvData = {
     lvNo: null, district: null, municipality: null, cadastralArea: null, parcels: [], buildings: [], units: [], owners: [],
@@ -373,6 +401,15 @@ export function parseLvText(input: string): LvData {
 
   const data = { lvNo, parcels, buildings, units, owners, encumbrances, hasPlomba };
   warnings.push(...dataWarnings(data, !s.a && !s.b));
+  const sum = owners.filter((o) => !o.unit).reduce<[number, number]>(([n, d], o) => {
+    const [a, b] = o.share.split('/').map(Number) as [number, number];
+    return b ? [n * b + a * d, d * b] : [n, d];
+  }, [0, 1]);
+  const g = gcd(sum[0], sum[1]) || 1;
+  const partial = /ČIASTOČNÝ|nevyžiadaní/i.test(text.split(/\n\s*Legenda/i)[0]!) || (owners.length > 0 && !owners.some((o) => o.unit) && sum[0] / g !== sum[1] / g && sum[0] < sum[1]);
+  if (partial && owners.length > 0 && !owners.some((o) => o.unit)) {
+    warnings.push(`Výpis je čiastočný${lvNo ? ` (LV č. ${lvNo})` : ''}: podiely uvedených vlastníkov dávajú ${sum[0] / g}/${sum[1] / g}, nie celok. Ostatných vlastníkov doplňte z úplného LV.`);
+  }
   if (!cEnc.length && noteInfo.encumbrances.length) warnings.push('Ťarcha je zapísaná aj v Poznámkach alebo v tituloch nadobudnutia mimo časti C. Prečítajte si ju pred zmluvou.');
   else if (noteInfo.notes.length) warnings.push(`V Poznámkach alebo Iných údajoch LV je zápis: „${noteInfo.notes[0]}“${noteInfo.notes.length > 1 ? ` (a ďalšie ${noteInfo.notes.length - 1})` : ''}. Skontrolujte, či nejde o ťarchu.`);
   if (!encumbrances.length && /záložn\S*\s+prav|vecn\S*\s+bremen|exekúc/i.test(text.split(/\n\s*Legenda/i)[0]!)) {
@@ -381,6 +418,9 @@ export function parseLvText(input: string): LvData {
   const noLand = text.match(/Právny\s+vzťah\s+k\s+pozemku\s+parcelné\s+číslo\s+(\S+)[\s\S]{0,80}?nie\s+je\s+evidovaný/i);
   const landElsewhere = text.match(/Právny\s+vzťah\s+k\s+pozemku\s+parcelné\s+číslo\s+(\S+)[\s\S]{0,80}?je\s+evidovaný\s+na\s+liste\s+vlastníctva\s+č\.?\s*(\d+)/i);
   if (landElsewhere) warnings.push(`Pozemok pod stavbou (parc. č. ${landElsewhere[1]}) je na LV č. ${landElsewhere[2]}. Jeho druh, výmeru a vlastníkov doplňte z toho LV.`);
+  // Stavba na pozemku z tohto LV, no samotná stavba je na inom LV (bežné pri pozemku s domom zapísanom zvlášť).
+  const buildingElsewhere = text.match(/právny\s+vzťah\s+k\s+stavbe\s+súpisné\s+číslo\s+(\d+)\s+na\s+parcele\s+(\S+)\s+je\s+evidovaný\s+na\s+LV\s+(?:č\.?\s*)?(\d+)/i);
+  if (buildingElsewhere) warnings.push(`Stavba súp. č. ${buildingElsewhere[1]} na parcele ${buildingElsewhere[2]} je na LV č. ${buildingElsewhere[3]}. Jej popis a vlastníkov doplňte z toho LV.`);
   if (noLand) warnings.push(`Pozemok pod stavbou (parc. č. ${noLand[1]}) nie je na LV evidovaný. Jeho druh a výmeru doplňte ručne.`);
 
   return {
@@ -389,6 +429,7 @@ export function parseLvText(input: string): LvData {
     municipality: header(s.head || text, /Obec/),
     cadastralArea: header(s.head || text, /Katastr[áa]lne\s+územie/),
     parcels, buildings, units, owners, encumbrances, hasPlomba, warnings,
+    asOf: parseDataAsOf(text),
   };
 }
 
@@ -411,17 +452,73 @@ export function mergeLv(parts: LvData[], names: string[] = []): LvData {
     parcels: uniqBy(parts.flatMap((p) => p.parcels), (x) => `${x.register}|${x.number}`),
     buildings: uniqBy(parts.flatMap((p) => p.buildings), (x) => `${x.supisne}|${x.parcel}`),
     units: uniqBy(parts.flatMap((p) => p.units), (x) => `${x.entrance ?? ''}|${x.number}`),
-    owners: uniqBy(parts.flatMap((p) => p.owners), (x) => `${x.name.toLowerCase()}|${x.share}|${x.unit ?? ''}`).map((o, i) => ({ ...o, order: i + 1 })),
+    owners: mergeOwnersAcrossLv(parts),
     encumbrances: uniqBy(parts.flatMap((p) => p.encumbrances), (x) => x),
     hasPlomba: parts.some((p) => p.hasPlomba),
   };
   const warnings: string[] = [];
+  parts.forEach((p) => p.warnings.filter((w) => w.startsWith('Výpis je čiastočný')).forEach((w) => { if (!warnings.includes(w)) warnings.push(w); }));
   parts.forEach((p, i) => p.warnings.filter((w) => w.startsWith('Súbor neobsahuje')).forEach((w) => warnings.push(`${names[i] ?? `Súbor ${i + 1}`}: ${w}`)));
-  if (lvNos.length > 1) warnings.push(`Súbory sú z rôznych listov vlastníctva (č. ${lvNos.join(', ')}). Zmluva použije č. ${lvNos[0]}, ostatné skontrolujte.`);
   const empty = (p: LvData) => !p.lvNo && !p.owners.length && !p.parcels.length && !p.buildings.length && !p.units.length;
   warnings.push(...dataWarnings(merged, parts.every(empty)));
-  return { ...merged, warnings };
+  const sources = lvNos.map((no) => {
+    const ps = parts.filter((p) => p.lvNo === no);
+    return { lvNo: no, buildings: ps.some((p) => p.buildings.length > 0), parcels: ps.some((p) => p.parcels.length > 0), units: ps.some((p) => p.units.length > 0) };
+  });
+  if (lvNos.length > 1) {
+    const what = sources.map((x) => `č. ${x.lvNo} (${x.units ? 'byt' : x.buildings && x.parcels ? 'dom a pozemok' : x.buildings ? 'dom' : x.parcels ? 'pozemok' : 'bez nehnuteľností'})`).join(', ');
+    warnings.push(`Súbory sú z rôznych listov vlastníctva: ${what}. Podiel a číslo LV sa do zmluvy vyberú podľa typu nehnuteľnosti, ostatné skontrolujte.`);
+  }
+  // Stav údajov: ak niektorému súboru dátum chýba, neznámy je aj výsledok (nepoužije sa dátum z iného súboru).
+  const byLv = lvNos.map((no) => ({ lvNo: no, asOf: oldest(parts.filter((p) => p.lvNo === no).map((p) => p.asOf)) }));
+  const asOf = oldest(parts.map((p) => p.asOf));
+  return { ...merged, warnings, asOf, ...(lvNos.length > 1 ? { sources, asOfByLv: byLv } : {}) };
 }
+
+/**
+ * Vlastníci zo všetkých súborov. Tá istá osoba (rovnaké meno a dátum narodenia) na viacerých LV je v zozname raz,
+ * s podielom na každom LV v `shares`; `share` je podiel na prvom LV. Bez dátumu narodenia sa osoby nespájajú (len rovnaký podiel).
+ */
+function mergeOwnersAcrossLv(parts: LvData[]): LvOwner[] {
+  const out: LvOwner[] = [];
+  for (const p of parts) {
+    for (const o of p.owners) {
+      const same = out.find((x) => x.name.toLowerCase().replace(/\s+/g, ' ') === o.name.toLowerCase().replace(/\s+/g, ' ')
+        && (x.unit ?? '') === (o.unit ?? '') && (o.birthDate != null ? x.birthDate === o.birthDate : x.share === o.share));
+      if (!same) { out.push({ ...o, shares: [{ lvNo: p.lvNo, share: o.share }] }); continue; }
+      const list = same.shares ?? [];
+      if (!list.some((x) => x.lvNo === p.lvNo && x.share === o.share)) list.push({ lvNo: p.lvNo, share: o.share });
+      same.shares = list;
+    }
+  }
+  return out.map((o, i) => ({ ...o, order: i + 1, ...(o.shares && o.shares.length < 2 ? { shares: undefined } : {}) }))
+    .map(({ shares, ...o }) => (shares ? { ...o, shares } : o));
+}
+
+/** Číslo LV, z ktorého sa berie podiel a číslo LV pre daný typ nehnuteľnosti (dom a byt: LV so stavbou, pozemok: LV s parcelami). */
+export function primaryLvNo(lv: Pick<LvData, 'lvNo' | 'sources'>, propertyType: string | null | undefined): string | null {
+  const src = lv.sources;
+  if (!src || src.length < 2) return lv.lvNo;
+  const pick = propertyType === 'pozemky' ? src.find((x) => x.parcels) : src.find((x) => x.buildings || x.units);
+  return pick?.lvNo ?? lv.lvNo;
+}
+
+/** Podiel vlastníka na LV, ktorý patrí k typu nehnuteľnosti (pri zlúčených LV), inak jeho podiel. */
+export function ownerShareFor(lv: Pick<LvData, 'lvNo' | 'sources'>, o: LvOwner, propertyType: string | null | undefined): string {
+  if (!o.shares) return o.share;
+  const no = primaryLvNo(lv, propertyType);
+  return o.shares.find((x) => x.lvNo === no)?.share ?? o.share;
+}
+
+/** Text podielov na zobrazenie: „pozemok 5/27 (LV 29), dom 1/3 (LV 1855)“ alebo len „5/27“. Druh podľa toho, čo LV obsahuje. */
+export const sharesLabel = (o: LvOwner, lv?: Pick<LvData, 'sources'>): string => {
+  if (!o.shares || o.shares.length < 2) return o.share;
+  return o.shares.map((x) => {
+    const src = lv?.sources?.find((y) => y.lvNo === x.lvNo);
+    const kind = !src ? '' : src.units ? 'byt ' : src.buildings && src.parcels ? 'dom a pozemok ' : src.buildings ? 'dom ' : src.parcels ? 'pozemok ' : '';
+    return `${kind}${x.share} (LV ${x.lvNo ?? '?'})`;
+  }).join(', ');
+};
 
 /** Návrh údajov náboru z LV: číslo LV, parcela, výmera (len pri pozemkoch súčet parciel), adresa a poznámka pre kartu. */
 export function mandateDraftFromLv(full: LvData, propertyType: string | null, ownerIndex = 0): {
@@ -429,6 +526,7 @@ export function mandateDraftFromLv(full: LvData, propertyType: string | null, ow
 } {
   const lv = scopeLv(full, ownerIndex).lv;
   const parcelNo = lv.buildings[0]?.parcel ?? lv.parcels[0]?.number ?? '';
+  const mainLv = primaryLvNo(lv, propertyType) ?? lv.lvNo;
   const landArea = propertyType === 'pozemky' && lv.parcels.length > 0 && lv.parcels.every((p) => p.areaM2 != null)
     ? String(lv.parcels.reduce((a, p) => a + (p.areaM2 ?? 0), 0))
     : '';
@@ -436,15 +534,18 @@ export function mandateDraftFromLv(full: LvData, propertyType: string | null, ow
   const unit = lv.units[0];
   const address = [town, lv.buildings[0] ? `súp. č. ${lv.buildings[0].supisne}` : '', unit ? `byt č. ${unit.number}` : ''].filter(Boolean).join(', ');
   const lines = [
-    `Z LV č. ${lv.lvNo ?? '?'}${lv.cadastralArea ? `, k. ú. ${lv.cadastralArea}` : ''}${lv.district ? `, okres ${lv.district}` : ''}.`,
-    lv.owners.length ? `Vlastníci: ${lv.owners.map((o) => `${o.name} (${o.share})`).join('; ')}.` : '',
+    `Z LV č. ${lv.sources?.length ? lv.sources.map((x) => x.lvNo).join(', ') : (lv.lvNo ?? '?')}${lv.cadastralArea ? `, k. ú. ${lv.cadastralArea}` : ''}${lv.district ? `, okres ${lv.district}` : ''}.`,
+    lv.owners.length ? `Vlastníci: ${lv.owners.map((o) => `${o.name} (${sharesLabel(o, lv)})`).join('; ')}.` : '',
     lv.parcels.length ? `Parcely: ${lv.parcels.map((p) => `${p.register} ${p.number}${p.areaM2 != null ? ` (${p.areaM2} m²)` : ''}`).join(', ')}.` : '',
     lv.buildings.length ? `Stavby: ${lv.buildings.map((b) => `súp. č. ${b.supisne} na parc. ${b.parcel}${b.description ? ` (${b.description})` : ''}`).join(', ')}.` : '',
     lv.units.length ? `Byty/NP: ${lv.units.map((u) => `č. ${u.number}${u.entrance ? `, vchod ${u.entrance}` : ''}${u.floor ? `, posch. ${u.floor}` : ''}`).join('; ')}.` : '',
     lv.encumbrances.length ? `Ťarchy: ${lv.encumbrances.join(' | ')}` : 'Ťarchy: v časti C a v Poznámkach sme nič nenašli (pred zmluvou overte aktuálny LV).',
     lv.hasPlomba ? 'POZOR: na LV je plomba.' : '',
   ].filter(Boolean);
-  return { lvNo: lv.lvNo ?? '', parcelNo, areaM2: landArea, address, note: lines.join('\n').slice(0, 2000) };
+  // Dom na jednom LV a pozemok na druhom: do karty náboru obe čísla, aby pracovný list nehovoril len o jednom z nich.
+  const land = lv.sources?.find((x) => x.parcels)?.lvNo, bld = lv.sources?.find((x) => x.buildings || x.units)?.lvNo;
+  const cardLv = land && bld && land !== bld ? (propertyType === 'pozemky' ? land : propertyType === 'byty' ? bld : `${bld} (stavba) a ${land} (pozemok)`) : mainLv;
+  return { lvNo: cardLv ?? '', parcelNo, areaM2: landArea, address, note: lines.join('\n').slice(0, 2000) };
 }
 
 /**
@@ -455,7 +556,44 @@ export type StoredLv = Pick<LvData, 'lvNo' | 'district' | 'municipality' | 'cada
   /** Podiel klienta (vybraného vlastníka) na nehnuteľnosti, napr. „1/2“, a počet vlastníkov na LV (bez mien). Migrácia 0031. */
   ownerShare?: string | null;
   ownerCount?: number | null;
+  /** Nehnuteľnosť je na dvoch LV (napr. dom na LV 1855, pozemok na LV 29): číslo LV a podiel klienta zvlášť pre pozemok a stavbu. Migrácia 0071. */
+  landLvNo?: string | null;
+  buildingLvNo?: string | null;
+  landShare?: string | null;
+  buildingShare?: string | null;
+  /** Stav údajov výpisu (RRRR-MM-DD) a pri viacerých LV stav každého zvlášť. Migrácia 0073. */
+  asOf?: string | null;
+  asOfByLv?: { lvNo: string; asOf: string | null }[];
 };
+
+type DocKind = string | null | undefined;
+const isHouse = (k: DocKind) => k === 'dom' || k === 'domy' || k === 'stavba' || k === 'stavby';
+
+/** Nehnuteľnosť zapísaná na dvoch rôznych LV (pozemok na jednom, stavba na druhom). */
+export const lvIsSplit = (lv: Pick<StoredLv, 'landLvNo' | 'buildingLvNo'> | null | undefined): boolean =>
+  !!lv?.landLvNo && !!lv?.buildingLvNo && lv.landLvNo !== lv.buildingLvNo;
+
+/**
+ * Číslo LV do dokumentu podľa druhu nehnuteľnosti. Pri dome na dvoch LV „1855 (stavba) a č. 29 (pozemok)“,
+ * aby zmluva netvrdila, že pozemok je na LV stavby. Druh: byt, dom, stavba, pozemok (aj množné čísla z formulára).
+ */
+export function lvNoFor(lv: StoredLv | null | undefined, kind: DocKind): string | null {
+  if (!lv) return null;
+  if (!lvIsSplit(lv)) return lv.lvNo;
+  if (kind === 'pozemok' || kind === 'pozemky') return lv.landLvNo!;
+  if (isHouse(kind)) return `${lv.buildingLvNo} (stavba) a č. ${lv.landLvNo} (pozemok)`;
+  return lv.buildingLvNo!;
+}
+
+/** Podiel klienta do dokumentu podľa druhu: pri dome na dvoch LV oba („1/3 k stavbe a 5/27 k pozemku“), inak ten jeden. */
+export function ownerShareForKind(lv: StoredLv | null | undefined, kind: DocKind): string | null {
+  if (!lv) return null;
+  if (!lvIsSplit(lv)) return lv.ownerShare ?? null;
+  if (kind === 'pozemok' || kind === 'pozemky') return lv.landShare ?? null;
+  if (!isHouse(kind)) return lv.buildingShare ?? null;
+  if (!lv.buildingShare || !lv.landShare) return null;
+  return lv.buildingShare === lv.landShare ? lv.buildingShare : `${lv.buildingShare} k stavbe a ${lv.landShare} k pozemku`;
+}
 
 const s60 = z.string().max(120).nullable();
 const storedLvSchema = z.object({
@@ -465,18 +603,41 @@ const storedLvSchema = z.object({
   units: z.array(z.object({ entrance: z.string().max(40).nullable(), floor: z.string().max(40).nullable(), number: z.string().max(40), commonShare: z.string().max(60).nullable() })).max(40),
   ownerShare: z.string().regex(/^\d{1,9}\/\d{1,9}$/).nullable().optional(),
   ownerCount: z.number().int().min(0).max(99).nullable().optional(),
+  landLvNo: s60.optional(), buildingLvNo: s60.optional(),
+  landShare: z.string().regex(/^\d{1,9}\/\d{1,9}$/).nullable().optional(),
+  buildingShare: z.string().regex(/^\d{1,9}\/\d{1,9}$/).nullable().optional(),
+  asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  asOfByLv: z.array(z.object({ lvNo: z.string().max(40), asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable() }).strict()).max(6).optional(),
 }).strict();
 
-export const toStoredLv = (full: LvData, fullIndex?: number): StoredLv => {
+export const toStoredLv = (full: LvData, fullIndex?: number, propertyType?: string | null): StoredLv => {
   const { lv, ownerIndex } = fullIndex === undefined ? { lv: full, ownerIndex: undefined } : scopeLv(full, fullIndex);
-  return storedLvOf(lv, ownerIndex);
+  return storedLvOf(lv, ownerIndex, propertyType);
 };
 
-const storedLvOf = (lv: LvData, ownerIndex?: number): StoredLv => ({
-  lvNo: lv.lvNo, district: lv.district, municipality: lv.municipality, cadastralArea: lv.cadastralArea,
+const storedLvOf = (lv: LvData, ownerIndex?: number, propertyType?: string | null): StoredLv => ({
+  lvNo: primaryLvNo(lv, propertyType), district: lv.district, municipality: lv.municipality, cadastralArea: lv.cadastralArea,
   parcels: lv.parcels.slice(0, 40), buildings: lv.buildings.slice(0, 20), units: lv.units.slice(0, 40),
-  ...(ownerIndex === undefined ? {} : { ownerShare: lv.owners[ownerIndex]?.share ?? null, ownerCount: lv.owners.length }),
+  ...(ownerIndex === undefined ? {} : { ownerShare: lv.owners[ownerIndex] ? ownerShareFor(lv, lv.owners[ownerIndex]!, propertyType) : null, ownerCount: lv.owners.length }),
+  ...splitLvOf(lv, ownerIndex),
+  asOf: lv.asOf ?? null,
+  ...(lv.asOfByLv ? { asOfByLv: lv.asOfByLv.slice(0, 6) } : {}),
 });
+
+/** Pozemok a stavba na rôznych LV: číslo LV a podiel klienta zvlášť (inak nič, dokumenty berú lvNo a ownerShare). */
+function splitLvOf(lv: LvData, ownerIndex?: number): Partial<StoredLv> {
+  const src = lv.sources;
+  if (!src || src.length < 2) return {};
+  const land = src.find((x) => x.parcels)?.lvNo ?? null;
+  const bld = src.find((x) => x.buildings || x.units)?.lvNo ?? null;
+  if (!land || !bld || land === bld) return {};
+  const o = ownerIndex === undefined ? undefined : lv.owners[ownerIndex];
+  const on = (no: string) => {
+    const sh = (o?.shares ?? []).find((x) => x.lvNo === no)?.share ?? (o && !o.shares ? o.share : null);
+    return sh && /^\d{1,9}\/\d{1,9}$/.test(sh) ? sh : null;
+  };
+  return { landLvNo: land, buildingLvNo: bld, ...(o ? { landShare: on(land), buildingShare: on(bld) } : {}) };
+}
 
 /** Overí JSON z formulára alebo z databázy. Neplatné alebo cudzie polia (napr. vlastníci) → null. */
 export function parseStoredLv(input: unknown): StoredLv | null {
@@ -533,6 +694,27 @@ export interface StoredOwner {
   isClient: boolean;
 }
 
+/** Rodné priezvisko v zápise „Novák Ján, r. Novák, Klačno 1, …“ (nie je to súčasť adresy). */
+const BIRTH_SURNAME = /^r\.\s*\S/i;
+
+/**
+ * Meno z LV je „Priezvisko Meno [r. Rodné]“; v zmluve sa píše „Meno Priezvisko“. Obráti sa len tvar z dvoch slov (priezvisko a meno); pri troch a viac slovách nie je poradie isté, ostane z LV (pozri `nameOrderUnsure`). Firmy, obce, štát a mená s číslicami sa nemenia. Časť „r. …“ ostáva na konci.
+ */
+export const nameOrderUnsure = (full: string): boolean => {
+  const base = full.replace(/\s+r\.\s+.+$/, '').trim();
+  return base.split(/\s+/).length > 2 && givenNameFirst(base) === base && !/\d|s\.\s?r\.\s?o|a\.\s?s\.|družstvo|fond|slovensk|obec|mesto|štát|republik|banka|nadácia|združenie|cirkev|farnosť/i.test(base);
+};
+
+export function givenNameFirst(full: string): string {
+  const m = full.match(/^(.*?)(\s+r\.\s+.+)?$/);
+  const base = (m?.[1] ?? full).trim();
+  const tail = m?.[2] ?? '';
+  const org = /\d|s\.\s?r\.\s?o|a\.\s?s\.|k\.\s?s\.|v\.\s?o\.\s?s|spol\.|[,;]|družstvo|fond|slovensk|obec|mesto|štát|republik|banka|nadácia|združenie|cirkev|farnosť|s\.\s?p\./i;
+  const tokens = base.split(/\s+/);
+  if (tokens.length !== 2 || org.test(base) || tokens.some((t) => /\.$/.test(t))) return full;
+  return `${tokens.slice(1).join(' ')} ${tokens[0]}${tail}`;
+}
+
 const TITLE_TOKEN = /^(?:ing|mgr|bc|judr|mudr|phdr|rndr|paeddr|mvdr|mddr|doc|prof|dr|phd|csc|drsc|mba|mga|artd|arch|akad)\.?$/i;
 
 /** Adresa trvalého pobytu z textu za menom vlastníka („Mgr., Hlavná 1, Ružomberok, PSČ 034 01, SR“). Tituly, štát a zvyšky hlavičky preč. */
@@ -541,7 +723,7 @@ export function ownerAddress(detail: string): string | null {
     .split(',')
     .map((t) => t.replace(/\s+/g, ' ').trim())
     .filter(Boolean)
-    .filter((t) => !TITLE_TOKEN.test(t) && !/^(SR|Slovenská\s+republika|BSM)$/i.test(t) && !/^(Dátum|narodenia)/i.test(t))
+    .filter((t) => !TITLE_TOKEN.test(t) && !/^(SR|Slovenská\s+republika|BSM)$/i.test(t) && !/^(Dátum|narodenia)/i.test(t) && !BIRTH_SURNAME.test(t))
     .map((t) => t.replace(/^PSČ\s*/i, ''));
   // „Ružomberok, 034 01“ → „034 01 Ružomberok“ (slovenský zápis adresy).
   const zipAt = parts.findIndex((t, i) => i > 0 && /^\d{3} ?\d{2}$/.test(t));
@@ -559,14 +741,20 @@ const isoBirth = (v: string | null): string | null => {
   return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 };
 
+/** Meno vlastníka tak, ako sa ukladá k náboru (poradie z LV: „Priezvisko Meno r. Rodné“). Rodné priezvisko z tvaru „Novák Ján, r. Novák, …“ sa pripojí k menu ako pri „Vzorová Mária r. Vzorová“. */
+export function storedOwnerName(o: Pick<LvOwner, 'name' | 'detail'>): string {
+  const birth = /\sr\.\s/.test(o.name) ? null : o.detail.split(',')[0]!.trim().match(/^r\.\s*(\S.*)$/i)?.[1];
+  return birth ? `${o.name} r. ${birth}` : o.name;
+}
+
 /** Všetci vlastníci z LV na uloženie k náboru. `clientIndex` je vybraný klient (zmluvná strana). Najviac 12 vlastníkov. */
-export function toStoredOwners(full: LvData, fullIndex: number): StoredOwner[] {
+export function toStoredOwners(full: LvData, fullIndex: number, propertyType?: string | null): StoredOwner[] {
   const { lv, ownerIndex: clientIndex } = scopeLv(full, fullIndex);
   return lv.owners.slice(0, 12).map((o, i) => ({
-    name: o.name.slice(0, 160),
+    name: storedOwnerName(o).slice(0, 160),
     address: ownerAddress(o.detail),
     birthDate: isoBirth(o.birthDate),
-    share: /^\d{1,9}\/\d{1,9}$/.test(o.share) ? o.share : null,
+    share: /^\d{1,9}\/\d{1,9}$/.test(ownerShareFor(lv, o, propertyType)) ? ownerShareFor(lv, o, propertyType) : null,
     isClient: i === clientIndex,
   }));
 }

@@ -4,6 +4,7 @@ import { Check, RotateCcw, Trash2 } from 'lucide-react';
 import { requireStaff } from '@/lib/crm/session';
 import { Empty, Flash, PageTitle } from '@/components/crm-ui';
 import { inputStyles } from '@/components/ui/field';
+import { QuickMessage } from '@/components/quick-message';
 import { addTask, deleteTask, setTaskDone } from '@/app/crm/actions';
 import { TASK_GROUP_LABEL, TASK_GROUP_ORDER, dueLabel, groupTasks, timeLabel, todayBratislava, type TaskRow } from '@/lib/crm/tasks';
 
@@ -25,6 +26,14 @@ export default async function Tasks({ searchParams }: { searchParams: Promise<{ 
   const tasks = (data ?? []) as TaskRow[];
   const staff = (staffData ?? []) as { id: string; full_name: string }[];
   const names = new Map(staff.map((s) => [s.id, s.full_name]));
+  // Klienti a adresy nehnuteľností k otvoreným úlohám, aby sa dala poslať hotová správa (WhatsApp, SMS).
+  const mandateIds = [...new Set(tasks.filter((t) => !t.done_at && t.mandate_id).map((t) => t.mandate_id as string))].slice(0, 200);
+  const { data: mData } = mandateIds.length ? await supa.from('mandates').select('id, address, client_id').in('id', mandateIds) : { data: [] };
+  const mandates = (mData ?? []) as { id: string; address: string | null; client_id: string | null }[];
+  const clientIds = [...new Set([...tasks.filter((t) => !t.done_at && t.client_id).map((t) => t.client_id as string), ...mandates.map((m) => m.client_id).filter((x): x is string => Boolean(x))])].slice(0, 200);
+  const { data: cData } = clientIds.length ? await supa.from('clients').select('id, full_name, phone, anonymized_at').in('id', clientIds) : { data: [] };
+  const clientById = new Map(((cData ?? []) as { id: string; full_name: string; phone: string | null; anonymized_at: string | null }[]).map((c) => [c.id, c]));
+  const mandateById = new Map(mandates.map((m) => [m.id, m]));
   const today = todayBratislava();
   const groups = groupTasks(tasks, today);
   const open = tasks.filter((t) => !t.done_at).length;
@@ -107,6 +116,12 @@ export default async function Tasks({ searchParams }: { searchParams: Promise<{ 
                       <input type="hidden" name="id" value={t.id} />
                       <button type="submit" aria-label={`Zmazať: ${t.title}`} className="grid size-11 place-items-center rounded-full text-muted hover:bg-surface hover:text-danger"><Trash2 aria-hidden className="size-5" /></button>
                     </form>
+                    {!t.done_at && (() => {
+                      const m = t.mandate_id ? mandateById.get(t.mandate_id) : undefined;
+                      const c = clientById.get(t.client_id ?? m?.client_id ?? '');
+                      if (!c || c.anonymized_at || t.owner_id !== me.id) return null;
+                      return <div className="w-full"><QuickMessage clientName={c.full_name} phone={c.phone} brokerName={me.fullName} address={m?.address} date={t.due_date} time={t.due_time} today={today} /></div>;
+                    })()}
                   </li>
                 ))}
               </ul>
