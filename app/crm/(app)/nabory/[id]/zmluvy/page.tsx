@@ -4,8 +4,7 @@ import { notFound } from 'next/navigation';
 import { requireStaff } from '@/lib/crm/session';
 import { Flash, PageTitle, one } from '@/components/crm-ui';
 import { PreSignCheck } from '@/components/presign-check';
-import { ContractForm } from '@/components/contract-form';
-import { ExtraDocsForm, HandoverForm, LeaseForm, PurchaseForm, ReservationForm } from '@/components/document-forms';
+import { ContractList } from '@/components/contract-list';
 import { contractCheck } from '@/lib/crm/precheck';
 import { parseStoredLv } from '@/lib/crm/lv';
 import { loadMandateOwners } from '@/lib/crm/owners';
@@ -16,9 +15,9 @@ import { splitBirthName } from '@/lib/crm/doc-route';
 import { purchaseBlocks } from '@/lib/crm/purchase';
 import { leaseBlocks, isLeaseKind } from '@/lib/crm/lease';
 import { extraBlocks, type ExtraDoc } from '@/lib/crm/extra-docs';
-import { DRAFT_NOTICE, GEN_GROUPS, generatorDocs, readinessText, type GenDoc } from '@/lib/crm/doc-generator';
+import { DRAFT_NOTICE, generatorDocs, readinessText } from '@/lib/crm/doc-generator';
 
-export const metadata: Metadata = { title: 'Generátor zmlúv' };
+export const metadata: Metadata = { title: 'Zmluvy a dokumenty' };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const todayIso = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Bratislava' }).format(new Date());
@@ -43,7 +42,7 @@ export default async function ContractGeneratorPage({ params, searchParams }: { 
   const client = one(m.client);
   const back = <p className="mb-2"><Link href={`/crm/nabory/${id}/`} className="text-green-700 underline">← {m.title}</Link></p>;
   if (m.anonymized_at || !client || m.status !== 'aktivny') {
-    return <>{back}<PageTitle>Generátor zmlúv</PageTitle><p>Dokumenty sa generujú len pre aktívny nábor, ktorý nie je anonymizovaný.</p></>;
+    return <>{back}<PageTitle>Zmluvy a dokumenty</PageTitle><p>Dokumenty sa generujú len pre aktívny nábor, ktorý nie je anonymizovaný.</p></>;
   }
 
   const [{ data: lvRow }, owners, ws] = await Promise.all([
@@ -83,49 +82,14 @@ export default async function ContractGeneratorPage({ params, searchParams }: { 
   }
 
   const today = todayIso();
-  const form = (d: GenDoc) => {
-    switch (d.id) {
-      case 'zmluva': return <ContractForm id={id} transaction={m.transaction} today={today} />;
-      case 'rezervacia': return <ReservationForm id={id} today={today} />;
-      case 'kupna': return <PurchaseForm id={id} today={today} price={price} />;
-      case 'najom': return <LeaseForm id={id} today={today} rent={price} />;
-      case 'protokol': return <HandoverForm id={id} today={today} />;
-      default: return null;
-    }
-  };
-  const hasExtra = docs.some((d) => d.group === 'ostatne');
-
   return (
     <>
       {back}
-      <PageTitle lead="Vyberte dokument, Rozia ho vyplní z klienta, náboru, LV a pracovného listu. Čo nevie, ostane bodkované na ručné doplnenie.">Generátor zmlúv: {m.title}</PageTitle>
+      <PageTitle lead="Všetky zmluvy a dokumenty tohto náboru pod sebou. Pri každom kliknite na Vytvoriť, upravte možnosti a stiahnite Word. Čo Rozia nevie, ostane bodkované.">Zmluvy a dokumenty: {m.title}</PageTitle>
       <Flash error={chyba} />
       {check && <PreSignCheck items={check} />}
-      <p className="mb-4 rounded-xl bg-warning-bg px-4 py-3 text-base">{DRAFT_NOTICE} Označené dokumenty majú návrh uvedený aj na hlavičke Wordu.</p>
-      {(['sprostredkovanie', 'rezervacia', 'zmluva', 'odovzdanie'] as const).map((g) => {
-        const list = docs.filter((d) => d.group === g);
-        if (!list.length) return null;
-        return (
-          <section key={g} className="mb-6" aria-labelledby={`g-${g}`}>
-            <h2 id={`g-${g}`} className="text-lg font-semibold">{GEN_GROUPS[g]}</h2>
-            {list.map((d) => (
-              <div key={d.id}>
-                {d.draft && <p className="mt-3 text-base"><strong>Návrh</strong> – čaká na schválenie právnikom.{ready.get(d.id) ? ` ${ready.get(d.id)}` : ''}</p>}
-                {form(d)}
-              </div>
-            ))}
-          </section>
-        );
-      })}
-      {hasExtra && (
-        <section className="mb-6" aria-labelledby="g-ostatne">
-          <h2 id="g-ostatne" className="text-lg font-semibold">{GEN_GROUPS.ostatne}</h2>
-          <ul className="mt-2 list-disc pl-6 text-base">
-            {docs.filter((d) => d.group === 'ostatne').map((d) => <li key={d.id}>{d.title}. {ready.get(d.id)}</li>)}
-          </ul>
-          <ExtraDocsForm id={id} today={today} />
-        </section>
-      )}
+      <p className="mb-4 rounded-xl bg-warning-bg px-4 py-3 text-base"><strong>Návrh</strong>: {DRAFT_NOTICE} Táto veta je aj na prvom riadku takého dokumentu.</p>
+      <ContractList id={id} docs={docs} ready={Object.fromEntries(ready)} transaction={m.transaction} today={today} price={price} />
       <p className="text-base text-muted">Potrebujete zmluvu mimo tohto zoznamu? Pošlite žiadosť právnikovi v <Link href={`/crm/nabory/${id}/?zalozka=dokumentacia`} className="text-green-700 underline">Dokumentácii náboru</Link>.</p>
     </>
   );

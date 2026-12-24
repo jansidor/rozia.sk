@@ -1,16 +1,14 @@
 import { FileDown } from 'lucide-react';
 import { inputStyles } from '@/components/ui/field';
+import { DocShell } from '@/components/doc-shell';
 
 const radio = 'flex min-h-11 cursor-pointer items-center gap-3 rounded-xl bg-white px-3 ring-1 ring-subtle has-[:checked]:ring-2 has-[:checked]:ring-green-950';
 
 /** Prvý krok obchodu: stiahnutie zmluvy o sprostredkovaní vyplnenej z náboru (Word zo šablóny v knižnici). */
-export function ContractForm({ id, transaction, today }: { id: string; transaction: string; today: string }) {
+export function ContractForm({ id, transaction, today, bare }: { id: string; transaction: string; today: string; bare?: boolean }) {
   const rent = transaction === 'prenajom';
   return (
-    <details className="mt-5 rounded-2xl bg-white p-4 ring-1 ring-subtle" open>
-      <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-semibold">
-        <FileDown aria-hidden className="size-5 text-green-700" /> Zmluva o sprostredkovaní {rent ? 'prenájmu' : 'predaja'} (Word)
-      </summary>
+    <DocShell bare={bare} title={`Zmluva o sprostredkovaní ${rent ? 'prenájmu' : 'predaja'} (Word)`} open>
       <form method="get" action={`/crm/nabory/${id}/zmluva/`} className="mt-3 space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <fieldset>
@@ -50,6 +48,6 @@ export function ContractForm({ id, transaction, today }: { id: string; transacti
           <FileDown aria-hidden className="size-5" /> Stiahnuť zmluvu
         </button>
       </form>
-    </details>
+    </DocShell>
   );
 }

@@ -29,6 +29,7 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/dennik/', label: 'Denník pohybov' },
         { href: '/crm/aml/', label: 'AML / KYC' },
         { href: '/crm/doklady/', label: 'Kontrola dokladov' },
+        { href: '/crm/zmluvy/', label: 'Zmluvy a dokumenty' },
         { href: '/crm/sablony/', label: 'Šablóny' },
         { href: '/crm/disk/', label: 'Google Disk' },
         { href: '/crm/akademia/', label: 'NB Akadémia' },
@@ -57,6 +58,7 @@ export function navFor(role: StaffRole): NavItem[] {
         { href: '/crm/aml/', label: 'AML / KYC' },
         { href: '/crm/doklady/', label: 'Kontrola dokladov' },
         { href: '/crm/pravnik/', label: 'Žiadosti o zmluvy' },
+        { href: '/crm/zmluvy/', label: 'Zmluvy a dokumenty' },
         { href: '/crm/sablony/', label: 'Šablóny' },
         { href: '/crm/disk/', label: 'Google Disk' },
         { href: '/crm/tim/', label: 'Používatelia' },
@@ -134,6 +136,7 @@ export function sidebarFor(role: StaffRole, unread = 0, urgentDeadlines = 0, mes
     ...link('/crm/kalendar/', 'calendar'),
   ];
   const documents: SidebarItem[] = [
+    ...link('/crm/zmluvy/', 'contracts'),
     ...link('/crm/sablony/', 'contracts', 'Vzory dokumentov'),
     ...link('/crm/disk/', 'drive'),
     ...link('/crm/doklady/', 'docs-check'),
