@@ -4,7 +4,8 @@
  */
 import { cleanSearch } from '@/lib/crm/listing';
 import { ROLE_LABEL, isRole } from '@/lib/crm/nav';
-import { commissionShare } from '@/lib/crm/commission';
+import { commissionShare, levelShareInfo } from '@/lib/crm/commission';
+import type { CareerStatus } from '@/lib/crm/career';
 
 export const USER_PAGE_SIZES = [10, 25, 50, 100] as const;
 export type UserStatus = 'aktivny' | 'nepritomny' | 'neaktivny' | 'vypnuty';
@@ -49,8 +50,8 @@ export interface ProfileRaw {
 export interface UserRow {
   id: string; code: string; name: string; email: string; phone: string | null; company: string | null; role: string; roleLabel: string;
   branchId: string | null; position: string; status: UserStatus; isAdmin: boolean; isManager: boolean; photoPath: string | null;
-  /** Platné percento makléra: ručné (karta) alebo pásmo 60/70 % podľa hrubej provízie za 365 dní. Pre iné roly null. */
-  level: { pct: number; manual: boolean } | null;
+  /** Platné percento: ručné (karta), podľa kariérnej úrovne, inak záložné pásmo 60/70 %. Pre makléra aj admina s úrovňou, pre iné roly null. */
+  level: { pct: number; manual: boolean; name?: string | null } | null;
 }
 
 export const userCode = (rank: number): string => `U${String(rank).padStart(4, '0')}`;
@@ -58,8 +59,16 @@ export const userCode = (rank: number): string => `U${String(rank).padStart(4, '
 export const userStatus = (s: Pick<StaffRaw, 'active' | 'availability'>): UserStatus =>
   !s.active ? 'vypnuty' : s.availability === 'away' ? 'nepritomny' : s.availability === 'inactive' ? 'neaktivny' : 'aktivny';
 
+function userLevel(role: string, manual: number | null, career: CareerStatus | null, gci: number): UserRow['level'] {
+  if (role !== 'broker' && role !== 'admin') return null;
+  const info = levelShareInfo(career, manual, commissionShare(gci));
+  if (info.source === 'manual') return { pct: Math.round(info.share * 100), manual: true };
+  if (info.source === 'level') return { pct: Math.round(info.share * 100), manual: false, name: career?.level_name ?? null };
+  return role === 'broker' ? { pct: Math.round(info.share * 100), manual: false } : null;
+}
+
 /** gci12m: hrubá provízia makléra za posledných 365 dní (id → suma). */
-export function buildUserRows(staff: StaffRaw[], profiles: ProfileRaw[], gci12m: Map<string, number>): UserRow[] {
+export function buildUserRows(staff: StaffRaw[], profiles: ProfileRaw[], gci12m: Map<string, number>, careers: Map<string, CareerStatus | null> = new Map()): UserRow[] {
   const prof = new Map(profiles.map((p) => [p.staff_id, p]));
   const order = [...staff].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
   const rank = new Map(order.map((s, i) => [s.id, i + 1]));
@@ -71,7 +80,7 @@ export function buildUserRows(staff: StaffRaw[], profiles: ProfileRaw[], gci12m:
       id: s.id, code: userCode(rank.get(s.id) ?? 0), name: s.full_name, email: s.email, phone: p?.phone ?? null, company: p?.billing_name ?? null,
       role: s.role, roleLabel, branchId: s.branch_id, position: p?.position || roleLabel, status: userStatus(s), isAdmin: s.role === 'admin',
       isManager: Boolean(p?.is_manager), photoPath: p?.photo_path ?? null,
-      level: s.role !== 'broker' ? null : manual != null ? { pct: manual, manual: true } : { pct: Math.round(commissionShare(gci12m.get(s.id) ?? 0) * 100), manual: false },
+      level: userLevel(s.role, manual, careers.get(s.id) ?? null, gci12m.get(s.id) ?? 0),
     };
   }).sort((a, b) => a.code.localeCompare(b.code));
 }

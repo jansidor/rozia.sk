@@ -32,6 +32,14 @@ describe('users', () => {
     expect(by.c!.level).toBeNull();
     expect(by.c!.isAdmin).toBe(true);
   });
+  it('percento podľa kariérnej úrovne, aj pre admina; admin bez úrovne pomlčka', () => {
+    const c = { deals: 105, level_name: 'Elite', level_min: 100, next_name: null, next_min: null, level_coef: 0.7, next_coef: null };
+    const rows = buildUserRows([staff('a'), staff('c', { role: 'admin' }), staff('d', { role: 'admin' })], [], new Map(), new Map([['a', c], ['c', c], ['d', null]]));
+    const by = Object.fromEntries(rows.map((r) => [r.id, r]));
+    expect(by.a!.level).toEqual({ pct: 70, manual: false, name: 'Elite' });
+    expect(by.c!.level).toEqual({ pct: 70, manual: false, name: 'Elite' });
+    expect(by.d!.level).toBeNull();
+  });
   it('filtre a parsovanie', () => {
     const rows = buildUserRows([staff('a'), staff('b', { active: false })], [prof('a', { billing_name: 'Firma s.r.o.' })], new Map());
     expect(filterUsers(rows, { pozicia: '', pobocka: '', stav: 'vypnuty', q: '' }).map((r) => r.id)).toEqual(['b']);
