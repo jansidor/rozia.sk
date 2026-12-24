@@ -39,8 +39,18 @@ export default async function Team({ searchParams }: { searchParams: Promise<Rec
   ]);
   const gci = new Map<string, number>();
   for (const r of (gciRows ?? []) as { broker_id: string; gross: number }[]) gci.set(r.broker_id, (gci.get(r.broker_id) ?? 0) + Number(r.gross));
-  const careers = new Map(await Promise.all(((staff ?? []) as StaffRaw[]).filter((x) => x.role === 'broker' || x.role === 'admin').map(async (x) =>
-    [x.id, (((await supa.rpc('career_status', { p_staff: x.id })).data ?? [])[0] as CareerStatus | undefined) ?? null] as const)));
+  // Kariérny stav všetkých naraz (jedna funkcia career_status_many, 0075); predtým jedno volanie na každého zamestnanca.
+  const careerIds = ((staff ?? []) as StaffRaw[]).filter((x) => x.role === 'broker' || x.role === 'admin').map((x) => x.id);
+  const many = careerIds.length ? await supa.rpc('career_status_many', { p_staff: careerIds }) : { data: [], error: null };
+  const careers = new Map<string, CareerStatus | null>(careerIds.map((id) => [id, null]));
+  if (!many.error) {
+    for (const { staff_id, ...c } of (many.data ?? []) as (CareerStatus & { staff_id: string })[]) careers.set(staff_id, c);
+  } else {
+    // Kým migrácia 0075 nebeží, ide to po jednom ako predtým.
+    await Promise.all(careerIds.map(async (id) => {
+      careers.set(id, (((await supa.rpc('career_status', { p_staff: id })).data ?? [])[0] as CareerStatus | undefined) ?? null);
+    }));
+  }
   const all = buildUserRows((staff ?? []) as StaffRaw[], (profileRows ?? []) as ProfileRaw[], gci, careers);
   const branches = (branchRows ?? []) as Branch[];
   const branchName = new Map(branches.map((b) => [b.id, b.name]));
