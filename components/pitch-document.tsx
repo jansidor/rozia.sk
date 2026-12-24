@@ -24,7 +24,7 @@ const CSS = `
 .pitch-facts div{background:#f3f6fd;border-radius:10px;padding:10px 16px;border-left:5px solid var(--blue)}
 .pitch-facts dt{color:var(--muted)}
 .pitch-facts dd{font-weight:700}
-.pitch-est{background:linear-gradient(135deg,#1f3a9a,#2f6fde);color:#fff;border-radius:16px;padding:26px 30px;break-inside:avoid}
+.pitch-est{box-shadow:0 10px 24px rgba(31,58,154,.25);background:linear-gradient(135deg,#1f3a9a,#2f6fde);color:#fff;border-radius:16px;padding:26px 30px;break-inside:avoid}
 .pitch-est small{display:inline-block;background:rgba(255,255,255,.18);border-radius:99px;padding:2px 14px;font-weight:700}
 .pitch-est strong{display:block;font-family:var(--font-display,inherit);font-size:38px;line-height:1.15;margin-top:12px}
 .pitch-bar{position:relative;height:12px;border-radius:99px;background:rgba(255,255,255,.25);margin:20px 0 6px}
@@ -32,15 +32,15 @@ const CSS = `
 .pitch-scale{display:flex;justify-content:space-between;padding:0 12%;font-weight:700}
 .pitch-est p{margin-top:16px;color:#e3ecff}
 .pitch-noest{border:2px dashed var(--line);border-radius:14px;padding:20px 26px;color:var(--muted)}
-.pitch-broker{display:grid;grid-template-columns:132px 1fr;gap:24px;align-items:center;border:1px solid var(--line);border-radius:16px;padding:22px 26px;break-inside:avoid;background:#fbfcff}
-.pitch-photo{width:132px;height:132px;border-radius:50%;object-fit:cover;background:#e6edfb;display:grid;place-items:center;color:var(--navy);font-weight:800;font-size:42px;font-family:var(--font-display,inherit);border:4px solid var(--accent)}
+.pitch-broker{display:grid;grid-template-columns:132px 1fr;gap:30px;align-items:center;border:1px solid var(--line);border-radius:16px;padding:22px 26px;break-inside:avoid;background:#fbfcff}
+.pitch-photo{width:132px;height:132px;border-radius:50%;object-fit:cover;background:linear-gradient(135deg,#dfe9ff,#f3f7ff);box-shadow:0 0 0 6px #fff,0 0 0 10px var(--accent);display:grid;place-items:center;color:var(--navy);font-weight:800;font-size:42px;font-family:var(--font-display,inherit);}
 .pitch-broker h3{font-size:26px;color:var(--navy);font-weight:800;line-height:1.2}
 .pitch-broker p{margin-top:8px;white-space:pre-line}
 .pitch-contact{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:12px;font-weight:700}
 .pitch-contact span{display:inline-flex;align-items:center;gap:8px}
-.pitch-steps{list-style:none;display:grid;gap:12px;position:relative}
-.pitch-steps li{display:grid;grid-template-columns:56px 1fr;gap:18px;align-items:start;break-inside:avoid}
-.pitch-ico{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;color:#fff}
+.pitch-steps{list-style:none;display:grid;gap:7px;position:relative}
+.pitch-steps li{display:grid;grid-template-columns:52px 1fr;gap:16px;align-items:center;break-inside:avoid;border-radius:14px;padding:4px 16px 4px 8px;border-left:6px solid var(--c);background:color-mix(in srgb,var(--c) 9%,#fff)}
+.pitch-ico{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;color:#fff}
 .pitch-steps h3{font-size:18px;font-weight:800;display:flex;gap:8px;align-items:baseline}
 .pitch-steps h3 em{font-style:normal;color:var(--muted);font-size:16px;font-weight:700}
 .pitch-steps p{color:var(--muted)}
@@ -146,7 +146,7 @@ export function PitchDocument({ doc }: { doc: PitchDoc }) {
 
       <section className="pitch-page">
         <Brand />
-        <header className="pitch-head" style={{ padding: '24px 40px 32px' }}>
+        <header className="pitch-head" style={{ padding: '20px 40px 26px' }}>
           <h1 style={{ marginTop: 0, fontSize: 28, maxWidth: '100%' }}>Ako prebieha predaj</h1>
           <p>Sedem krokov od dohody po uzavretie obchodu</p>
         </header>
@@ -155,8 +155,8 @@ export function PitchDocument({ doc }: { doc: PitchDoc }) {
             {doc.steps.map((s, i) => {
               const { Icon, color } = STEP_ICONS[i] ?? STEP_ICONS[0]!;
               return (
-                <li key={s.title}>
-                  <span className="pitch-ico" style={{ background: color }}><Icon size={28} aria-hidden="true" /></span>
+                <li key={s.title} style={{ ['--c' as string]: color }}>
+                  <span className="pitch-ico" style={{ background: color }}><Icon size={26} aria-hidden="true" /></span>
                   <div><h3><em>{i + 1}.</em>{s.title}</h3><p>{s.text}</p></div>
                 </li>
               );
