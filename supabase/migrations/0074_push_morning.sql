@@ -1,4 +1,4 @@
--- Rozia CRM – 0075: ranný prehľad do telefónu (tretí druh upozornenia vedľa „dopyt“ a „zhoda“).
+-- Rozia CRM – 0074: ranný prehľad do telefónu (tretí druh upozornenia vedľa „dopyt“ a „zhoda“).
 -- Nadväzuje na 0054. Pridáva stĺpec on_morning (predvolene zapnuté, maklér si ho vypne v Účte) a rozširuje set_push_kinds.
 -- Bezpečné spustiť opakovane. Text upozornenia neobsahuje osobné údaje, len počty (rieši aplikácia).
 
