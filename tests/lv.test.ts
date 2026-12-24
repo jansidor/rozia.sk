@@ -397,3 +397,55 @@ describe('LV: nový výpis (ESKN) – pozemok, dvaja vlastníci po 1/2 s titulom
     expect(lv.encumbrances).toEqual([]);
   });
 });
+
+describe('LV: výpis z cica.vugk.sk s hlavičkou a pätičkou na každej strane (vymyslené údaje)', () => {
+  const text = [
+    'LV 100 https://cica.vugk.sk/LV_ED.aspx',
+    'Okres : 508 Ružomberok Dátum vyhotovenia : 16.03.2025',
+    'Obec : 510530 TESTOVO Čas vyhotovenia : 18:04',
+    'Katastrálne územie : 822981 Testovo Údaje platné k : 14.03.2025 18:00',
+    'VÝPIS Z LISTU VLASTNÍCTVA č. 100',
+    'ČASŤ A: MAJETKOVÁ PODSTATA',
+    'PARCELY registra "C" evidované na katastrálnej mape',
+    'Počet parciel: 1',
+    '6/5 217 zastavaná plocha a nádvorie 15 1 1 0',
+    'Iné údaje',
+    'právny vzťah k stavbe súpisné číslo 66 na parcele 6/5 je evidovaný na LV 1532',
+    'Legenda',
+    'ČASŤ B: VLASTNÍCI A INÉ OPRÁVNENÉ OSOBY',
+    'Počet vlastníkov: 1',
+    'Por. číslo Spoluvlastnícky podiel',
+    'Vzorový Jozef r. Vzorový, Mgr., Hlavná 1, Testovo, PSČ 000 00, SR , Dátum',
+    '1 1/1',
+    'narodenia:01.01.1960 ',
+    'Tituly nadobudnutia',
+    'Darovacia zmluva; V 1/2020; Vklad povolený 21. 07. 2020;',
+    'Poznámky',
+    '1 z 2 16. 3. 2025, 18:06',
+    'LV 100 https://cica.vugk.sk/LV_ED.aspx',
+    'Bez zápisu',
+    'Správcovia',
+    'Bez zápisu',
+    'ČASŤ C: Ťarchy',
+    'K pozemku,',
+    'k stavbe, k   Znenie ťarchy',
+    'vlastníkovi',
+    'Bez zápisu',
+    'VÝPIS JE NEPOUŽITEĽNÝ NA PRÁVNE ÚKONY',
+    '2 z 2 16. 3. 2025, 18:06',
+  ].join('\n');
+
+  it('pätička s dátumom nie je ťarcha ani poznámka', () => {
+    const lv = parseLvText(text);
+    expect(lv.encumbrances).toEqual([]);
+    expect(lv.warnings.join(' ')).not.toMatch(/ťarch|Poznámkach/);
+    expect(lv.owners).toHaveLength(1);
+    expect(lv.owners[0]!.share).toBe('1/1');
+    expect(lv.owners[0]!.birthDate).toBe('01.01.1960');
+    expect(lv.parcels).toHaveLength(1);
+  });
+
+  it('upozorní na stavbu zapísanú na inom LV', () => {
+    expect(parseLvText(text).warnings.join(' ')).toContain('Stavba súp. č. 66 na parcele 6/5 je na LV č. 1532');
+  });
+});

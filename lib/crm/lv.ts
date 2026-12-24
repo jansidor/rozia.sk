@@ -256,7 +256,11 @@ function parseB(b: string): (LvOwner & { line: number })[] {
 }
 
 /** Pätička strany („1 z 2“) a opakovaná poznámka výpisu; nie sú to údaje. */
-const PAGE_FOOTER = /^\s*(\d{1,3}\s+z\s+\d{1,3}|Výpis\s+je\s+nepoužiteľný.*)\s*$/i;
+const PAGE_FOOTER = /^\s*(\d{1,3}\s+z\s+\d{1,3}(?:\s+\d{1,2}\.\s?\d{1,2}\.\s?\d{4},?\s+\d{1,2}:\d{2})?|Výpis\s+je\s+nepoužiteľný.*|V\s*Ý\s*P\s*I\s*S\s+JE\s+NEPOUŽITEĽNÝ.*)\s*$/i;
+/** Hlavička opakovaná na každej strane výpisu z cica.vugk.sk („LV 1331 https://cica.vugk.sk/LV_ED.aspx“). */
+const PAGE_HEADER = /^\s*LV\s+\d+\s+https?:\/\/\S+\s*$/i;
+/** Hlavička a pätička strán sa zo vstupu vyhodia hneď, aby sa nikdy nedostali do zápisov, ktoré pokračujú na ďalšej strane. */
+const stripPageFurniture = (t: string) => t.split('\n').filter((l) => !PAGE_FOOTER.test(l) && !PAGE_HEADER.test(l)).join('\n');
 
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 
@@ -342,7 +346,7 @@ function dataWarnings(d: LvCore, notLv: boolean): string[] {
 }
 
 export function parseLvText(input: string): LvData {
-  const text = input.replace(/\r\n?/g, '\n').normalize('NFC');
+  const text = stripPageFurniture(input.replace(/\r\n?/g, '\n').normalize('NFC'));
   const warnings: string[] = [];
   const empty: LvData = {
     lvNo: null, district: null, municipality: null, cadastralArea: null, parcels: [], buildings: [], units: [], owners: [],
@@ -381,6 +385,9 @@ export function parseLvText(input: string): LvData {
   const noLand = text.match(/Právny\s+vzťah\s+k\s+pozemku\s+parcelné\s+číslo\s+(\S+)[\s\S]{0,80}?nie\s+je\s+evidovaný/i);
   const landElsewhere = text.match(/Právny\s+vzťah\s+k\s+pozemku\s+parcelné\s+číslo\s+(\S+)[\s\S]{0,80}?je\s+evidovaný\s+na\s+liste\s+vlastníctva\s+č\.?\s*(\d+)/i);
   if (landElsewhere) warnings.push(`Pozemok pod stavbou (parc. č. ${landElsewhere[1]}) je na LV č. ${landElsewhere[2]}. Jeho druh, výmeru a vlastníkov doplňte z toho LV.`);
+  // Stavba na pozemku z tohto LV, no samotná stavba je na inom LV (bežné pri pozemku s domom zapísanom zvlášť).
+  const buildingElsewhere = text.match(/právny\s+vzťah\s+k\s+stavbe\s+súpisné\s+číslo\s+(\d+)\s+na\s+parcele\s+(\S+)\s+je\s+evidovaný\s+na\s+LV\s+(?:č\.?\s*)?(\d+)/i);
+  if (buildingElsewhere) warnings.push(`Stavba súp. č. ${buildingElsewhere[1]} na parcele ${buildingElsewhere[2]} je na LV č. ${buildingElsewhere[3]}. Jej popis a vlastníkov doplňte z toho LV.`);
   if (noLand) warnings.push(`Pozemok pod stavbou (parc. č. ${noLand[1]}) nie je na LV evidovaný. Jeho druh a výmeru doplňte ručne.`);
 
   return {
