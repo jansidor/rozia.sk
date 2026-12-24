@@ -61,15 +61,46 @@ export default async function CrmHome({ searchParams }: { searchParams: Promise<
             { label: 'Nové nábory na posúdenie', q: supa.from('mandates').select('id', head).eq('financing_status', 'nove'), href: '/crm/financovanie/?stav=nove' },
             { label: 'Rieši sa', q: supa.from('mandates').select('id', head).eq('financing_status', 'riesi_sa'), href: '/crm/financovanie/?stav=riesi_sa' },
           ];
-  // Tri počty naraz (predtým po jednom za sebou).
-  const values = await Promise.all(defs.map((d) => count(d.q)));
-  const cards = defs.map((d, i) => ({ label: d.label, value: values[i]!, href: d.href }));
+  const isBroker = me.role === 'broker';
+  const today = todayBratislava();
+  const staffRole = me.role === 'broker' || me.role === 'admin';
+  const BDAY_DAYS = 14;
+  const tomorrow = addDaysIso(today, 1);
+  const prev = previousMonthRange(today);
+  const staleCutoff = addDaysIso(today, -STALE_DAYS);
+  const none = Promise.resolve({ data: null });
 
-  // Pás aktivity z reálnych údajov; RLS ukáže každej role len to, čo jej patrí.
-  const [vals, sold] = await Promise.all([
+  // Všetky nezávislé dotazy sa spustia naraz (predtým šli v siedmich kolách za sebou); závislé (poznámky a úlohy klientov, fotky rebríčka) idú až po nich.
+  // RLS ukáže každej role len to, čo jej patrí.
+  const [values, vals, sold, dueTasks, openDeadlines, nClients, nMandates, nTasks, hiddenCookie, staleRows, stalledRows, freshRows, bdayRes, careerRes, totalRes, mineCount, prodRes, rankRes] = await Promise.all([
+    Promise.all(defs.map((d) => count(d.q))),
     supa.from('valuations').select('id, property_type, city_slug, area_m2, created_at').order('created_at', { ascending: false }).limit(4),
     supa.from('mandates').select('id, title, closed_at').eq('status', 'predany').not('closed_at', 'is', null).order('closed_at', { ascending: false }).limit(3),
+    // Maklér: čo je dnes na rade a (kým nie je hotové) tri kroky k prvému úžitku.
+    isBroker ? supa.from('crm_tasks').select('id, title, due_date', { count: 'exact' }).eq('owner_id', me.id).is('done_at', null).not('due_date', 'is', null).lte('due_date', today).order('due_date').limit(5) : none,
+    isBroker ? loadOpenDeadlines(supa, me.id, addDaysIso(today, 4)) : Promise.resolve([]),
+    isBroker ? count(supa.from('clients').select('id', head).eq('owner_id', me.id).is('anonymized_at', null)) : Promise.resolve(0),
+    isBroker ? count(supa.from('mandates').select('id', head)) : Promise.resolve(0),
+    isBroker ? count(supa.from('crm_tasks').select('id', head).eq('owner_id', me.id)) : Promise.resolve(0),
+    isBroker ? cookies().then((c) => c.get(START_HIDDEN_COOKIE)?.value === '1') : Promise.resolve(true),
+    // Klienti bez kontaktu 21+ dní (poznámka alebo úloha), bez otvorenej úlohy; najviac 200 najstarších klientov makléra.
+    isBroker ? supa.from('clients').select('id, full_name, created_at').eq('owner_id', me.id).is('anonymized_at', null).lte('created_at', staleCutoff + 'T23:59:59Z').order('created_at').limit(200) : none,
+    // Obchody makléra, ktoré stoja v jednom kroku 14+ dní.
+    isBroker ? supa.from('mandates').select('id, title, deal_step_at, updated_at').eq('broker_id', me.id).eq('status', 'aktivny').limit(200) : none,
+    // Nové dopyty pridelené maklérovi za posledné 3 dni (čakajú na prvý kontakt).
+    isBroker ? supa.from('valuations').select('id, assigned_at, client:clients(full_name)').eq('assigned_to', me.id).eq('status', 'pridelene').gte('assigned_at', new Date(Date.now() - 3 * 86_400_000).toISOString()).order('assigned_at', { ascending: false }).limit(3) : none,
+    // Narodeniny kolegov a vlastných klientov (upcoming_birthdays, 0064), karta pozície (career_status, 0065), meniny a počet nehnuteľností (0067).
+    // Chyba (migrácia ešte nebeží) kartu len skryje.
+    staffRole ? supa.rpc('upcoming_birthdays', { p_days: BDAY_DAYS }) : none,
+    staffRole ? supa.rpc('career_status', { p_staff: me.id }) : none,
+    staffRole ? supa.rpc('office_active_mandates') : none,
+    staffRole ? count(supa.from('mandates').select('id', head).eq('broker_id', me.id).eq('status', 'aktivny').is('anonymized_at', null)) : Promise.resolve(0),
+    staffRole ? supa.from('deal_commissions').select('gross, broker_amount').eq('broker_id', me.id).gte('closed_at', prev.from).lt('closed_at', prev.to) : none,
+    staffRole ? supa.rpc('broker_ranking', { p_metric: rankTab, p_days: RANKING_DAYS }) : none,
   ]);
+  const cards = defs.map((d, i) => ({ label: d.label, value: values[i]!, href: d.href }));
+
+  // Pás aktivity z reálnych údajov.
   const ticker: TickerItem[] = [
     ...((vals.data ?? []) as { id: string; property_type: string | null; city_slug: string | null; area_m2: number | null; created_at: string }[]).map((v): TickerItem => ({
       id: `v${v.id}`, kind: 'lead', date: v.created_at,
@@ -84,78 +115,45 @@ export default async function CrmHome({ searchParams }: { searchParams: Promise<
   if (me.role === 'broker') actions.push({ href: '/crm/ocenenia/', label: 'Moje ocenenia', icon: <ClipboardList className="size-5" /> });
   if (me.role === 'admin') actions.push({ href: '/crm/pridelenie/', label: 'Na pridelenie', icon: <ClipboardList className="size-5" /> });
 
-  // Maklér: čo je dnes na rade a (kým nie je hotové) tri kroky k prvému úžitku.
-  const isBroker = me.role === 'broker';
-  const today = todayBratislava();
-  const [dueTasks, openDeadlines, nClients, nMandates, nTasks, hiddenCookie] = isBroker
-    ? await Promise.all([
-        supa.from('crm_tasks').select('id, title, due_date', { count: 'exact' }).eq('owner_id', me.id).is('done_at', null).not('due_date', 'is', null).lte('due_date', today).order('due_date').limit(5),
-        loadOpenDeadlines(supa, me.id, addDaysIso(today, 4)),
-        count(supa.from('clients').select('id', head).eq('owner_id', me.id).is('anonymized_at', null)),
-        count(supa.from('mandates').select('id', head)),
-        count(supa.from('crm_tasks').select('id', head).eq('owner_id', me.id)),
-        cookies().then((c) => c.get(START_HIDDEN_COOKIE)?.value === '1'),
-      ])
-    : [null, [], 0, 0, 0, true] as const;
   const dueList = ((dueTasks?.data ?? []) as { id: string; title: string; due_date: string }[]);
-  const dueCount = dueTasks?.count ?? 0;
+  const dueCount = (dueTasks as { count?: number | null } | null)?.count ?? 0;
   const urgent = urgentCount([...openDeadlines], today);
-  // Klienti bez kontaktu 21+ dní (poznámka alebo úloha), bez otvorenej úlohy; najviac 200 najstarších klientov makléra.
+
+  // Druhé a posledné kolo: poznámky a úlohy klientov (podľa ich id) a podpísané adresy fotiek rebríčka (podľa jeho riadkov).
+  const ranking = ((rankRes?.data ?? []) as RankingRow[]);
+  const photoPaths = ranking.map((r) => r.photo_path).filter((x): x is string => Boolean(x));
+  const staleClientRows = (nClients > 0 ? ((staleRows?.data ?? []) as StaleClient[]) : []);
+  const staleIds = staleClientRows.map((x) => x.id);
+  const [staleTouches, photoUrls] = await Promise.all([
+    staleIds.length > 0
+      ? Promise.all([
+          supa.from('client_notes').select('client_id, created_at').in('client_id', staleIds).gte('created_at', staleCutoff),
+          supa.from('crm_tasks').select('client_id, created_at, done_at').in('client_id', staleIds).or(`done_at.is.null,created_at.gte.${staleCutoff},done_at.gte.${staleCutoff}`),
+        ])
+      : Promise.resolve(null),
+    photoPaths.length ? signedUrls(STAFF_PHOTO_BUCKET, photoPaths) : Promise.resolve(new Map<string, string>()),
+  ]);
   let stale: ReturnType<typeof staleClients> = [];
-  if (isBroker && nClients > 0) {
-    const cutoff = addDaysIso(today, -STALE_DAYS);
-    const { data: cl } = await supa.from('clients').select('id, full_name, created_at').eq('owner_id', me.id).is('anonymized_at', null).lte('created_at', cutoff + 'T23:59:59Z').order('created_at').limit(200);
-    const clients = (cl ?? []) as StaleClient[];
-    if (clients.length > 0) {
-      const ids = clients.map((x) => x.id);
-      const [notes, tasks] = await Promise.all([
-        supa.from('client_notes').select('client_id, created_at').in('client_id', ids).gte('created_at', cutoff),
-        supa.from('crm_tasks').select('client_id, created_at, done_at').in('client_id', ids).or(`done_at.is.null,created_at.gte.${cutoff},done_at.gte.${cutoff}`),
-      ]);
-      const touches: StaleTouch[] = [
-        ...((notes.data ?? []) as { client_id: string; created_at: string }[]).map((n) => ({ client_id: n.client_id, at: n.created_at })),
-        ...((tasks.data ?? []) as { client_id: string; created_at: string; done_at: string | null }[]).map((t) => ({ client_id: t.client_id, at: t.done_at ?? t.created_at })),
-      ];
-      const open = new Set(((tasks.data ?? []) as { client_id: string; done_at: string | null }[]).filter((t) => !t.done_at).map((t) => t.client_id));
-      stale = staleClients(clients, touches, open, today);
-    }
+  if (staleTouches) {
+    const [notes, tasks] = staleTouches;
+    const touches: StaleTouch[] = [
+      ...((notes.data ?? []) as { client_id: string; created_at: string }[]).map((n) => ({ client_id: n.client_id, at: n.created_at })),
+      ...((tasks.data ?? []) as { client_id: string; created_at: string; done_at: string | null }[]).map((t) => ({ client_id: t.client_id, at: t.done_at ?? t.created_at })),
+    ];
+    const open = new Set(((tasks.data ?? []) as { client_id: string; done_at: string | null }[]).filter((t) => !t.done_at).map((t) => t.client_id));
+    stale = staleClients(staleClientRows, touches, open, today);
   }
-  // Obchody makléra, ktoré stoja v jednom kroku 14+ dní.
-  const stalled = isBroker
-    ? stalledDeals(((await supa.from('mandates').select('id, title, deal_step_at, updated_at').eq('broker_id', me.id).eq('status', 'aktivny').limit(200)).data ?? []) as { id: string; title: string; deal_step_at: string | null; updated_at: string }[], new Date())
-    : [];
-  // Nové dopyty pridelené maklérovi za posledné 3 dni (čakajú na prvý kontakt).
-  const freshLeads = isBroker
-    ? (((await supa.from('valuations').select('id, assigned_at, client:clients(full_name)').eq('assigned_to', me.id).eq('status', 'pridelene').gte('assigned_at', new Date(Date.now() - 3 * 86_400_000).toISOString()).order('assigned_at', { ascending: false }).limit(3)).data ?? []) as unknown as { id: string; assigned_at: string; client: { full_name: string } | { full_name: string }[] | null }[])
-    : [];
+  const stalled = isBroker ? stalledDeals(((stalledRows?.data ?? []) as { id: string; title: string; deal_step_at: string | null; updated_at: string }[]), new Date()) : [];
+  const freshLeads = isBroker ? ((freshRows?.data ?? []) as unknown as { id: string; assigned_at: string; client: { full_name: string } | { full_name: string }[] | null }[]) : [];
   const primaryRows = Math.min(dueList.length, 3) + (dueCount > 3 ? 1 : 0) + (urgent > 0 ? 1 : 0) + Math.min(freshLeads.length, 2);
   const secondary = [
     ...stalled.map((d) => ({ key: `d${d.id}`, href: `/crm/nabory/${d.id}/`, text: `Obchod stojí: ${d.title}`, hint: `${d.days} dní v kroku` })),
     ...stale.map((r) => ({ key: `c${r.id}`, href: `/crm/klienti/${r.id}/`, text: `Ozvať sa: ${r.full_name}`, hint: staleLabel(r.days) })),
   ].slice(0, Math.max(2, 7 - primaryRows));
   const steps = startSteps({ clients: nClients, mandates: nMandates, tasks: nTasks });
-  // Narodeniny kolegov a vlastných klientov (upcoming_birthdays, 0064), karta pozície (career_status, 0065), meniny a počet nehnuteľností (0067).
-  // Chyba (migrácia ešte nebeží) kartu len skryje.
-  const staffRole = me.role === 'broker' || me.role === 'admin';
-  const BDAY_DAYS = 14;
-  const tomorrow = addDaysIso(today, 1);
-  const prev = previousMonthRange(today);
-  const [bdayRes, careerRes, totalRes, mineCount, prodRes, rankRes] = staffRole
-    ? await Promise.all([
-        supa.rpc('upcoming_birthdays', { p_days: BDAY_DAYS }),
-        staffRole ? supa.rpc('career_status', { p_staff: me.id }) : Promise.resolve({ data: null }),
-        staffRole ? supa.rpc('office_active_mandates') : Promise.resolve({ data: null }),
-        staffRole ? count(supa.from('mandates').select('id', head).eq('broker_id', me.id).eq('status', 'aktivny').is('anonymized_at', null)) : Promise.resolve(0),
-        staffRole ? supa.from('deal_commissions').select('gross, broker_amount').eq('broker_id', me.id).gte('closed_at', prev.from).lt('closed_at', prev.to) : Promise.resolve({ data: null }),
-        supa.rpc('broker_ranking', { p_metric: rankTab, p_days: RANKING_DAYS }),
-      ])
-    : [null, null, null, 0, null, null] as const;
   const birthdays = ((bdayRes?.data ?? []) as Birthday[]);
   const career = (((careerRes?.data ?? []) as CareerStatus[])[0]) ?? null;
   const nameDays = nameDayLine(nameDayFor(today), nameDayFor(tomorrow));
-  const ranking = ((rankRes?.data ?? []) as RankingRow[]);
-  const photoPaths = ranking.map((r) => r.photo_path).filter((x): x is string => Boolean(x));
-  const photoUrls = photoPaths.length ? await signedUrls(STAFF_PHOTO_BUCKET, photoPaths) : new Map<string, string>();
   const photos = new Map(ranking.filter((r) => r.photo_path && photoUrls.get(r.photo_path)).map((r) => [r.staff_id, photoUrls.get(r.photo_path!)!] as const));
   const prod = ((prodRes?.data ?? []) as { gross: number; broker_amount: number }[]);
   const prodGross = prod.reduce((a, r) => a + Number(r.gross), 0);
