@@ -1461,6 +1461,17 @@ export async function reportIssue(_prev: IssueState, data: FormData): Promise<Is
   return { ok: 'Ďakujeme, hlásenie sme dostali.' };
 }
 
+/** Admin označí pád (error_logs, 0080) ako vyriešený alebo ho vráti späť. */
+export async function resolveError(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  if (!UUID.test(id)) redirect(back('/crm/hlasenia/', { chyba: GENERIC }));
+  const { supa } = await requireStaff('admin');
+  const { error } = await supa.rpc('resolve_error', { p_id: id, p_resolved: text(data, 'resolved') === '1' });
+  if (error) redirect(back('/crm/hlasenia/', { chyba: friendlyError(error.message) }));
+  revalidatePath('/crm/hlasenia/');
+  redirect('/crm/hlasenia/');
+}
+
 /** Admin označí hlásenie ako vyriešené alebo ho vráti späť (resolve_issue, 0072). */
 export async function resolveIssue(data: FormData): Promise<void> {
   const id = text(data, 'id');
