@@ -26,7 +26,7 @@ const initial = (rows: FillerRow[]) => {
   return { val, src, cands };
 };
 
-export function ContractFiller({ id, doc, rows, sellers, today, voiceTitle }: { id: string; doc: DocKey; rows: FillerRow[]; sellers: number; today: string; voiceTitle: string }) {
+export function ContractFiller({ id, doc, rows, sellers, today, voiceTitle, auto }: { id: string; doc: DocKey; rows: FillerRow[]; sellers: number; today: string; voiceTitle: string; auto: { label: string; value: string; source: string }[] }) {
   const uid = useId();
   const init = useMemo(() => initial(rows), [rows]);
   const [val, setVal] = useState(init.val);
@@ -78,6 +78,19 @@ export function ContractFiller({ id, doc, rows, sellers, today, voiceTitle }: { 
       />
       {voiceMsg && <p role="status" className="rounded-xl bg-info-bg p-3">{voiceMsg}</p>}
 
+      <details className="rounded-xl border border-subtle p-3">
+        <summary className="min-h-11 cursor-pointer text-lg font-semibold">Čo Rozia doplní sama ({auto.length})</summary>
+        <dl className="mt-2 space-y-2">
+          {auto.map((a) => (
+            <div key={a.label}>
+              <dt className="text-base font-medium">{a.label} <span className="font-normal text-muted">({a.source})</span></dt>
+              <dd className="text-base">{a.value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-2 text-muted">Údaje klienta a vlastníkov opravíte v karte Strany náboru, údaje o nehnuteľnosti nahraním LV alebo v pracovnom liste.</p>
+      </details>
+
       <form method="post" action={`/crm/nabory/${id}/zmluvy/vytvorit/`} className="space-y-5">
         <input type="hidden" name="doc" value={doc} />
         <input type="hidden" name="sellers" value={sellers} />
@@ -114,12 +127,14 @@ export function ContractFiller({ id, doc, rows, sellers, today, voiceTitle }: { 
                         <option value="">— nevybrané (ostane bodkované) —</option>
                         {def.options!.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
                       </select>
+                    ) : (def.max ?? 0) > 200 ? (
+                      <textarea id={fid} name={`f_${k}`} value={val[k] ?? ''} onChange={(e) => edit(k, e.target.value)} rows={4} maxLength={def.max} data-voice={s === 'hlas' ? '1' : undefined} className={inputStyles} />
                     ) : (
                       <input
                         id={fid} name={`f_${k}`} value={val[k] ?? ''} onChange={(e) => edit(k, e.target.value)}
                         type={def.kind === 'date' ? 'date' : def.kind === 'time' ? 'time' : 'text'}
                         inputMode={def.kind === 'money' || def.kind === 'number' ? 'decimal' : def.kind === 'int' ? 'numeric' : undefined}
-                        placeholder={def.placeholder} maxLength={def.kind === 'text' ? 200 : 40}
+                        placeholder={def.placeholder} maxLength={def.kind === 'text' ? (def.max ?? 200) : 40}
                         autoComplete="off" data-voice={s === 'hlas' ? '1' : undefined} className={inputStyles}
                       />
                     )}

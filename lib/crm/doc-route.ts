@@ -117,6 +117,9 @@ export async function generate(request: Request, id: string, mode: 'rezervacia' 
   // Výmera z formulára (po vyriešení konfliktu náboru a pracovného listu) má prednosť.
   const areaForm = FD ? parseEuro(fd('area')) : null;
   if (areaForm != null) { mandate.areaM2 = areaForm; if (ws) ws.area = areaForm; }
+  // Poschodie bytu vybrané pri rozpore LV a pracovného listu.
+  const floorForm = FD ? fd('floor') : null;
+  if (floorForm) { if (lv?.units[0]) lv.units[0].floor = floorForm; if (ws) ws.floor = floorForm; }
 
   let out: { bytes: Uint8Array; filled: string[]; warnings: string[] };
   try {

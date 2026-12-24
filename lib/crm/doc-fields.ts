@@ -18,7 +18,7 @@ export function skDate(v: string | null | undefined): string | null {
   if (!mm) return null;
   const [y, mo, dd] = [Number(mm[1]), Number(mm[2]), Number(mm[3])];
   const dt = new Date(Date.UTC(y, mo - 1, dd));
-  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== dd || y < 2000 || y > 2100) return null;
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== dd || y < 1900 || y > 2100) return null;
   return `${dd}. ${mo}. ${y}`;
 }
 
@@ -35,6 +35,8 @@ export const isDocKey = (v: unknown): v is DocKey => typeof v === 'string' && (D
 export type FieldKind = 'text' | 'date' | 'money' | 'number' | 'int' | 'time' | 'choice';
 export interface FieldDef {
   key: string;
+  /** Najväčšia dĺžka textu (predvolene 200; ťarchy a poznámky majú viac). */
+  max?: number;
   label: string;
   kind: FieldKind;
   group: string;
@@ -51,6 +53,7 @@ export interface FieldDef {
 export interface Cand { value: string; source: Source }
 export interface Row { def: FieldDef; cands: Cand[] }
 
+export const LONG = 4000;
 const PAYMENT = [{ v: 'uschova', l: 'Do úschovy (advokát, notár, banka)' }, { v: 'ucet', l: 'Priamo na účet predávajúceho' }, { v: 'uver', l: 'Z úveru (hypotéka)' }];
 const FEE = [{ v: 'kupujuci', l: 'Kupujúci' }, { v: 'predavajuci', l: 'Predávajúci' }, { v: 'polovica', l: 'Polovicu každý' }];
 const FILING = [{ v: 'kupujuci', l: 'Kupujúci' }, { v: 'predavajuci', l: 'Predávajúci' }, { v: 'spolocne', l: 'Spoločne' }];
@@ -85,6 +88,7 @@ export function fieldsFor(doc: DocKey, o: { sellerCount?: number; sellerNames?: 
     case 'kupna': return [
       ...SIGN(),
       m('price', 'Kúpna cena (EUR)', 'Cena a úhrada', { voice: true }),
+      ...(o.kind === 'byt' ? [t('floor', 'Poschodie bytu', 'Cena a úhrada', { hint: 'Ak sa LV a pracovný list líšia, vyberte správne.' })] : []),
       { key: 'area', label: 'Výmera (m²)', kind: 'number', group: 'Cena a úhrada', hint: 'Do zmluvy ide výmera z LV, ak ju LV obsahuje.' },
       m('deposit', 'Záloha zaplatená podľa rezervačnej dohody (EUR)', 'Cena a úhrada', { voice: true }),
       d('reservation_date', 'Dátum rezervačnej dohody', 'Cena a úhrada', { voice: true }),
@@ -104,7 +108,7 @@ export function fieldsFor(doc: DocKey, o: { sellerCount?: number; sellerNames?: 
       n('filing_days', 'Lehota na podanie návrhu na vklad (dni)', 'Vklad a odovzdanie', { voice: true }),
       n('handover_days', 'Odovzdanie nehnuteľnosti do (dni)', 'Vklad a odovzdanie', { voice: true }),
       n('copies', 'Počet rovnopisov', 'Vklad a odovzdanie'),
-      { key: 'encumbrances', label: 'Ťarchy na nehnuteľnosti (časť C LV)', kind: 'text', group: 'Ťarchy', voice: true, hint: 'Napíšte „žiadne“, ak LV nemá žiadne ťarchy.' },
+      { key: 'encumbrances', label: 'Ťarchy na nehnuteľnosti (časť C LV)', kind: 'text', max: LONG, group: 'Ťarchy', voice: true, hint: 'Napíšte „žiadne“, ak LV nemá žiadne ťarchy.' },
       ...sellerFields(sc, sn, false),
       t('buyer_name', 'Meno a priezvisko', 'Kupujúci', { voice: true }),
       d('buyer_birth', 'Dátum narodenia', 'Kupujúci', { voice: true }),
@@ -118,6 +122,7 @@ export function fieldsFor(doc: DocKey, o: { sellerCount?: number; sellerNames?: 
     case 'najom': return [
       ...SIGN(),
       m('rent', 'Nájomné mesačne (EUR)', 'Nájom', { voice: true }),
+      ...(o.kind === 'byt' ? [t('floor', 'Poschodie bytu', 'Nájom', { hint: 'Ak sa LV a pracovný list líšia, vyberte správne.' })] : []),
       m('services', 'Preddavok na služby mesačne (EUR)', 'Nájom', { voice: true }),
       m('deposit', 'Zábezpeka (EUR)', 'Nájom', { voice: true }),
       d('start', 'Nájom od', 'Nájom', { voice: true }),
@@ -128,7 +133,7 @@ export function fieldsFor(doc: DocKey, o: { sellerCount?: number; sellerNames?: 
       n('notice_months', 'Výpovedná doba (mesiace)', 'Nájom', { voice: true }),
       c('smoking', 'Fajčenie v byte', 'Nájom', [{ v: 'zakazane', l: 'Zakázané' }, { v: 'dovolene', l: 'Dovolené' }], { voice: true }),
       n('copies', 'Počet rovnopisov', 'Nájom'),
-      { key: 'encumbrances', label: 'Ťarchy a práva tretích osôb (časť C LV)', kind: 'text', group: 'Ťarchy', voice: true, hint: 'Napíšte „žiadne“, ak LV nemá žiadne ťarchy.' },
+      { key: 'encumbrances', label: 'Ťarchy a práva tretích osôb (časť C LV)', kind: 'text', max: LONG, group: 'Ťarchy', voice: true, hint: 'Napíšte „žiadne“, ak LV nemá žiadne ťarchy.' },
       ...sellerFields(sc, sn, true),
       t('tenant_name', 'Meno a priezvisko', 'Nájomca', { voice: true }),
       d('tenant_birth', 'Dátum narodenia', 'Nájomca', { voice: true }),
@@ -179,6 +184,8 @@ function agentFields(): FieldDef[] {
   return [
     t('agent_name', 'Meno a priezvisko', 'Splnomocnenec', { voice: true }),
     d('agent_birth', 'Dátum narodenia', 'Splnomocnenec', { voice: true }),
+    t('agent_rc', 'Rodné číslo', 'Splnomocnenec', { sensitive: true, hint: 'Len do Wordu, Rozia ho neukladá.' }),
+    t('agent_citizenship', 'Štátna príslušnosť', 'Splnomocnenec', { voice: true, placeholder: 'slovenská' }),
     t('agent_address', 'Trvalý pobyt', 'Splnomocnenec', { voice: true }),
     t('agent_doc', 'Druh a číslo dokladu totožnosti', 'Splnomocnenec', { sensitive: true, hint: 'Len do Wordu, Rozia ho neukladá.' }),
   ];
@@ -196,6 +203,9 @@ export interface FieldCtx {
   salePrice: number | null;
   areaMandate: number | null;
   areaWorksheet: number | null;
+  /** Poschodie bytu z LV a z pracovného listu (rozpor sa nerieši potichu). */
+  floorLv?: string | null;
+  floorWorksheet?: string | null;
   lv: StoredLv | null;
   /** Termín podpisu kúpnej zmluvy z obchodu (ISO), ak je zadaný. */
   contractDue: string | null;
@@ -224,7 +234,7 @@ export function collectCands(ctx: FieldCtx): Record<string, Cand[]> {
   const muni = lv?.municipality ? locativeSk(titleCase(lv.municipality)) : null;
   const place = muni ?? (ctx.brokerCity ? locativeSk(ctx.brokerCity) : null);
   put('sign_place', place, muni ? 'lv' : 'kancelaria');
-  const due = ctx.contractDue && skDate(ctx.contractDue) ? ctx.contractDue : null;
+  const due = ctx.doc === 'kupna' && ctx.contractDue && skDate(ctx.contractDue) ? ctx.contractDue : null;
   put('sign_date', due ?? ctx.todayIso, due ? 'obchod' : 'predvolene');
   if (ctx.doc === 'obhliadka') put('view_date', ctx.todayIso, 'predvolene');
   if (ctx.doc === 'kupna' || ctx.doc === 'najom') {
@@ -232,11 +242,14 @@ export function collectCands(ctx: FieldCtx): Record<string, Cand[]> {
     if (ctx.doc === 'kupna') put('price', num(ctx.salePrice), 'obchod');
     put('area', num(ctx.areaMandate), 'nabor');
     put('area', num(ctx.areaWorksheet), 'pracovny-list');
+    put('floor', ctx.floorLv, 'lv');
+    put('floor', ctx.floorWorksheet, 'pracovny-list');
     // Ťarchy z časti C LV: uložené len pri novších LV (migrácia 0083). Prázdny zoznam = „nič sme nenašli“, nie istota.
     const enc = lv?.encumbrances;
     if (enc) put('encumbrances', enc.length ? enc.join('; ') : 'žiadne', 'lv');
   }
-  if (ctx.doc === 'kupna') put('payment', 'uschova', 'predvolene');
+  if (ctx.doc === 'kupna') { put('payment', 'uschova', 'predvolene'); put('copies', '4', 'predvolene'); }
+  if (ctx.doc === 'najom') put('copies', '2', 'predvolene');
   if (ctx.doc === 'kupna') put('fee', 'kupujuci', 'predvolene');
   if (ctx.doc === 'najom') put('smoking', 'zakazane', 'predvolene');
   return out;
@@ -268,7 +281,7 @@ export function sanitizeVoiceFields(doc: DocKey, raw: unknown, o: Parameters<typ
   const out: Record<string, string> = {};
   for (const f of fieldsFor(doc, o)) {
     if (!f.voice || f.sensitive || !(f.key in src)) continue;
-    const s = cl(src[f.key], f.kind === 'text' ? 200 : 40);
+    const s = cl(src[f.key], f.kind === 'text' ? (f.max ?? 200) : 40);
     if (!s || /\d{6}\s*\/\s*\d{3,4}/.test(s) || /\d(?:[\s.-]?\d){8,}/.test(s)) continue;
     switch (f.kind) {
       case 'date': if (ISO.test(s) && skDate(s)) out[f.key] = s; break;
@@ -290,7 +303,7 @@ export const FIELD_PREFIX = 'f_';
 export function readFormFields(doc: DocKey, get: (name: string) => string | null, o: Parameters<typeof fieldsFor>[1] = {}): Record<string, string> {
   const defs = fieldsFor(doc, o);
   const raw: Record<string, string> = {};
-  for (const f of defs) raw[f.key] = cl(get(`${FIELD_PREFIX}${f.key}`), f.kind === 'text' ? 200 : 60);
+  for (const f of defs) raw[f.key] = cl(get(`${FIELD_PREFIX}${f.key}`), f.kind === 'text' ? (f.max ?? 200) : 60);
   const out: Record<string, string> = {};
   for (const f of defs) {
     if (f.when && !f.when.in.includes(raw[f.when.key] ?? '')) continue;

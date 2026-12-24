@@ -46,5 +46,5 @@ export function generatorDocs(transaction: string, kind: PropertyKind | null): G
 
 /** Súhrn z kontroly: koľko údajov Rozia doplnila a čo ostáva ručne (pre kartu dokumentu). */
 export function readinessText(filled: string[], manual: string[]): string {
-  return manual.length ? `Rozia doplní ${filled.length} údajov. Chýba: ${manual.join(', ')}.` : `Rozia doplní všetky údaje (${filled.length}).`;
+  return manual.length ? `Rozia doplní ${filled.length} údajov. Chýba ${manual.length}: ${manual.slice(0, 3).join(', ')}${manual.length > 3 ? ` a ďalších ${manual.length - 3}` : ''}.` : `Rozia doplní všetky údaje (${filled.length}).`;
 }

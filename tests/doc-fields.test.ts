@@ -155,3 +155,38 @@ describe('ťarchy v LV a migrácia 0083', () => {
     expect(sql).toContain("'ownerCount'");
   });
 });
+
+describe('nálezy zo skúšky na stagingu', () => {
+  const g = (m: Record<string, string>) => (n: string) => m[n] ?? null;
+  it('dátum narodenia pred rokom 2000 sa neprehodí (kupujúci, nájomca, hlas)', () => {
+    expect(readFormFields('kupna', g({ f_buyer_birth: '1985-05-05' }), { sellerCount: 1 }).buyer_birth).toBe('5. 5. 1985');
+    expect(readFormFields('najom', g({ f_tenant_birth: '1962-01-31' }), { sellerCount: 1 }).tenant_birth).toBe('31. 1. 1962');
+    expect(sanitizeVoiceFields('kupna', { buyer_birth: '1985-05-05' }).buyer_birth).toBe('1985-05-05');
+  });
+  it('dlhé ťarchy sa neusekávajú na 200 znakoch', () => {
+    const enc = Array.from({ length: 6 }, (_, i) => `Záložné právo č. ${i + 1} v prospech Banky ${'X'.repeat(80)}`).join('; ');
+    expect(enc.length).toBeGreaterThan(400);
+    expect(readFormFields('kupna', g({ f_encumbrances: enc }), { sellerCount: 1 }).encumbrances).toBe(enc);
+    expect(sanitizeVoiceFields('kupna', { encumbrances: enc }).encumbrances).toBe(enc);
+  });
+  it('poschodie: rozpor LV a pracovného listu sa nerieši potichu', () => {
+    const rows = buildRows(ctx({ kind: 'byt', floorLv: '1', floorWorksheet: '2' }));
+    const fl = rows.find((r) => r.def.key === 'floor')!;
+    expect(isConflict(fl)).toBe(true);
+    expect(fl.cands.map((c) => c.source)).toEqual(['lv', 'pracovny-list']);
+    expect(isConflict(buildRows(ctx({ kind: 'byt', floorLv: '2', floorWorksheet: '2' })).find((r) => r.def.key === 'floor')!)).toBe(false);
+  });
+  it('termín kúpnej zmluvy z obchodu sa nepoužije ako dátum podpisu iných dokumentov', () => {
+    for (const doc of ['obhliadka', 'plnomocenstvo-energie', 'plnomocenstvo-prevod', 'upi', 'najom'] as const)
+      expect(collectCands(ctx({ doc, contractDue: '2027-02-15' })).sign_date).toEqual([{ value: '2026-12-24', source: 'predvolene' }]);
+    expect(collectCands(ctx({ doc: 'kupna', contractDue: '2027-02-15' })).sign_date).toEqual([{ value: '2027-02-15', source: 'obchod' }]);
+  });
+  it('splnomocnenec má rodné číslo (citlivé) a štátnu príslušnosť, rovnopisy majú predvolenú hodnotu', () => {
+    const keys = fieldsFor('plnomocenstvo-prevod', { sellerCount: 1 }).map((f) => f.key);
+    expect(keys).toEqual(expect.arrayContaining(['agent_rc', 'agent_citizenship']));
+    expect(fieldsFor('plnomocenstvo-prevod').find((f) => f.key === 'agent_rc')!.sensitive).toBe(true);
+    expect(collectCands(ctx()).copies).toEqual([{ value: '4', source: 'predvolene' }]);
+    const e = extraBlocks({ doc: 'plnomocenstvo-prevod', kind: 'byt', seller: P('Eva Vzorová'), lv: byt, mandate: { lvNo: null, parcelNo: null, areaM2: null }, address: null, signPlace: null, signDate: null, fields: { agent_name: 'Ján K', agent_rc: '850302/0001', agent_citizenship: 'slovenská' } });
+    expect(text(e.blocks)).toContain('850302/0001');
+  });
+});
