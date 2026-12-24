@@ -6,6 +6,9 @@
 import { createHash } from 'node:crypto';
 import type { CalDeadline, CalTask } from './calendar';
 
+/** Udalosť z crm_events (0077) v tvare pre zápis do Google: len názov a dátum/čas, nikdy poznámka. */
+export interface SyncEvent { id: string; title: string; start_date: string; end_date: string; start_time: string | null; end_time: string | null }
+
 export const GOOGLE_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
 export const GOOGLE_CALLBACK_PATH = '/api/google/callback';
 const TZ = 'Europe/Bratislava';
@@ -19,7 +22,7 @@ export function googleAuthUrl(clientId: string, redirectUri: string, state: stri
   return `https://accounts.google.com/o/oauth2/v2/auth?${p.toString()}`;
 }
 
-export type SourceKind = 'task' | 'deadline';
+export type SourceKind = 'task' | 'deadline' | 'event';
 export interface GoogleEventBody {
   summary: string;
   start: { date: string } | { dateTime: string; timeZone: string };
@@ -43,10 +46,19 @@ export function eventBody(title: string, date: string, time: string | null): Goo
   return { ...base, start: { dateTime: `${date}T${t}:00`, timeZone: TZ }, end: { dateTime: `${date}T${plusHour(t)}:00`, timeZone: TZ } };
 }
 
+/** Viacdňová udalosť: celodenná končí nasledujúci deň po poslednom dni; s časom končí v `end_time` (alebo o hodinu neskôr) posledný deň. */
+export function spanBody(e: SyncEvent): GoogleEventBody {
+  const base = { summary: e.title.slice(0, 200), extendedProperties: { private: { rozia: '1' } } };
+  if (!e.start_time) return { ...base, start: { date: e.start_date }, end: { date: nextDay(e.end_date) } };
+  const st = e.start_time.slice(0, 5);
+  const en = e.end_time ? e.end_time.slice(0, 5) : e.end_date === e.start_date ? plusHour(st) : st;
+  return { ...base, start: { dateTime: `${e.start_date}T${st}:00`, timeZone: TZ }, end: { dateTime: `${e.end_date}T${en}:00`, timeZone: TZ } };
+}
+
 const hashOf = (b: GoogleEventBody): string => createHash('sha256').update(JSON.stringify(b)).digest('hex').slice(0, 32);
 
-/** Čo má byť v Google kalendári: nesplnené úlohy s termínom a termíny aktívnych náborov. */
-export function desiredEvents(tasks: CalTask[], deadlines: CalDeadline[]): Map<string, DesiredEvent> {
+/** Čo má byť v Google kalendári: nesplnené úlohy s termínom, termíny aktívnych náborov a vlastné udalosti makléra. */
+export function desiredEvents(tasks: CalTask[], deadlines: CalDeadline[], events: SyncEvent[] = []): Map<string, DesiredEvent> {
   const out = new Map<string, DesiredEvent>();
   for (const t of tasks) {
     if (!t.due_date || t.done_at) continue;
@@ -56,6 +68,10 @@ export function desiredEvents(tasks: CalTask[], deadlines: CalDeadline[]): Map<s
   for (const d of deadlines) {
     const body = eventBody(d.title, d.due_date, null);
     out.set(`deadline:${d.id}`, { kind: 'deadline', id: d.id, hash: hashOf(body), body });
+  }
+  for (const e of events) {
+    const body = spanBody(e);
+    out.set(`event:${e.id}`, { kind: 'event', id: e.id, hash: hashOf(body), body });
   }
   return out;
 }

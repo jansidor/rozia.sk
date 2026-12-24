@@ -1,5 +1,5 @@
--- Testy k migrácii 0079 (pobočky: kontakty a save_branch). Spúšťa sa PO 0079. Beží v transakcii a vráti sa (ROLLBACK).
--- Úspech = výsledok "VŠETKY TESTY 0079 PRESLI". Dáta sú vymyslené.
+-- Testy k migrácii 0078 (udalosti Kalendára v odbere .ics a v zápise do Google). Spúšťa sa PO 0078. Beží v transakcii a vráti sa (ROLLBACK).
+-- Úspech = výsledok "VŠETKY TESTY 0078 PRESLI". Dáta sú vymyslené.
 begin;
 
 create function pg_temp.login(p_uid uuid, p_role text default 'authenticated') returns void language plpgsql as $$
@@ -10,41 +10,44 @@ begin
 end $$;
 
 insert into auth.users (id, email) values
-  ('00000000-0000-0000-0000-00000000dd01', 'b1@t59'), ('00000000-0000-0000-0000-00000000dd02', 'a1@t59');
+  ('00000000-0000-0000-0000-00000000dd01', 'b1@t59'), ('00000000-0000-0000-0000-00000000dd02', 'b2@t59');
 insert into branches (id, name, city) values ('00000000-0000-0000-0000-0000000df059', 'T59-Ružomberok', 'Ružomberok');
 insert into staff (id, branch_id, role, full_name, email, active) values
   ('00000000-0000-0000-0000-00000000dd01', '00000000-0000-0000-0000-0000000df059', 'broker', 'Maklér 1', 'b1@t59', true),
-  ('00000000-0000-0000-0000-00000000dd02', '00000000-0000-0000-0000-0000000df059', 'admin', 'Admin 1', 'a1@t59', true);
+  ('00000000-0000-0000-0000-00000000dd02', '00000000-0000-0000-0000-0000000df059', 'broker', 'Maklér 2', 'b2@t59', true);
 
 do $$
 declare
   b1 constant uuid := '00000000-0000-0000-0000-00000000dd01';
-  a1 constant uuid := '00000000-0000-0000-0000-00000000dd02';
-  bid uuid; n int; failed boolean; r record;
+  b2 constant uuid := '00000000-0000-0000-0000-00000000dd02';
+  tok text; n int; failed boolean;
 begin
   perform pg_temp.login(b1);
-  failed := false;
-  begin perform save_branch(null, 'T59-Nová', 'Žilina', null, null, null, null); exception when others then failed := true; end;
-  assert failed, 'A1 maklér pobočku nepridá';
-  select count(*) into n from branches where id = '00000000-0000-0000-0000-0000000df059'; assert n = 1, 'A2 maklér pobočky číta';
+  perform save_crm_event(null, 'Moja súkromná', 'private', current_date + 1, current_date + 1, '09:00', null, 'tajná poznámka');
+  perform save_crm_event(null, 'Moja pracovná', 'work', current_date + 2, current_date + 3);
+  tok := enable_calendar_feed();
+  perform pg_temp.login(b2);
+  perform save_crm_event(null, 'Cudzia pracovná', 'work', current_date + 2, current_date + 2);
 
-  perform pg_temp.login(a1);
-  bid := save_branch(null, ' T59-Nová ', 'Žilina', 'Hlavná 1', '01001', '0900 000 000', 'z@t59.test');
-  select * into r from branches where id = bid;
-  assert r.name = 'T59-Nová' and r.street = 'Hlavná 1' and r.active, 'B1 pobočka sa uloží (orezaný názov)';
-  perform save_branch(bid, 'T59-Nová', 'Žilina', '', '', '', '');
-  select * into r from branches where id = bid; assert r.street is null and r.phone is null, 'B2 prázdne polia sa vymažú';
   failed := false;
-  begin perform save_branch(null, 'T59-Nová', 'Žilina', null, null, null, null); exception when others then failed := true; end;
-  assert failed, 'B3 duplicitný názov nejde';
+  begin perform calendar_feed_events(tok); exception when others then failed := true; end;
+  assert failed, 'A1 prihlásený nevolá funkciu odberu';
   failed := false;
-  begin perform save_branch(null, '  ', 'Žilina', null, null, null, null); exception when others then failed := true; end;
-  assert failed, 'B4 prázdny názov nejde';
-  failed := false;
-  begin perform save_branch(gen_random_uuid(), 'X', 'Y', null, null, null, null); exception when others then failed := true; end;
-  assert failed, 'B5 neexistujúca pobočka nejde';
-  select count(*) into n from audit_log where entity = 'branch' and entity_id = bid::text; assert n = 2, 'B6 zápis do auditu';
+  begin perform calendar_sync_events(b1); exception when others then failed := true; end;
+  assert failed, 'A2 prihlásený nevolá funkciu zápisu do Google';
 
-  raise notice 'VŠETKY TESTY 0079 PRESLI';
+  perform pg_temp.login(b1, 'service_role');
+  select count(*) into n from calendar_feed_events(tok); assert n = 2, 'B1 odber nesie len moje udalosti (aj súkromnú), nie cudziu';
+  select count(*) into n from calendar_feed_events(tok) where title = 'Cudzia pracovná'; assert n = 0, 'B2 cudzia udalosť nie je v odbere';
+  select count(*) into n from calendar_feed_events(repeat('0', 48)); assert n = 0, 'B3 neplatný kód nič nevráti';
+  select count(*) into n from calendar_sync_events(b1); assert n = 2, 'C1 zápis do Google nesie len udalosti makléra';
+  select count(*) into n from calendar_sync_events(b2); assert n = 1, 'C2 druhý maklér má len svoju';
+
+  insert into google_calendar_links (staff_id, enc_token) values (b1, repeat('x', 30));
+  insert into google_calendar_events (staff_id, source_kind, source_id, google_event_id, content_hash) values (b1, 'event', gen_random_uuid(), 'g1', 'h');
+  begin insert into google_calendar_events (staff_id, source_kind, source_id, google_event_id, content_hash) values (b1, 'zly', gen_random_uuid(), 'g2', 'h'); failed := false; exception when check_violation then failed := true; end;
+  assert failed, 'E1 druh zdroja je obmedzený na úlohu, termín a udalosť';
+
+  raise notice 'VŠETKY TESTY 0078 PRESLI';
 end $$;
 rollback;

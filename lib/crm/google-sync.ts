@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { CalTask } from './calendar';
 import { loadMyDeadlines } from './deadline-load';
 import {
-  accessToken, deleteEvent, desiredEvents, GoogleError, googleConfigured, insertEvent, patchEvent, planSync, type Mapped, type SourceKind,
+  accessToken, deleteEvent, desiredEvents, GoogleError, googleConfigured, insertEvent, patchEvent, planSync, type Mapped, type SourceKind, type SyncEvent,
 } from './google-calendar';
 import { openSecret } from './secret-box';
 
@@ -48,9 +48,12 @@ export async function syncStaff(db: SupabaseClient, staffId: string): Promise<Sy
 
     const { data: tasks } = await db.from('crm_tasks').select('id, title, note, due_date, due_time, done_at').eq('owner_id', staffId).is('done_at', null).not('due_date', 'is', null).limit(1000);
     const deadlines = await loadMyDeadlines(db, staffId);
+    const { data: ev, error: evError } = await db.rpc('calendar_sync_events', { p_staff: staffId });
+    // Kým migrácia 0078 nebeží, udalosti sa nesynchronizujú (úlohy a termíny áno), ale existujúce záznamy udalostí sa nezmažú.
+    const events = evError ? null : ((ev ?? []) as SyncEvent[]);
     const { data: rows } = await db.from('google_calendar_events').select('source_kind, source_id, google_event_id, content_hash').eq('staff_id', staffId).limit(5000);
-    const mapped: Mapped[] = (rows ?? []).map((r) => ({ kind: r.source_kind as SourceKind, id: r.source_id as string, googleId: r.google_event_id as string, hash: r.content_hash as string }));
-    const plan = planSync(desiredEvents((tasks ?? []) as CalTask[], deadlines), mapped);
+    const mapped: Mapped[] = (rows ?? []).filter((r) => events || r.source_kind !== 'event').map((r) => ({ kind: r.source_kind as SourceKind, id: r.source_id as string, googleId: r.google_event_id as string, hash: r.content_hash as string }));
+    const plan = planSync(desiredEvents((tasks ?? []) as CalTask[], deadlines, events ?? []), mapped);
 
     let budget = MAX_CALLS;
     const take = <T,>(l: T[]): T[] => { const part = l.slice(0, Math.max(0, budget)); budget -= part.length; return part; };
