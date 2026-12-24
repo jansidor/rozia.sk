@@ -5,7 +5,7 @@ import { AlertTriangle, CheckCircle2, FileUp, Loader2, RotateCcw } from 'lucide-
 import { MandateFields } from '@/components/mandate-fields';
 import { Button } from '@/components/ui/button';
 import { GuardedForm } from '@/components/guarded-form';
-import { MAX_LV_BYTES, htmlToText, mandateDraftFromLv, mergeLv, parseLvText, suggestPropertyType, sharesLabel, toStoredLv, toStoredOwners, unitKey, type LvData } from '@/lib/crm/lv';
+import { MAX_LV_BYTES, htmlToText, mandateDraftFromLv, mergeLv, parseLvText, suggestPropertyType, sharesLabel, toStoredLv, toStoredOwners, unitKey, givenNameFirst, storedOwnerName, type LvData } from '@/lib/crm/lv';
 
 type State =
   | { step: 'idle'; error?: string }
@@ -162,7 +162,7 @@ export function LvIntake({ type, transaction }: { type?: string | undefined; tra
         <MandateFields
           withLv
           onTypeChange={setPtype}
-          d={{ type: ptype, transaction, fullName: chosen?.name ?? '', address: draft.address, lvNo: draft.lvNo, parcelNo: draft.parcelNo, areaM2: draft.areaM2, lvNote: draft.note }}
+          d={{ type: ptype, transaction, fullName: chosen ? givenNameFirst(storedOwnerName(chosen)) : '', address: draft.address, lvNo: draft.lvNo, parcelNo: draft.parcelNo, areaM2: draft.areaM2, lvNote: draft.note }}
         />
         {lv.owners.length > 0 && (
           <fieldset className="rounded-xl border-2 border-subtle p-3">
