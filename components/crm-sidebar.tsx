@@ -156,7 +156,7 @@ export function CrmSidebar({ groups, account, action }: { groups: SidebarGroup[]
   return (
     <>
       {/* Mobil a tablet: horná lišta */}
-      <div className="on-dark sticky top-0 z-30 flex h-14 no-print items-center justify-between bg-green-950 px-4 lg:hidden">
+      <div className="on-dark sticky top-0 z-30 flex min-h-14 no-print items-center justify-between bg-green-950 px-4 pt-[env(safe-area-inset-top)] lg:hidden">
         <Brand />
         <div className="flex items-center gap-1">
           {action}
@@ -184,7 +184,7 @@ export function CrmSidebar({ groups, account, action }: { groups: SidebarGroup[]
         }
         aria-label="Bočný panel"
       >
-        <div className="flex h-16 shrink-0 items-center justify-between px-4">
+        <div className="flex min-h-16 shrink-0 items-center justify-between px-4 pt-[env(safe-area-inset-top)] lg:pt-0">
           <Brand />
           <button ref={closeButton} type="button" onClick={close} className="inline-flex size-11 items-center justify-center rounded-lg text-white hover:bg-white/10 lg:hidden" aria-label="Zavrieť menu">
             <X aria-hidden className="size-5" />
