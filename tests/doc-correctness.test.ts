@@ -240,3 +240,12 @@ describe('meno v zmluve o sprostredkovaní a izby', () => {
     expect([1, 2, 4, 5].map(roomsSk)).toEqual(['1 izba', '2 izby', '4 izby', '5 izieb']);
   });
 });
+
+describe('poradie mena z LV nie je isté', () => {
+  it('tri slová ostanú z LV a vyvolajú upozornenie', async () => {
+    const { nameOrderUnsure } = await import('../lib/crm/lv');
+    expect(nameOrderUnsure('Kováč Ján Peter')).toBe(true);
+    expect(nameOrderUnsure('Novák Ján')).toBe(false);
+    expect(nameOrderUnsure('Kováč Ján Peter r. Nováková')).toBe(true);
+  });
+});

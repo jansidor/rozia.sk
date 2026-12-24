@@ -11,7 +11,7 @@
 
 import { hasCityDistricts, isTown, locativeSk, signPlaceSk } from './sk-locative';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
-import { lvNoFor, lvIsSplit, type StoredLv } from './lv';
+import { lvNoFor, lvIsSplit, nameOrderUnsure, type StoredLv } from './lv';
 
 export type ContractPlace = 'mimo-priestorov' | 'v-priestoroch';
 export interface ContractVariant { transaction: 'predaj' | 'prenajom'; place: ContractPlace; exclusive: boolean }
@@ -579,6 +579,7 @@ export function fillContractXml(xml: string, d: ContractData): FillResult {
     if (missing.length) warnings.push(`V hlavičke chýbajú údaje sprostredkovateľa: ${missing.join(', ')}. Doplňte ich v Financie → Faktúry (vystavovateľ) alebo ručne.`);
   }
 
+  for (const c of d.coOwners ?? []) if (nameOrderUnsure(c.name)) { const n = c.name; warnings.push(`Meno spoluvlastníka „${n}“ má viac než dve slová, poradie priezviska a mena z LV nie je isté, ostalo ako na LV. Skontrolujte ho.`); }
   const muni = titleCase(d.lv?.municipality ?? null);
   const signPlace = signPlaceSk(d.signPlace, [muni, d.broker?.city]);
   if (d.signPlace && !signPlace) warnings.push(`Miesto podpisu „${d.signPlace}“ sme nevedeli dať do 6. pádu („V … dňa“). Doplňte ho ručne.`);

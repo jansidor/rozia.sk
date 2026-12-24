@@ -19,7 +19,7 @@ import {
   type ContractBroker,
 } from './contract';
 import { hasCityDistricts, signPlaceSk } from './sk-locative';
-import { lvIsSplit, lvNoFor, type StoredLv } from './lv';
+import { lvIsSplit, lvNoFor, nameOrderUnsure, type StoredLv } from './lv';
 
 export type ReservationModel = 'express' | 'trojdohoda';
 export type PropertyKind = 'byt' | 'dom' | 'pozemok' | 'stavba';
@@ -257,6 +257,7 @@ export function fillReservationXml(xml: string, d: ReservationData): FillResult 
   if (d.lv) warnings.push('Ťarchy (časť C listu vlastníctva) doplňte ručne do riadku „ŤARCHY“, systém ich neukladá. Ak žiadne nie sú, napíšte „bez tiarch“.');
   const muni = f.muni;
   const signPlace = signPlaceSk(d.signPlace, [muni, d.broker?.city]);
+  for (const c of d.coSellers ?? []) if (nameOrderUnsure(c.name)) { const n = c.name; warnings.push(`Meno spoluvlastníka „${n}“ má viac než dve slová, poradie priezviska a mena z LV nie je isté, ostalo ako na LV. Skontrolujte ho.`); }
   if (d.signPlace && !signPlace) warnings.push(`Miesto podpisu „${d.signPlace}“ sme nevedeli dať do 6. pádu („V … dňa“). Doplňte ho ručne.`);
   if (!d.seller.birthDate) warnings.push('Dátum narodenia predávajúceho nie je v nábore. Doplňte ho ručne spolu s rodným číslom (rodné číslo sa neukladá).');
   else warnings.push('Rodné číslo predávajúceho doplňte ručne (do systému sa neukladá).');

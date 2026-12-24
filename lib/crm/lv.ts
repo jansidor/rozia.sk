@@ -672,16 +672,20 @@ export interface StoredOwner {
 const BIRTH_SURNAME = /^r\.\s*\S/i;
 
 /**
- * Meno z LV je „Priezvisko Meno [r. Rodné]“; v zmluve sa píše „Meno Priezvisko“. Prvé slovo je priezvisko, ostatné krstné mená
- * („Kováč Ján Peter“ → „Ján Peter Kováč“). Firmy, obce, štát a mená s číslicami sa nemenia. Časť „r. …“ ostáva na konci.
+ * Meno z LV je „Priezvisko Meno [r. Rodné]“; v zmluve sa píše „Meno Priezvisko“. Obráti sa len tvar z dvoch slov (priezvisko a meno); pri troch a viac slovách nie je poradie isté, ostane z LV (pozri `nameOrderUnsure`). Firmy, obce, štát a mená s číslicami sa nemenia. Časť „r. …“ ostáva na konci.
  */
+export const nameOrderUnsure = (full: string): boolean => {
+  const base = full.replace(/\s+r\.\s+.+$/, '').trim();
+  return base.split(/\s+/).length > 2 && givenNameFirst(base) === base && !/\d|s\.\s?r\.\s?o|a\.\s?s\.|družstvo|fond|slovensk|obec|mesto|štát|republik|banka|nadácia|združenie|cirkev|farnosť/i.test(base);
+};
+
 export function givenNameFirst(full: string): string {
   const m = full.match(/^(.*?)(\s+r\.\s+.+)?$/);
   const base = (m?.[1] ?? full).trim();
   const tail = m?.[2] ?? '';
   const org = /\d|s\.\s?r\.\s?o|a\.\s?s\.|k\.\s?s\.|v\.\s?o\.\s?s|spol\.|[,;]|družstvo|fond|slovensk|obec|mesto|štát|republik|banka|nadácia|združenie|cirkev|farnosť|s\.\s?p\./i;
   const tokens = base.split(/\s+/);
-  if (tokens.length < 2 || tokens.length > 4 || org.test(base)) return full;
+  if (tokens.length !== 2 || org.test(base) || tokens.some((t) => /\.$/.test(t))) return full;
   return `${tokens.slice(1).join(' ')} ${tokens[0]}${tail}`;
 }
 

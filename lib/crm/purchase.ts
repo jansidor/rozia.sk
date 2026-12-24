@@ -13,7 +13,7 @@ import { strToU8, zipSync } from 'fflate';
 import { DEFAULT_BROKER, encode, floorOf, formatNumber, type ContractBroker } from './contract';
 import { eurWordsSk, facts, type Party, type PropertyKind } from './reservation';
 import { locativeSk, signPlaceSk } from './sk-locative';
-import { lvIsSplit, lvNoFor, ownerShareForKind, type StoredLv } from './lv';
+import { lvIsSplit, lvNoFor, nameOrderUnsure, ownerShareForKind, type StoredLv } from './lv';
 
 export const PURCHASE_CODE = /^kupna-zmluva-(byt|dom|pozemok|stavba)$/;
 export const purchaseTemplateCode = (kind: PropertyKind) => `kupna-zmluva-${kind}`;
@@ -77,6 +77,7 @@ export function purchaseBlocks(d: PurchaseData): PurchaseResult {
     const head = sellers.length > 1 ? `Predávajúci ${i + 1}` : 'Predávajúci';
     add('p', `${head}: ${v('meno predávajúceho', s.name)}${s.birthName ? `, rodený/á ${s.birthName}` : ''}, dátum narodenia: ${v('dátum narodenia predávajúceho', s.birthDate, SHORT)}, rodné číslo: ${DOTS}, štátna príslušnosť: ${SHORT}, rodinný stav: ${SHORT}, trvalý pobyt: ${v('adresa predávajúceho', s.address)}${s.email ? `, e-mail: ${s.email}` : ''}${s.phone ? `, tel. č.: ${s.phone}` : ''}`);
   });
+  if (sellers.slice(1).some((x) => nameOrderUnsure(x.name))) manual.push('poradie mena spoluvlastníka (viac než dve slová)');
   manual.push('rodné čísla', 'štátna príslušnosť a rodinný stav predávajúcich');
   add('p', sellers.length > 1 ? '(ďalej spoločne len „predávajúci“)' : '(ďalej len „predávajúci“)');
   add('p', `Kupujúci: meno a priezvisko: ${DOTS}, dátum narodenia: ${SHORT}, rodné číslo: ${DOTS}, štátna príslušnosť: ${SHORT}, rodinný stav: ${SHORT}, trvalý pobyt: ${DOTS}, e-mail: ${DOTS}, tel. č.: ${SHORT}`);

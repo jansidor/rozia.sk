@@ -524,7 +524,10 @@ describe('LV: meno a adresa vlastníka pre zmluvy (vymyslené údaje)', () => {
     const { givenNameFirst } = await import('../lib/crm/lv');
     expect(givenNameFirst('Novák Ján')).toBe('Ján Novák');
     expect(givenNameFirst('Vzorová Mária r. Nováková')).toBe('Mária Vzorová r. Nováková');
-    expect(givenNameFirst('Kováč Ján Peter')).toBe('Ján Peter Kováč');
+    expect(givenNameFirst('Kováč Ján Peter')).toBe('Kováč Ján Peter');
+    expect(givenNameFirst('NajBývanie s.r.o.')).toBe('NajBývanie s.r.o.');
+    expect(givenNameFirst('Správa bytov Ružomberok')).toBe('Správa bytov Ružomberok');
+    expect(givenNameFirst('Ing. Novák')).toBe('Ing. Novák');
     expect(givenNameFirst('Vzorová s.r.o.')).toBe('Vzorová s.r.o.');
     expect(givenNameFirst('Slovenská republika')).toBe('Slovenská republika');
     expect(givenNameFirst('Mesto Ružomberok')).toBe('Mesto Ružomberok');
