@@ -27,6 +27,7 @@ import { FOLLOW_UP_MAX, FOLLOW_UP_TITLE } from '@/lib/crm/visit';
 import { parseWishForm } from '@/lib/crm/wishes';
 import { parseCaseForm } from '@/lib/crm/case';
 import { sendOfferMail, type OfferMailItem } from '@/lib/crm/offer-mail';
+import { SELLER_REPORT_MAX, sendSellerReportMail } from '@/lib/crm/seller-report';
 import { parseGoalForm, quarterOf } from '@/lib/crm/goals';
 import { isDeadlineKind, isoDateOrNull, type DeadlineKind } from '@/lib/crm/deadlines';
 import { sendLegalMail } from '@/lib/crm/legal-mail';
@@ -1153,6 +1154,28 @@ export async function sendOfferSelection(data: FormData): Promise<void> {
   }
   revalidatePath(page);
   redirect(back(page, { ok: channel === 'email' ? 'Výber ste poslali klientovi e-mailom.' : 'Výber je označený ako odoslaný.' }));
+}
+
+/** Odošle správu predávajúcemu (klientovi nábora) e-mailom. Text maklér predtým skontroloval a upravil vo formulári; po odoslaní sa to zapíše ako poznámka k náboru. */
+export async function sendSellerReport(data: FormData): Promise<void> {
+  const id = text(data, 'id');
+  const body = String(data.get('body') ?? '').replace(/\r\n/g, '\n').trim();
+  if (!UUID.test(id)) redirect(back('/crm/nabory/', { chyba: GENERIC }));
+  const page = mandatePage(id, 'komunikacia');
+  if (body.length === 0 || body.length > SELLER_REPORT_MAX) redirect(back(page, { chyba: 'Správa je prázdna alebo príliš dlhá.' }));
+  const { me } = await requireStaff('broker', 'admin');
+  const supa = await crmClient();
+  const { data: m } = await supa.from('mandates').select('id, status, anonymized_at, client:clients(email)').eq('id', id).maybeSingle();
+  const row = m as { status: string; anonymized_at: string | null; client: { email: string | null } | { email: string | null }[] | null } | null;
+  const email = (Array.isArray(row?.client) ? row?.client[0] : row?.client)?.email ?? null;
+  if (!row || row.anonymized_at) redirect(back('/crm/nabory/', { chyba: GENERIC }));
+  if (!email) redirect(back(page, { chyba: 'Klient nemá e-mail. Použite Kopírovať alebo SMS.' }));
+  const sent = await sendSellerReportMail(email as string, me.email, 'Ako sa darí predaju Vašej nehnuteľnosti', body);
+  if (!sent) redirect(back(page, { chyba: 'E-mail sa nepodarilo odoslať, skúste to znova alebo správu skopírujte.' }));
+  const { data: auth } = await supa.auth.getUser();
+  if (auth.user) await supa.from('mandate_notes').insert({ mandate_id: id, author: auth.user.id, body: 'Správa pre predávajúceho odoslaná e-mailom.' });
+  revalidatePath(page);
+  redirect(back(page, { ok: 'Správu ste poslali predávajúcemu e-mailom.' }));
 }
 
 /** Nastaví alebo zruší cieľ makléra na aktuálny štvrťrok (set_broker_goal, 0047). */

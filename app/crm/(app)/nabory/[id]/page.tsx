@@ -25,6 +25,9 @@ import { AdStatusBadge } from '@/components/ad-status';
 import type { AdStatus } from '@/lib/crm/ads';
 import { VisitNote } from '@/components/visit-note';
 import { DealShare } from '@/components/deal-share';
+import { SellerReport } from '@/components/seller-report';
+import { buildSellerReport } from '@/lib/crm/seller-report';
+import { FOLLOW_UP_TITLE } from '@/lib/crm/visit';
 import { MandateDeadlines } from '@/components/mandate-deadlines';
 import type { DeadlineRow } from '@/lib/crm/deadlines';
 import { todayBratislava } from '@/lib/crm/tasks';
@@ -129,6 +132,11 @@ export default async function MandateDetail({ params, searchParams }: { params: 
       const { data: rows } = await supa.rpc('list_mandate_messages', { p_mandate: id, p_channel: c.value });
       channelMessages[c.value] = (rows ?? []) as ChannelMessage[];
     }));
+  }
+  let reportTasks: { title: string; due_date: string | null }[] = [];
+  if (tab === 'komunikacia' && !m.anonymized_at) {
+    const { data: tRows } = await supa.from('crm_tasks').select('title, due_date').eq('mandate_id', id).is('done_at', null).order('due_date', { ascending: true, nullsFirst: false }).limit(10);
+    reportTasks = (tRows ?? []) as { title: string; due_date: string | null }[];
   }
   const portals = ((portalRow as { portals?: { portal: string; external_url: string | null }[] | null } | null)?.portals ?? []);
   const portalUrl = portals.find((p) => p.portal === 'nehnutelnosti')?.external_url ?? null;
@@ -403,6 +411,13 @@ export default async function MandateDetail({ params, searchParams }: { params: 
           <MandateChannel mandateId={m.id} channel={c.value} title={c.label} hint={c.hint} messages={channelMessages[c.value] ?? []} back={`/crm/nabory/${m.id}/?zalozka=komunikacia`} />
         </div>
       ))}
+      {active && !m.anonymized_at && (() => {
+        const rep = buildSellerReport({
+          clientName: client?.full_name ?? null, brokerName: me.fullName, title: m.title, address: m.address, askingPrice: m.asking_price == null ? null : Number(m.asking_price), listedSince: m.created_at,
+          notes: (notes ?? []) as { body: string; created_at: string }[], tasks: reportTasks.filter((t) => t.title !== FOLLOW_UP_TITLE),
+        });
+        return <SellerReport mandateId={m.id} subject={rep.subject} draft={rep.text} clientEmail={client?.email} clientPhone={client?.phone} />;
+      })()}
       {active && !m.anonymized_at && <VisitNote mandateId={m.id} today={todayBratislava()} clientPhone={client?.phone} clientEmail={client?.email} />}
 
       <section className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="poznamky">
