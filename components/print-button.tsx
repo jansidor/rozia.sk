@@ -15,7 +15,7 @@ function fileName(): string {
   return `${base || 'rozia'}.pdf`;
 }
 
-async function savePdf(): Promise<void> {
+async function savePdf(): Promise<File> {
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas-pro'), import('jspdf')]);
   const root = (document.querySelector('main') ?? document.body) as HTMLElement;
   const canvas = await html2canvas(root, {
@@ -39,43 +39,60 @@ async function savePdf(): Promise<void> {
     if (page > 0) pdf.addPage();
     pdf.addImage(part.toDataURL('image/jpeg', 0.92), 'JPEG', margin, margin, w, (part.height * w) / canvas.width);
   }
-  const name = fileName();
-  const blob = pdf.output('blob');
-  const file = new File([blob], name, { type: 'application/pdf' });
-  if (navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file], title: name });
-      return;
-    } catch (e) {
-      if (e instanceof DOMException && e.name === 'AbortError') return; // zavreté okno zdieľania
-    }
-  }
-  const url = URL.createObjectURL(blob);
+  return new File([pdf.output('blob')], fileName(), { type: 'application/pdf' });
+}
+
+function download(file: File): void {
+  const url = URL.createObjectURL(file);
   const a = document.createElement('a');
   a.href = url;
-  a.download = name;
+  a.download = file.name;
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
+/** Zdieľanie (Uložiť do Súborov). true = hotovo alebo zrušené používateľom; false = prehliadač ho odmietol (iOS chce ťuknutie krátko predtým). */
+async function share(file: File): Promise<boolean> {
+  if (!navigator.canShare?.({ files: [file] })) {
+    download(file);
+    return true;
+  }
+  try {
+    await navigator.share({ files: [file], title: file.name });
+    return true;
+  } catch (e) {
+    return e instanceof DOMException && e.name === 'AbortError';
+  }
+}
+
 /** compact: na mobile len ikona (text ostáva pre čítačku obrazovky), od šírky sm aj s textom. */
 export function PrintButton({ children, compact = false }: { children: string; compact?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [ready, setReady] = useState<File | null>(null);
 
   async function onClick() {
     setError('');
+    setReady(null);
     if (!isTouchDevice()) return window.print();
     setBusy(true);
     try {
-      await savePdf();
+      const file = await savePdf();
+      // Po dlhšom generovaní iOS zdieľanie odmietne: PDF ostáva pripravené a uloží sa druhým ťuknutím.
+      if (!(await share(file))) setReady(file);
     } catch {
       setError('PDF sa nepodarilo vytvoriť. Skúste to znova.');
     } finally {
       setBusy(false);
     }
+  }
+
+  async function onSave() {
+    if (!ready) return;
+    if (await share(ready)) return setReady(null);
+    download(ready);
   }
 
   return (
@@ -84,6 +101,12 @@ export function PrintButton({ children, compact = false }: { children: string; c
         <FileDown aria-hidden className="size-5" />
         {compact ? <span className="sr-only sm:not-sr-only">{busy ? 'Pripravujem PDF…' : children}</span> : busy ? 'Pripravujem PDF…' : children}
       </Button>
+      {ready && (
+        <Button type="button" className="no-print" onClick={onSave}>
+          <FileDown aria-hidden className="size-5" />
+          Uložiť PDF
+        </Button>
+      )}
       {error && <p role="alert" className="no-print text-base text-red-700">{error}</p>}
     </>
   );
