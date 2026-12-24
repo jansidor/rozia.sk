@@ -1245,7 +1245,7 @@ export async function importClients(rows: unknown): Promise<ClientImportDone> {
  */
 export async function createClient(data: FormData): Promise<void> {
   const { supa } = await requireStaff('broker', 'admin');
-  const row = [{ full_name: text(data, 'full_name'), phone: text(data, 'phone'), email: text(data, 'email'), address: '' }];
+  const row = [{ full_name: text(data, 'full_name'), phone: text(data, 'phone'), email: text(data, 'email'), address: text(data, 'address') }];
   const fail = (m: string) => redirect(back('/crm/klienti/novy/', { chyba: m }));
   if (!row[0]!.full_name.trim()) fail('Zadajte meno klienta.');
   if (!row[0]!.phone.trim() && !row[0]!.email.trim()) fail('Zadajte telefón alebo e-mail klienta.');

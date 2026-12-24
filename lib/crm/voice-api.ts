@@ -48,7 +48,7 @@ export function anthropicHeaders(key: string): Record<string, string> {
 }
 
 /** Chyba extrakcie do logu: stavový kód a typ chyby poskytovateľa, nikdy obsah nahrávky. */
-async function extractError(res: Response): Promise<string> {
+export async function extractError(res: Response): Promise<string> {
   const detail = (await res.json().catch(() => null)) as { error?: { type?: unknown; message?: unknown } } | null;
   const type = String(detail?.error?.type ?? '').replace(/[^\w.-]/g, '').slice(0, 40);
   const msg = String(detail?.error?.message ?? '').replace(/[^\w .,:'"()\-/]/g, '').slice(0, 120);

@@ -6,6 +6,7 @@ import { requireStaff } from '@/lib/crm/session';
 import { Flash, PageTitle } from '@/components/crm-ui';
 import { Button } from '@/components/ui/button';
 import { inputStyles } from '@/components/ui/field';
+import { IdPhotoFill } from '@/components/id-photo-fill';
 import { clientDisplayName } from '@/lib/crm/clients';
 import { anonymizeClient, deleteClient, updateClient } from '@/app/crm/actions';
 
@@ -42,6 +43,7 @@ export default async function EditClient({ params, searchParams }: { params: Pro
 
       <form action={updateClient} className="mb-8 max-w-3xl space-y-5 rounded-2xl border border-subtle bg-white p-6 shadow-card">
         <input type="hidden" name="id" value={client.id} />
+        <IdPhotoFill />
         <div><label htmlFor="full_name" className={label}>Meno a priezvisko</label><input id="full_name" name="full_name" required maxLength={200} defaultValue={client.full_name} className={inputStyles} /></div>
         <div className="grid gap-5 sm:grid-cols-2">
           <div><label htmlFor="phone" className={label}>Telefón</label><input id="phone" name="phone" type="tel" maxLength={40} defaultValue={client.phone ?? ''} className={inputStyles} /></div>
