@@ -49,6 +49,9 @@ export async function POST(request: Request): Promise<Response> {
   if (stored) {
     if (me.role === 'lawyer') return done({ chyba: 'Právnik nahráva súbor cez formulár.' });
     if (!new RegExp(`^(tmp/)?${mandate}/[0-9a-f-]{36}\\.(pdf|docx|jpg|png)$`).test(stored)) return done({ chyba: friendlyError('') });
+    // Objekt v úložisku (servisný kľúč) sa smie čítať a mazať, len ak používateľ sám vidí tento nábor (RLS). Inak by cestu cudzieho súboru stačilo poznať.
+    const { data: visible } = await supa.from('mandates').select('id').eq('id', mandate).maybeSingle();
+    if (!visible) return done({ chyba: friendlyError('') });
     fileName = String(form.get('name') ?? '');
     const data = await downloadPrivateFile(MANDATE_FILE_BUCKET, stored);
     if (!data) return done({ chyba: 'Súbor sa v úložisku nenašiel. Nahrajte ho znova.' });

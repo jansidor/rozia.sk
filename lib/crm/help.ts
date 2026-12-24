@@ -16,9 +16,9 @@ export interface HelpSection {
   steps?: string[];
   /** Odkaz na stránku v CRM. */
   link?: { href: string; label: string };
+  /** Súbor na stiahnutie z /public (napr. PDF návod). */
+  download?: { href: string; label: string };
 }
-
-export const SUPPORT_EMAIL = 'info@rozia.sk';
 
 export const HELP_SECTIONS: HelpSection[] = [
   {
@@ -29,6 +29,20 @@ export const HELP_SECTIONS: HelpSection[] = [
       'Menu je zoradené podľa dňa: hore Prehľad, Úlohy, Kalendár a Termíny, potom obchody a klienti. Peniaze a Ďalšie (AML, doklady, notifikácie, pomoc) sa rozbalia kliknutím.',
     ],
     link: { href: '/crm/ucet/', label: 'Môj účet' },
+  },
+  {
+    id: 'prvy-den', title: 'Prvý deň v Rozii', roles: ['broker', 'admin'],
+    steps: [
+      'Prihlásenie: e-mail a heslo z pozvánky. Ak heslo nemáte, na prihlasovacej stránke kliknite na Zabudnuté heslo.',
+      'Na plochu telefónu: iPhone (Safari) Zdieľať a Pridať na plochu, Android (Chrome) menu prehliadača a Pridať na plochu.',
+      'Upozornenia do telefónu: Môj účet, Upozornenia do telefónu, Zapnúť upozornenia na tomto zariadení. Na iPhone najprv pridajte Roziu na plochu a otvorte ju odtiaľ.',
+      'Staré CRM poznáte podľa menu: Dashboard, Transakcie, Nehnuteľnosti, Dopyty, Klienti, Kalendár, Dokumenty a NB Akadémia sú v Rozii pod rovnakými názvami.',
+      'Prvý nábor: tlačidlo Nábor hore, potom Z listu vlastníctva (nahráte PDF z katastra), Z hlasu alebo Ručne.',
+      'Chat na Prehľade: spoločný chat vidia všetci kolegovia (je aj nástenkou), súkromné správy vidia len dvaja. Údaje klientov, heslá ani rodné čísla do chatu nepíšte.',
+      'Kalendár: tlačidlom Pridať udalosť zapíšete vlastnú udalosť, filter ukáže len vybrané druhy. Súkromnú udalosť vidíte len vy.',
+      'Tlačidlo + vpravo dole na každej stránke: AI Rozia (poradí, kde čo nájdete), rýchle akcie a Nahlásiť problém.',
+    ],
+    download: { href: '/navod/Prvy-den-v-Rozii.pdf', label: 'Stiahnuť návod Prvý deň v Rozii (PDF, 2 strany)' },
   },
   {
     id: 'inzeraty', title: 'Inzeráty a portály', roles: ['broker', 'admin'],
@@ -242,7 +256,7 @@ export const HELP_SECTIONS: HelpSection[] = [
     id: 'podpora', title: 'Niečo nefunguje?',
     body: [
       `Kliknite na tlačidlo + vpravo dole na ľubovoľnej stránke a vyberte „Nahlásiť problém“ a napíšte, čo nefunguje. Stránku, na ktorej ste, pošleme spolu s hlásením. Heslá, rodné čísla ani údaje klientov do hlásenia nepíšte.`,
-      `Radšej e-mailom? Napíšte na ${SUPPORT_EMAIL}. Uveďte, na ktorej stránke ste boli a čo ste klikli, pomôže aj snímka obrazovky.`,
+      'V hlásení uveďte, čo ste klikli a čo sa stalo, pomôže to nájsť chybu.',
     ],
   },
 ];
