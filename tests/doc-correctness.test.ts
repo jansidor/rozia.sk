@@ -230,3 +230,13 @@ describe('červené písmo a voľby v lomkách', () => {
     expect(runs[4]).toContain('0000FF');
   });
 });
+
+describe('meno v zmluve o sprostredkovaní a izby', () => {
+  it('rodné priezvisko za čiarkou, rovnaké ako priezvisko sa vynechá', async () => {
+    const { contractPersonName, roomsSk } = await import('../lib/crm/contract');
+    expect(contractPersonName('Mária Vzorová r. Nováková')).toBe('Mária Vzorová, rod. Nováková');
+    expect(contractPersonName('Ján Vzorový r. Vzorový')).toBe('Ján Vzorový');
+    expect(contractPersonName('Ján Vzorový')).toBe('Ján Vzorový');
+    expect([1, 2, 4, 5].map(roomsSk)).toEqual(['1 izba', '2 izby', '4 izby', '5 izieb']);
+  });
+});

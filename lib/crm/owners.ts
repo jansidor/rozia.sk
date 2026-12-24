@@ -1,4 +1,5 @@
 import type { requireStaff } from '@/lib/crm/session';
+import { givenNameFirst } from '@/lib/crm/lv';
 
 type Supa = Awaited<ReturnType<typeof requireStaff>>['supa'];
 
@@ -17,6 +18,7 @@ export async function loadMandateOwners(supa: Supa, mandateId: string): Promise<
     .eq('mandate_id', mandateId)
     .order('position');
   const rows = (data ?? []) as OwnerRow[];
-  const map = (r: OwnerRow): CoOwner => ({ name: r.full_name, address: r.address, birthDate: r.birth_date });
+  // Mená z LV sú uložené v poradí „Priezvisko Meno“, v zmluvách sa píše „Meno Priezvisko“.
+  const map = (r: OwnerRow): CoOwner => ({ name: givenNameFirst(r.full_name), address: r.address, birthDate: r.birth_date });
   return { client: rows.find((r) => r.is_client) ? map(rows.find((r) => r.is_client)!) : null, others: rows.filter((r) => !r.is_client).map(map) };
 }
