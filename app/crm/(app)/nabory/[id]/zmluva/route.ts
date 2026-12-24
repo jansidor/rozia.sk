@@ -48,7 +48,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const { supa } = await requireStaff('broker', 'admin');
   if (!UUID.test(id)) return NextResponse.redirect(new URL('/crm/nabory/', request.url), 303);
   const back = (msg: string) =>
-    NextResponse.redirect(new URL(`/crm/nabory/${id}/?krok=1&chyba=${encodeURIComponent(msg)}#obchod`, request.url), 303);
+    NextResponse.redirect(new URL(`/crm/nabory/${id}/zmluvy/?chyba=${encodeURIComponent(msg)}`, request.url), 303);
 
   const q = new URL(request.url).searchParams;
   const place: ContractPlace = q.get('miesto') === 'v-priestoroch' ? 'v-priestoroch' : 'mimo-priestorov';
