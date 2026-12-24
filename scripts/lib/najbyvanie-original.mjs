@@ -50,7 +50,7 @@ export function analyzeOriginalProperties({
     if (clean(r.role_id) === '2' || !sellers.has(p)) sellers.set(p, c);
   }
   const report = {
-    rows_total: properties.rows.length, skipped_deleted: 0, skipped_no_broker: 0, skipped_transaction: 0, skipped_not_in_staff: 0,
+    rows_total: properties.rows.length, skipped_deleted: 0, skipped_no_broker: 0, skipped_transaction: 0, skipped_not_in_staff: 0, skipped_test: 0, archived_by_title: 0,
     to_import: 0, with_owner: 0, owner_placeholder: 0, by_status: {}, by_broker: {}, skipped_brokers: {}, unmapped_statuses: {},
   };
   const records = [];
@@ -58,6 +58,7 @@ export function analyzeOriginalProperties({
     const id = clean(row.id);
     if (!id) continue;
     if (truthy(row.deleted)) { report.skipped_deleted += 1; continue; }
+    if (/^test\b/.test(fold(row.title))) { report.skipped_test += 1; continue; }
     const u = userById.get(clean(row.agent_id));
     let email = u && !truthy(u.deleted) ? normalizeEmail(u.email ?? '') : null;
     if (email && aliases.has(email)) email = aliases.get(email);
@@ -68,7 +69,9 @@ export function analyzeOriginalProperties({
     if (!transaction) { report.skipped_transaction += 1; continue; }
     const type = propertyTypeFrom(subs.get(clean(row.subcategory_id)) ?? '') ?? propertyTypeFrom(cats.get(clean(row.category_id)) ?? '');
     const statusName = stats.get(clean(row.status)) ?? clean(row.status);
-    const st = originalStatus(statusName);
+    let st = originalStatus(statusName);
+    // V starom CRM sa predané často označí len v názve, stav ostane „aktívna“: takú nehnuteľnosť archivujeme.
+    if (st.status === 'aktivny' && /\bpredan|\bprenajat/.test(fold(row.title))) { st = { status: 'archiv', reason: 'Predané alebo prenajaté v starom CRM' }; report.archived_by_title += 1; }
     if (st.reason === 'Import zo starého CRM') bump(report.unmapped_statuses, statusName || '(prázdne)');
     const addr = [[clean(row.street), clean(row.street_number)].filter(Boolean).join(' ')].filter(Boolean).join(', ').slice(0, 300) || null;
     const title = (clean(row.title) || [TYPE_TITLE[type] ?? 'Nehnuteľnosť', addr].filter(Boolean).join(', ')).slice(0, 200);

@@ -27,6 +27,16 @@ describe('nehnuteľnosti z originálu', () => {
     expect(records.find((r) => r.source_id === '302')).toMatchObject({ owner_phone: null, status: 'archiv' });
     expect(records.find((r) => r.source_id === '305')).toMatchObject({ transaction: 'prenajom', asking_price: null });
   });
+  it('predané len v názve ide do archívu a TEST sa vynechá', () => {
+    const props = { rows: [
+      { id: '1', agent_id: '2', title: 'PREDANÉ - Dom', action: '1', status: '1', price: '1' },
+      { id: '2', agent_id: '2', title: 'Predaj bytu', action: '1', status: '1', price: '1' },
+      { id: '3', agent_id: '2', title: 'TEST : byt - clone', action: '1', status: '1', price: '1' },
+    ] };
+    const { records, report } = analyzeOriginalProperties({ properties: props, users: load('users.csv'), actions: load('n_actions.csv'), statuses: load('n_statuses.csv') });
+    expect(records.map((r) => [r.source_id, r.status])).toEqual([['1', 'archiv'], ['2', 'aktivny']]);
+    expect(report).toMatchObject({ skipped_test: 1, archived_by_title: 1 });
+  });
   it('alias zmapuje makléra, ktorý v Rozii má iný e-mail', () => {
     const { report } = run({ aliases: new Map([['makler.a@priklad.invalid', 'iny@priklad.invalid']]) });
     expect(report.by_broker).toEqual({ 'iny@priklad.invalid': 1, 'makler.b@priklad.invalid': 2 });
