@@ -241,7 +241,7 @@ export const HELP_SECTIONS: HelpSection[] = [
   {
     id: 'podpora', title: 'Niečo nefunguje?',
     body: [
-      `Kliknite na „Nahlásiť problém“ vľavo dole na ľubovoľnej stránke a napíšte, čo nefunguje. Stránku, na ktorej ste, pošleme spolu s hlásením. Heslá, rodné čísla ani údaje klientov do hlásenia nepíšte.`,
+      `Kliknite na tlačidlo + vpravo dole na ľubovoľnej stránke a vyberte „Nahlásiť problém“ a napíšte, čo nefunguje. Stránku, na ktorej ste, pošleme spolu s hlásením. Heslá, rodné čísla ani údaje klientov do hlásenia nepíšte.`,
       `Radšej e-mailom? Napíšte na ${SUPPORT_EMAIL}. Uveďte, na ktorej stránke ste boli a čo ste klikli, pomôže aj snímka obrazovky.`,
     ],
   },
