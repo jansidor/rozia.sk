@@ -480,6 +480,13 @@ export function fillReservationXml(xml: string, d: ReservationData): FillResult 
     } else if (/najneskôr do \.{3,}/.test(t) && /kúpnu? zmluvu|zmluvu o prevode/.test(t)) {
       // Posledný deň lehoty = deň podpisu u notára: dátum, notár, ulica a mesto (pole formulára), inak ostanú bodky.
       if (d.deadline) fill(i, [d.deadline, d.deadline, F('sign_notary'), F('sign_notary_street'), F('sign_notary_city')], 'lehota na kúpnu zmluvu');
+      // Kupujúci: „do svojho vlastníctva /podielového spoluvlastníctva, každý v podiele ½/“ podľa podielu z formulára.
+      const bs = F('buyer_share');
+      if (bs && /do svojho vlastníctva[ \u00a0]*\/[ \u00a0]*podielového/.test(t)) {
+        const single = /^1\/1$/.test(bs.replace(/\s/g, ''));
+        const r = replaceInParagraph(replace.get(i) ?? paras[i]!.xml, /do svojho vlastníctva[ \u00a0]*\/[ \u00a0]*podielového spoluvlastníctva, každý v[ \u00a0]*podiele ½[ \u00a0]*\//, () => (single ? 'do svojho vlastníctva' : `do podielového spoluvlastníctva, každý v podiele ${bs}`));
+        if (r.count) { replace.set(i, r.xml); filled.push('podiel kupujúceho'); }
+      }
     } else if (/celková (a konečná )?kúpna cena za nehnuteľnosti je/i.test(t)) {
       fill(i, [money(d.price), words(d.price)], 'kúpna cena');
     } else if (/^prvú časť kúpnej ceny vo výške/i.test(t)) {

@@ -128,6 +128,7 @@ function baseFieldsFor(doc: DocKey, o: FieldOpts): FieldDef[] {
       t('buyer_marital', 'Rodinný stav', 'Budúci kupujúci', { voice: true }),
       t('buyer_email', 'E-mail', 'Budúci kupujúci', { voice: true }),
       t('buyer_phone', 'Telefón', 'Budúci kupujúci', { voice: true }),
+      t('buyer_share', 'Podiel kupujúceho', 'Budúci kupujúci', { voice: true, placeholder: '1/1 alebo 1/2', hint: 'Jediný kupujúci: 1/1. Viac kupujúcich s rovnakým podielom: napr. 1/2. Prázdne = vo Worde ostane voľba.' }),
     ];
     case 'protokol': return [
       ...SIGN(),

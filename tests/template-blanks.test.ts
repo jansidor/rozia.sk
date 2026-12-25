@@ -160,3 +160,14 @@ describe.skipIf(!existsSync(S))('rezervácia: viac parciel, než má šablóna b
     });
   }
 });
+
+describe.skipIf(!existsSync(S))('rezervácia: podiel kupujúceho', () => {
+  const f = S + 'Rezervácia nehnuteľnosti/rezervacna_trojdohoda_dom_v2.5.docx';
+  const run = (share: string | undefined) => {
+    const d = { model: 'trojdohoda', kind: 'dom', broker: BROKER, seller, lv: null, mandate: empty, price: 1, deposit: 1, deadline: '1. 1. 2027', signPlace: 'Ružomberku', signDate: '1. 1. 2027', fields: share ? { buyer_share: share } : {} } as unknown as ReservationData;
+    return paras(fillReservationDocx(new Uint8Array(readFileSync(f)), d).bytes).join(' ');
+  };
+  it('1/1 → do svojho vlastníctva', () => { const t = run('1/1'); expect(t).toContain('do svojho vlastníctva. Strany'); });
+  it('1/2 → podielové spoluvlastníctvo', () => { expect(run('1/2')).toContain('do podielového spoluvlastníctva, každý v podiele 1/2.'); });
+  it('prázdne → voľba ostáva', () => { expect(run(undefined)).toContain('/podielového spoluvlastníctva'); });
+});
