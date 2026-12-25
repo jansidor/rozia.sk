@@ -53,11 +53,33 @@ describe('AI pomocník: zmeny inzerátov', () => {
 
 import { listingScope } from '@/lib/crm/assistant-listings';
 describe('listingScope', () => {
-  it('uvádza, kde sa zmena prejaví', () => {
-    expect(listingScope('aktivny')).toContain('nie na webe realitynb.sk ani na karte náboru');
-    expect(listingScope('aktivny')).not.toContain('rozpracovaný');
+  const ad = { mandate_id: 'm1', price: 100000 };
+  const data = (price: number | null, on = false) => ({ price, price_on_request: on }) as never;
+  const active = { asking_price: 100000, status: 'aktivny', anonymized_at: null };
+  it('prepojený aktívny nábor: riadok s cenou náboru a hláška o oboch miestach', () => {
+    const r = listingScope(ad as never, 'aktivny', data(120000), active);
+    expect(r.lines).toHaveLength(1);
+    expect(r.lines[0]).toMatchObject({ label: 'Cena v nábore', to: expect.stringMatching(/^120\s000\s€$/) });
+    expect(r.hint).toContain('v inzeráte aj v nábore');
+    expect(r.hint).toContain('nie na webe realitynb.sk');
   });
-  it('pri rozpracovanom inzeráte uvádza, kto ho vidí', () => {
-    expect(listingScope('rozpracovany')).toContain('vidí ho len jeho maklér a admin');
+  it('uzavretý nábor sa neprepisuje', () => {
+    const r = listingScope(ad as never, 'aktivny', data(120000), { ...active, status: 'archiv' });
+    expect(r.lines).toHaveLength(0);
+    expect(r.hint).toContain('zmení sa len inzerát');
+  });
+  it('neprepojený inzerát to povie', () => {
+    const r = listingScope({ mandate_id: null, price: 100000 } as never, 'aktivny', data(120000), null);
+    expect(r.hint).toContain('nie je prepojený s náborom');
+  });
+  it('cena dohodou nemení cenu náboru', () => {
+    const r = listingScope(ad as never, 'aktivny', data(null, true), active);
+    expect(r.lines).toHaveLength(0);
+    expect(r.hint).toContain('cena náboru ostáva');
+  });
+  it('bez zmeny ceny sa o nábore nepíše a rozpracovaný uvádza, kto ho vidí', () => {
+    const r = listingScope(ad as never, 'rozpracovany', data(100000), active);
+    expect(r.lines).toHaveLength(0);
+    expect(r.hint).toContain('vidí ho len jeho maklér a admin');
   });
 });
