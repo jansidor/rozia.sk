@@ -13,7 +13,7 @@ type Shown = Msg & { links?: string[]; proposals?: (Proposal & { state?: 'saving
 /** Adresy /crm/…/ v odpovedi sa zmenia na odkazy, ak ich rola má. */
 function withLinks(text: string, links: string[]): ReactNode[] {
   return text.split(/(\/crm\/[a-z0-9\-/]*)/g).map((part, i) =>
-    links.includes(part) ? <Link key={i} href={part} className="font-semibold text-green-700 underline underline-offset-4">{part}</Link> : part,
+    links.includes(part) || /^\/crm\/nabory\/[0-9a-f-]{36}\/$/i.test(part) ? <Link key={i} href={part} className="font-semibold text-green-700 underline underline-offset-4">{part}</Link> : part,
   );
 }
 

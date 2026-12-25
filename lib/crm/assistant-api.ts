@@ -114,11 +114,11 @@ async function runActionTool(b: Block, ctx: AssistantCtx, proposals: Proposal[])
     if (error) return toolError('Načítanie sa nepodarilo.');
     const want = typeof input.what === 'string' && input.what in GAP_LABEL ? (input.what as GapKind) : null;
     const rows = ((data ?? []) as unknown as { id: string; title: string; client: never; lv: unknown; ws: unknown }[])
-      .map((m) => ({ nabor: clip(m.title), chyba: mandateGaps(m).map((g) => GAP_LABEL[g]), gaps: mandateGaps(m) }))
+      .map((m) => ({ nabor: clip(m.title), odkaz: `/crm/nabory/${m.id}/`, chyba: mandateGaps(m).map((g) => GAP_LABEL[g]), gaps: mandateGaps(m) }))
       .filter((m) => (want ? m.gaps.includes(want) : m.gaps.length > 0));
     const counts = { bez_lv: 0, bez_pracovneho_listu: 0, bez_klienta: 0 };
     for (const m of rows) { if (m.gaps.includes('lv')) counts.bez_lv++; if (m.gaps.includes('pracovny_list')) counts.bez_pracovneho_listu++; if (m.gaps.includes('klient')) counts.bez_klienta++; }
-    return { content: JSON.stringify({ spolu_naborov_s_medzerou: rows.length, ...counts, nabory: rows.slice(0, 25).map(({ nabor, chyba }) => ({ nabor, chyba })), poznamka: rows.length > 25 ? 'Zobrazených je prvých 25.' : '' }) };
+    return { content: JSON.stringify({ spolu_naborov_s_medzerou: rows.length, ...counts, nabory: rows.slice(0, 25).map(({ nabor, odkaz, chyba }) => ({ nabor, odkaz, chyba })), poznamka: rows.length > 25 ? 'Zobrazených je prvých 25.' : '' }) };
   }
   if (b.name === 'listings_without_mandate') {
     let q = ctx.supa.from('crm_listings').select(AD_COLUMNS).is('mandate_id', null).in('status', ['aktivny', 'rezervovany', 'rozpracovany']);
