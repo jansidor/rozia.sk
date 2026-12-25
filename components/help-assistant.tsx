@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button';
 import { inputStyles } from '@/components/ui/field';
 
 interface Msg { role: 'user' | 'assistant'; content: string }
+interface Proposal { id: string; title: string; change: Record<string, string>; lines: { label: string; from: string; to: string }[] }
+type Shown = Msg & { links?: string[]; proposals?: (Proposal & { state?: 'saving' | 'done' | 'error'; note?: string })[] };
 
 /** Adresy /crm/…/ v odpovedi sa zmenia na odkazy, ak ich rola má. */
 function withLinks(text: string, links: string[]): ReactNode[] {
@@ -18,7 +20,7 @@ function withLinks(text: string, links: string[]): ReactNode[] {
 /** Rozhovor s pomocníkom. Posiela sa aj adresa stránky, na ktorej používateľ je, aby vedel odpovedať k veci. */
 export function AssistantChat({ autoFocus = false }: { autoFocus?: boolean }) {
   const pathname = usePathname();
-  const [msgs, setMsgs] = useState<(Msg & { links?: string[] })[]>([]);
+  const [msgs, setMsgs] = useState<Shown[]>([]);
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -35,14 +37,32 @@ export function AssistantChat({ autoFocus = false }: { autoFocus?: boolean }) {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ page: pathname, messages: next.map(({ role, content }) => ({ role, content })) }),
       });
-      const j = (await res.json().catch(() => ({}))) as { text?: string; links?: string[]; error?: string };
-      if (res.ok && j.text) setMsgs([...next, { role: 'assistant', content: j.text, links: j.links ?? [] }]);
+      const j = (await res.json().catch(() => ({}))) as { text?: string; links?: string[]; proposals?: Proposal[]; error?: string };
+      if (res.ok && j.text) setMsgs([...next, { role: 'assistant', content: j.text, links: j.links ?? [], proposals: j.proposals ?? [] }]);
       else setError(j.error ?? 'Odpoveď sa nepodarila.');
     } catch {
       setError('Odpoveď sa nepodarila. Skúste to znova.');
     } finally {
       setBusy(false);
       setTimeout(() => endRef.current?.scrollIntoView({ block: 'nearest' }), 50);
+    }
+  }
+
+  /** Potvrdenie návrhu zmeny inzerátu: až teraz sa zmena zapíše. */
+  async function confirm(mi: number, pi: number, ok: boolean) {
+    const patch = (state: 'saving' | 'done' | 'error' | undefined, note?: string) =>
+      setMsgs((cur) => cur.map((m, i) => (i === mi ? { ...m, proposals: m.proposals?.map((p, k) => (k === pi ? { ...p, state, note } : p)) } : m)));
+    const p = msgs[mi]?.proposals?.[pi];
+    if (!p) return;
+    if (!ok) { patch('done', 'Zmena sa neuložila.'); return; }
+    patch('saving');
+    try {
+      const res = await fetch('/crm/pomoc/zmena/', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: p.id, change: p.change }) });
+      const j = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
+      if (res.ok) patch('done', j.message ?? 'Hotovo.');
+      else patch('error', j.error ?? 'Zmena sa nepodarila.');
+    } catch {
+      patch('error', 'Zmena sa nepodarila. Skúste to znova.');
     }
   }
 
@@ -53,6 +73,20 @@ export function AssistantChat({ autoFocus = false }: { autoFocus?: boolean }) {
           {msgs.map((m, i) => (
             <div key={i} className={m.role === 'user' ? 'ml-auto max-w-[85%] rounded-xl bg-green-50 p-3' : 'max-w-[95%] whitespace-pre-line rounded-xl border border-subtle p-3'}>
               {m.role === 'assistant' ? withLinks(m.content, m.links ?? []) : m.content}
+              {m.proposals?.map((p, pi) => (
+                <div key={p.id} className="mt-3 rounded-xl bg-green-50 p-3 whitespace-normal">
+                  <p className="font-semibold">Navrhovaná zmena: {p.title}</p>
+                  <ul className="mt-1">{p.lines.map((l) => <li key={l.label}>{l.label}: {l.from} → <strong>{l.to}</strong></li>)}</ul>
+                  {p.state === 'done' || p.state === 'error' ? (
+                    <p role={p.state === 'error' ? 'alert' : 'status'} className={`mt-2 ${p.state === 'error' ? 'text-danger' : 'font-semibold'}`}>{p.note}</p>
+                  ) : (
+                    <div className="mt-2 flex flex-wrap gap-3">
+                      <Button type="button" disabled={p.state === 'saving'} onClick={() => confirm(i, pi, true)}>Potvrdiť zmenu</Button>
+                      <button type="button" disabled={p.state === 'saving'} onClick={() => confirm(i, pi, false)} className="text-green-700 underline underline-offset-4">Zrušiť</button>
+                    </div>
+                  )}
+                </div>
+              ))}
             </div>
           ))}
           {busy && <p className="text-muted">Pomocník píše…</p>}
@@ -62,7 +96,7 @@ export function AssistantChat({ autoFocus = false }: { autoFocus?: boolean }) {
       {error && <p role="alert" className="mt-3 text-danger">{error}</p>}
       <form onSubmit={send} className="mt-3 flex flex-wrap gap-3">
         <label className="sr-only" htmlFor="asistent-q">Vaša otázka</label>
-        <input id="asistent-q" autoFocus={autoFocus} value={q} onChange={(e) => setQ(e.target.value)} maxLength={600} placeholder="Napr. Kde nájdem blížiace sa lehoty?" className={`${inputStyles} min-w-0 flex-1`} autoComplete="off" />
+        <input id="asistent-q" autoFocus={autoFocus} value={q} onChange={(e) => setQ(e.target.value)} maxLength={600} placeholder="Napr. Kde nájdem lehoty? Alebo: dom v Trnave je predaný" className={`${inputStyles} min-w-0 flex-1`} autoComplete="off" />
         <Button type="submit" disabled={busy || !q.trim()}>Opýtať sa</Button>
       </form>
       {msgs.length > 0 && <button type="button" onClick={() => { setMsgs([]); setError(''); }} className="mt-3 text-green-700 underline underline-offset-4">Nový rozhovor</button>}
@@ -70,7 +104,7 @@ export function AssistantChat({ autoFocus = false }: { autoFocus?: boolean }) {
   );
 }
 
-export const ASSISTANT_NOTE = 'Poradí, kde v Rozii čo nájdete a ako postupovať. Nevidí vaše záznamy ani klientov a môže sa mýliť. Nepíšte doňho osobné údaje.';
+export const ASSISTANT_NOTE = 'Poradí, kde v Rozii čo nájdete a ako postupovať. Nevidí klientov a môže sa mýliť. Makléri s ním môžu meniť svoje inzeráty (cena, stav, údaje), každú zmenu treba potvrdiť tlačidlom. Nepíšte doňho osobné údaje.';
 
 /** Pomocník v Pomoci: otázka o práci v Rozii. Nevidí záznamy klientov ani obchodov. */
 export function HelpAssistant() {
