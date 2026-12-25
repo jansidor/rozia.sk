@@ -11,7 +11,7 @@ import type { StaffRole } from './nav';
 import { anthropicHeaders, EXTRACT_MODEL, type Fetch } from './voice-api';
 
 /** Kontext prihláseného používateľa: databázový klient s jeho právami (RLS) a jeho id. */
-export interface AssistantCtx { supa: SupabaseClient; userId: string; isAdmin: boolean }
+export interface AssistantCtx { supa: SupabaseClient; userId: string; isAdmin: boolean; /** Nahradí mená klientov označením, skôr než text pôjde k AI. */ mask: (text: string) => { text: string; hits: number } }
 export interface AssistantReply { text: string; proposals: Proposal[] }
 
 type Block = { type: string; text?: string; id?: string; name?: string; input?: Record<string, unknown> };
@@ -175,7 +175,10 @@ export async function askAssistant(role: StaffRole, turns: Turn[], key: string, 
     const uses = content.filter((c) => c.type === 'tool_use');
     if (json.stop_reason !== 'tool_use' || uses.length === 0 || !ctx) break;
     const results = [];
-    for (const u of uses) results.push({ type: 'tool_result', tool_use_id: u.id, ...(await runTool(u, ctx, proposals)) });
+    for (const u of uses) {
+      const r = await runTool(u, ctx, proposals);
+      results.push({ type: 'tool_result', tool_use_id: u.id, ...r, content: ctx.mask(r.content).text });
+    }
     messages.push({ role: 'assistant', content }, { role: 'user', content: results });
   }
   return { text: sanitizeAnswer(text), proposals };

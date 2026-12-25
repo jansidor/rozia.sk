@@ -46,7 +46,8 @@ export default async function Tasks({ searchParams }: { searchParams: Promise<{ 
       <form action={addTask} className="mb-6 grid gap-3 rounded-2xl bg-white p-4 shadow-card ring-1 ring-subtle sm:grid-cols-[1fr_11rem_8rem_auto]">
         <label className="block">
           <span className="mb-1 block text-base font-medium">Nová úloha</span>
-          <input name="title" required maxLength={200} placeholder="Napr. Zavolať pán Novák ohľadom LV" className={inputStyles} />
+          <input name="title" required maxLength={200} aria-describedby="task-title-hint" placeholder="Napr. Zavolať majiteľovi domu v Trnave ohľadom LV" className={inputStyles} />
+          <span id="task-title-hint" className="mt-1 block text-muted">Bez mena klienta, uveďte nehnuteľnosť. Názvy číta aj AI Rozia.</span>
         </label>
         <label className="block">
           <span className="mb-1 block text-base font-medium">Termín</span>

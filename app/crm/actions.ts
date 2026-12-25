@@ -23,6 +23,8 @@ import { sendFinanceMail } from '@/lib/crm/finance-mail';
 import { cleanIssuePage, issueMessageProblem, notifyIssue } from '@/lib/crm/issue';
 import { isDecision, isMethod, isParty, isRisk } from '@/lib/crm/aml';
 import { parseDue, parseTime, todayBratislava } from '@/lib/crm/tasks';
+import { loadNameMasker } from '@/lib/crm/client-names-load';
+import { TASK_NAME_WARNING } from '@/lib/crm/client-names';
 import { isCalView, isEventCategory, parseDay } from '@/lib/crm/calendar';
 import { FOLLOW_UP_MAX, FOLLOW_UP_TITLE } from '@/lib/crm/visit';
 import { parseWishForm } from '@/lib/crm/wishes';
@@ -1009,7 +1011,8 @@ export async function addTask(data: FormData): Promise<void> {
   });
   if (error) redirect(back(TASKS, { chyba: friendlyError(error.message) }));
   revalidatePath('/crm', 'layout');
-  redirect(back(TASKS, { ok: 'Úloha je uložená.' }));
+  const named = (await loadNameMasker(supa))(text(data, 'title')).hits > 0;
+  redirect(back(TASKS, { ok: named ? `Úloha je uložená. ${TASK_NAME_WARNING}` : 'Úloha je uložená.' }));
 }
 
 /** Adresa Kalendára so zachovaným pohľadom (len overené hodnoty z formulára, nie voľné presmerovanie). */
