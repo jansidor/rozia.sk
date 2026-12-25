@@ -151,7 +151,8 @@ export function ContractFiller({ id, doc, rows, sellers, today, voiceTitle, auto
     setVoiceMsg(`Z nahrávky sa doplnilo ${added} ${udaje(added)}${clashes ? `, ${clashes} sa líši od toho, čo už Rozia vie. Vyberte správnu hodnotu.` : '.'} Skontrolujte ich nižšie.`);
   };
 
-  const groups = [...new Set(shown.map((r) => r.def.group))];
+  const missingIn = (g: string) => shown.filter((r) => r.def.group === g && !(val[r.def.key] ?? '').trim() && !r.def.sensitive).length;
+  const groups = [...new Set(shown.map((r) => r.def.group))].sort((a, b) => Number(missingIn(b) > 0) - Number(missingIn(a) > 0));
   return (
     <div className="mt-3 space-y-4">
       <VoiceCapture
@@ -231,7 +232,7 @@ export function ContractFiller({ id, doc, rows, sellers, today, voiceTitle, auto
           const gap = isProp ? rows.filter((r) => r.def.group === g && (r.cands.length !== 1)).length : 0;
           const fs = (
           <fieldset key={g} className={isProp ? 'mt-3 rounded-xl border border-subtle p-3 sm:p-4' : 'rounded-xl border border-subtle p-3 sm:p-4'}>
-            <legend className="px-1 text-lg font-semibold">{g}</legend>
+            <legend className="px-1 text-lg font-semibold">{g}{missingIn(g) > 0 ? <span className="ml-2 text-base font-normal text-muted">({missingIn(g)} {udaje(missingIn(g))} chýba)</span> : null}</legend>
             <div className="grid gap-4 sm:grid-cols-2">
               {shown.filter((r) => r.def.group === g).map(({ def }) => {
                 const k = def.key; const fid = `${uid}-${k}`; const conflict = conflictOf(k); const empty = !(val[k] ?? '').trim();
@@ -265,6 +266,14 @@ export function ContractFiller({ id, doc, rows, sellers, today, voiceTitle, auto
                         placeholder={def.placeholder} maxLength={def.kind === 'text' ? (def.max ?? 200) : 40}
                         autoComplete="off" data-voice={s === 'hlas' ? '1' : undefined} className={inputStyles}
                       />
+                    )}
+                    {def.suggest && (
+                      <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={`Rýchly výber: ${def.label}`}>
+                        {def.suggest.map((o) => (
+                          <button key={o} type="button" onClick={() => edit(k, o)} aria-pressed={(val[k] ?? '') === o}
+                            className="min-h-11 rounded-xl border-2 border-subtle bg-white px-3 text-base hover:border-green-950 aria-pressed:border-green-950 aria-pressed:bg-green-50">{o}</button>
+                        ))}
+                      </div>
                     )}
                     <p className="mt-1 text-base">
                       {conflict ? <span className={`${badge} bg-warning-bg text-green-950 ring-warning`}>Treba vybrať</span>
