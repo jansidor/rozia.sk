@@ -16,6 +16,7 @@ const VOICE_EXAMPLE: Partial<Record<string, string>> = {
   rezervacia: 'kupujúceho, cenu, zálohu, lehotu, notára a ťarchy',
   protokol: 'kupujúceho, stavy meračov, počet kľúčov a poznámky o stave nehnuteľnosti',
 };
+const udaje = (n: number) => (n === 1 ? 'údaj' : n >= 2 && n <= 4 ? 'údaje' : 'údajov');
 const PROP_GROUP = 'Nehnuteľnosť (opis';
 /** Strana, ktorú môže maklér vybrať z klientov: predpona polí a slovo do nadpisu. */
 const PARTY: Partial<Record<string, { prefix: string; label: string }>> = {
@@ -70,7 +71,7 @@ export function ContractFiller({ id, doc, rows, sellers, today, voiceTitle, auto
       nv[k] = v; ns[k] = 'klient'; nc[k] = [{ value: v, source: 'klient' }]; n += 1;
     }
     setVal(nv); setSrc(ns); setCands(nc);
-    setCMsg(`Z klienta „${c.name}“ sa vložilo ${n} údajov. Skontrolujte ich nižšie, rodné číslo doplňte ručne.`);
+    setCMsg(`Z klienta „${c.name}“ sa vložilo ${n} ${udaje(n)}. Skontrolujte ich nižšie, rodné číslo doplňte ručne.`);
     setHits(null); setCq('');
   };
 
@@ -102,7 +103,7 @@ export function ContractFiller({ id, doc, rows, sellers, today, voiceTitle, auto
       }
     }
     setVal(nv); setSrc(ns); setCands(nc);
-    setVoiceMsg(`Z nahrávky sa doplnilo ${added} údajov${clashes ? `, ${clashes} sa líši od toho, čo už Rozia vie. Vyberte správnu hodnotu.` : '.'} Skontrolujte ich nižšie.`);
+    setVoiceMsg(`Z nahrávky sa doplnilo ${added} ${udaje(added)}${clashes ? `, ${clashes} sa líši od toho, čo už Rozia vie. Vyberte správnu hodnotu.` : '.'} Skontrolujte ich nižšie.`);
   };
 
   const groups = [...new Set(shown.map((r) => r.def.group))];
@@ -160,7 +161,7 @@ export function ContractFiller({ id, doc, rows, sellers, today, voiceTitle, auto
           {conflicts.length > 0
             ? <><strong>Vyberte správnu hodnotu pri {conflicts.length} {conflicts.length === 1 ? 'údaji' : 'údajoch'}</strong> (zdroje sa líšia). </>
             : null}
-          {missing.length > 0 ? <>Chýba {missing.length} údajov, vo Worde ostanú bodkované. </> : <>Všetky údaje sú vyplnené. </>}
+          {missing.length > 0 ? <>{missing.length === 1 ? 'Chýba' : missing.length < 5 ? 'Chýbajú' : 'Chýba'} {missing.length} {udaje(missing.length)}, vo Worde ostanú bodkované. </> : <>Všetky údaje sú vyplnené. </>}
           Pod každým poľom vidíte, odkiaľ hodnota je.
         </p>
         {groups.map((g) => {
@@ -219,7 +220,7 @@ export function ContractFiller({ id, doc, rows, sellers, today, voiceTitle, auto
           );
           return isProp ? (
             <details key={g} open={gap > 0} className="rounded-xl border border-subtle p-3">
-              <summary className="min-h-11 cursor-pointer text-lg font-semibold">Opis nehnuteľnosti v zmluve{gap > 0 ? ` (${gap} údajov na doplnenie alebo kontrolu)` : ' (všetko vyplnené)'}</summary>
+              <summary className="min-h-11 cursor-pointer text-lg font-semibold">Opis nehnuteľnosti v zmluve{gap > 0 ? ` (${gap} ${udaje(gap)} na doplnenie alebo kontrolu)` : ' (všetko vyplnené)'}</summary>
               <p className="mt-1 text-base text-muted">Obec, parcely, číslo LV a ďalšie údaje, ktoré sa píšu do zmluvy. Čo sa nehodí (napr. mestská časť mimo Bratislavy a Košíc, druhá parcela), sa z dokumentu vynechá aj s okolitým textom.</p>
               {fs}
             </details>
