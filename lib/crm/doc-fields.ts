@@ -418,3 +418,24 @@ export const numField = (v: string | undefined): number | null => {
   const x = Number((v ?? '').replace(/[\s ]/g, '').replace(',', '.'));
   return Number.isFinite(x) && x > 0 ? x : null;
 };
+
+export interface ClientHit { name: string; address: string; phone: string; email: string; birth: string }
+/**
+ * Výber klienta do strany (kupujúci, nájomca, záujemca): najprv sa zmažú VŠETKY polia tejto strany (aj rodné číslo, doklad, rodinný stav,
+ * kontakt), aby po zmene klienta neostali údaje predošlej osoby, potom sa vložia len údaje nového klienta.
+ */
+export function applyClientToParty(
+  prefix: string, c: ClientHit, keys: string[],
+  state: { val: Record<string, string>; src: Record<string, Source | null>; cands: Record<string, Cand[]> },
+): { val: Record<string, string>; src: Record<string, Source | null>; cands: Record<string, Cand[]>; n: number } {
+  const val = { ...state.val }, src = { ...state.src }, cands = { ...state.cands };
+  for (const k of keys) if (k.startsWith(`${prefix}_`)) { val[k] = ''; src[k] = null; delete cands[k]; }
+  let n = 0;
+  const map: Record<string, string> = { name: c.name, address: c.address, phone: c.phone, email: c.email, birth: c.birth };
+  for (const [part, v] of Object.entries(map)) {
+    const k = `${prefix}_${part}`;
+    if (!v || !keys.includes(k)) continue;
+    val[k] = v; src[k] = 'klient'; cands[k] = [{ value: v, source: 'klient' }]; n += 1;
+  }
+  return { val, src, cands, n };
+}

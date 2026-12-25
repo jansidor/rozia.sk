@@ -118,7 +118,6 @@ describe('počet vlastníkov, podiel a číslo domu pri pozemku', () => {
   it('pozemok má pole čísla a vlastníkov; hodnoty sa prenesú do efektívneho LV', () => {
     const keys = propertyDefs('pozemok').map((d) => d.key);
     expect(keys).toEqual(expect.arrayContaining(['p_number', 'p_owner_count', 'p_owner_share']));
-    expect(propertyDefs('byt').map((d) => d.key)).not.toContain('p_owner_count');
     const r = applyProperty('dom', { lv: null, ws: null, mandate: {} as never }, { p_owner_count: '2', p_owner_share: '1/2' });
     expect(r.lv?.ownerCount).toBe(2);
     expect(r.lv?.ownerShare).toBe('1/2');
@@ -132,4 +131,18 @@ describe('čiarka pred „v okrese“ po mestskej časti', () => {
     const out = polishParagraphs(xml, commonFixes('Bratislava')).xml;
     expect(out).toContain('Ružinov, v okrese');
   });
+});
+
+describe('výber klienta do strany', () => {
+  it('zmaže údaje predošlého klienta, aj keď ich nový nemá', async () => {
+    const { applyClientToParty } = await import('../lib/crm/doc-fields');
+    const keys = ['buyer_name', 'buyer_address', 'buyer_phone', 'buyer_email', 'buyer_birth', 'buyer_rc', 'buyer_marital', 'buyer_doc', 'price'];
+    const a = applyClientToParty('buyer', { name: 'Anna', address: 'A 1', phone: '1', email: 'a@a.sk', birth: '1985-05-12' }, keys, { val: { price: '100', buyer_rc: '850512/1234', buyer_marital: 'vydatá', buyer_doc: 'OP 1' }, src: {}, cands: {} });
+    const b = applyClientToParty('buyer', { name: 'Firma s.r.o.', address: '', phone: '', email: '', birth: '' }, keys, { val: a.val, src: a.src, cands: a.cands });
+    expect(b.val.buyer_name).toBe('Firma s.r.o.');
+    for (const k of ['buyer_address', 'buyer_phone', 'buyer_email', 'buyer_birth', 'buyer_rc', 'buyer_marital', 'buyer_doc']) expect(b.val[k]).toBe('');
+    expect(b.val.price).toBe('100');
+    expect(b.src.buyer_birth).toBeNull();
+  });
+  it('byt má pole vlastníkov', () => { expect(propertyDefs('byt').map((d) => d.key)).toContain('p_owner_count'); });
 });

@@ -14,7 +14,7 @@
 import { locativeSk } from './sk-locative';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import {
-  roomsSk, OFFICE_ADDRESS, TemplateError, brokerValues, clearFilledHighlights, commonFixes, countSk, decode, encode, fillCell, fillParagraphXml, floorOf, formatNumber, norm, officeOf, paraText,
+  type TextFix, roomsSk, OFFICE_ADDRESS, TemplateError, brokerValues, clearFilledHighlights, commonFixes, countSk, decode, encode, fillCell, fillParagraphXml, floorOf, formatNumber, norm, officeOf, paraText,
   polishParagraphs, replaceCellText, replaceInParagraph, titleCase,
   type ContractBroker,
 } from './contract';
@@ -537,7 +537,8 @@ export function fillReservationXml(xml: string, d: ReservationData): FillResult 
   if (shareUnknown) warnings.push('Podiel predávajúceho nie je na LV jednoznačný: pri stavbe a pozemkoch skontrolujte „v podiele 1/1, t.j. vcelku“.');
   if (secondOptions > 1) warnings.push('Pri druhej časti kúpnej ceny ponechajte len jeden spôsob úhrady (pri podpise, hypotéka, vinkulácia, notárska úschova), ostatné vymažte.');
   out = applyParas(out, replace);
-  out = polishParagraphs(out, commonFixes(d.lv ? muni : null)).xml;
+  const cityPartFix: TextFix[] = F('p_city_part') ? [[/(m\.[ \u00a0]?č\.[ \u00a0]*)[.…]{3,}/, (m) => `${m[1]}${F('p_city_part')}`]] : [];
+  out = polishParagraphs(out, [...commonFixes(d.lv ? muni : null), ...cityPartFix]).xml;
   if (d.lv && hasCityDistricts(muni) && !F('p_city_part')) warnings.push('Nehnuteľnosť je v meste s mestskými časťami: doplňte mestskú časť.');
   if (d.kind !== 'byt' && !ownershipDone && !f.split) warnings.push(f.owners != null && f.owners > 1 ? 'Podiely spoluvlastníkov sú rôzne alebo neznáme: vetu o podiele v článku I („podielovým spoluvlastníkom, každý v podiele ½“) upravte ručne.' : 'Počet vlastníkov nie je v nábore: ak je predávajúci jediný vlastník, v článku I prečiarknite text o podielovom spoluvlastníctve (v podiele ½).');
   if (d.model === 'trojdohoda' && d.kind !== 'byt') {
