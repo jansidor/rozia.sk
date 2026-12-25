@@ -7,9 +7,9 @@ import { isDocKey } from '@/lib/crm/doc-fields';
 import { CarryProvider } from '@/components/contract-carry';
 
 /** Jeden zoznam zmlúv a dokumentov náboru: pri každom a tlačidlo Vytvoriť, ktoré rozbalí možnosti a sťahovanie Wordu. */
-export function ContractList({ id, docs, ready, transaction, today, price, fill, sellers, auto }: {
+export function ContractList({ id, docs, ready, transaction, today, price, fill, sellers, auto, saved }: {
   id: string; docs: GenDoc[]; ready: Record<string, string>; transaction: string; today: string; price: number | null;
-  fill: Record<string, FillerRow[]>; sellers: number; auto: { label: string; value: string; source: string }[];
+  fill: Record<string, FillerRow[]>; sellers: number; auto: { label: string; value: string; source: string }[]; saved?: Record<string, string>;
 }) {
   const form = (d: GenDoc) => {
     const rows = fill[d.id];
@@ -24,7 +24,7 @@ export function ContractList({ id, docs, ready, transaction, today, price, fill,
     }
   };
   return (
-    <CarryProvider>
+    <CarryProvider saved={saved}>
     <ul className="mb-6 space-y-3" aria-label="Zmluvy a dokumenty">
       {docs.map((d) => (
         <li key={d.id} className="rounded-2xl border border-subtle bg-white shadow-card">

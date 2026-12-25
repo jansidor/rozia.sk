@@ -112,3 +112,26 @@ describe('klient firma, fotka dokladu a prenos medzi dokumentmi', () => {
     expect(c.seller1_ico?.[0]?.value).toBe('12345678');
   });
 });
+
+import { storableFields } from '../lib/crm/doc-fields';
+describe('uloženie údajov dokumentov k náboru', () => {
+  const form = (o: Record<string, string>) => (n: string) => o[n] ?? null;
+  it('uloží kupujúceho a zálohu, neuloží rodné číslo, doklad ani IBAN', () => {
+    const r = storableFields('kupna', form({ f_buyer_name: 'Ján Kupujúci', f_buyer_address: 'Dlhá 2, Žilina', f_buyer_phone: '0900123456', f_deposit: '3000', f_buyer_rc: '850303/1234', f_seller_iban: 'SK3112000000198742637541', f_seller1_rc: '800101/1234', f_payment: 'uver' }), { sellerCount: 1 });
+    expect(r.buyer_name).toBe('Ján Kupujúci');
+    expect(r.buyer_phone).toBe('0900123456');
+    expect(r.deposit).toBe('3000');
+    expect(r.buyer_rc).toBeUndefined();
+    expect(r.seller_iban).toBeUndefined();
+    expect(r.seller1_rc).toBeUndefined();
+    expect(r.payment).toBeUndefined();
+  });
+  it('hodnota, ktorá vyzerá ako rodné číslo alebo IBAN, sa neuloží ani v bežnom poli', () => {
+    const r = storableFields('kupna', form({ f_buyer_name: 'Ján 850303/1234', f_buyer_address: 'SK31 1200 0000 1987 4263 7541' }), { sellerCount: 1 });
+    expect(r.buyer_name).toBeUndefined();
+    expect(r.buyer_address).toBeUndefined();
+  });
+  it('nábor bez údajov: nič sa neukladá', () => {
+    expect(storableFields('rezervacia', form({}), { sellerCount: 1 })).toEqual({});
+  });
+});

@@ -566,3 +566,24 @@ export function carryInto(
   }
   return n ? { val, src, cands, n } : null;
 }
+
+const NEVER_STORE = /(^|_)(rc|doc|iban|rodne|id_no|op)(_|$)/;
+const LOOKS_BIRTH_NO = /\d{6}\s*\/\s*\d{3,4}|(^|\D)\d{9,10}(\D|$)/;
+const LOOKS_IBAN = /[A-Z]{2}\d{2}\s?[A-Z0-9]{4}[A-Z0-9 ]{8,}/i;
+
+/**
+ * Hodnoty formulára, ktoré sa smú uložiť k náboru (migrácia 0084) a ponúknuť v ďalších dokumentoch: surové hodnoty z formulára
+ * (dátumy ISO), bez citlivých polí (rodné číslo, doklad, IBAN, čísla meračov) a bez hodnôt, ktoré tak vyzerajú. Prázdne polia sa neposielajú.
+ */
+export function storableFields(doc: DocKey, get: (name: string) => string | null, o: Parameters<typeof fieldsFor>[1] = {}): Record<string, string> {
+  const defs: FieldDef[] = [...fieldsFor(doc, o), ...ALL_PROPERTY_DEFS.filter((p) => !fieldsFor(doc, o).some((d) => d.key === p.key))];
+  const out: Record<string, string> = {};
+  for (const f of defs) {
+    if (f.sensitive || !isCarryKey(f.key) || NEVER_STORE.test(f.key) || !/^[a-z][a-z0-9_]{0,48}$/.test(f.key)) continue;
+    const v = cl(get(`${FIELD_PREFIX}${f.key}`), f.kind === 'text' ? Math.min(f.max ?? 200, 400) : 60);
+    if (!v) continue;
+    if ((!/(phone|tel)/.test(f.key) && LOOKS_BIRTH_NO.test(v)) || LOOKS_IBAN.test(v)) continue;
+    out[f.key] = v;
+  }
+  return out;
+}
