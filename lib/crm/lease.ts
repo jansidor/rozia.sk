@@ -190,5 +190,8 @@ export function tenantsPlural(t: string): string {
     .replace(/Nájomca nesmie predmet/, 'Nájomcovia nesmú predmet')
     .replace(/Nájomca umožní /, 'Nájomcovia umožnia ')
     .replace(/môže nájomca chovať/, 'môžu nájomcovia chovať')
-    .replace(/nájomca vypratá predmet nájmu/, 'nájomcovia vypratajú predmet nájmu');
+    .replace(/nájomca vypratá predmet nájmu, odovzdá ho/, 'nájomcovia vypratajú predmet nájmu, odovzdajú ho')
+    .replace(/nájomca vypratá predmet nájmu/, 'nájomcovia vypratajú predmet nájmu')
+    .replace(/ktoré by nájomcu obmedzovali/, 'ktoré by nájomcov obmedzovali')
+    .replace(/vrátia nájomcovi do 30 dní/, 'vrátia nájomcom do 30 dní');
 }
