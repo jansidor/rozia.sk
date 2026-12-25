@@ -64,10 +64,31 @@ export function sanitizeChange(raw: unknown): Change | null {
 export type { Proposal, ProposalLine } from './assistant-actions';
 import type { ProposalLine } from './assistant-actions';
 
-/** Kde sa zmena inzerátu prejaví a kto ju uvidí (zobrazí sa na karte návrhu aj po potvrdení). */
-export function listingScope(finalStatus: AdStatus): string {
-  const base = 'Zmena sa prejaví v inzeráte v Rozii, nie na webe realitynb.sk ani na karte náboru.';
-  return finalStatus === 'rozpracovany' ? `${base} Inzerát je rozpracovaný, vidí ho len jeho maklér a admin.` : base;
+/** Nábor prepojený s inzerátom (len to, čo treba na rozhodnutie o cene). */
+export type MandateRef = { asking_price: number | null; status: string; anonymized_at: string | null } | null;
+
+const eurN = (v: number | null | undefined): string => (v == null ? '–' : `${Number(v).toLocaleString('sk-SK')} €`);
+
+/**
+ * Kde sa zmena inzerátu prejaví a kto ju uvidí. Cena sa v databáze (0086) mení naraz v inzeráte aj v aktívnom nábore;
+ * uzavretý nábor sa neprepisuje a neprepojený inzerát mení len seba. Vracia aj riadok „Cena v nábore“ pre kartu návrhu.
+ */
+export function listingScope(ad: Pick<Ad, 'mandate_id' | 'price'>, finalStatus: AdStatus, data: AdData | null, mandate: MandateRef): { hint: string; lines: ProposalLine[] } {
+  const lines: ProposalLine[] = [];
+  const priceChanged = data != null && data.price !== ad.price;
+  let text = 'Zmena sa prejaví v inzeráte v Rozii, nie na webe realitynb.sk.';
+  if (priceChanged) {
+    if (data.price == null || data.price_on_request) text += ' Cena dohodou sa uloží len v inzeráte, cena náboru ostáva.';
+    else if (!ad.mandate_id) text += ' Inzerát nie je prepojený s náborom, cena sa zmení len v inzeráte (admin ho môže prepojiť na karte inzerátu).';
+    else if (!mandate || mandate.status !== 'aktivny' || mandate.anonymized_at) text += ' Nábor je uzavretý alebo archivovaný, jeho cenu nemením, zmení sa len inzerát.';
+    else if (mandate.asking_price === data.price) text += ' Cena náboru je už rovnaká.';
+    else {
+      lines.push({ label: 'Cena v nábore', from: eurN(mandate.asking_price), to: eurN(data.price) });
+      text += ' Cena sa zmení naraz v inzeráte aj v nábore (Nehnuteľnosti), obe, alebo žiadna.';
+    }
+  }
+  if (finalStatus === 'rozpracovany') text += ' Inzerát je rozpracovaný, vidí ho len jeho maklér a admin.';
+  return { hint: text, lines };
 }
 
 export type Built = { error: string } | { status: AdStatus | null; data: AdData | null; lines: ProposalLine[] };

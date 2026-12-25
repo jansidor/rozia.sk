@@ -5,7 +5,7 @@ import { isSameOrigin } from '@/lib/crm/same-origin';
 import { friendlyError } from '@/lib/crm/errors';
 import { notifyMatches } from '@/lib/crm/match-notify';
 import { AD_COLUMNS, type Ad } from '@/lib/crm/ads';
-import { buildChange, isUuid, listingScope, sanitizeChange } from '@/lib/crm/assistant-listings';
+import { buildChange, isUuid, listingScope, type MandateRef, sanitizeChange } from '@/lib/crm/assistant-listings';
 import { buildDeadline, buildEvent, buildTask, buildTaskDone, type ProposalKind } from '@/lib/crm/assistant-actions';
 
 export const dynamic = 'force-dynamic';
@@ -41,6 +41,9 @@ export async function POST(request: Request): Promise<Response> {
     if (!ad) return fail('Inzerát neexistuje.', 404);
     const built = buildChange(ad, change);
     if ('error' in built) return fail(built.error);
+    let mandate: MandateRef = null;
+    if (ad.mandate_id) mandate = ((await supa.from('mandates').select('asking_price, status, anonymized_at').eq('id', ad.mandate_id).maybeSingle()).data as MandateRef) ?? null;
+    const scope = listingScope(ad, built.status ?? ad.status, built.data, mandate);
     if (built.data) {
       const { error } = await supa.rpc('save_listing', { p_id: ad.id, p_data: built.data });
       if (error) return fail(friendlyError(error.message), 400);
@@ -52,7 +55,7 @@ export async function POST(request: Request): Promise<Response> {
     }
     revalidatePath('/crm/inzeraty/');
     revalidatePath(`/crm/inzeraty/${ad.id}/`);
-    return json({ ok: true, message: `Inzerát „${ad.title}“ je upravený. ${listingScope(built.status ?? ad.status)}`, href: `/crm/inzeraty/${ad.id}/` });
+    return json({ ok: true, message: `Inzerát „${ad.title}“ je upravený. ${scope.hint}`, href: `/crm/inzeraty/${ad.id}/` });
   }
 
   const c = plain(body?.change);
