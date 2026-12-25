@@ -110,6 +110,7 @@ export default async function ContractGeneratorPage({ params, searchParams }: { 
       areaMandate: mandate.areaM2, areaWorksheet: ws.area ?? null, floorLv: lv?.units[0]?.floor ?? null, floorWorksheet: ws.floor ?? null, lv, contractDue: (dueRow as { due_date?: string } | null)?.due_date ?? null,
       brokerCity: broker.city, sellerCount: people.length, sellerNames: people.map((p) => p.name), kind, transaction: m.transaction,
       commissionPct: m.commission_pct == null ? null : Number(m.commission_pct),
+      ws, mandateLvNo: m.lv_no, mandateParcel: m.parcel_no,
     });
   }
   return (
