@@ -42,13 +42,15 @@ begin
   update mandates set asking_price = 120000 where id = m1;
   assert (select price from crm_listings where id = l1) = 120000, 'A2 cena inzerátu z náboru';
   -- cena dohodou nemaže cenu náboru
-  perform save_listing(l1, data || '{"price":"","price_on_request":"true"}');
+  perform save_listing(l1, (data - 'price') || '{"price_on_request":true}');
   assert (select asking_price from mandates where id = m1) = 120000, 'A3 cena dohodou nemení nábor';
   -- prázdna cena náboru nemení inzerát
   update mandates set asking_price = null where id = m1;
   assert (select price_on_request from crm_listings where id = l1), 'A4 inzerát ostáva';
   -- inzerát bez náboru mení len seba
+  perform pg_temp.login(a1);
   perform save_listing(l3, data || '{"price":"90000"}');
+  perform pg_temp.login(b1);
   assert (select price from crm_listings where id = l3) = 90000, 'B1 bez náboru';
 
   -- uzavretý nábor sa neprepisuje, inzerát sa zmení
