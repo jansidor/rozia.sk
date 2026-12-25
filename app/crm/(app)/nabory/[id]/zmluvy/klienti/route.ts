@@ -22,7 +22,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const like = `%${q}%`;
   const { data, error } = await supa
     .from('clients')
-    .select('id, full_name, phone, email, address, birth_date, is_company, company_name')
+    .select('id, full_name, phone, email, address, birth_date, is_company, company_name, ico')
     .is('anonymized_at', null)
     .eq('is_placeholder', false)
     .or(`full_name.ilike.${like},phone.ilike.${like},email.ilike.${like},company_name.ilike.${like}`)
@@ -30,10 +30,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     .limit(8);
   if (error) return json({ error: 'Klientov sa nepodarilo načítať.' }, 502);
   const iso = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '');
-  const clients = ((data ?? []) as { id: string; full_name: string; phone: string | null; email: string | null; address: string | null; birth_date: string | null; is_company: boolean | null; company_name: string | null }[])
+  const clients = ((data ?? []) as { id: string; full_name: string; phone: string | null; email: string | null; address: string | null; birth_date: string | null; is_company: boolean | null; ico?: string | null; company_name: string | null }[])
     .map((c) => ({
       id: c.id, name: c.is_company && c.company_name ? c.company_name : c.full_name, phone: c.phone ?? '', email: c.email ?? '', address: c.address ?? '', birth: c.is_company ? '' : iso(c.birth_date),
-      company: !!c.is_company,
+      company: !!c.is_company, ico: c.is_company ? (c.ico ?? '') : '',
     }));
   return json({ clients });
 }

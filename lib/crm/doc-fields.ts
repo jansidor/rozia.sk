@@ -23,10 +23,10 @@ export function skDate(v: string | null | undefined): string | null {
   return `${dd}. ${mo}. ${y}`;
 }
 
-export type Source = 'lv' | 'pracovny-list' | 'nabor' | 'obchod' | 'klient' | 'kancelaria' | 'hlas' | 'predvolene' | 'rucne';
+export type Source = 'lv' | 'pracovny-list' | 'nabor' | 'obchod' | 'klient' | 'kancelaria' | 'hlas' | 'predvolene' | 'rucne' | 'doklad' | 'predosly';
 export const SOURCE_LABEL: Record<Source, string> = {
   lv: 'z LV', 'pracovny-list': 'z pracovného listu', nabor: 'z náboru', obchod: 'z obchodu', klient: 'od klienta', kancelaria: 'z kancelárie',
-  hlas: 'z nahrávky', predvolene: 'predvolené', rucne: 'zadané ručne',
+  hlas: 'z nahrávky', predvolene: 'predvolené', rucne: 'zadané ručne', doklad: 'z fotky občianskeho', predosly: 'z predošlého dokumentu',
 };
 
 export type DocKey = 'zmluva' | 'rezervacia' | 'protokol' | 'kupna' | 'najom' | 'plnomocenstvo-energie' | 'plnomocenstvo-prevod' | 'obhliadka' | 'upi';
@@ -198,7 +198,7 @@ function baseFieldsFor(doc: DocKey, o: FieldOpts): FieldDef[] {
     case 'kupna': return [
       ...SIGN(),
       m('price', 'Kúpna cena (EUR)', 'Cena a úhrada', { voice: true }),
-      ...(o.kind === 'byt' ? [t('floor', 'Poschodie bytu', 'Cena a úhrada', { hint: 'Ak sa LV a pracovný list líšia, vyberte správne.' }), t('flat_desc', 'Opis bytu a príslušenstvo (izby, kúpeľňa, pivnica…)', 'Cena a úhrada', { voice: true, max: 400, hint: 'Z pracovného listu je počet izieb a doplnky. Kúpeľňu, pivnicu a podobne doplňte alebo nadiktujte.' })] : []),
+      ...(o.kind === 'byt' ? [t('floor', 'Poschodie bytu', 'Cena a úhrada', { hint: 'Ak sa LV a pracovný list líšia, vyberte správne.' }), t('flat_desc', 'Opis bytu a príslušenstvo (izby, kúpeľňa, pivnica…)', 'Cena a úhrada', { voice: true, max: 400, hint: 'Z pracovného listu je počet izieb a doplnky. Kúpeľňu, pivnicu a podobne doplňte alebo nadiktujte.' })] : o.kind === 'dom' ? [t('flat_desc', 'Príslušenstvo domu (garáž, pivnica, studňa…)', 'Cena a úhrada', { voice: true, max: 400, hint: 'Z pracovného listu sú izby, garáž a súčasti domu. Ostatné doplňte alebo nadiktujte.' })] : []),
       { key: 'area', label: 'Výmera (m²)', kind: 'number', group: 'Cena a úhrada', hint: 'Do zmluvy ide výmera z LV, ak ju LV obsahuje.' },
       m('deposit', 'Záloha zaplatená podľa rezervačnej dohody (EUR)', 'Cena a úhrada', { voice: true }),
       d('reservation_date', 'Dátum rezervačnej dohody', 'Cena a úhrada', { voice: true }),
@@ -343,6 +343,8 @@ export interface FieldCtx {
   mandateParcel?: string | null;
   /** Opis bytu z pracovného listu: „3 izby, balkón (5 m²), pivnica“. */
   flatDesc?: string | null;
+  /** Klient náboru je firma alebo SZČO: obchodné meno, IČO a sídlo z karty klienta. */
+  sellerCompany?: { name: string; ico: string | null; seat: string | null } | null;
 }
 
 const num = (v: number | null) => (v == null || !Number.isFinite(v) ? null : String(Math.round(v * 100) / 100).replace('.', ','));
@@ -361,6 +363,12 @@ export function collectCands(ctx: FieldCtx): Record<string, Cand[]> {
   const put = (k: string, v: string | null | undefined, s: Source) => { (out[k] ??= []); addCand(out[k]!, v, s); };
   const lv = ctx.lv;
   const muni = lv?.municipality ? locativeSk(titleCase(lv.municipality)) : null;
+  if (ctx.sellerCompany) {
+    put('seller1_company', ctx.sellerCompany.name, 'klient');
+    put('seller1_ico', ctx.sellerCompany.ico, 'klient');
+    put('seller1_seat', ctx.sellerCompany.seat, 'klient');
+  }
+  if ((ctx.doc === 'plnomocenstvo-energie' || ctx.doc === 'plnomocenstvo-prevod') && ctx.contractDue && skDate(ctx.contractDue)) put('transfer_date', ctx.contractDue, 'obchod');
   const place = muni ?? (ctx.brokerCity ? locativeSk(ctx.brokerCity) : null);
   put('sign_place', place, muni ? 'lv' : 'kancelaria');
   const due = ctx.doc === 'kupna' && ctx.contractDue && skDate(ctx.contractDue) ? ctx.contractDue : null;
@@ -385,7 +393,7 @@ export function collectCands(ctx: FieldCtx): Record<string, Cand[]> {
     put('kind', 'exkluzivna', 'predvolene');
     put('place', 'mimo-priestorov', 'predvolene');
   }
-  if (ctx.doc === 'kupna') put('flat_desc', ctx.flatDesc, 'pracovny-list');
+  if (ctx.doc === 'kupna' && (ctx.kind === 'byt' || ctx.kind === 'dom')) put('flat_desc', ctx.flatDesc, 'pracovny-list');
   if (ctx.doc === 'rezervacia') {
     put('area', num(ctx.areaMandate), 'nabor');
     put('area', num(ctx.areaWorksheet), 'pracovny-list');
@@ -483,7 +491,7 @@ export const numField = (v: string | undefined): number | null => {
   return Number.isFinite(x) && x > 0 ? x : null;
 };
 
-export interface ClientHit { name: string; address: string; phone: string; email: string; birth: string }
+export interface ClientHit { name: string; address: string; phone: string; email: string; birth: string; company?: boolean; ico?: string }
 /**
  * Výber klienta do strany (kupujúci, nájomca, záujemca): najprv sa zmažú VŠETKY polia tejto strany (aj rodné číslo, doklad, rodinný stav,
  * kontakt), aby po zmene klienta neostali údaje predošlej osoby, potom sa vložia len údaje nového klienta.
@@ -495,6 +503,16 @@ export function applyClientToParty(
   const val = { ...state.val }, src = { ...state.src }, cands = { ...state.cands };
   for (const k of keys) if (k.startsWith(`${prefix}_`)) { val[k] = ''; src[k] = null; delete cands[k]; }
   let n = 0;
+  // Firma alebo SZČO: obchodné meno, IČO a sídlo idú do skupiny „firma“, údaje o osobe sa nevyplnia.
+  if (c.company && keys.includes(`${prefix}_company`)) {
+    const cm: Record<string, string> = { company: c.name, ico: c.ico ?? '', seat: c.address, phone: c.phone, email: c.email };
+    for (const [part, v] of Object.entries(cm)) {
+      const k = `${prefix}_${part}`;
+      if (!v || !keys.includes(k)) continue;
+      val[k] = v; src[k] = 'klient'; cands[k] = [{ value: v, source: 'klient' }]; n += 1;
+    }
+    return { val, src, cands, n };
+  }
   const map: Record<string, string> = { name: c.name, address: c.address, phone: c.phone, email: c.email, birth: c.birth };
   for (const [part, v] of Object.entries(map)) {
     const k = `${prefix}_${part}`;
@@ -502,4 +520,49 @@ export function applyClientToParty(
     val[k] = v; src[k] = 'klient'; cands[k] = [{ value: v, source: 'klient' }]; n += 1;
   }
   return { val, src, cands, n };
+}
+
+/** Údaje z fotky občianskeho preukazu do strany (kupujúci, nájomca…): prepíšu len meno, adresu a dátum narodenia, ostatné polia ostanú. */
+export function applyIdToParty(
+  prefix: string, id: { full_name?: string; address?: string; birth_date?: string }, keys: string[],
+  state: { val: Record<string, string>; src: Record<string, Source | null>; cands: Record<string, Cand[]> },
+): { val: Record<string, string>; src: Record<string, Source | null>; cands: Record<string, Cand[]>; n: number } {
+  const val = { ...state.val }, src = { ...state.src }, cands = { ...state.cands };
+  let n = 0;
+  for (const [part, v] of Object.entries({ name: id.full_name, address: id.address, birth: id.birth_date })) {
+    const k = `${prefix}_${part}`;
+    if (!v || !keys.includes(k)) continue;
+    val[k] = v; src[k] = 'doklad'; cands[k] = [{ value: v, source: 'doklad' }]; n += 1;
+  }
+  return { val, src, cands, n };
+}
+
+/** Kľúče, ktoré sa medzi dokumentmi náboru neprenášajú (patria len jednému dokumentu alebo majú vlastný predvolený zdroj). */
+const NO_CARRY = new Set(['model', 'payment', 'fee', 'filing_by', 'copies', 'sign_date', 'sign_place', 'view_date', 'start', 'end', 'rent', 'services', 'commission_pct', 'kind', 'variant']);
+export const isCarryKey = (k: string): boolean => !NO_CARRY.has(k) && !k.startsWith('meter_');
+
+/**
+ * Čo z už zadaného v inom dokumente sa ponúkne v tomto: prázdne pole sa vyplní (zdroj „z predošlého dokumentu“). Ak pole už má hodnotu
+ * z iného zdroja (LV, klient, nábor) a nová sa líši, vznikne konflikt a vyberá maklér; sumy (EUR) sa pri rozpore nemenia ani nerozhodujú.
+ * Hodnoty žijú len v pamäti stránky (nikam sa neukladajú), po obnovení stránky zmiznú.
+ */
+export function carryInto(
+  store: Record<string, string>, defs: Pick<FieldDef, 'key' | 'kind'>[],
+  state: { val: Record<string, string>; src: Record<string, Source | null>; cands: Record<string, Cand[]> },
+): { val: Record<string, string>; src: Record<string, Source | null>; cands: Record<string, Cand[]>; n: number } | null {
+  let n = 0;
+  const val = { ...state.val }, src = { ...state.src }, cands = { ...state.cands };
+  for (const { key: k, kind } of defs) {
+    const v = store[k];
+    if (!v || !isCarryKey(k)) continue;
+    const cur = (val[k] ?? '').trim();
+    const have = cands[k] ?? [];
+    if (!cur && have.length === 0) { val[k] = v; src[k] = 'predosly'; n += 1; continue; }
+    if (kind === 'money' || src[k] === 'rucne' || src[k] === 'predosly' || src[k] === 'hlas' || src[k] === 'doklad') continue;
+    const known = cur ? [...(have.length ? have : [{ value: cur, source: src[k] ?? 'rucne' } as Cand])] : have;
+    if (known.some((c) => same(c.value, v))) continue;
+    cands[k] = [...known, { value: v, source: 'predosly' }];
+    val[k] = ''; src[k] = null; n += 1;
+  }
+  return n ? { val, src, cands, n } : null;
 }

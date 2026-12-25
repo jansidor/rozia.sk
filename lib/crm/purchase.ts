@@ -129,13 +129,13 @@ export function purchaseBlocks(d: PurchaseData): PurchaseResult {
     const u = f.unit;
     const fl = floorOf(u?.floor ?? d.ws?.floor ?? null);
     const flText = fl ? (/^\d+\.$/.test(fl) ? `na ${fl} poschodí` : fl) : null;
-    add('li', `a) byt č. ${v('číslo bytu', u?.number, SHORT)}${flText ? ` ${flText}` : ''}${u?.entrance ? `, vo vchode č. ${u.entrance}` : ''}, v bytovom dome so súpisným číslom ${v('súpisné číslo', f.bld?.supisne, SHORT)}${addr ? ` (${addr}${f.muni ? `, ${f.muni}` : ''})` : ''}, postavenom na pozemku parcela č. ${v('parcela pod domom', f.underNo, SHORT)}${f.under?.areaM2 != null ? ` o výmere ${formatNumber(f.under.areaM2)} m²` : ''}, o celkovej výmere bytu ${v('výmera bytu', (d.mandate.areaM2 ?? d.ws?.area) != null ? formatNumber((d.mandate.areaM2 ?? d.ws?.area)!) : null, DOTS)} m²${d.ws?.rooms ? `, počet izieb: ${d.ws.rooms}` : ''}${F('flat_desc') ? `, pozostávajúci z: ${F('flat_desc')}` : ''},`);
+    add('li', `a) byt č. ${v('číslo bytu', u?.number, SHORT)}${flText ? ` ${flText}` : ''}${u?.entrance ? `, vo vchode č. ${u.entrance}` : ''}, v bytovom dome so súpisným číslom ${v('súpisné číslo', f.bld?.supisne, SHORT)}${addr ? ` (${addr}${f.muni ? `, ${f.muni}` : ''})` : ''}, postavenom na pozemku parcela č. ${v('parcela pod domom', f.underNo, SHORT)}${f.under?.areaM2 != null ? ` o výmere ${formatNumber(f.under.areaM2)} m²` : ''}, o celkovej výmere bytu ${v('výmera bytu', (d.mandate.areaM2 ?? d.ws?.area) != null ? formatNumber((d.mandate.areaM2 ?? d.ws?.area)!) : null, DOTS)} m²${d.ws?.rooms && !F('flat_desc') ? `, počet izieb: ${d.ws.rooms}` : ''}${F('flat_desc') ? `, pozostávajúci z: ${F('flat_desc')}` : ''},`);
     if (!d.ws?.rooms && !F('flat_desc')) manual.push('počet izieb a opis bytu');
     add('li', `b) spoluvlastnícky podiel ${v('podiel na spoločných častiach', u?.commonShare, SHORT)} na spoločných častiach a spoločných zariadeniach domu a na pozemku, na ktorom je dom postavený,`);
     add('li', `(ďalej len „byt“; byt spolu s podielom podľa písm. b) ďalej len „predmet kúpy“).`);
   } else if (d.kind === 'dom' || d.kind === 'stavba') {
     const what = d.kind === 'dom' ? 'rodinný dom' : 'stavba';
-    add('li', `a) ${what} so súpisným číslom ${v('súpisné číslo', f.bld?.supisne, SHORT)}${addr ? ` (${addr}${f.muni ? `, ${f.muni}` : ''})` : ''}, postavený na pozemku parcela č. ${v('parcela pod domom', f.underNo, SHORT)}${f.under?.areaM2 != null ? ` o výmere ${formatNumber(f.under.areaM2)} m²` : ''},`);
+    add('li', `a) ${what} so súpisným číslom ${v('súpisné číslo', f.bld?.supisne, SHORT)}${addr ? ` (${addr}${f.muni ? `, ${f.muni}` : ''})` : ''}, postavený na pozemku parcela č. ${v('parcela pod domom', f.underNo, SHORT)}${f.under?.areaM2 != null ? ` o výmere ${formatNumber(f.under.areaM2)} m²` : ''}${F('flat_desc') ? `, ktorého súčasťou a príslušenstvom je: ${F('flat_desc')}` : ''},`);
     f.others.forEach((p, i) => add('li', `${String.fromCharCode(98 + i)}) pozemok – ${parcelLine(p)},`));
     if (!f.others.length) add('li', `b) pozemky ${DOTS}`);
     add('li', '(ďalej spoločne len „predmet kúpy“).');
