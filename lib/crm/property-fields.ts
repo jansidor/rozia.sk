@@ -49,7 +49,7 @@ export function propertyDefs(kind: string | null | undefined): PropField[] {
   switch (kind) {
     case 'byt': return [
       f('p_unit', 'Číslo bytu'), f('p_entrance', 'Vchod'), f('p_supisne', 'Súpisné číslo bytového domu'), ...STREET,
-      f('p_parcel', 'Parcela pod bytovým domom'), f('p_share', 'Spoluvlastnícky podiel na spoločných častiach (napr. 5512/100000)'), ...COMMON,
+      ...OWNER, f('p_parcel', 'Parcela pod bytovým domom'), f('p_share', 'Spoluvlastnícky podiel na spoločných častiach (napr. 5512/100000)'), ...COMMON,
     ];
     case 'dom': case 'stavba': return [
       f('p_supisne', 'Súpisné číslo stavby'), ...STREET, f('p_parcel', 'Parcela pod stavbou'), f('p_area', 'Výmera parcely pod stavbou (m²)'),
@@ -88,7 +88,7 @@ export function propertyCands(kind: string | null | undefined, lv: StoredLv | nu
   if (!lv?.municipality) put('p_municipality', ws?.city, 'pracovny-list');
   put('p_cadastral', lv?.cadastralArea, 'lv'); if (!lv?.cadastralArea) put('p_cadastral', ws?.cadastral, 'pracovny-list');
   put('p_street', ws?.street, 'pracovny-list'); put('p_number', ws?.number, 'pracovny-list');
-  if (kind && kind !== 'byt') { put('p_owner_count', lv?.ownerCount != null ? String(lv.ownerCount) : null, 'lv'); put('p_owner_share', lv?.ownerShare, 'lv'); }
+  if (kind) { put('p_owner_count', lv?.ownerCount != null ? String(lv.ownerCount) : null, 'lv'); put('p_owner_share', lv?.ownerShare, 'lv'); }
   const bld = lv?.buildings[0];
   if (kind === 'byt') {
     const u = lv?.units[0];

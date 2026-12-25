@@ -14,7 +14,7 @@
 import { locativeSk } from './sk-locative';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import {
-  roomsSk, OFFICE_ADDRESS, TemplateError, brokerValues, clearFilledHighlights, commonFixes, countSk, decode, encode, fillCell, fillParagraphXml, floorOf, formatNumber, norm, officeOf, paraText,
+  type TextFix, roomsSk, OFFICE_ADDRESS, TemplateError, brokerValues, clearFilledHighlights, commonFixes, countSk, decode, encode, fillCell, fillParagraphXml, floorOf, formatNumber, norm, officeOf, paraText,
   polishParagraphs, replaceCellText, replaceInParagraph, titleCase,
   type ContractBroker,
 } from './contract';
@@ -480,6 +480,13 @@ export function fillReservationXml(xml: string, d: ReservationData): FillResult 
     } else if (/najneskôr do \.{3,}/.test(t) && /kúpnu? zmluvu|zmluvu o prevode/.test(t)) {
       // Posledný deň lehoty = deň podpisu u notára: dátum, notár, ulica a mesto (pole formulára), inak ostanú bodky.
       if (d.deadline) fill(i, [d.deadline, d.deadline, F('sign_notary'), F('sign_notary_street'), F('sign_notary_city')], 'lehota na kúpnu zmluvu');
+      // Kupujúci: „do svojho vlastníctva /podielového spoluvlastníctva, každý v podiele ½/“ podľa podielu z formulára.
+      const bs = F('buyer_share');
+      if (bs && /do svojho vlastníctva[ \u00a0]*\/[ \u00a0]*podielového/.test(t)) {
+        const single = /^1\/1$/.test(bs.replace(/\s/g, ''));
+        const r = replaceInParagraph(replace.get(i) ?? paras[i]!.xml, /do svojho vlastníctva[ \u00a0]*\/[ \u00a0]*podielového spoluvlastníctva, každý v[ \u00a0]*podiele ½[ \u00a0]*\//, () => (single ? 'do svojho vlastníctva' : `do podielového spoluvlastníctva, každý v podiele ${bs}`));
+        if (r.count) { replace.set(i, r.xml); filled.push('podiel kupujúceho'); }
+      }
     } else if (/celková (a konečná )?kúpna cena za nehnuteľnosti je/i.test(t)) {
       fill(i, [money(d.price), words(d.price)], 'kúpna cena');
     } else if (/^prvú časť kúpnej ceny vo výške/i.test(t)) {
@@ -537,7 +544,8 @@ export function fillReservationXml(xml: string, d: ReservationData): FillResult 
   if (shareUnknown) warnings.push('Podiel predávajúceho nie je na LV jednoznačný: pri stavbe a pozemkoch skontrolujte „v podiele 1/1, t.j. vcelku“.');
   if (secondOptions > 1) warnings.push('Pri druhej časti kúpnej ceny ponechajte len jeden spôsob úhrady (pri podpise, hypotéka, vinkulácia, notárska úschova), ostatné vymažte.');
   out = applyParas(out, replace);
-  out = polishParagraphs(out, commonFixes(d.lv ? muni : null)).xml;
+  const cityPartFix: TextFix[] = F('p_city_part') ? [[/(m\.[ \u00a0]?č\.[ \u00a0]*)[.…]{3,}/, (m) => `${m[1]}${F('p_city_part')}`]] : [];
+  out = polishParagraphs(out, [...commonFixes(d.lv ? muni : null), ...cityPartFix]).xml;
   if (d.lv && hasCityDistricts(muni) && !F('p_city_part')) warnings.push('Nehnuteľnosť je v meste s mestskými časťami: doplňte mestskú časť.');
   if (d.kind !== 'byt' && !ownershipDone && !f.split) warnings.push(f.owners != null && f.owners > 1 ? 'Podiely spoluvlastníkov sú rôzne alebo neznáme: vetu o podiele v článku I („podielovým spoluvlastníkom, každý v podiele ½“) upravte ručne.' : 'Počet vlastníkov nie je v nábore: ak je predávajúci jediný vlastník, v článku I prečiarknite text o podielovom spoluvlastníctve (v podiele ½).');
   if (d.model === 'trojdohoda' && d.kind !== 'byt') {

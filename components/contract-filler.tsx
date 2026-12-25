@@ -4,7 +4,7 @@ import { useId, useMemo, useState } from 'react';
 import { AlertTriangle, FileDown } from 'lucide-react';
 import { inputStyles } from '@/components/ui/field';
 import { VoiceCapture } from '@/components/voice-capture';
-import { SOURCE_LABEL, same, skDate, type Cand, type DocKey, type FieldDef, type Source } from '@/lib/crm/doc-fields';
+import { SOURCE_LABEL, applyClientToParty, same, skDate, type Cand, type DocKey, type FieldDef, type Source } from '@/lib/crm/doc-fields';
 
 /**
  * Jeden formulár pred stiahnutím zmluvy: každá hodnota je viditeľne označená zdrojom (LV, pracovný list, nábor, obchod, nahrávka, ručne).
@@ -63,13 +63,8 @@ export function ContractFiller({ id, doc, rows, sellers, today, voiceTitle, auto
   /** Vybraný klient prepíše polia tejto strany (kupujúci, nájomca, záujemca); zdroj „od klienta“. Rodné číslo a doklad si klient v CRM nenesie, zadajú sa ručne. */
   const pickClient = (c: ClientHit) => {
     if (!party) return;
-    const map: Record<string, string> = { name: c.name, address: c.address, phone: c.phone, email: c.email, birth: c.birth };
-    const nv = { ...val }; const ns = { ...src }; const nc = { ...cands }; let n = 0;
-    for (const [part, v] of Object.entries(map)) {
-      const k = `${party.prefix}_${part}`;
-      if (!v || !rows.some((r) => r.def.key === k)) continue;
-      nv[k] = v; ns[k] = 'klient'; nc[k] = [{ value: v, source: 'klient' }]; n += 1;
-    }
+    const r = applyClientToParty(party.prefix, c, rows.map((x) => x.def.key), { val, src, cands });
+    const nv = r.val, ns = r.src, nc = r.cands, n = r.n;
     setVal(nv); setSrc(ns); setCands(nc);
     setCMsg(`Z klienta „${c.name}“ sa vložilo ${n} ${udaje(n)}. Skontrolujte ich nižšie, rodné číslo doplňte ručne.`);
     setHits(null); setCq('');
