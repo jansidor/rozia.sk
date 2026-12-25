@@ -18,6 +18,15 @@ const VOICE_EXAMPLE: Partial<Record<string, string>> = {
   rezervacia: 'kupujúceho, cenu, zálohu, lehotu, notára a ťarchy',
   protokol: 'kupujúceho, stavy meračov, počet kľúčov a poznámky o stave nehnuteľnosti',
 };
+function dateChips(o: NonNullable<FieldDef['suggestDate']>, base: string): { label: string; value: string }[] {
+  const b = /^\d{4}-\d{2}-\d{2}$/.test(base) ? new Date(`${base}T12:00:00Z`) : new Date();
+  const iso = (x: Date) => x.toISOString().slice(0, 10);
+  const out: { label: string; value: string }[] = [];
+  for (const n of o.days ?? []) { const x = new Date(b); x.setUTCDate(x.getUTCDate() + n); out.push({ label: n === 0 ? 'Dnes' : `o ${n} dní`, value: iso(x) }); }
+  for (const n of o.months ?? []) { const x = new Date(b); x.setUTCMonth(x.getUTCMonth() + n); out.push({ label: n % 12 === 0 ? `${n / 12} ${n === 12 ? 'rok' : 'roky'}` : `${n} mes.`, value: iso(x) }); }
+  if (o.clear) out.push({ label: o.clear, value: '' });
+  return out;
+}
 const udaje = (n: number) => (n === 1 ? 'údaj' : n >= 2 && n <= 4 ? 'údaje' : 'údajov');
 const PROP_GROUP = 'Nehnuteľnosť (opis';
 /** Strana, ktorú môže maklér vybrať z klientov: predpona polí a slovo do nadpisu. */
@@ -266,6 +275,14 @@ export function ContractFiller({ id, doc, rows, sellers, today, voiceTitle, auto
                         placeholder={def.placeholder} maxLength={def.kind === 'text' ? (def.max ?? 200) : 40}
                         autoComplete="off" data-voice={s === 'hlas' ? '1' : undefined} className={inputStyles}
                       />
+                    )}
+                    {def.suggestDate && (
+                      <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={`Rýchly výber: ${def.label}`}>
+                        {dateChips(def.suggestDate, val[def.suggestDate.from ?? ''] || today).map((c) => (
+                          <button key={c.label} type="button" onClick={() => edit(k, c.value)} aria-pressed={(val[k] ?? '') === c.value}
+                            className="min-h-11 rounded-xl border-2 border-subtle bg-white px-3 text-base hover:border-green-950 aria-pressed:border-green-950 aria-pressed:bg-green-50">{c.label}</button>
+                        ))}
+                      </div>
                     )}
                     {def.suggest && (
                       <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={`Rýchly výber: ${def.label}`}>

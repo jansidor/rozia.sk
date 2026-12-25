@@ -52,6 +52,8 @@ export interface FieldDef {
   placeholder?: string;
   /** Rýchly výber z bežných hodnôt (klepnutím sa vloží do poľa); nič sa nepredvypĺňa. */
   suggest?: string[];
+  /** Dátum: chipy „o N dní“ od dnes (alebo od iného poľa v `from`); `months` pre nájom „o N mesiacov“. */
+  suggestDate?: { days?: number[]; months?: number[]; from?: string; clear?: string };
 }
 export interface Cand { value: string; source: Source }
 export interface Row { def: FieldDef; cands: Cand[] }
@@ -151,7 +153,7 @@ function baseFieldsFor(doc: DocKey, o: FieldOpts): FieldDef[] {
       m('deposit', 'Záloha (EUR)', 'Dohoda', { voice: true }),
       ...(o.kind === 'byt' ? [t('floor', 'Poschodie bytu', 'Nehnuteľnosť', { hint: 'Ak sa LV a pracovný list líšia, vyberte správne.' })] : []),
       { key: 'area', label: 'Výmera bytu / nehnuteľnosti (m²)', kind: 'number', group: 'Nehnuteľnosť', hint: 'Ak ju LV neuvádza, berie sa z náboru alebo pracovného listu.' },
-      d('deadline', 'Kúpna zmluva najneskôr do', 'Dohoda', { voice: true }),
+      d('deadline', 'Kúpna zmluva najneskôr do', 'Dohoda', { voice: true, suggestDate: { days: [14, 30, 60, 90] } }),
       t('sign_notary', 'Notár, u ktorého sa podpíše kúpna zmluva (JUDr.)', 'Podpis kúpnej zmluvy', { voice: true, hint: 'Podpis je v posledný deň lehoty o 11:00 hod.' }),
       t('sign_notary_street', 'Ulica notárskeho úradu', 'Podpis kúpnej zmluvy', { voice: true }),
       t('sign_notary_city', 'Mesto notárskeho úradu', 'Podpis kúpnej zmluvy', { voice: true }),
@@ -214,19 +216,19 @@ function baseFieldsFor(doc: DocKey, o: FieldOpts): FieldDef[] {
       d('reservation_date', 'Dátum rezervačnej dohody', 'Cena a úhrada', { voice: true }),
       c('payment', 'Úhrada zvyšku ceny', 'Cena a úhrada', PAYMENT, { voice: true }),
       t('escrow_agent', 'Úschovník (advokát, notár, banka)', 'Cena a úhrada', { voice: true, when: { key: 'payment', in: ['uschova'] } }),
-      d('escrow_deadline', 'Kupujúci uloží do úschovy najneskôr do', 'Cena a úhrada', { voice: true, when: { key: 'payment', in: ['uschova'] } }),
+      d('escrow_deadline', 'Kupujúci uloží do úschovy najneskôr do', 'Cena a úhrada', { voice: true, suggestDate: { days: [14, 30, 60, 90] }, when: { key: 'payment', in: ['uschova'] } }),
       t('seller_bank', 'Banka predávajúceho', 'Cena a úhrada', { when: { key: 'payment', in: ['ucet'] }, voice: true }),
       t('seller_iban', 'IBAN predávajúceho', 'Cena a úhrada', { when: { key: 'payment', in: ['uschova', 'ucet', 'uver'] }, hint: 'IBAN sa z nahrávky nečíta, zadajte ho ručne.' }),
-      d('payment_deadline', 'Zaplatenie najneskôr do', 'Cena a úhrada', { voice: true, when: { key: 'payment', in: ['ucet'] } }),
+      d('payment_deadline', 'Zaplatenie najneskôr do', 'Cena a úhrada', { voice: true, suggestDate: { days: [14, 30, 60, 90] }, when: { key: 'payment', in: ['ucet'] } }),
       t('bank', 'Banka kupujúceho (úver)', 'Cena a úhrada', { voice: true, when: { key: 'payment', in: ['uver'] } }),
       m('loan_amount', 'Výška úveru (EUR)', 'Cena a úhrada', { voice: true, when: { key: 'payment', in: ['uver'] } }),
-      d('own_funds_deadline', 'Vlastné zdroje najneskôr do', 'Cena a úhrada', { voice: true, when: { key: 'payment', in: ['uver'] } }),
-      d('loan_proof_deadline', 'Úverový prísľub najneskôr do', 'Cena a úhrada', { voice: true, when: { key: 'payment', in: ['uver'] } }),
-      n('loan_withdraw_days', 'Lehota na odstúpenie pri neschválení úveru (dni)', 'Cena a úhrada', { voice: true, when: { key: 'payment', in: ['uver'] } }),
+      d('own_funds_deadline', 'Vlastné zdroje najneskôr do', 'Cena a úhrada', { voice: true, suggestDate: { days: [14, 30, 60, 90] }, when: { key: 'payment', in: ['uver'] } }),
+      d('loan_proof_deadline', 'Úverový prísľub najneskôr do', 'Cena a úhrada', { voice: true, suggestDate: { days: [14, 30, 60, 90] }, when: { key: 'payment', in: ['uver'] } }),
+      n('loan_withdraw_days', 'Lehota na odstúpenie pri neschválení úveru (dni)', 'Cena a úhrada', { voice: true, suggest: ['7', '14', '30'], when: { key: 'payment', in: ['uver'] } }),
       c('fee', 'Správny poplatok za vklad hradí', 'Vklad a odovzdanie', FEE, { voice: true }),
       c('filing_by', 'Návrh na vklad podá', 'Vklad a odovzdanie', FILING, { voice: true }),
-      n('filing_days', 'Lehota na podanie návrhu na vklad (dni)', 'Vklad a odovzdanie', { voice: true }),
-      n('handover_days', 'Odovzdanie nehnuteľnosti do (dni)', 'Vklad a odovzdanie', { voice: true }),
+      n('filing_days', 'Lehota na podanie návrhu na vklad (dni)', 'Vklad a odovzdanie', { voice: true, suggest: ['5', '10', '15', '30'] }),
+      n('handover_days', 'Odovzdanie nehnuteľnosti do (dni)', 'Vklad a odovzdanie', { voice: true, suggest: ['5', '10', '15', '30'] }),
       n('copies', 'Počet rovnopisov', 'Vklad a odovzdanie'),
       { key: 'encumbrances', label: 'Ťarchy na nehnuteľnosti (časť C LV)', kind: 'text', max: LONG, group: 'Ťarchy', voice: true, hint: 'Napíšte „žiadne“, ak LV nemá žiadne ťarchy.' },
       ...sellerFields(sc, sn, false),
@@ -246,12 +248,12 @@ function baseFieldsFor(doc: DocKey, o: FieldOpts): FieldDef[] {
       ...(o.kind === 'byt' ? [t('floor', 'Poschodie bytu', 'Nájom', { hint: 'Ak sa LV a pracovný list líšia, vyberte správne.' })] : []),
       m('services', 'Preddavok na služby mesačne (EUR)', 'Nájom', { voice: true }),
       m('deposit', 'Zábezpeka (EUR)', 'Nájom', { voice: true }),
-      d('start', 'Nájom od', 'Nájom', { voice: true }),
-      d('end', 'Nájom do (prázdne = na neurčitý čas)', 'Nájom', { voice: true }),
+      d('start', 'Nájom od', 'Nájom', { voice: true, suggestDate: { days: [0, 7, 14, 30] } }),
+      d('end', 'Nájom do (prázdne = na neurčitý čas)', 'Nájom', { voice: true, suggestDate: { months: [6, 12, 24, 36], from: 'start', clear: 'Na neurčitý čas' } }),
       n('pay_day', 'Nájomné splatné do (deň v mesiaci)', 'Nájom', { voice: true }),
       t('lessor_iban', 'IBAN prenajímateľa', 'Nájom', { hint: 'IBAN sa z nahrávky nečíta, zadajte ho ručne.' }),
       t('var_symbol', 'Variabilný symbol', 'Nájom'),
-      n('notice_months', 'Výpovedná doba (mesiace)', 'Nájom', { voice: true }),
+      n('notice_months', 'Výpovedná doba (mesiace)', 'Nájom', { voice: true, suggest: ['1', '2', '3'] }),
       c('smoking', 'Fajčenie v byte', 'Nájom', [{ v: 'zakazane', l: 'Zakázané' }, { v: 'dovolene', l: 'Dovolené' }], { voice: true }),
       n('copies', 'Počet rovnopisov', 'Nájom'),
       { key: 'encumbrances', label: 'Ťarchy a práva tretích osôb (časť C LV)', kind: 'text', max: LONG, group: 'Ťarchy', voice: true, hint: 'Napíšte „žiadne“, ak LV nemá žiadne ťarchy.' },
