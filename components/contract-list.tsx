@@ -5,7 +5,7 @@ import { ContractFiller, type FillerRow } from '@/components/contract-filler';
 import { GEN_GROUPS, type GenDoc } from '@/lib/crm/doc-generator';
 import { isDocKey } from '@/lib/crm/doc-fields';
 
-/** Jeden zoznam zmlúv a dokumentov náboru: pri každom štítok (návrh / šablóna firmy) a tlačidlo Vytvoriť, ktoré rozbalí možnosti a sťahovanie Wordu. */
+/** Jeden zoznam zmlúv a dokumentov náboru: pri každom a tlačidlo Vytvoriť, ktoré rozbalí možnosti a sťahovanie Wordu. */
 export function ContractList({ id, docs, ready, transaction, today, price, fill, sellers, auto }: {
   id: string; docs: GenDoc[]; ready: Record<string, string>; transaction: string; today: string; price: number | null;
   fill: Record<string, FillerRow[]>; sellers: number; auto: { label: string; value: string; source: string }[];
@@ -32,7 +32,6 @@ export function ContractList({ id, docs, ready, transaction, today, price, fill,
                 <span className="block text-lg font-semibold">{d.title}</span>
                 <span className="block text-base text-muted">{GEN_GROUPS[d.group]}{ready[d.id] ? `. ${ready[d.id]}` : ''}</span>
               </span>
-              <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-base font-semibold ring-1 ring-inset ${d.draft ? 'bg-warning-bg text-green-950 ring-warning' : 'bg-green-50 text-green-950 ring-subtle'}`}>{d.draft ? 'Návrh' : 'Šablóna firmy'}</span>
               <span className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-green-950 px-5 font-semibold text-white group-hover:bg-green-900">
                 <FilePlus2 aria-hidden className="size-5" /> Vytvoriť
               </span>

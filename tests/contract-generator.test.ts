@@ -3,7 +3,7 @@ import { strFromU8, unzipSync } from 'fflate';
 import { purchaseBlocks, purchaseDocx, type PurchaseData } from '../lib/crm/purchase';
 import { leaseBlocks, isLeaseKind, LEASE_CODE, type LeaseData } from '../lib/crm/lease';
 import { extraBlocks } from '../lib/crm/extra-docs';
-import { DRAFT_NOTICE, generatorDocs, withDraftNotice } from '../lib/crm/doc-generator';
+import { generatorDocs } from '../lib/crm/doc-generator';
 
 // Vymyslené prípady (žiadne skutočné osobné údaje).
 const byt = { lvNo: '1500', district: 'Ružomberok', municipality: 'RUŽOMBEROK', cadastralArea: 'Ružomberok', parcels: [{ register: 'C' as const, number: '10/3', areaM2: 400, kind: 'Zastavané plochy a nádvoria' }], buildings: [{ supisne: '12', parcel: '10/3', description: 'bytový dom' }], units: [{ entrance: '2', floor: '3', number: '15', commonShare: '3200/100000' }], ownerShare: '1/1', ownerCount: 1 };
@@ -94,30 +94,12 @@ describe('generátor: nájomná zmluva', () => {
   });
 });
 
-describe('generátor: označenie návrhu a zoznam dokumentov', () => {
-  it('návrh je na prvom riadku a pridá sa len raz', () => {
-    const b = withDraftNotice(pur({}).blocks);
-    expect(b[0]!.text).toBe(DRAFT_NOTICE);
-    expect(withDraftNotice(b)).toHaveLength(b.length);
-  });
-  it('návrh je aj vo Worde', () => {
-    const files = unzipSync(purchaseDocx(withDraftNotice(pur({}).blocks)));
-    expect(strFromU8(files['word/document.xml']!)).toContain('NÁVRH');
-  });
-  it('plnomocenstvá a obhliadka z kódu nesú návrh', () => {
-    const e = extraBlocks({ doc: 'obhliadka', kind: 'byt', seller: P('Eva Vzorová'), lv: byt, mandate: { lvNo: null, parcelNo: null, areaM2: 52 }, address: null, signPlace: null, signDate: null });
-    expect(withDraftNotice(e.blocks)[0]!.text).toBe(DRAFT_NOTICE);
-  });
+describe('generátor: zoznam dokumentov', () => {
   it('predaj pozemku: ÚPI áno, preberací protokol áno; prenájom: nájomná len pre byt, dom, stavbu', () => {
     expect(generatorDocs('predaj', 'pozemok').map((d) => d.id)).toEqual(expect.arrayContaining(['zmluva', 'rezervacia', 'kupna', 'upi', 'protokol']));
     expect(generatorDocs('predaj', 'byt').some((d) => d.id === 'upi')).toBe(false);
     expect(generatorDocs('prenajom', 'byt').map((d) => d.id)).toEqual(['zmluva', 'najom']);
     expect(generatorDocs('prenajom', 'pozemok').map((d) => d.id)).toEqual(['zmluva']);
-  });
-  it('dokumenty z kódu sú návrh, šablóny firmy nie', () => {
-    const d = generatorDocs('predaj', 'byt');
-    expect(d.find((x) => x.id === 'kupna')!.draft).toBe(true);
-    expect(d.find((x) => x.id === 'zmluva')!.draft).toBe(false);
   });
 });
 
