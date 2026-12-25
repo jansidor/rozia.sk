@@ -62,6 +62,15 @@ export async function assignListing(data: FormData): Promise<void> {
   go(page(id), error ? { chyba: friendlyError(error.message) } : { ok: 'Maklér je priradený.' });
 }
 
+export async function linkListingToMandate(data: FormData): Promise<void> {
+  const id = idOrLeave(data);
+  const mandate = text(data, 'mandate');
+  if (!UUID.test(mandate)) go(page(id), { chyba: 'Vyberte nábor' });
+  const { supa } = await requireStaff('admin');
+  const { error } = await supa.rpc('link_listing_to_mandate', { p_id: id, p_mandate: mandate });
+  go(page(id), error ? { chyba: friendlyError(error.message) } : { ok: 'Inzerát je prepojený s náborom.' });
+}
+
 export async function changeListingPhoto(data: FormData): Promise<void> {
   const id = idOrLeave(data);
   const photo = idOrLeave(data, 'photo');
