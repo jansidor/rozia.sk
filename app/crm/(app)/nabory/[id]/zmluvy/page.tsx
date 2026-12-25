@@ -28,7 +28,7 @@ interface Row {
   address: string | null; broker_id: string;
   id: string; title: string; status: string; transaction: string; property_type: string | null; lv_no: string | null; parcel_no: string | null;
   area_m2: number | null; asking_price: number | null; commission_pct: number | null; anonymized_at: string | null;
-  client: { full_name: string; phone: string | null; email: string | null; address: string | null; birth_date: string | null } | { full_name: string; phone: string | null; email: string | null; address: string | null; birth_date: string | null }[] | null;
+  client: { full_name: string; is_company?: boolean | null; company_name?: string | null; ico?: string | null; phone: string | null; email: string | null; address: string | null; birth_date: string | null } | { full_name: string; is_company?: boolean | null; company_name?: string | null; ico?: string | null; phone: string | null; email: string | null; address: string | null; birth_date: string | null }[] | null;
 }
 
 export default async function ContractGeneratorPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ chyba?: string }> }) {
@@ -38,7 +38,7 @@ export default async function ContractGeneratorPage({ params, searchParams }: { 
   const { supa } = await requireStaff('broker', 'admin');
 
   const { data } = await supa.from('mandates')
-    .select('id, title, status, transaction, property_type, address, broker_id, lv_no, parcel_no, area_m2, asking_price, commission_pct, anonymized_at, client:clients(full_name, phone, email, address, birth_date)')
+    .select('id, title, status, transaction, property_type, address, broker_id, lv_no, parcel_no, area_m2, asking_price, commission_pct, anonymized_at, client:clients(full_name, is_company, company_name, ico, phone, email, address, birth_date)')
     .eq('id', id).maybeSingle();
   if (!data) notFound();
   const m = data as unknown as Row;
@@ -111,6 +111,7 @@ export default async function ContractGeneratorPage({ params, searchParams }: { 
       brokerCity: broker.city, sellerCount: people.length, sellerNames: people.map((p) => p.name), kind, transaction: m.transaction,
       commissionPct: m.commission_pct == null ? null : Number(m.commission_pct),
       ws, mandateLvNo: m.lv_no, mandateParcel: m.parcel_no,
+      sellerCompany: client.is_company && client.company_name ? { name: client.company_name, ico: client.ico ?? null, seat: client.address ?? null } : null,
       flatDesc: ws.rooms || ws.extras ? [ws.rooms ? roomsSk(ws.rooms) : null, ws.extras].filter(Boolean).join(', ') : null,
     });
   }

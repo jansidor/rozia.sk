@@ -10,7 +10,7 @@ const FIELDS = [
 ] as const;
 
 /** Zmenší fotku na max. 1600 px a prekóduje ju na JPEG (zahodí EXIF vrátane polohy); originál nikam nejde. */
-async function shrink(file: File): Promise<Blob> {
+export async function shrinkPhoto(file: File): Promise<Blob> {
   const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
   const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
   const canvas = document.createElement('canvas');
@@ -38,7 +38,7 @@ export function IdPhotoFill() {
     setError(''); setFilled([]); setBusy(true);
     try {
       const body = new FormData();
-      body.set('photo', await shrink(file), 'doklad.jpg');
+      body.set('photo', await shrinkPhoto(file), 'doklad.jpg');
       body.set('consent', '1');
       const res = await fetch('/crm/klienti/precitat-doklad/', { method: 'POST', body });
       const data = (await res.json().catch(() => null)) as { values?: Record<string, string>; error?: string } | null;

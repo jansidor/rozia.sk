@@ -1,10 +1,12 @@
 'use client';
 
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { AlertTriangle, FileDown } from 'lucide-react';
 import { inputStyles } from '@/components/ui/field';
 import { VoiceCapture } from '@/components/voice-capture';
-import { SOURCE_LABEL, applyClientToParty, same, skDate, type Cand, type DocKey, type FieldDef, type Source } from '@/lib/crm/doc-fields';
+import { SOURCE_LABEL, applyClientToParty, applyIdToParty, carryInto, isCarryKey, same, skDate, type Cand, type DocKey, type FieldDef, type Source } from '@/lib/crm/doc-fields';
+import { useCarry } from '@/components/contract-carry';
+import { shrinkPhoto } from '@/components/id-photo-fill';
 
 /**
  * Jeden formulár pred stiahnutím zmluvy: každá hodnota je viditeľne označená zdrojom (LV, pracovný list, nábor, obchod, nahrávka, ručne).
@@ -23,7 +25,7 @@ const PARTY: Partial<Record<string, { prefix: string; label: string }>> = {
   kupna: { prefix: 'buyer', label: 'kupujúceho' }, rezervacia: { prefix: 'buyer', label: 'kupujúceho' }, protokol: { prefix: 'buyer', label: 'kupujúceho' },
   najom: { prefix: 'tenant', label: 'nájomcu' }, obhliadka: { prefix: 'visitor', label: 'záujemcu' },
 };
-interface ClientHit { id: string; name: string; phone: string; email: string; address: string; birth: string; company: boolean }
+interface ClientHit { id: string; name: string; phone: string; email: string; address: string; birth: string; company: boolean; ico?: string }
 export interface FillerRow { def: FieldDef; cands: Cand[] }
 
 const submit = 'inline-flex min-h-11 items-center gap-2 rounded-xl bg-green-950 px-5 font-semibold text-white hover:bg-green-900 disabled:cursor-not-allowed disabled:opacity-50';
@@ -50,6 +52,54 @@ export function ContractFiller({ id, doc, rows, sellers, today, voiceTitle, auto
   const [cq, setCq] = useState('');
   const [hits, setHits] = useState<ClientHit[] | null>(null);
   const [cMsg, setCMsg] = useState('');
+  const carry = useCarry();
+  const [carryMsg, setCarryMsg] = useState('');
+  const [idConsent, setIdConsent] = useState(false);
+  const [idBusy, setIdBusy] = useState(false);
+  const [idMsg, setIdMsg] = useState('');
+
+  // Čo maklér zadal inde (v tomto formulári sa líši od ostatných), ide do pamäte stránky; z nej si iné dokumenty vezmú prázdne polia.
+  useEffect(() => {
+    if (!carry) return;
+    const mine: Record<string, string> = {};
+    for (const r of rows) {
+      const k = r.def.key; const sc = src[k];
+      if ((sc === 'rucne' || sc === 'hlas' || sc === 'klient' || sc === 'doklad') && isCarryKey(k) && (val[k] ?? '').trim()) mine[k] = val[k]!;
+    }
+    // Dátum podpisu rezervácie je dátum rezervačnej dohody v kúpnej zmluve, dátum podpisu kúpnej zmluvy je dátum prevodu v plnomocenstvách.
+    if (src.sign_date === 'rucne' && (val.sign_date ?? '').trim()) {
+      if (doc === 'rezervacia') mine.reservation_date = val.sign_date!;
+      if (doc === 'kupna') mine.transfer_date = val.sign_date!;
+    }
+    carry.put(mine);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [val, src]);
+  useEffect(() => {
+    if (!carry) return;
+    const r = carryInto(carry.store, rows.map((x) => x.def), { val, src, cands });
+    if (!r) return;
+    setVal(r.val); setSrc(r.src); setCands(r.cands);
+    setCarryMsg(`Z iných dokumentov tohto náboru sa doplnilo alebo ponúklo ${r.n} ${udaje(r.n)}. Označené sú „z predošlého dokumentu“, skontrolujte ich.`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [carry?.store]);
+
+  /** Fotka občianskeho preukazu strany: meno, adresa a dátum narodenia (rodné číslo a číslo dokladu sa nečítajú). */
+  const readId = async (file: File | undefined) => {
+    if (!file || !party) return;
+    if (!idConsent) { setIdMsg('Potvrďte, že osoba so spracovaním fotky súhlasila.'); return; }
+    setIdMsg(''); setIdBusy(true);
+    try {
+      const body = new FormData();
+      body.set('photo', await shrinkPhoto(file), 'doklad.jpg');
+      body.set('consent', '1');
+      const res = await fetch('/crm/klienti/precitat-doklad/', { method: 'POST', body });
+      const data = (await res.json().catch(() => null)) as { values?: { full_name?: string; address?: string; birth_date?: string }; error?: string } | null;
+      if (!res.ok || !data?.values) { setIdMsg(data?.error ?? 'Čítanie z fotky sa nepodarilo.'); return; }
+      const r = applyIdToParty(party.prefix, data.values, rows.map((x) => x.def.key), { val, src, cands });
+      setVal(r.val); setSrc(r.src); setCands(r.cands);
+      setIdMsg(r.n ? `Z fotky sa vyplnilo ${r.n} ${udaje(r.n)} (meno, adresa, dátum narodenia). Skontrolujte ich nižšie, rodné číslo a číslo dokladu doplňte ručne.` : 'Z fotky sa nič nepodarilo prečítať.');
+    } catch { setIdMsg('Fotku sa nepodarilo spracovať. Skúste inú.'); } finally { setIdBusy(false); }
+  };
   const searchClients = async (text: string) => {
     setCq(text);
     if (text.trim().length < 2) { setHits(null); setCMsg(''); return; }
@@ -133,6 +183,23 @@ export function ContractFiller({ id, doc, rows, sellers, today, voiceTitle, auto
             </ul>
           )}
           {cMsg && <p role="status" className="mt-2 rounded-xl bg-info-bg p-3 text-base">{cMsg}</p>}
+        </section>
+      )}
+
+      {carryMsg && <p role="status" className="rounded-xl bg-info-bg p-3">{carryMsg}</p>}
+      {party && (
+        <section className="rounded-xl border border-subtle p-3">
+          <h3 className="text-lg font-semibold">Vyplniť {party.label} z fotky občianskeho preukazu</h3>
+          <label className="mt-1 flex cursor-pointer items-start gap-3 text-base">
+            <input type="checkbox" checked={idConsent} onChange={(e) => setIdConsent(e.target.checked)} className="mt-1 size-5" />
+            <span>Osoba súhlasila, aby sa fotka jej občianskeho preukazu odoslala na prečítanie externej službe AI. Fotka sa neukladá, rodné číslo a číslo dokladu sa nečítajú.</span>
+          </label>
+          <label className={'mt-2 inline-flex min-h-11 items-center gap-2 rounded-xl border-2 border-green-950 bg-white px-5 font-semibold ' + (idConsent && !idBusy ? 'cursor-pointer' : 'cursor-not-allowed opacity-50')}>
+            {idBusy ? 'Čítam fotku…' : 'Odfotiť alebo vybrať fotku'}
+            <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={!idConsent || idBusy}
+              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void readId(f); }} />
+          </label>
+          {idMsg && <p role="status" className="mt-2 rounded-xl bg-info-bg p-3 text-base">{idMsg}</p>}
         </section>
       )}
 

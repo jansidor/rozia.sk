@@ -44,6 +44,14 @@ export function worksheetFacts(rows: { data?: unknown }[]): WorksheetFacts {
       break;
     }
   }
+  // Rodinný dom: garáž a súčasti domu (bazén, krb, sauna, studňa, klimatizácia, pivnica) z pracovného listu.
+  const garaz = pick('garaz', 40);
+  if (garaz && !/nenach/i.test(garaz)) extraParts.push(`garáž (${garaz})`);
+  const HOUSE_PARTS = ['bazén', 'krb', 'sauna', 'pivnica', 'klimatizácia', 'studňa'];
+  for (const r of rows) {
+    const v = r.data && typeof r.data === 'object' ? (r.data as Record<string, unknown>).sucast : null;
+    if (Array.isArray(v)) for (const x of v) if (typeof x === 'string' && HOUSE_PARTS.includes(x) && !extraParts.some((e) => e.startsWith(x))) extraParts.push(x);
+  }
   const komora = rows.some((r) => { const v = r.data && typeof r.data === 'object' ? (r.data as Record<string, unknown>).sucast : null; return Array.isArray(v) && v.includes('komora'); });
   if (komora) extraParts.push('komora');
   return {

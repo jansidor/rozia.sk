@@ -71,3 +71,44 @@ describe('nájomná: firma a druhý nájomca', () => {
     expect(tenantsPlural('Okrem nájomného nájomca platí zálohy.')).toBe('Okrem nájomného nájomcovia platia zálohy.');
   });
 });
+
+import { applyClientToParty, applyIdToParty, carryInto, collectCands, isCarryKey, type Cand, type Source } from '../lib/crm/doc-fields';
+
+describe('klient firma, fotka dokladu a prenos medzi dokumentmi', () => {
+  const keys = ['buyer_name', 'buyer_birth', 'buyer_address', 'buyer_email', 'buyer_phone', 'buyer_rc', 'buyer_company', 'buyer_ico', 'buyer_seat'];
+  const empty = () => ({ val: Object.fromEntries(keys.map((k) => [k, ''])) as Record<string, string>, src: {} as Record<string, Source | null>, cands: {} as Record<string, Cand[]> });
+  it('firma z karty klienta ide do skupiny firma, nie do mena osoby', () => {
+    const r = applyClientToParty('buyer', { name: 'Kupec s.r.o.', address: 'Dlhá 2, Žilina', phone: '0911', email: 'k@example.sk', birth: '', company: true, ico: '87654321' }, keys, empty());
+    expect(r.val.buyer_company).toBe('Kupec s.r.o.');
+    expect(r.val.buyer_ico).toBe('87654321');
+    expect(r.val.buyer_seat).toBe('Dlhá 2, Žilina');
+    expect(r.val.buyer_name).toBe('');
+  });
+  it('fotka občianskeho vyplní len meno, adresu a dátum, ostatné nechá', () => {
+    const st = empty(); st.val.buyer_phone = '0900';
+    const r = applyIdToParty('buyer', { full_name: 'Ján Kupujúci', address: 'Dlhá 2, 010 01 Žilina', birth_date: '1985-03-03' }, keys, st);
+    expect(r.n).toBe(3);
+    expect(r.val.buyer_phone).toBe('0900');
+    expect(r.src.buyer_name).toBe('doklad');
+    expect(r.val.buyer_rc).toBe('');
+  });
+  it('prenos: prázdne pole sa vyplní, sumy a vlastné nastavenia dokumentu nie', () => {
+    const defs = [{ key: 'buyer_name', kind: 'text' as const }, { key: 'price', kind: 'money' as const }, { key: 'payment', kind: 'choice' as const }];
+    const r = carryInto({ buyer_name: 'Ján', price: '100', payment: 'uver' }, defs, { val: { price: '90' }, src: { price: 'nabor' }, cands: { price: [{ value: '90', source: 'nabor' }] } });
+    expect(r?.val.buyer_name).toBe('Ján');
+    expect(r?.src.buyer_name).toBe('predosly');
+    expect(r?.val.price).toBe('90');
+    expect(r?.val.payment).toBeUndefined();
+    expect(isCarryKey('payment')).toBe(false);
+  });
+  it('prenos: rozpor s údajom z iného zdroja sa nechá vybrať', () => {
+    const r = carryInto({ buyer_address: 'Nová 1' }, [{ key: 'buyer_address', kind: 'text' }], { val: { buyer_address: 'Stará 2' }, src: { buyer_address: 'klient' }, cands: { buyer_address: [{ value: 'Stará 2', source: 'klient' }] } });
+    expect(r?.val.buyer_address).toBe('');
+    expect(r?.cands.buyer_address).toHaveLength(2);
+  });
+  it('klient náboru je firma: kandidáti na predávajúceho', () => {
+    const c = collectCands({ doc: 'kupna', todayIso: '2027-01-01', askingPrice: null, salePrice: null, areaMandate: null, areaWorksheet: null, lv: null, contractDue: null, brokerCity: null, sellerCount: 1, sellerNames: [], sellerCompany: { name: 'Vzor s.r.o.', ico: '12345678', seat: 'Hlavná 1' } });
+    expect(c.seller1_company?.[0]?.value).toBe('Vzor s.r.o.');
+    expect(c.seller1_ico?.[0]?.value).toBe('12345678');
+  });
+});

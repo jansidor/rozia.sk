@@ -4,6 +4,7 @@ import { ExtraDocsForm, HandoverForm, LeaseForm, PurchaseForm, ReservationForm }
 import { ContractFiller, type FillerRow } from '@/components/contract-filler';
 import { GEN_GROUPS, type GenDoc } from '@/lib/crm/doc-generator';
 import { isDocKey } from '@/lib/crm/doc-fields';
+import { CarryProvider } from '@/components/contract-carry';
 
 /** Jeden zoznam zmlúv a dokumentov náboru: pri každom a tlačidlo Vytvoriť, ktoré rozbalí možnosti a sťahovanie Wordu. */
 export function ContractList({ id, docs, ready, transaction, today, price, fill, sellers, auto }: {
@@ -23,6 +24,7 @@ export function ContractList({ id, docs, ready, transaction, today, price, fill,
     }
   };
   return (
+    <CarryProvider>
     <ul className="mb-6 space-y-3" aria-label="Zmluvy a dokumenty">
       {docs.map((d) => (
         <li key={d.id} className="rounded-2xl border border-subtle bg-white shadow-card">
@@ -41,5 +43,6 @@ export function ContractList({ id, docs, ready, transaction, today, price, fill,
         </li>
       ))}
     </ul>
+    </CarryProvider>
   );
 }
