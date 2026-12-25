@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { ASSISTANT_SYSTEM, sanitizeAnswer, type Turn } from './assistant';
 import { AD_COLUMNS, type Ad } from './ads';
 import { adSummary, buildChange, canEditListings, isUuid, LISTING_TOOLS, sanitizeChange, searchFilters } from './assistant-listings';
-import { ACTION_TOOLS, buildDeadline, buildEvent, buildTask, buildTaskDone, redactForModel, type Built, type Proposal } from './assistant-actions';
+import { ACTION_TOOLS, GAP_LABEL, mandateGaps, type GapKind, buildDeadline, buildEvent, buildTask, buildTaskDone, redactForModel, type Built, type Proposal } from './assistant-actions';
 import { loadOpenDeadlines } from './deadline-load';
 import { addDaysIso, todayBratislava } from './tasks';
 import { cleanSearch } from './listing';
@@ -105,6 +105,20 @@ async function runActionTool(b: Block, ctx: AssistantCtx, proposals: Proposal[])
     if (error) return toolError('Hľadanie sa nepodarilo.');
     const rows = (data ?? []) as unknown as { id: string; title: string; mandate_deadlines: { kind: string; due_date: string; label: string | null }[] | null }[];
     return { content: rows.length ? JSON.stringify(rows.map((m) => ({ id: m.id, nabor: clip(m.title), terminy: (m.mandate_deadlines ?? []).map((d) => ({ druh: d.kind, termin: d.due_date, popis: d.label ? clip(d.label) : '' })) }))) : 'Nenašiel sa žiadny váš aktívny nábor.' };
+  }
+  if (b.name === 'mandate_gaps') {
+    let q = ctx.supa.from('mandates').select('id, title, client:clients(is_placeholder), lv:mandate_lv(mandate_id), ws:mandate_worksheets(mandate_id)')
+      .eq('status', 'aktivny').is('anonymized_at', null);
+    if (!ctx.isAdmin) q = q.eq('broker_id', ctx.userId);
+    const { data, error } = await q.order('created_at', { ascending: false }).limit(300);
+    if (error) return toolError('Načítanie sa nepodarilo.');
+    const want = typeof input.what === 'string' && input.what in GAP_LABEL ? (input.what as GapKind) : null;
+    const rows = ((data ?? []) as unknown as { id: string; title: string; client: never; lv: unknown; ws: unknown }[])
+      .map((m) => ({ nabor: clip(m.title), chyba: mandateGaps(m).map((g) => GAP_LABEL[g]), gaps: mandateGaps(m) }))
+      .filter((m) => (want ? m.gaps.includes(want) : m.gaps.length > 0));
+    const counts = { bez_lv: 0, bez_pracovneho_listu: 0, bez_klienta: 0 };
+    for (const m of rows) { if (m.gaps.includes('lv')) counts.bez_lv++; if (m.gaps.includes('pracovny_list')) counts.bez_pracovneho_listu++; if (m.gaps.includes('klient')) counts.bez_klienta++; }
+    return { content: JSON.stringify({ spolu_naborov_s_medzerou: rows.length, ...counts, nabory: rows.slice(0, 25).map(({ nabor, chyba }) => ({ nabor, chyba })), poznamka: rows.length > 25 ? 'Zobrazených je prvých 25.' : '' }) };
   }
   if (b.name === 'listings_without_mandate') {
     let q = ctx.supa.from('crm_listings').select(AD_COLUMNS).is('mandate_id', null).in('status', ['aktivny', 'rezervovany', 'rozpracovany']);

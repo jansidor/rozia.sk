@@ -82,7 +82,28 @@ export function buildDeadline(mandateTitle: string, current: string | null, inpu
   };
 }
 
+export type GapKind = 'lv' | 'pracovny_list' | 'klient';
+export const GAP_LABEL: Record<GapKind, string> = { lv: 'chýba LV', pracovny_list: 'chýba pracovný list (údaje z hlasu alebo ručne)', klient: 'majiteľ nie je určený, treba ho spárovať so skutočným klientom' };
+
+interface GapRow { client: { is_placeholder: boolean } | { is_placeholder: boolean }[] | null; lv: unknown; ws: unknown }
+const present = (v: unknown): boolean => (Array.isArray(v) ? v.length > 0 : Boolean(v));
+
+/** Čo nábor ešte nemá: LV, pracovný list a skutočného majiteľa (zástupný klient z importu). Len príznaky, žiadne údaje klienta. */
+export function mandateGaps(r: GapRow): GapKind[] {
+  const c = Array.isArray(r.client) ? r.client[0] : r.client;
+  const out: GapKind[] = [];
+  if (!present(r.lv)) out.push('lv');
+  if (!present(r.ws)) out.push('pracovny_list');
+  if (!c || c.is_placeholder) out.push('klient');
+  return out;
+}
+
 export const ACTION_TOOLS = [
+  {
+    name: 'mandate_gaps',
+    description: 'Vypíše aktívne nábory používateľa (admin všetky), ktorým niečo chýba: LV, pracovný list (hlasový záznam sa neukladá, jeho výsledkom je pracovný list) alebo určený majiteľ (klient). Voliteľne len jedno z toho. Len čítanie, bez údajov klientov.',
+    input_schema: { type: 'object', properties: { what: { type: 'string', enum: ['lv', 'pracovny_list', 'klient'], description: 'Nepovinné: len nábory, ktorým chýba toto.' } } },
+  },
   {
     name: 'get_my_day',
     description: 'Vráti používateľove otvorené úlohy do 7 dní (aj po termíne), jeho udalosti v kalendári a termíny náborov do 14 dní. Použi na otázky ako „čo mám dnes“, „čo ma čaká“. Vidí len jeho vlastné veci.',

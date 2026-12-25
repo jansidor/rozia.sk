@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACTION_TOOLS, buildDeadline, buildEvent, buildTask, buildTaskDone, redactForModel } from '../lib/crm/assistant-actions';
+import { ACTION_TOOLS, mandateGaps, buildDeadline, buildEvent, buildTask, buildTaskDone, redactForModel } from '../lib/crm/assistant-actions';
 import { ASSISTANT_SYSTEM } from '../lib/crm/assistant';
 
 describe('AI pomocník: úlohy, kalendár, termíny', () => {
@@ -36,6 +36,11 @@ describe('AI pomocník: úlohy, kalendár, termíny', () => {
     expect('error' in buildDeadline('x', null, { kind: 'ine', date: '2027-01-20' })).toBe(true);
     expect('error' in buildDeadline('x', '2027-01-20', { kind: 'kupna', date: '2027-01-20' })).toBe(true);
     expect('error' in buildDeadline('x', null, { kind: 'zle', date: '2027-01-20' })).toBe(true);
+  });
+  it('medzery náboru: LV, pracovný list a zástupný klient', () => {
+    expect(mandateGaps({ client: { is_placeholder: false }, lv: { mandate_id: 'x' }, ws: [{ mandate_id: 'x' }] })).toEqual([]);
+    expect(mandateGaps({ client: [{ is_placeholder: true }], lv: null, ws: [] })).toEqual(['lv', 'pracovny_list', 'klient']);
+    expect(mandateGaps({ client: { is_placeholder: false }, lv: null, ws: [{ mandate_id: 'x' }] })).toEqual(['lv']);
   });
   it('údaje z databázy pre model sú bez telefónov a e-mailov', () => {
     const t = redactForModel('Zavolať Novák +421 905 123 456 alebo jan@example.com, RČ 850101/1234');
