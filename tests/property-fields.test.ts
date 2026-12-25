@@ -87,3 +87,49 @@ describe('popis nehnuteľnosti: formulár a diktovanie', () => {
     expect(propertyDefs('komercne')).toEqual([]);
   });
 });
+
+describe('opis bytu v rezervácii', () => {
+  const r = (t: string) => `<w:r><w:t xml:space="preserve">${t}</w:t></w:r>`;
+  const xml = `<w:document xmlns:w="x"><w:body><w:p>${r('byt pozostáva z:')}</w:p><w:p>${r('2 izieb, kúpeľne, WC, balkóna a pivnice')}</w:p></w:body></w:document>`;
+  const base = { model: 'express', kind: 'byt', seller: { name: 'A B', address: null, phone: null, email: null }, lv, mandate: empty, price: 1, deposit: 1, deadline: null, signPlace: null, signDate: null } as never;
+  const text = (x: string) => [...x.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g)].map((m) => m[1]).join('|');
+  it('text z formulára nahradí vzorový opis šablóny', async () => {
+    const { fillReservationXml } = await import('../lib/crm/reservation');
+    const out = fillReservationXml(xml, { ...(base as object), fields: { flat_desc: '3 izby, kuchyňa, kúpeľňa, balkón (5 m²)' } } as never);
+    expect(text(out.xml)).toContain('3 izby, kuchyňa, kúpeľňa, balkón (5 m²)');
+    expect(text(out.xml)).not.toContain('2 izieb');
+    expect(out.warnings.join(' ')).not.toContain('Opis bytu');
+  });
+  it('bez textu ostanú bodky a upozornenie', async () => {
+    const { fillReservationXml } = await import('../lib/crm/reservation');
+    const out = fillReservationXml(xml, { ...(base as object), ws: { rooms: '3', floor: null } } as never);
+    expect(text(out.xml)).toContain('3 izby, ....');
+    expect(out.warnings.join(' ')).toContain('Opis bytu');
+  });
+  it('pole opisu bytu je len pri byte a berie sa z pracovného listu', () => {
+    expect(fieldsFor('rezervacia', { kind: 'byt' }).some((f) => f.key === 'flat_desc')).toBe(true);
+    expect(fieldsFor('rezervacia', { kind: 'dom' }).some((f) => f.key === 'flat_desc')).toBe(false);
+    const rows = buildRows({ doc: 'rezervacia', todayIso: '2027-01-01', askingPrice: null, salePrice: null, areaMandate: null, areaWorksheet: null, lv, contractDue: null, brokerCity: null, sellerCount: 1, sellerNames: [], kind: 'byt', flatDesc: '3 izby, balkón (5 m²)' });
+    expect(rows.find((x) => x.def.key === 'flat_desc')!.cands).toEqual([{ value: '3 izby, balkón (5 m²)', source: 'pracovny-list' }]);
+  });
+});
+
+describe('počet vlastníkov, podiel a číslo domu pri pozemku', () => {
+  it('pozemok má pole čísla a vlastníkov; hodnoty sa prenesú do efektívneho LV', () => {
+    const keys = propertyDefs('pozemok').map((d) => d.key);
+    expect(keys).toEqual(expect.arrayContaining(['p_number', 'p_owner_count', 'p_owner_share']));
+    expect(propertyDefs('byt').map((d) => d.key)).not.toContain('p_owner_count');
+    const r = applyProperty('dom', { lv: null, ws: null, mandate: {} as never }, { p_owner_count: '2', p_owner_share: '1/2' });
+    expect(r.lv?.ownerCount).toBe(2);
+    expect(r.lv?.ownerShare).toBe('1/2');
+  });
+});
+
+describe('čiarka pred „v okrese“ po mestskej časti', () => {
+  it('commonFixes ju doplní', async () => {
+    const { commonFixes, polishParagraphs } = await import('../lib/crm/contract');
+    const xml = '<w:p><w:r><w:t>v meste Bratislava, v mestskej časti Ružinov v okrese Bratislava II</w:t></w:r></w:p>';
+    const out = polishParagraphs(xml, commonFixes('Bratislava')).xml;
+    expect(out).toContain('Ružinov, v okrese');
+  });
+});

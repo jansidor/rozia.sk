@@ -287,6 +287,8 @@ export function fillReservationXml(xml: string, d: ReservationData): FillResult 
   const parcelSlots = d.kind === 'pozemok' ? f.parcels : d.kind === 'byt' ? (underSlot ? [underSlot] : []) : [...(f.under ? [f.under] : []), ...f.others];
   const DROP = '\u0000DROP\u0000';
   let dropped = 0;
+  // Expres dohoda: bloky „Pozemku“ sú v šablóne len dva. Pre každú ďalšiu parcelu z LV sa posledný blok (s úvodným „ako aj“) skopíruje.
+  if (d.model === 'express' && d.kind !== 'byt') xml = expandParcelBlocks(xml, parcelSlots.length);
   let out = xml.replace(/<w:tbl>[\s\S]*?<\/w:tbl>/g, (tbl) => {
     const head = label(readTable(tbl)[0]?.[0]?.text ?? '');
     if (head.startsWith('budúci predávajúci')) party = 'seller';
@@ -436,11 +438,12 @@ export function fillReservationXml(xml: string, d: ReservationData): FillResult 
       // Vzorový text šablóny („2 izieb, kúpeľne, …“) nie je z LV a môže byť nesprávny: nahradí sa bodkami.
       let first = true;
       replace.set(i, paras[i]!.xml.replace(/(<w:t(?:\s[^>]*)?>)([^<]*)(<\/w:t>)/g, (_m, a: string, _b: string, c: string) => {
-        const v = first ? (d.ws?.rooms ? `${roomsSk(d.ws.rooms)}, ................................` : '................................................') : '';
+        const flat = F('flat_desc');
+        const v = first ? (flat ?? (d.ws?.rooms ? `${roomsSk(d.ws.rooms)}, ................................` : '................................................')) : '';
         first = false;
         return `${a.replace(/>$/, ' xml:space="preserve">').replace(/ xml:space="preserve" xml:space="preserve"/, ' xml:space="preserve"')}${v}${c}`;
       }));
-      warnings.push(d.ws?.rooms ? 'Opis bytu („byt pozostáva z“): doplnený počet izieb z pracovného listu, zvyšok (kúpeľňa, pivnica…) doplňte ručne. Vzorový text šablóny sme odstránili.' : 'Opis bytu („byt pozostáva z“) doplňte ručne, na LV nie je. Vzorový text šablóny sme odstránili.');
+      if (!F('flat_desc')) warnings.push(d.ws?.rooms ? 'Opis bytu („byt pozostáva z“): doplnený počet izieb z pracovného listu, zvyšok (kúpeľňa, pivnica…) doplňte ručne. Vzorový text šablóny sme odstránili.' : 'Opis bytu („byt pozostáva z“) doplňte ručne, na LV nie je. Vzorový text šablóny sme odstránili.');
     } else if (/^spoluvlastníckeho podielu na pozemku.*LV č\./.test(t)) {
       fill(i, [f.lvLand, f.ku], 'LV a k. ú. pozemku');
     } else if (/^(rodinného domu – )?stavby so súpisným č\./.test(t)) {
@@ -509,9 +512,10 @@ export function fillReservationXml(xml: string, d: ReservationData): FillResult 
     if (r.count) replace.set(last, r.xml);
   }
   // Pozemok s viac parcelami, než má trojdohoda riadkov: posledný riadok sa skopíruje pre každú ďalšiu parcelu.
-  if (pozemokExtra !== null && d.model === 'trojdohoda') {
+  const houseAnchor = (d.kind === 'dom' || d.kind === 'stavba') && parcelParas.length ? parcelParas[0]! : null;
+  if ((pozemokExtra !== null || houseAnchor !== null) && d.model === 'trojdohoda') {
     const rest = f.parcels.filter((x) => !usedParcel.has(x.number));
-    const lastIdx = kept[kept.length - 1] ?? pozemokExtra;
+    const lastIdx = kept[kept.length - 1] ?? pozemokExtra ?? houseAnchor!;
     if (rest.length) {
       let add = '';
       const tpl = paras[lastIdx]!.xml.replace(/ w14:(paraId|textId)="[^"]*"/g, '');
@@ -543,6 +547,21 @@ export function fillReservationXml(xml: string, d: ReservationData): FillResult 
     }
   }
   return { xml: out, filled: [...new Set(filled)], warnings };
+}
+
+/** Blok „Pozemku“ expres dohody (tabuľka parcely) rozpozná podľa hlavičky. */
+const isParcelTable = (tbl: string) => {
+  const head = norm(readTable(tbl)[0]?.[0]?.text ?? '').toLowerCase();
+  return head.startsWith('pozemku') || head.startsWith('spoluvlastníckeho podielu na p');
+};
+/** Skopíruje posledný blok „Pozemku“ (odseky od predchádzajúceho bloku vrátane „ako aj“ a tabuľka) tak, aby bolo blokov aspoň `needed`. */
+export function expandParcelBlocks(xml: string, needed: number): string {
+  const tbls = [...xml.matchAll(/<w:tbl>[\s\S]*?<\/w:tbl>/g)].filter((m) => isParcelTable(m[0]));
+  if (tbls.length < 2 || needed <= tbls.length) return xml;
+  const prev = tbls[tbls.length - 2]!, last = tbls[tbls.length - 1]!;
+  const seg = xml.slice(prev.index! + prev[0].length, last.index! + last[0].length).replace(/ w14:(paraId|textId)="[^"]*"/g, '');
+  const at = last.index! + last[0].length;
+  return xml.slice(0, at) + seg.repeat(needed - tbls.length) + xml.slice(at);
 }
 
 /**

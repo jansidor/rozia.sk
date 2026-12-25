@@ -102,6 +102,7 @@ function baseFieldsFor(doc: DocKey, o: FieldOpts): FieldDef[] {
         ? [m('commission_eur', 'Provízia pevnou sumou (EUR)', 'Zmluva', { voice: true }), m('services', 'Preddavok na služby a energie mesačne (EUR)', 'Zmluva', { voice: true })]
         : [{ key: 'commission_pct', label: 'Provízia v % z ceny', kind: 'number' as const, group: 'Zmluva', voice: true }]),
       d('valid_until', 'Platnosť zmluvy do', 'Zmluva', { voice: true }),
+      ...(o.kind === 'byt' ? [t('floor', 'Poschodie bytu', 'Nehnuteľnosť (opis v zmluve)', { voice: true, hint: 'Ak sa LV a pracovný list líšia, vyberte správne.' })] : []),
     ];
     case 'rezervacia': return [
       ...SIGN(),
@@ -117,6 +118,7 @@ function baseFieldsFor(doc: DocKey, o: FieldOpts): FieldDef[] {
       t('notary_name', 'Notár (notárska úschova)', 'Dohoda', { voice: true, when: { key: 'model', in: ['trojdohoda'] } }),
       { key: 'encumbrances', label: 'Ťarchy (časť C LV)', kind: 'text', group: 'Nehnuteľnosť', voice: true, hint: 'Napíšte „žiadne“, ak LV nemá žiadne ťarchy.' },
       t('manager_name', 'Správa bytového domu', 'Nehnuteľnosť', { voice: true }),
+      ...(o.kind === 'byt' ? [t('flat_desc', 'Opis bytu (izby, kuchyňa, kúpeľňa, balkón, pivnica…)', 'Nehnuteľnosť', { voice: true, max: 400, hint: 'Z pracovného listu je počet izieb a exteriér. Kuchyňu a kúpeľňu doplňte alebo nadiktujte.' })] : []),
       ...sellerFields(sc, sn, false).filter((f) => !f.key.endsWith('_citizenship')),
       t('buyer_name', 'Meno a priezvisko', 'Budúci kupujúci', { voice: true }),
       t('buyer_birth_name', 'Rodné priezvisko', 'Budúci kupujúci', { voice: true }),
@@ -276,6 +278,8 @@ export interface FieldCtx {
   ws?: PropWs | null;
   mandateLvNo?: string | null;
   mandateParcel?: string | null;
+  /** Opis bytu z pracovného listu: „3 izby, balkón (5 m²), pivnica“. */
+  flatDesc?: string | null;
 }
 
 const num = (v: number | null) => (v == null || !Number.isFinite(v) ? null : String(Math.round(v * 100) / 100).replace('.', ','));
@@ -313,6 +317,8 @@ export function collectCands(ctx: FieldCtx): Record<string, Cand[]> {
   if (ctx.doc === 'zmluva') {
     put('price', num(ctx.askingPrice), 'nabor');
     put('commission_pct', num(ctx.commissionPct ?? null), 'nabor');
+    put('floor', ctx.floorLv, 'lv');
+    put('floor', ctx.floorWorksheet, 'pracovny-list');
     put('kind', 'exkluzivna', 'predvolene');
     put('place', 'mimo-priestorov', 'predvolene');
   }
@@ -324,6 +330,7 @@ export function collectCands(ctx: FieldCtx): Record<string, Cand[]> {
     put('price', num(ctx.askingPrice), 'nabor');
     put('price', num(ctx.salePrice), 'obchod');
     put('model', 'express', 'predvolene');
+    put('flat_desc', ctx.flatDesc, 'pracovny-list');
     const enc = lv?.encumbrances;
     if (enc) put('encumbrances', enc.length ? enc.join('; ') : 'žiadne', 'lv');
   }

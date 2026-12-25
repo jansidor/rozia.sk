@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { worksheetFacts } from '../lib/crm/worksheet-facts';
 
-const NONE = { city: null, parcel: null, lvNo: null, cadastral: null, plotArea: null };
+const NONE = { city: null, parcel: null, lvNo: null, cadastral: null, plotArea: null, extras: null };
 
 describe('údaje z pracovného listu', () => {
+  it('byt: balkón, pivnica s výmerou a komora', () => {
+    const f = worksheetFacts([{ data: { exterier__balkon: '5', exterier__pivnica: 4.5, sucast: ['internet', 'komora'] } }]);
+    expect(f.extras).toBe('balkón (5 m²), pivnica (4,5 m²), komora');
+    expect(worksheetFacts([{ data: {} }]).extras).toBeNull();
+  });
   it('pozemok: mesto, parcela, LV, katastrálne územie a výmera', () => {
     const f = worksheetFacts([{ data: { mesto: 'Ružomberok', parcela: '501/4', lv: '2471', kat_uzemie: 'Ružomberok', vymera: '1 200,5' } }]);
     expect(f).toMatchObject({ city: 'Ružomberok', parcel: '501/4', lvNo: '2471', cadastral: 'Ružomberok', plotArea: 1200.5 });

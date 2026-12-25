@@ -16,7 +16,14 @@ const VOICE_EXAMPLE: Partial<Record<string, string>> = {
   rezervacia: 'kupujúceho, cenu, zálohu, lehotu, notára a ťarchy',
   protokol: 'kupujúceho, stavy meračov, počet kľúčov a poznámky o stave nehnuteľnosti',
 };
+const udaje = (n: number) => (n === 1 ? 'údaj' : n >= 2 && n <= 4 ? 'údaje' : 'údajov');
 const PROP_GROUP = 'Nehnuteľnosť (opis';
+/** Strana, ktorú môže maklér vybrať z klientov: predpona polí a slovo do nadpisu. */
+const PARTY: Partial<Record<string, { prefix: string; label: string }>> = {
+  kupna: { prefix: 'buyer', label: 'kupujúceho' }, rezervacia: { prefix: 'buyer', label: 'kupujúceho' }, protokol: { prefix: 'buyer', label: 'kupujúceho' },
+  najom: { prefix: 'tenant', label: 'nájomcu' }, obhliadka: { prefix: 'visitor', label: 'záujemcu' },
+};
+interface ClientHit { id: string; name: string; phone: string; email: string; address: string; birth: string; company: boolean }
 export interface FillerRow { def: FieldDef; cands: Cand[] }
 
 const submit = 'inline-flex min-h-11 items-center gap-2 rounded-xl bg-green-950 px-5 font-semibold text-white hover:bg-green-900 disabled:cursor-not-allowed disabled:opacity-50';
@@ -39,6 +46,34 @@ export function ContractFiller({ id, doc, rows, sellers, today, voiceTitle, auto
   const [src, setSrc] = useState(init.src);
   const [cands, setCands] = useState(init.cands);
   const [voiceMsg, setVoiceMsg] = useState('');
+  const party = PARTY[doc];
+  const [cq, setCq] = useState('');
+  const [hits, setHits] = useState<ClientHit[] | null>(null);
+  const [cMsg, setCMsg] = useState('');
+  const searchClients = async (text: string) => {
+    setCq(text);
+    if (text.trim().length < 2) { setHits(null); setCMsg(''); return; }
+    try {
+      const res = await fetch(`/crm/nabory/${id}/zmluvy/klienti/?q=${encodeURIComponent(text.trim())}`, { headers: { accept: 'application/json' } });
+      const body = (await res.json()) as { clients?: ClientHit[]; error?: string };
+      if (!res.ok) { setHits(null); setCMsg(body.error ?? 'Klientov sa nepodarilo načítať.'); return; }
+      setHits(body.clients ?? []); setCMsg('');
+    } catch { setHits(null); setCMsg('Klientov sa nepodarilo načítať.'); }
+  };
+  /** Vybraný klient prepíše polia tejto strany (kupujúci, nájomca, záujemca); zdroj „od klienta“. Rodné číslo a doklad si klient v CRM nenesie, zadajú sa ručne. */
+  const pickClient = (c: ClientHit) => {
+    if (!party) return;
+    const map: Record<string, string> = { name: c.name, address: c.address, phone: c.phone, email: c.email, birth: c.birth };
+    const nv = { ...val }; const ns = { ...src }; const nc = { ...cands }; let n = 0;
+    for (const [part, v] of Object.entries(map)) {
+      const k = `${party.prefix}_${part}`;
+      if (!v || !rows.some((r) => r.def.key === k)) continue;
+      nv[k] = v; ns[k] = 'klient'; nc[k] = [{ value: v, source: 'klient' }]; n += 1;
+    }
+    setVal(nv); setSrc(ns); setCands(nc);
+    setCMsg(`Z klienta „${c.name}“ sa vložilo ${n} ${udaje(n)}. Skontrolujte ich nižšie, rodné číslo doplňte ručne.`);
+    setHits(null); setCq('');
+  };
 
   const visible = (d: FieldDef) => !d.when || d.when.in.includes(val[d.when.key] ?? '');
   const shown = rows.filter((r) => visible(r.def));
@@ -68,7 +103,7 @@ export function ContractFiller({ id, doc, rows, sellers, today, voiceTitle, auto
       }
     }
     setVal(nv); setSrc(ns); setCands(nc);
-    setVoiceMsg(`Z nahrávky sa doplnilo ${added} údajov${clashes ? `, ${clashes} sa líši od toho, čo už Rozia vie. Vyberte správnu hodnotu.` : '.'} Skontrolujte ich nižšie.`);
+    setVoiceMsg(`Z nahrávky sa doplnilo ${added} ${udaje(added)}${clashes ? `, ${clashes} sa líši od toho, čo už Rozia vie. Vyberte správnu hodnotu.` : '.'} Skontrolujte ich nižšie.`);
   };
 
   const groups = [...new Set(shown.map((r) => r.def.group))];
@@ -83,6 +118,28 @@ export function ContractFiller({ id, doc, rows, sellers, today, voiceTitle, auto
         onResult={(values) => applyVoice(values)}
       />
       {voiceMsg && <p role="status" className="rounded-xl bg-info-bg p-3">{voiceMsg}</p>}
+
+      {party && (
+        <section className="rounded-xl border border-subtle p-3">
+          <label htmlFor={`${uid}-klient`} className="block text-lg font-semibold">Vybrať {party.label} z klientov</label>
+          <p className="mb-2 text-base text-muted">Napíšte meno, telefón alebo e-mail. Ukážu sa len klienti, ku ktorým máte prístup, údaje sa nemusia prepisovať.</p>
+          <input id={`${uid}-klient`} type="search" value={cq} onChange={(e) => void searchClients(e.target.value)} autoComplete="off" placeholder="Hľadať klienta" className={inputStyles} />
+          {hits && hits.length === 0 && <p className="mt-2 text-base">Nikto nezodpovedá. Údaje zadajte nižšie ručne alebo hlasom.</p>}
+          {hits && hits.length > 0 && (
+            <ul className="mt-2 space-y-1.5">
+              {hits.map((c) => (
+                <li key={c.id}>
+                  <button type="button" onClick={() => pickClient(c)} className="flex min-h-11 w-full flex-col items-start rounded-lg bg-white px-3 py-1.5 text-left ring-1 ring-subtle hover:bg-green-50">
+                    <span className="text-base font-semibold">{c.name}{c.company ? ' (firma)' : ''}</span>
+                    <span className="text-base text-muted">{[c.phone, c.email, c.address].filter(Boolean).join(' · ') || 'bez kontaktu'}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {cMsg && <p role="status" className="mt-2 rounded-xl bg-info-bg p-3 text-base">{cMsg}</p>}
+        </section>
+      )}
 
       <details className="rounded-xl border border-subtle p-3">
         <summary className="min-h-11 cursor-pointer text-lg font-semibold">Čo Rozia doplní sama ({auto.length})</summary>
@@ -104,7 +161,7 @@ export function ContractFiller({ id, doc, rows, sellers, today, voiceTitle, auto
           {conflicts.length > 0
             ? <><strong>Vyberte správnu hodnotu pri {conflicts.length} {conflicts.length === 1 ? 'údaji' : 'údajoch'}</strong> (zdroje sa líšia). </>
             : null}
-          {missing.length > 0 ? <>Chýba {missing.length} údajov, vo Worde ostanú bodkované. </> : <>Všetky údaje sú vyplnené. </>}
+          {missing.length > 0 ? <>{missing.length === 1 ? 'Chýba' : missing.length < 5 ? 'Chýbajú' : 'Chýba'} {missing.length} {udaje(missing.length)}, vo Worde ostanú bodkované. </> : <>Všetky údaje sú vyplnené. </>}
           Pod každým poľom vidíte, odkiaľ hodnota je.
         </p>
         {groups.map((g) => {
@@ -163,7 +220,7 @@ export function ContractFiller({ id, doc, rows, sellers, today, voiceTitle, auto
           );
           return isProp ? (
             <details key={g} open={gap > 0} className="rounded-xl border border-subtle p-3">
-              <summary className="min-h-11 cursor-pointer text-lg font-semibold">Opis nehnuteľnosti v zmluve{gap > 0 ? ` (${gap} údajov na doplnenie alebo kontrolu)` : ' (všetko vyplnené)'}</summary>
+              <summary className="min-h-11 cursor-pointer text-lg font-semibold">Opis nehnuteľnosti v zmluve{gap > 0 ? ` (${gap} ${udaje(gap)} na doplnenie alebo kontrolu)` : ' (všetko vyplnené)'}</summary>
               <p className="mt-1 text-base text-muted">Obec, parcely, číslo LV a ďalšie údaje, ktoré sa píšu do zmluvy. Čo sa nehodí (napr. mestská časť mimo Bratislavy a Košíc, druhá parcela), sa z dokumentu vynechá aj s okolitým textom.</p>
               {fs}
             </details>

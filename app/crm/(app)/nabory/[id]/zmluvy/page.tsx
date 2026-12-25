@@ -9,7 +9,7 @@ import { contractCheck } from '@/lib/crm/precheck';
 import { parseStoredLv } from '@/lib/crm/lv';
 import { loadMandateOwners } from '@/lib/crm/owners';
 import { loadWorksheetFacts } from '@/lib/crm/worksheet-facts';
-import { skBirthDate } from '@/lib/crm/contract';
+import { roomsSk, skBirthDate } from '@/lib/crm/contract';
 import { propertyKind } from '@/lib/crm/reservation';
 import { currentBroker, splitBirthName } from '@/lib/crm/doc-route';
 import { purchaseBlocks } from '@/lib/crm/purchase';
@@ -111,6 +111,7 @@ export default async function ContractGeneratorPage({ params, searchParams }: { 
       brokerCity: broker.city, sellerCount: people.length, sellerNames: people.map((p) => p.name), kind, transaction: m.transaction,
       commissionPct: m.commission_pct == null ? null : Number(m.commission_pct),
       ws, mandateLvNo: m.lv_no, mandateParcel: m.parcel_no,
+      flatDesc: ws.rooms || ws.extras ? [ws.rooms ? roomsSk(ws.rooms) : null, ws.extras].filter(Boolean).join(', ') : null,
     });
   }
   return (
