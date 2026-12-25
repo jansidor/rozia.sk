@@ -68,6 +68,9 @@ describe('nájomná: firma a druhý nájomca', () => {
   });
   it('tenantsPlural mení slovesá', () => {
     expect(tenantsPlural('Nájomca zloží zábezpeku.')).toBe('Nájomcovia zložia zábezpeku.');
+    expect(tenantsPlural('nájomca vypratá predmet nájmu, odovzdá ho')).toBe('nájomcovia vypratajú predmet nájmu, odovzdajú ho');
+    expect(tenantsPlural('ktoré by nájomcu obmedzovali')).toBe('ktoré by nájomcov obmedzovali');
+    expect(tenantsPlural('vrátia nájomcovi do 30 dní')).toBe('vrátia nájomcom do 30 dní');
     expect(tenantsPlural('Okrem nájomného nájomca platí zálohy.')).toBe('Okrem nájomného nájomcovia platia zálohy.');
   });
 });

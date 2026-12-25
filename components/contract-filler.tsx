@@ -23,7 +23,7 @@ function dateChips(o: NonNullable<FieldDef['suggestDate']>, base: string): { lab
   const iso = (x: Date) => x.toISOString().slice(0, 10);
   const out: { label: string; value: string }[] = [];
   for (const n of o.days ?? []) { const x = new Date(b); x.setUTCDate(x.getUTCDate() + n); out.push({ label: n === 0 ? 'Dnes' : `o ${n} dní`, value: iso(x) }); }
-  for (const n of o.months ?? []) { const x = new Date(b); x.setUTCMonth(x.getUTCMonth() + n); out.push({ label: n % 12 === 0 ? `${n / 12} ${n === 12 ? 'rok' : 'roky'}` : `${n} mes.`, value: iso(x) }); }
+  for (const n of o.months ?? []) { const x = new Date(b); x.setUTCMonth(x.getUTCMonth() + n); if (o.from) x.setUTCDate(x.getUTCDate() - 1); out.push({ label: n % 12 === 0 ? `${n / 12} ${n === 12 ? 'rok' : n < 60 ? 'roky' : 'rokov'}` : `${n} mes.`, value: iso(x) }); }
   if (o.clear) out.push({ label: o.clear, value: '' });
   return out;
 }
@@ -311,7 +311,7 @@ export function ContractFiller({ id, doc, rows, sellers, today, voiceTitle, auto
           </fieldset>
           );
           return isProp ? (
-            <details key={g} open={gap > 0} className="rounded-xl border border-subtle p-3">
+            <details key={g} open={shown.some((r) => r.def.group === g && conflictOf(r.def.key))} className="rounded-xl border border-subtle p-3">
               <summary className="min-h-11 cursor-pointer text-lg font-semibold">Opis nehnuteľnosti v zmluve{gap > 0 ? ` (${gap} ${udaje(gap)} na doplnenie alebo kontrolu)` : ' (všetko vyplnené)'}</summary>
               <p className="mt-1 text-base text-muted">Obec, parcely, číslo LV a ďalšie údaje, ktoré sa píšu do zmluvy. Čo sa nehodí (napr. mestská časť mimo Bratislavy a Košíc, druhá parcela), sa z dokumentu vynechá aj s okolitým textom.</p>
               {fs}
