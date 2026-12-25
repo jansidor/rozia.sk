@@ -11,7 +11,6 @@ import { applyProperty } from '@/lib/crm/property-fields';
 import { extraBlocks, extraDocCode, isExtraDoc } from '@/lib/crm/extra-docs';
 import { purchaseBlocks, purchaseDocx, purchaseTemplateCode, type FeePayer, type PaymentMode } from '@/lib/crm/purchase';
 import { leaseBlocks, leaseTemplateCode, isLeaseKind } from '@/lib/crm/lease';
-import { withDraftNotice } from '@/lib/crm/doc-generator';
 import { friendlyError } from '@/lib/crm/errors';
 import { isoDateOrNull } from '@/lib/crm/deadlines';
 
@@ -142,7 +141,7 @@ export async function generate(request: Request, id: string, mode: 'rezervacia' 
         doc: extra!, kind, seller, coSellers, lv, mandate, address: [ws.street, ws.number].filter(Boolean).join(' ') || m.address || null, ws,
         broker, brokerRep: (rep as { full_name?: string } | null)?.full_name ?? null, signPlace, signDate, fields: FD ?? undefined,
       });
-      out = { bytes: purchaseDocx(withDraftNotice(blocks)), filled: [], warnings: [] };
+      out = { bytes: purchaseDocx(blocks), filled: [], warnings: [] };
     } else if (mode === 'najom') {
       const broker = await currentBroker(supa);
       const { blocks } = leaseBlocks({
@@ -150,7 +149,7 @@ export async function generate(request: Request, id: string, mode: 'rezervacia' 
         rent: FD ? parseEuro(fd('rent')) : (parseEuro(q.get('najomne')) ?? (m.asking_price == null ? null : Number(m.asking_price))), services: FD ? parseEuro(fd('services')) : parseEuro(q.get('sluzby')), deposit: FD ? parseEuro(fd('deposit')) : parseEuro(q.get('zabezpeka')),
         start: FD ? fd('start') : skDate(q.get('od')), end: FD ? fd('end') : skDate(q.get('do')), signPlace, signDate, fields: FD ?? undefined,
       });
-      out = { bytes: purchaseDocx(withDraftNotice(blocks)), filled: [], warnings: [] };
+      out = { bytes: purchaseDocx(blocks), filled: [], warnings: [] };
     } else if (mode === 'kupna') {
       const broker = await currentBroker(supa);
       const u = FD ? fd('payment') : q.get('uhrada');
@@ -161,7 +160,7 @@ export async function generate(request: Request, id: string, mode: 'rezervacia' 
         kind: kind!, broker, sellers: [seller, ...coSellers], lv, ws, mandate,
         price: FD ? parseEuro(fd('price')) : (parseEuro(q.get('cena')) ?? (m.asking_price == null ? null : Number(m.asking_price))), deposit: FD ? parseEuro(fd('deposit')) : parseEuro(q.get('zaloha')), payment, fee, signPlace, signDate, fields: FD ?? undefined,
       });
-      out = { bytes: purchaseDocx(withDraftNotice(blocks)), filled: [], warnings: [] };
+      out = { bytes: purchaseDocx(blocks), filled: [], warnings: [] };
     } else {
       out = fillHandoverDocx(bytes, { seller, coSellers, lv, kind, mandate, address: [ws.street, ws.number].filter(Boolean).join(' ') || null, signPlace, signDate, fields: FD ?? undefined });
     }

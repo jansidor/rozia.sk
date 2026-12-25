@@ -17,7 +17,7 @@ import { leaseBlocks, isLeaseKind } from '@/lib/crm/lease';
 import { extraBlocks, type ExtraDoc } from '@/lib/crm/extra-docs';
 import { buildRows, isDocKey, type DocKey } from '@/lib/crm/doc-fields';
 import { describeProperty } from '@/lib/crm/reservation';
-import { DRAFT_NOTICE, generatorDocs, readinessText } from '@/lib/crm/doc-generator';
+import { generatorDocs, readinessText } from '@/lib/crm/doc-generator';
 
 export const metadata: Metadata = { title: 'Zmluvy a dokumenty' };
 
@@ -119,7 +119,6 @@ export default async function ContractGeneratorPage({ params, searchParams }: { 
       {back}
       <PageTitle lead="Všetky zmluvy a dokumenty tohto náboru pod sebou. Pri každom kliknite na Vytvoriť, upravte možnosti a stiahnite Word. Čo Rozia nevie, ostane bodkované.">Zmluvy a dokumenty: {m.title}</PageTitle>
       <Flash error={chyba} />
-      <p className="mb-3 text-base text-muted">Dokumenty s odznakom Návrh nemá zatiaľ schválené právnik, preto majú na prvom riadku Wordu: „{DRAFT_NOTICE}“</p>
       <ContractList id={id} docs={docs} ready={Object.fromEntries(ready)} transaction={m.transaction} today={today} price={price} fill={fill} sellers={people.length} auto={auto} />
       {check && (
         <details className="mb-6 rounded-2xl border border-subtle bg-white p-4">
