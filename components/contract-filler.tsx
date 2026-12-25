@@ -294,7 +294,7 @@ export function ContractFiller({ id, doc, rows, sellers, today, voiceTitle, auto
             </details>
           ) : fs;
         })}
-        <p className="text-muted">Rodné čísla a doklady totožnosti sa len vložia do Wordu. Rozia ich neukladá ani nezapisuje do logov, po stiahnutí zmiznú. Dátumy: {today.split('-').reverse().join('. ')} je dnes.</p>
+        <p className="text-muted">Rodné čísla a doklady totožnosti sa len vložia do Wordu. Rozia ich neukladá ani nezapisuje do logov, po stiahnutí zmiznú. Ostatné zadané údaje (kupujúci, nájomca, záloha a pod.) sa po stiahnutí uložia k náboru, aby sa ponúkli v ďalších dokumentoch; zmažú sa pri anonymizácii náboru. Dátumy: {today.split('-').reverse().join('. ')} je dnes.</p>
         <button type="submit" disabled={conflicts.length > 0} className={submit}><FileDown aria-hidden className="size-5" /> Stiahnuť Word</button>
         {conflicts.length > 0 && <p role="status" className="text-base">Najprv vyberte správnu hodnotu pri označených poliach, Rozia nehádže.</p>}
       </form>

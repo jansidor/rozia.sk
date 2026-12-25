@@ -48,7 +48,7 @@ export default async function ContractGeneratorPage({ params, searchParams }: { 
     return <>{back}<PageTitle>Zmluvy a dokumenty</PageTitle><p>Dokumenty sa generujú len pre aktívny nábor, ktorý nie je anonymizovaný.</p></>;
   }
 
-  const [{ data: lvRow }, owners, ws, broker, { data: repRow }, { data: dealRow }, { data: dueRow }] = await Promise.all([
+  const [{ data: lvRow }, owners, ws, broker, { data: repRow }, { data: dealRow }, { data: dueRow }, { data: savedRow }] = await Promise.all([
     supa.from('mandate_lv').select('data').eq('mandate_id', id).maybeSingle(),
     loadMandateOwners(supa, id),
     loadWorksheetFacts(supa, id),
@@ -56,7 +56,11 @@ export default async function ContractGeneratorPage({ params, searchParams }: { 
     supa.from('staff').select('full_name').eq('id', m.broker_id).maybeSingle(),
     supa.from('deal_commissions').select('sale_price').eq('mandate_id', id).maybeSingle(),
     supa.from('mandate_deadlines').select('due_date').eq('mandate_id', id).eq('kind', 'kupna').maybeSingle(),
+    supa.from('mandate_doc_data').select('data').eq('mandate_id', id).maybeSingle(),
   ]);
+  const savedRaw = (savedRow as { data?: unknown } | null)?.data;
+  const saved: Record<string, string> = {};
+  if (savedRaw && typeof savedRaw === 'object') for (const [k, v] of Object.entries(savedRaw)) if (typeof v === 'string' && v) saved[k] = v;
   const brokerRep = (repRow as { full_name?: string } | null)?.full_name ?? null;
   const lv = parseStoredLv((lvRow as { data?: unknown } | null)?.data ?? null);
   const kind = propertyKind(m.property_type);
@@ -120,7 +124,7 @@ export default async function ContractGeneratorPage({ params, searchParams }: { 
       {back}
       <PageTitle lead="Všetky zmluvy a dokumenty tohto náboru pod sebou. Pri každom kliknite na Vytvoriť, upravte možnosti a stiahnite Word. Čo Rozia nevie, ostane bodkované.">Zmluvy a dokumenty: {m.title}</PageTitle>
       <Flash error={chyba} />
-      <ContractList id={id} docs={docs} ready={Object.fromEntries(ready)} transaction={m.transaction} today={today} price={price} fill={fill} sellers={people.length} auto={auto} />
+      <ContractList id={id} docs={docs} ready={Object.fromEntries(ready)} transaction={m.transaction} today={today} price={price} fill={fill} sellers={people.length} auto={auto} saved={saved} />
       {check && (
         <details className="mb-6 rounded-2xl border border-subtle bg-white p-4">
           <summary className="min-h-11 cursor-pointer text-lg font-semibold">Kontrola pred podpisom ({check.filter((c) => c.level !== 'ok').length} upozornení)</summary>
