@@ -11,6 +11,7 @@
 
 import { strToU8, zipSync } from 'fflate';
 import { DEFAULT_BROKER, encode, floorOf, formatNumber, type ContractBroker } from './contract';
+import { companyLine } from './party-company';
 import { eurWordsSk, facts, type Party, type PropertyKind } from './reservation';
 import { locativeSk, signPlaceSk } from './sk-locative';
 import { lvIsSplit, lvNoFor, nameOrderUnsure, ownerShareForKind, type StoredLv } from './lv';
@@ -81,15 +82,17 @@ export function purchaseBlocks(d: PurchaseData): PurchaseResult {
   add('h', 'Článok I – Zmluvné strany');
   sellers.forEach((s, i) => {
     const head = sellers.length > 1 ? `Predávajúci ${i + 1}` : 'Predávajúci';
+    const co = companyLine(F, `seller${i + 1}`, v);
+    if (co) { add('p', `${head}: ${co}${s.email ? `, e-mail: ${s.email}` : ''}${s.phone ? `, tel. č.: ${s.phone}` : ''}`); return; }
     add('p', `${head}: ${v('meno predávajúceho', s.name)}${s.birthName ? `, rodený/á ${s.birthName}` : ''}, dátum narodenia: ${v('dátum narodenia predávajúceho', s.birthDate, SHORT)}, rodné číslo: ${rcOf(`seller${i + 1}_rc`)}, štátna príslušnosť: ${v('štátna príslušnosť predávajúcich', F(`seller${i + 1}_citizenship`), SHORT)}, rodinný stav: ${v('rodinný stav predávajúcich', F(`seller${i + 1}_marital`), SHORT)}, trvalý pobyt: ${v('adresa predávajúceho', s.address)}${s.email ? `, e-mail: ${s.email}` : ''}${s.phone ? `, tel. č.: ${s.phone}` : ''}`);
   });
   if (sellers.slice(1).some((x) => nameOrderUnsure(x.name))) manual.push('poradie mena spoluvlastníka (viac než dve slová)');
   if (anyRc.missing) manual.push('rodné čísla');
   add('p', sellers.length > 1 ? '(ďalej spoločne len „predávajúci“)' : '(ďalej len „predávajúci“)');
-  const noBuyer = !F('buyer_name');
+  const noBuyer = !F('buyer_name') && !F('buyer_company');
   /** Dvaja kupujúci (manželia alebo spoluvlastníci): druhý má vlastné polia buyer2_*. */
-  const bp = !!F('buyer2_name');
-  const buyerLine = (k: string, head: string): string => `${head}: meno a priezvisko: ${v('kupujúci: meno', F(`${k}_name`))}, dátum narodenia: ${v('kupujúci: dátum narodenia', F(`${k}_birth`), SHORT)}, rodné číslo: ${rcOf(`${k}_rc`)}, štátna príslušnosť: ${v('kupujúci: štátna príslušnosť', F(`${k}_citizenship`), SHORT)}, rodinný stav: ${v('kupujúci: rodinný stav', F(`${k}_marital`), SHORT)}, trvalý pobyt: ${v('kupujúci: adresa', F(`${k}_address`))}, e-mail: ${v('kupujúci: e-mail', F(`${k}_email`))}, tel. č.: ${v('kupujúci: telefón', F(`${k}_phone`), SHORT)}`;
+  const bp = !!(F('buyer2_name') || F('buyer2_company'));
+  const buyerLine = (k: string, head: string): string => companyLine(F, k, v) ? `${head}: ${companyLine(F, k, v)}${F(`${k}_email`) ? `, e-mail: ${F(`${k}_email`)}` : ''}${F(`${k}_phone`) ? `, tel. č.: ${F(`${k}_phone`)}` : ''}` : `${head}: meno a priezvisko: ${v('kupujúci: meno', F(`${k}_name`))}, dátum narodenia: ${v('kupujúci: dátum narodenia', F(`${k}_birth`), SHORT)}, rodné číslo: ${rcOf(`${k}_rc`)}, štátna príslušnosť: ${v('kupujúci: štátna príslušnosť', F(`${k}_citizenship`), SHORT)}, rodinný stav: ${v('kupujúci: rodinný stav', F(`${k}_marital`), SHORT)}, trvalý pobyt: ${v('kupujúci: adresa', F(`${k}_address`))}, e-mail: ${v('kupujúci: e-mail', F(`${k}_email`))}, tel. č.: ${v('kupujúci: telefón', F(`${k}_phone`), SHORT)}`;
   add('p', buyerLine('buyer', bp ? 'Kupujúci 1' : 'Kupujúci'));
   if (bp) add('p', buyerLine('buyer2', 'Kupujúci 2'));
   if (noBuyer) manual.push('kupujúci (všetky údaje)');
@@ -126,8 +129,8 @@ export function purchaseBlocks(d: PurchaseData): PurchaseResult {
     const u = f.unit;
     const fl = floorOf(u?.floor ?? d.ws?.floor ?? null);
     const flText = fl ? (/^\d+\.$/.test(fl) ? `na ${fl} poschodí` : fl) : null;
-    add('li', `a) byt č. ${v('číslo bytu', u?.number, SHORT)}${flText ? ` ${flText}` : ''}${u?.entrance ? `, vo vchode č. ${u.entrance}` : ''}, v bytovom dome so súpisným číslom ${v('súpisné číslo', f.bld?.supisne, SHORT)}${addr ? ` (${addr}${f.muni ? `, ${f.muni}` : ''})` : ''}, postavenom na pozemku parcela č. ${v('parcela pod domom', f.underNo, SHORT)}${f.under?.areaM2 != null ? ` o výmere ${formatNumber(f.under.areaM2)} m²` : ''}, o celkovej výmere bytu ${v('výmera bytu', (d.mandate.areaM2 ?? d.ws?.area) != null ? formatNumber((d.mandate.areaM2 ?? d.ws?.area)!) : null, DOTS)} m²${d.ws?.rooms ? `, počet izieb: ${d.ws.rooms}` : ''},`);
-    if (!d.ws?.rooms) manual.push('počet izieb a opis bytu');
+    add('li', `a) byt č. ${v('číslo bytu', u?.number, SHORT)}${flText ? ` ${flText}` : ''}${u?.entrance ? `, vo vchode č. ${u.entrance}` : ''}, v bytovom dome so súpisným číslom ${v('súpisné číslo', f.bld?.supisne, SHORT)}${addr ? ` (${addr}${f.muni ? `, ${f.muni}` : ''})` : ''}, postavenom na pozemku parcela č. ${v('parcela pod domom', f.underNo, SHORT)}${f.under?.areaM2 != null ? ` o výmere ${formatNumber(f.under.areaM2)} m²` : ''}, o celkovej výmere bytu ${v('výmera bytu', (d.mandate.areaM2 ?? d.ws?.area) != null ? formatNumber((d.mandate.areaM2 ?? d.ws?.area)!) : null, DOTS)} m²${d.ws?.rooms ? `, počet izieb: ${d.ws.rooms}` : ''}${F('flat_desc') ? `, pozostávajúci z: ${F('flat_desc')}` : ''},`);
+    if (!d.ws?.rooms && !F('flat_desc')) manual.push('počet izieb a opis bytu');
     add('li', `b) spoluvlastnícky podiel ${v('podiel na spoločných častiach', u?.commonShare, SHORT)} na spoločných častiach a spoločných zariadeniach domu a na pozemku, na ktorom je dom postavený,`);
     add('li', `(ďalej len „byt“; byt spolu s podielom podľa písm. b) ďalej len „predmet kúpy“).`);
   } else if (d.kind === 'dom' || d.kind === 'stavba') {
@@ -230,7 +233,7 @@ export function purchaseBlocks(d: PurchaseData): PurchaseResult {
   // ───── Podpisy ─────
   const loc = signPlaceSk(d.signPlace, [f.muni, br.city]) ?? locativeSk(f.muni);
   add('p', `V ${v('miesto podpisu', loc, SHORT)} dňa ${v('dátum podpisu', d.signDate, SHORT)}`);
-  const signs = [...sellers.map((s, i) => `${sellers.length > 1 ? `Predávajúci ${i + 1}` : 'Predávajúci'}\n${s.name}`), ...(bp ? ['Kupujúci 1\n' + (F('buyer_name') ?? ''), 'Kupujúci 2\n' + (F('buyer2_name') ?? '')] : ['Kupujúci'])];
+  const signs = [...sellers.map((s, i) => `${sellers.length > 1 ? `Predávajúci ${i + 1}` : 'Predávajúci'}\n${F(`seller${i + 1}_company`) ?? s.name}`), ...(bp ? ['Kupujúci 1\n' + (F('buyer_company') ?? F('buyer_name') ?? ''), 'Kupujúci 2\n' + (F('buyer2_company') ?? F('buyer2_name') ?? '')] : ['Kupujúci'])];
   add('sign', signs.join('\n\n'));
   if (bp) {
     const own = F('buyer_ownership');

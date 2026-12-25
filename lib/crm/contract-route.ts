@@ -1,3 +1,4 @@
+import { companyLine } from '@/lib/crm/party-company';
 import { NextResponse } from 'next/server';
 import { requireStaff } from '@/lib/crm/session';
 import { templateBytes } from '@/lib/crm/service';
@@ -100,10 +101,12 @@ export async function generateContract(request: Request, id: string, FD: Record<
       variant,
       broker,
       kind: contractKind(m.property_type),
-      client: {
-        name: client.full_name, address: client.address ?? owners.client?.address ?? null, phone: client.phone, email: client.email,
-        birthDate: skBirthDate(client.birth_date ?? owners.client?.birthDate ?? null),
-      },
+      client: companyLine((k) => FD?.[k], 'seller1')
+        ? { name: companyLine((k) => FD?.[k], 'seller1')!, company: true, address: (FD?.seller1_seat ?? '').trim() || null, phone: client.phone, email: client.email, birthDate: '–' }
+        : {
+          name: client.full_name, address: client.address ?? owners.client?.address ?? null, phone: client.phone, email: client.email,
+          birthDate: skBirthDate(client.birth_date ?? owners.client?.birthDate ?? null),
+        },
       coOwners: owners.others,
       ws,
       lv,

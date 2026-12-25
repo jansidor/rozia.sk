@@ -219,6 +219,12 @@ export function ContractFiller({ id, doc, rows, sellers, today, voiceTitle, auto
               <p className="mt-1 text-base text-muted">Obec, parcely, číslo LV a ďalšie údaje, ktoré sa píšu do zmluvy. Čo sa nehodí (napr. mestská časť mimo Bratislavy a Košíc, druhá parcela), sa z dokumentu vynechá aj s okolitým textom.</p>
               {fs}
             </details>
+          ) : g.includes('firma alebo SZČO') ? (
+            <details key={g} open={rows.some((r) => r.def.group === g && (val[r.def.key] ?? '').trim() !== '')} className="rounded-xl border border-subtle p-3">
+              <summary className="min-h-11 cursor-pointer text-lg font-semibold">{g}</summary>
+              <p className="mt-1 text-base text-muted">Vyplňte len ak je stranou firma alebo SZČO. Obchodné meno nahradí meno osoby v dokumente.</p>
+              {fs}
+            </details>
           ) : fs;
         })}
         <p className="text-muted">Rodné čísla a doklady totožnosti sa len vložia do Wordu. Rozia ich neukladá ani nezapisuje do logov, po stiahnutí zmiznú. Dátumy: {today.split('-').reverse().join('. ')} je dnes.</p>

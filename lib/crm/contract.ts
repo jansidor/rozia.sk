@@ -60,7 +60,7 @@ export interface ContractData {
   /** Sprostredkovateľ v hlavičke. Ak chýba, tabuľka sprostredkovateľa sa nemení. */
   broker?: ContractBroker;
   kind: ContractKind | null;
-  client: { name: string; address: string | null; phone: string | null; email: string | null; birthDate?: string | null };
+  client: { name: string; address: string | null; phone: string | null; email: string | null; birthDate?: string | null; /** Firma alebo SZČO: meno je opis firmy a nemení sa. */ company?: boolean };
   /** Ostatní spoluvlastníci uložení k náboru (mandate_owners); bez nich sa pre nich pridajú prázdne tabuľky. */
   coOwners?: { name: string; address: string | null; birthDate: string | null }[];
   lv: StoredLv | null;
@@ -355,7 +355,7 @@ function fillClientTables(xml: string, c: ContractData['client'], filled: string
       if (!key || valueCell === undefined) return;
       const existing = norm(paraText(valueCell)).replace(BLANK, '').trim();
       if (existing) throw new TemplateError('Šablóna už obsahuje údaje iného záujemcu. Použite čistú šablónu.');
-      const value = key === 'birth' ? c.birthDate ?? null : key === 'name' ? contractPersonName(c.name) : c[key];
+      const value = key === 'birth' ? c.birthDate ?? null : key === 'name' ? (c.company ? c.name : contractPersonName(c.name)) : (c[key] as string | null | undefined);
       if (!value) return;
       const rPr = cells[i]!.match(/<w:rPr>[\s\S]*?<\/w:rPr>/)?.[0] ?? '';
       next[i + 1] = fillCell(valueCell, value, rPr);
