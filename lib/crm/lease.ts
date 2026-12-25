@@ -35,6 +35,8 @@ export interface LeaseData {
   end: string | null;
   signPlace: string | null;
   signDate: string | null;
+  /** Údaje z formulára (kľúče v doc-fields.ts), dátumy „d. m. rrrr“. Rodné čísla sa len vložia do Wordu, nikde sa neukladajú. */
+  fields?: Record<string, string>;
 }
 
 const DOTS = '..........................';
@@ -60,6 +62,9 @@ export function leaseBlocks(d: LeaseData): PurchaseResult {
   const b: Block[] = [];
   const add = (t: Block['t'], text: string) => b.push({ t, text });
   const ll = d.landlords;
+  const F = (k: string): string | null => (d.fields?.[k] ?? '').trim() || null;
+  const rcMissing = { v: false };
+  const rcOf = (k: string): string => { const x = F(k); if (!x) rcMissing.v = true; return x ?? DOTS; };
   const pl = ll.length > 1;
   const sg = (one: string, many: string) => (pl ? many : one);
   const L = sg('Prenajímateľ', 'Prenajímatelia');
@@ -69,13 +74,15 @@ export function leaseBlocks(d: LeaseData): PurchaseResult {
 
   add('h', 'Článok I – Zmluvné strany');
   ll.forEach((s, i) => {
-    add('p', `${pl ? `Prenajímateľ ${i + 1}` : 'Prenajímateľ'}: ${v('meno prenajímateľa', s.name)}${s.birthName ? `, rodený/á ${s.birthName}` : ''}, dátum narodenia: ${v('dátum narodenia prenajímateľa', s.birthDate, SHORT)}, rodné číslo: ${DOTS}, trvalý pobyt: ${v('adresa prenajímateľa', s.address)}${s.email ? `, e-mail: ${s.email}` : ''}${s.phone ? `, tel. č.: ${s.phone}` : ''}`);
+    add('p', `${pl ? `Prenajímateľ ${i + 1}` : 'Prenajímateľ'}: ${v('meno prenajímateľa', s.name)}${s.birthName ? `, rodený/á ${s.birthName}` : ''}, dátum narodenia: ${v('dátum narodenia prenajímateľa', s.birthDate, SHORT)}, rodné číslo: ${rcOf(`seller${i + 1}_rc`)}, trvalý pobyt: ${v('adresa prenajímateľa', s.address)}${s.email ? `, e-mail: ${s.email}` : ''}${s.phone ? `, tel. č.: ${s.phone}` : ''}`);
   });
   if (ll.slice(1).some((x) => nameOrderUnsure(x.name))) manual.push('poradie mena spoluvlastníka (viac než dve slová)');
-  manual.push('rodné čísla');
+  if (rcMissing.v) manual.push('rodné čísla');
   add('p', pl ? '(ďalej spoločne len „prenajímatelia“)' : '(ďalej len „prenajímateľ“)');
-  add('p', `Nájomca: meno a priezvisko: ${DOTS}, dátum narodenia: ${SHORT}, rodné číslo: ${DOTS}, štátna príslušnosť: ${SHORT}, druh a číslo dokladu totožnosti: ${DOTS}, trvalý pobyt: ${DOTS}, e-mail: ${DOTS}, tel. č.: ${SHORT}`);
-  manual.push('nájomca (všetky údaje)');
+  const noTenant = !F('tenant_name');
+  add('p', `Nájomca: meno a priezvisko: ${v('nájomca: meno', F('tenant_name'))}, dátum narodenia: ${v('nájomca: dátum narodenia', F('tenant_birth'), SHORT)}, rodné číslo: ${rcOf('tenant_rc')}, štátna príslušnosť: ${v('nájomca: štátna príslušnosť', F('tenant_citizenship'), SHORT)}, druh a číslo dokladu totožnosti: ${v('nájomca: doklad totožnosti', F('tenant_doc'))}, trvalý pobyt: ${v('nájomca: adresa', F('tenant_address'))}, e-mail: ${v('nájomca: e-mail', F('tenant_email'))}, tel. č.: ${v('nájomca: telefón', F('tenant_phone'), SHORT)}`);
+  if (noTenant) manual.push('nájomca (všetky údaje)');
+  if (rcMissing.v && !manual.includes('rodné čísla')) manual.push('rodné čísla');
   add('p', '(ďalej len „nájomca“; prenajímateľ a nájomca ďalej spoločne aj ako „zmluvné strany“)');
 
   add('h', 'Článok II – Predmet nájmu');
@@ -96,8 +103,11 @@ export function leaseBlocks(d: LeaseData): PurchaseResult {
   const areaVal = d.mandate.areaM2 ?? d.ws?.area ?? null;
   add('p', `2. Podlahová plocha predmetu nájmu je ${v('výmera', areaVal != null ? `${formatNumber(areaVal)} m²` : null, SHORT)}${d.ws?.rooms ? `, počet izieb: ${d.ws.rooms}` : ''}. Súčasťou predmetu nájmu je vybavenie a príslušenstvo uvedené v odovzdávacom protokole, ktorý je prílohou zmluvy.`);
   if (!d.ws?.rooms) manual.push('počet izieb');
-  add('p', `3. ${L} ${sg('vyhlasuje', 'vyhlasujú')}, že ${sg('je oprávnený', 'sú oprávnení')} predmet nájmu prenechať do nájmu a že na predmete nájmu neviaznu práva tretích osôb, ktoré by nájomcu obmedzovali v jeho užívaní, s výnimkou: ${DOTS}.`);
-  manual.push('ťarchy a práva tretích osôb');
+  const enc = F('encumbrances');
+  const encNone = enc != null && /^(žiadne|ziadne|bez ťarcha?|bez tarch)/i.test(enc);
+  const encClause = encNone ? '.' : enc ? `, s výnimkou: ${enc.replace(/[.\s]+$/, '')}.` : `, s výnimkou: ${DOTS}.`;
+  if (enc) filled.push('ťarchy a práva tretích osôb'); else manual.push('ťarchy a práva tretích osôb');
+  add('p', `3. ${L} ${sg('vyhlasuje', 'vyhlasujú')}, že ${sg('je oprávnený', 'sú oprávnení')} predmet nájmu prenechať do nájmu a že na predmete nájmu neviaznu práva tretích osôb, ktoré by nájomcu obmedzovali v jeho užívaní${encClause}`);
 
   add('h', 'Článok III – Účel a doba nájmu');
   add('p', `1. ${L} ${sg('prenecháva', 'prenechávajú')} nájomcovi predmet nájmu do užívania na účel bývania nájomcu a osôb žijúcich s ním v spoločnej domácnosti a nájomca sa zaväzuje platiť nájomné a úhrady za služby podľa článku IV.`);
@@ -114,8 +124,7 @@ export function leaseBlocks(d: LeaseData): PurchaseResult {
   add('p', `1. Mesačné nájomné je ${v('nájomné', eurSlovom(d.rent))}.`);
   add('p', `2. Okrem nájomného nájomca ${d.services != null ? `platí mesačné preddavky na úhradu za služby spojené s užívaním predmetu nájmu (energie, voda, odvoz odpadu, internet, televízia a pod.) vo výške ${eurSlovom(d.services)}, ktoré sa raz ročne vyúčtujú podľa skutočnej spotreby.` : `platí mesačné preddavky na úhradu za služby spojené s užívaním predmetu nájmu (energie, voda, odvoz odpadu, internet, televízia a pod.) vo výške ${DOTS} EUR, ktoré sa raz ročne vyúčtujú podľa skutočnej spotreby.`}`);
   if (d.services != null) filled.push('preddavky na služby'); else manual.push('preddavky na služby');
-  add('p', `3. Nájomné a preddavky na služby je nájomca povinný platiť vopred, najneskôr do ${SHORT} dňa príslušného kalendárneho mesiaca, na účet prenajímateľa IBAN ${DOTS}, variabilný symbol ${SHORT}.`);
-  manual.push('IBAN a splatnosť nájomného');
+  add('p', `3. Nájomné a preddavky na služby je nájomca povinný platiť vopred, najneskôr do ${v('splatnosť nájomného (deň v mesiaci)', F('pay_day'), SHORT)}. dňa príslušného kalendárneho mesiaca, na účet ${sg('prenajímateľa', 'prenajímateľov')} IBAN ${v('IBAN prenajímateľa', F('lessor_iban'))}, variabilný symbol ${v('variabilný symbol', F('var_symbol'), SHORT)}.`);
   add('p', '4. Ak je nájomca v omeškaní s platením nájomného alebo úhrad za služby, je povinný zaplatiť úrok z omeškania v zákonnej výške.');
 
   add('h', 'Článok V – Zábezpeka');
@@ -133,19 +142,18 @@ export function leaseBlocks(d: LeaseData): PurchaseResult {
   add('p', '2. Nájomca je povinný užívať predmet nájmu riadne, chrániť ho pred poškodením a dodržiavať domový poriadok. Drobné opravy a bežnú údržbu spojenú s užívaním hradí nájomca, ostatné opravy a údržbu hradí prenajímateľ.');
   add('p', `3. Nájomca nesmie predmet nájmu ani jeho časť prenechať do podnájmu tretej osobe ani vykonávať stavebné úpravy bez predchádzajúceho písomného súhlasu ${sg('prenajímateľa', 'prenajímateľov')}.`);
   add('p', `4. Nájomca umožní ${sg('prenajímateľovi', 'prenajímateľom')} po predchádzajúcom oznámení vstup do predmetu nájmu na účely kontroly a nevyhnutných opráv.`);
-  add('p', `5. Domácich zvierat môže nájomca chovať v predmete nájmu len s predchádzajúcim súhlasom ${sg('prenajímateľa', 'prenajímateľov')}. Fajčenie v predmete nájmu: ${DOTS} (dovolené / zakázané).`);
-  manual.push('chov zvierat a fajčenie');
+  add('p', `5. Domácich zvierat môže nájomca chovať v predmete nájmu len s predchádzajúcim súhlasom ${sg('prenajímateľa', 'prenajímateľov')}. Fajčenie v predmete nájmu: ${F('smoking') === 'dovolene' ? 'dovolené' : F('smoking') === 'zakazane' ? 'zakázané' : `${DOTS} (dovolené / zakázané)`}.`);
+  if (F('smoking') === 'dovolene' || F('smoking') === 'zakazane') filled.push('fajčenie'); else manual.push('fajčenie');
 
   add('h', 'Článok VII – Skončenie nájmu');
   add('p', '1. Nájom skončí uplynutím dohodnutej doby (ak je nájom dohodnutý na dobu určitú), dohodou zmluvných strán, výpoveďou alebo odstúpením od zmluvy.');
-  add('p', `2. Výpovedná doba je ${SHORT} mesiace a začína plynúť prvým dňom mesiaca nasledujúceho po doručení písomnej výpovede druhej zmluvnej strane. ${L} ${sg('môže', 'môžu')} nájom vypovedať len z dôvodov ustanovených zákonom.`);
-  manual.push('výpovedná doba');
+  add('p', `2. Výpovedná doba je ${v('výpovedná doba (mesiace)', F('notice_months'), SHORT)} mesiace a začína plynúť prvým dňom mesiaca nasledujúceho po doručení písomnej výpovede druhej zmluvnej strane. ${L} ${sg('môže', 'môžu')} nájom vypovedať len z dôvodov ustanovených zákonom.`);
   add('p', `3. Pri skončení nájmu nájomca vypratá predmet nájmu, odovzdá ho ${sg('prenajímateľovi', 'prenajímateľom')} v stave zodpovedajúcom bežnému opotrebeniu a spíše sa o tom odovzdávací protokol.`);
 
   add('h', 'Článok VIII – Záverečné ustanovenia');
   add('p', '1. Zmluva nadobúda platnosť dňom podpisu oboma zmluvnými stranami a účinnosť dňom začiatku nájmu.');
   add('p', '2. Zmluvu možno meniť len písomnými dodatkami podpísanými oboma zmluvnými stranami. Vzťahy touto zmluvou neupravené sa riadia Občianskym zákonníkom.');
-  add('p', `3. Zmluva je vyhotovená v ${pl ? String(ll.length + 1) : '2'} rovnopisoch, z ktorých každá zmluvná strana dostane jeden.`);
+  add('p', `3. Zmluva je vyhotovená v ${v('počet rovnopisov', F('copies'), pl ? String(ll.length + 1) : '2')} rovnopisoch, z ktorých každá zmluvná strana dostane jeden.`);
   add('p', '4. Zmluvné strany vyhlasujú, že zmluvu uzatvárajú slobodne, vážne, určito a zrozumiteľne, že si ju prečítali a na znak súhlasu ju podpisujú.');
   if (d.broker) add('p', `5. Zmluva bola sprostredkovaná realitnou kanceláriou ${v('sprostredkovateľ', d.broker.tradeName ?? d.broker.name)}.`);
 

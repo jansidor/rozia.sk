@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Mic, Square } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { inputStyles } from '@/components/ui/field';
@@ -45,11 +45,14 @@ function applyValues(form: HTMLFormElement, values: Values, overwrite: boolean):
   return changed;
 }
 
-export function VoiceCapture({ mandateId, formId, endpoint, onResult, title = 'Hlasový záznam náboru', lead }: {
+export function VoiceCapture({ mandateId, formId, endpoint, onResult, title = 'Hlasový záznam náboru', lead, extra, hint }: {
   mandateId?: string; formId?: string; endpoint?: string; title?: string; lead?: string;
+  /** Ďalšie polia požiadavky (napr. dokument) a poznámka pod textom. */
+  extra?: Record<string, string>; hint?: string;
   /** Ak je zadané, návrh sa nevkladá do pracovného listu, ale odovzdá sa rodičovi (nový nábor). */
   onResult?: (values: Values, transcript: string) => void;
 }) {
+  const uid = useId();
   const [consent, setConsent] = useState(false);
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
@@ -116,6 +119,7 @@ export function VoiceCapture({ mandateId, formId, endpoint, onResult, title = 'H
     const body = new FormData();
     if (audio) { body.set('audio', audio, audio instanceof File && audio.name ? audio.name : 'zaznam'); body.set('consent', '1'); }
     if (pasted.trim()) body.set('transcript', pasted.trim());
+    for (const [k, v] of Object.entries(extra ?? {})) body.set(k, v);
     setBusy(true);
     try {
       const res = await fetch(endpoint ?? `/crm/nabory/${mandateId}/hlas/`, { method: 'POST', body });
@@ -144,10 +148,11 @@ export function VoiceCapture({ mandateId, formId, endpoint, onResult, title = 'H
   const hasInput = Boolean(audio) || pasted.trim().length > 0;
 
   return (
-    <section className="no-print mb-6 rounded-2xl border-2 border-green-950 bg-white p-4 shadow-card sm:p-6" aria-labelledby="hlas-h">
-      <h2 id="hlas-h" className="text-lg font-semibold">{title}</h2>
+    <section className="no-print mb-6 rounded-2xl border-2 border-green-950 bg-white p-4 shadow-card sm:p-6" aria-labelledby={`hlas-h-${uid}`}>
+      <h2 id={`hlas-h-${uid}`} className="text-lg font-semibold">{title}</h2>
       <p className="mt-1 text-muted">{lead ?? (onResult ? 'Nahovorte typ nehnuteľnosti, klienta, adresu a kataster. Rozia záznam prepíše a navrhne vyplnenie formulára nižšie. Nábor sa založí až po vašej kontrole.' : 'Nahovorte, čo viete o nehnuteľnosti. Rozia záznam prepíše na text a navrhne vyplnenie listu. Nič sa neuloží, kým návrh neskontrolujete a nestlačíte Uložiť.')}</p>
 
+      {hint && <p className="mt-2 text-base text-muted">{hint}</p>}
       <label className="mt-4 flex items-start gap-3">
         <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1 size-5" />
         <span>Klient (majiteľ) vie o hlasovom zázname a súhlasil s ním. Záznam sa neukladá, prepis spracúvajú externé služby (OpenAI, Anthropic).</span>
@@ -166,8 +171,8 @@ export function VoiceCapture({ mandateId, formId, endpoint, onResult, title = 'H
       </div>
 
       <div className="mt-4">
-        <label htmlFor="hlas-text" className="mb-1.5 block text-base font-medium">Alebo vložte hotový prepis či poznámky</label>
-        <textarea id="hlas-text" rows={3} maxLength={12000} value={pasted} onChange={(e) => setPasted(e.target.value)} className={inputStyles} />
+        <label htmlFor={`hlas-text-${uid}`} className="mb-1.5 block text-base font-medium">Alebo vložte hotový prepis či poznámky</label>
+        <textarea id={`hlas-text-${uid}`} rows={3} maxLength={12000} value={pasted} onChange={(e) => setPasted(e.target.value)} className={inputStyles} />
       </div>
 
       <div className="mt-4"><Button type="button" onClick={send} disabled={busy || recording || !hasInput}>{busy ? 'Spracúvam…' : 'Prepísať a navrhnúť vyplnenie'}</Button></div>
@@ -177,8 +182,8 @@ export function VoiceCapture({ mandateId, formId, endpoint, onResult, title = 'H
       {values && !onResult && mandateId && (
         <div className="mt-4 space-y-4">
           <div>
-            <label htmlFor="hlas-prepis" className="mb-1.5 block text-base font-medium">Prepis (môžete upraviť a uložiť do poznámok)</label>
-            <textarea id="hlas-prepis" rows={5} value={transcript} onChange={(e) => setTranscript(e.target.value)} className={inputStyles} />
+            <label htmlFor={`hlas-prepis-${uid}`} className="mb-1.5 block text-base font-medium">Prepis (môžete upraviť a uložiť do poznámok)</label>
+            <textarea id={`hlas-prepis-${uid}`} rows={5} value={transcript} onChange={(e) => setTranscript(e.target.value)} className={inputStyles} />
             <form action={addMandateNote} className="mt-2">
               <input type="hidden" name="id" value={mandateId} />
               <input type="hidden" name="body" value={`Hlasový záznam (prepis): ${transcript}`.slice(0, 2000)} />

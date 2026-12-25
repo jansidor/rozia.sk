@@ -15,6 +15,8 @@ import { currentBroker, splitBirthName } from '@/lib/crm/doc-route';
 import { purchaseBlocks } from '@/lib/crm/purchase';
 import { leaseBlocks, isLeaseKind } from '@/lib/crm/lease';
 import { extraBlocks, type ExtraDoc } from '@/lib/crm/extra-docs';
+import { buildRows, isDocKey, type DocKey } from '@/lib/crm/doc-fields';
+import { describeProperty } from '@/lib/crm/reservation';
 import { DRAFT_NOTICE, generatorDocs, readinessText } from '@/lib/crm/doc-generator';
 
 export const metadata: Metadata = { title: 'Zmluvy a dokumenty' };
@@ -46,12 +48,14 @@ export default async function ContractGeneratorPage({ params, searchParams }: { 
     return <>{back}<PageTitle>Zmluvy a dokumenty</PageTitle><p>Dokumenty sa generujú len pre aktívny nábor, ktorý nie je anonymizovaný.</p></>;
   }
 
-  const [{ data: lvRow }, owners, ws, broker, { data: repRow }] = await Promise.all([
+  const [{ data: lvRow }, owners, ws, broker, { data: repRow }, { data: dealRow }, { data: dueRow }] = await Promise.all([
     supa.from('mandate_lv').select('data').eq('mandate_id', id).maybeSingle(),
     loadMandateOwners(supa, id),
     loadWorksheetFacts(supa, id),
     currentBroker(supa),
     supa.from('staff').select('full_name').eq('id', m.broker_id).maybeSingle(),
+    supa.from('deal_commissions').select('sale_price').eq('mandate_id', id).maybeSingle(),
+    supa.from('mandate_deadlines').select('due_date').eq('mandate_id', id).eq('kind', 'kupna').maybeSingle(),
   ]);
   const brokerRep = (repRow as { full_name?: string } | null)?.full_name ?? null;
   const lv = parseStoredLv((lvRow as { data?: unknown } | null)?.data ?? null);
@@ -86,13 +90,34 @@ export default async function ContractGeneratorPage({ params, searchParams }: { 
   }
 
   const today = todayIso();
+  // Čo Rozia dopĺňa sama (klient, LV, kancelária): maklér to vidí s pôvodom a opraví v karte Strany alebo pri LV.
+  const auto = [
+    ...people.map((p, i) => ({
+      label: people.length > 1 ? `Vlastník ${i + 1}` : 'Vlastník (klient)',
+      value: [p.name, p.address, p.birthDate && `nar. ${p.birthDate}`, p.phone, p.email].filter(Boolean).join(', ') || 'chýba',
+      source: i === 0 ? 'od klienta' : 'z LV',
+    })),
+    { label: 'Nehnuteľnosť', value: describeProperty({ lv, kind, mandate, address: [ws.street, ws.number].filter(Boolean).join(' ') || m.address || null }) ?? 'chýba', source: 'z LV a pracovného listu' },
+    { label: 'Sprostredkovateľ', value: [broker.tradeName ?? broker.name, broker.ico && `IČO ${broker.ico}`, brokerRep && `maklér ${brokerRep}`].filter(Boolean).join(', '), source: 'z kancelárie' },
+  ];
+  // Polia zmlúv so zdrojmi: čo Rozia už vie (LV, pracovný list, nábor, obchod), zvyšok doplní hlas alebo maklér vo formulári.
+  const fill: Record<string, ReturnType<typeof buildRows>> = {};
+  for (const g of docs) {
+    if (!isDocKey(g.id)) continue;
+    fill[g.id] = buildRows({
+      doc: g.id as DocKey, todayIso: today, askingPrice: price,
+      salePrice: (dealRow as { sale_price?: number | null } | null)?.sale_price == null ? null : Number((dealRow as { sale_price: number }).sale_price),
+      areaMandate: mandate.areaM2, areaWorksheet: ws.area ?? null, floorLv: lv?.units[0]?.floor ?? null, floorWorksheet: ws.floor ?? null, lv, contractDue: (dueRow as { due_date?: string } | null)?.due_date ?? null,
+      brokerCity: broker.city, sellerCount: people.length, sellerNames: people.map((p) => p.name), kind,
+    });
+  }
   return (
     <div className="pb-24">
       {back}
       <PageTitle lead="Všetky zmluvy a dokumenty tohto náboru pod sebou. Pri každom kliknite na Vytvoriť, upravte možnosti a stiahnite Word. Čo Rozia nevie, ostane bodkované.">Zmluvy a dokumenty: {m.title}</PageTitle>
       <Flash error={chyba} />
       <p className="mb-3 text-base text-muted">Dokumenty s odznakom Návrh nemá zatiaľ schválené právnik, preto majú na prvom riadku Wordu: „{DRAFT_NOTICE}“</p>
-      <ContractList id={id} docs={docs} ready={Object.fromEntries(ready)} transaction={m.transaction} today={today} price={price} />
+      <ContractList id={id} docs={docs} ready={Object.fromEntries(ready)} transaction={m.transaction} today={today} price={price} fill={fill} sellers={people.length} auto={auto} />
       {check && (
         <details className="mb-6 rounded-2xl border border-subtle bg-white p-4">
           <summary className="min-h-11 cursor-pointer text-lg font-semibold">Kontrola pred podpisom ({check.filter((c) => c.level !== 'ok').length} upozornení)</summary>

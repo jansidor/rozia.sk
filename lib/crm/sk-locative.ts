@@ -84,3 +84,9 @@ export function signPlaceSk(input: string | null | undefined, known: (string | n
   const isNominative = TOWNS.has(v.toLowerCase()) || known.some((k) => k && k.trim().toLowerCase() === v.toLowerCase());
   return isNominative ? locativeSk(v) : v;
 }
+
+/** Názov obce z LV (VEĽKÉ PÍSMENÁ) → Liptovský Trnovec. */
+export const titleCase = (s: string | null) =>
+  s ? s.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase())
+    // Predložky v názve ostávajú malé: Nové Mesto nad Váhom, Brezová pod Bradlom.
+    .replace(/(?<=\S\s)(Nad|Pod|Pri|Na|V)(?=\s)/g, (m) => m.toLowerCase()) : null;

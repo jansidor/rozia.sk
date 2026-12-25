@@ -187,7 +187,7 @@ describe('LV uložené k náboru', () => {
     const parsed = parseLvText(readFileSync('tests/fixtures/lv-byt.txt', 'utf8'));
     const stored = toStoredLv(parsed);
     expect(Object.keys(stored)).not.toContain('owners');
-    expect(Object.keys(stored)).not.toContain('encumbrances');
+    expect(Array.isArray(stored.encumbrances)).toBe(true);
     expect(parseStoredLv(JSON.stringify(stored))).toEqual(stored);
     expect(parseStoredLv({ ...stored, owners: [] })).toBeNull();
     expect(parseStoredLv('{zlý json')).toBeNull();
