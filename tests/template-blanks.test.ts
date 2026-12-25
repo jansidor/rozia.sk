@@ -185,7 +185,7 @@ describe('dvaja kupujúci a čísla meračov', () => {
     expect(t.match(/Kupujúci (vyhlasuje|sa zaväzuje|zaplatí)|kupujúci (zaplatil\b|uloží|zaplatí)|kupujúcemu|kupujúceho/g)).toBeNull();
     expect(r.manual).toEqual([]);
   });
-  for (const file of ['rezervacna_trojdohoda_dom_v2.5.docx', 'Rezervacna-dohoda-dom-express_v2.3.docx']) it(`rezervácia ${file}: druhý kupujúci má vlastné údaje`, () => {
+  for (const file of ['rezervacna_trojdohoda_dom_v2.5.docx', 'Rezervacna-dohoda-dom-express_v2.3.docx']) it.skipIf(!existsSync(S))(`rezervácia ${file}: druhý kupujúci má vlastné údaje`, () => {
     const f = S + 'Rezervácia nehnuteľnosti/' + file;
     const d = { kind: 'dom', broker: BROKER, seller, lv: LV, mandate: empty, price: 1, deposit: 1, deadline: '1. 1. 2027', signPlace: 'Ružomberku', signDate: '1. 1. 2027', model: file.startsWith('Rez') ? 'express' : 'trojdohoda', fields: { buyer_name: 'Ján Kupujúci', buyer2_name: 'Eva Kupujúcová', buyer_share: '1/2' } } as unknown as ReservationData;
     const t = paras(fillReservationDocx(new Uint8Array(readFileSync(f)), d).bytes).join('\n');
@@ -193,7 +193,7 @@ describe('dvaja kupujúci a čísla meračov', () => {
     expect(t).toContain('Eva Kupujúcová');
     expect(t).toContain('do podielového spoluvlastníctva, každý v podiele 1/2');
   });
-  it('protokol: číslo merača a poznámka k meraču', () => {
+  it.skipIf(!existsSync(S))('protokol: číslo merača a poznámka k meraču', () => {
     const f = S + 'Protokolárne odovzdanie po predaji/preberaci_protokol_predaj.docx';
     const out = fillHandoverDocx(new Uint8Array(readFileSync(f)), { seller, lv: LV, kind: 'byt', mandate: empty, address: 'Hlavná 5', signPlace: 'Ružomberku', signDate: '1. 1. 2027', fields: { meter_electricity: '1234', meter_electricity_no: 'SN-77', meter_electricity_note: 'dvojtarif' } } as never);
     const t = paras(out.bytes).join('\n');
