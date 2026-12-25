@@ -12,19 +12,21 @@ import { createClient } from '@/app/crm/actions';
 export const metadata: Metadata = { title: 'Pridať klienta' };
 export const dynamic = 'force-dynamic';
 
-export default async function NewClient({ searchParams }: { searchParams: Promise<{ chyba?: string }> }) {
+export default async function NewClient({ searchParams }: { searchParams: Promise<{ chyba?: string; nabor?: string; meno?: string }> }) {
   const sp = await searchParams;
   const { me } = await requireStaff('broker', 'admin');
+  const nabor = /^[0-9a-f-]{36}$/i.test(sp.nabor ?? '') ? sp.nabor : undefined;
   const label = 'mb-1.5 block text-base font-medium';
   return (
     <>
-      <div className="mb-2"><Link href="/crm/dopyty/novy/" className="inline-flex min-h-11 items-center gap-2 font-medium text-green-700 hover:underline"><ArrowLeft aria-hidden className="size-5" /> Späť na pridanie dopytu</Link></div>
-      <PageTitle lead="Po uložení sa vrátite k dopytu s vybraným klientom. Viac klientov naraz pridáte importom z CSV.">Pridať klienta</PageTitle>
+      <div className="mb-2"><Link href={nabor ? '/crm/nabory/bez-majitela/' : '/crm/dopyty/novy/'} className="inline-flex min-h-11 items-center gap-2 font-medium text-green-700 hover:underline"><ArrowLeft aria-hidden className="size-5" /> {nabor ? 'Späť na nehnuteľnosti bez majiteľa' : 'Späť na pridanie dopytu'}</Link></div>
+      <PageTitle lead={nabor ? 'Po uložení bude klient majiteľom nehnuteľnosti a vrátite sa na zoznam.' : 'Po uložení sa vrátite k dopytu s vybraným klientom. Viac klientov naraz pridáte importom z CSV.'}>Pridať klienta</PageTitle>
       <Flash error={sp.chyba} />
       <form action={createClient} className="max-w-3xl space-y-5 rounded-2xl border border-subtle bg-white p-6 shadow-card">
         <FormDraft userId={me.id} formId="klient-novy" />
+        {nabor && <input type="hidden" name="nabor" value={nabor} />}
         <IdPhotoFill />
-        <div><label htmlFor="full_name" className={label}>Meno a priezvisko</label><input id="full_name" name="full_name" required maxLength={200} autoComplete="off" className={inputStyles} /></div>
+        <div><label htmlFor="full_name" className={label}>Meno a priezvisko</label><input id="full_name" name="full_name" required maxLength={200} defaultValue={sp.meno?.slice(0, 200)} autoComplete="off" className={inputStyles} /></div>
         <div><label htmlFor="address" className={label}>Adresa (nepovinné)</label><input id="address" name="address" maxLength={300} autoComplete="off" className={inputStyles} /></div>
         <div className="grid gap-5 sm:grid-cols-2">
           <div><label htmlFor="phone" className={label}>Telefón</label><input id="phone" name="phone" type="tel" maxLength={40} autoComplete="off" className={inputStyles} /></div>

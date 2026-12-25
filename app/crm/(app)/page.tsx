@@ -24,6 +24,7 @@ import { START_HIDDEN_COOKIE, showStart, startSteps } from '@/lib/crm/onboarding
 import { addDaysIso, todayBratislava } from '@/lib/crm/tasks';
 import { loadOpenDeadlines } from '@/lib/crm/deadline-load';
 import { urgentCount } from '@/lib/crm/deadlines';
+import { countByBroker } from '@/lib/crm/unowned';
 import { Button } from '@/components/ui/button';
 import { waitInfo } from '@/lib/crm/waiting';
 import { stalledDeals } from '@/lib/crm/pipeline';
@@ -99,6 +100,15 @@ export default async function CrmHome({ searchParams }: { searchParams: Promise<
     staffRole ? supa.from('deal_commissions').select('gross, broker_amount').eq('broker_id', me.id).gte('closed_at', prev.from).lt('closed_at', prev.to) : none,
     staffRole ? supa.rpc('broker_ranking', { p_metric: rankTab, p_days: RANKING_DAYS }) : none,
   ]);
+  // Nábory zo starého CRM bez majiteľa (0082): maklér vidí svoje, admin počet podľa makléra.
+  const unownedRes = staffRole
+    ? await supa.from('mandates').select('broker_id, client:clients!inner(is_placeholder)').eq('client.is_placeholder', true).eq('status', 'aktivny').is('anonymized_at', null).limit(1000)
+    : null;
+  const unowned = ((unownedRes?.data ?? []) as { broker_id: string }[]);
+  const unownedBrokers = me.role === 'admin' ? countByBroker(unowned.map((r) => ({ ...r, status: 'aktivny' }))) : [];
+  const unownedNames = unownedBrokers.length
+    ? new Map((((await supa.from('staff').select('id, full_name').in('id', unownedBrokers.map((b) => b.broker_id))).data ?? []) as { id: string; full_name: string }[]).map((x) => [x.id, x.full_name]))
+    : new Map<string, string>();
   const cards = defs.map((d, i) => ({ label: d.label, value: values[i]!, href: d.href }));
 
   // Pás aktivity z reálnych údajov.
@@ -179,6 +189,18 @@ export default async function CrmHome({ searchParams }: { searchParams: Promise<
               </li>
             ))}
           </ol>
+        </section>
+      )}
+      {unowned.length > 0 && (
+        <section aria-labelledby="bez-majitela" className="mb-6 rounded-2xl border-2 border-green-700 bg-green-50 p-5 shadow-card">
+          <h2 id="bez-majitela" className="text-xl font-semibold">{unowned.length} {unowned.length === 1 ? 'nehnuteľnosť' : unowned.length < 5 ? 'nehnuteľnosti' : 'nehnuteľností'} bez majiteľa</h2>
+          <p className="mt-1 text-muted">Prišli zo starého CRM. Kým nevyberiete klienta, nedá sa k nim vytvoriť zmluva.</p>
+          {unownedBrokers.length > 0 && (
+            <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-base">
+              {unownedBrokers.map((b) => <li key={b.broker_id}><Link className="font-medium text-green-800 underline" href={`/crm/nabory/bez-majitela/?makler=${b.broker_id}`}>{unownedNames.get(b.broker_id) ?? 'Maklér'}: {b.count}</Link></li>)}
+            </ul>
+          )}
+          <Link href="/crm/nabory/bez-majitela/" className="mt-3 inline-flex min-h-11 items-center font-semibold text-green-800 underline underline-offset-2">Doplniť majiteľov</Link>
         </section>
       )}
       {isBroker && (

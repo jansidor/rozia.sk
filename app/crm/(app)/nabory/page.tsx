@@ -43,6 +43,7 @@ export default async function Mandates({ searchParams }: { searchParams: Promise
     <ViewTransition {...NAV_SLIDE}>
     <div>
       <PageTitle lead={isAdmin ? 'Všetky nehnuteľnosti kancelárie.' : 'Vaše nehnuteľnosti od podpisu po odovzdanie.'}>Nehnuteľnosti</PageTitle>
+      <p className="mb-3"><Link href="/crm/nabory/bez-majitela/" className="inline-flex min-h-11 items-center rounded-xl border border-control bg-white px-4 font-medium hover:bg-green-50">Nehnuteľnosti bez majiteľa</Link></p>
       <Flash ok={sp.ok} error={sp.chyba ?? (error ? 'Nehnuteľnosti sa nepodarilo načítať.' : undefined)} />
 
       <form method="get" action="/crm/nabory/" role="search" className="rounded-2xl border border-subtle bg-white p-5 shadow-card">
