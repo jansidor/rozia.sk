@@ -436,11 +436,12 @@ export function fillReservationXml(xml: string, d: ReservationData): FillResult 
       // Vzorový text šablóny („2 izieb, kúpeľne, …“) nie je z LV a môže byť nesprávny: nahradí sa bodkami.
       let first = true;
       replace.set(i, paras[i]!.xml.replace(/(<w:t(?:\s[^>]*)?>)([^<]*)(<\/w:t>)/g, (_m, a: string, _b: string, c: string) => {
-        const v = first ? (d.ws?.rooms ? `${roomsSk(d.ws.rooms)}, ................................` : '................................................') : '';
+        const flat = F('flat_desc');
+        const v = first ? (flat ?? (d.ws?.rooms ? `${roomsSk(d.ws.rooms)}, ................................` : '................................................')) : '';
         first = false;
         return `${a.replace(/>$/, ' xml:space="preserve">').replace(/ xml:space="preserve" xml:space="preserve"/, ' xml:space="preserve"')}${v}${c}`;
       }));
-      warnings.push(d.ws?.rooms ? 'Opis bytu („byt pozostáva z“): doplnený počet izieb z pracovného listu, zvyšok (kúpeľňa, pivnica…) doplňte ručne. Vzorový text šablóny sme odstránili.' : 'Opis bytu („byt pozostáva z“) doplňte ručne, na LV nie je. Vzorový text šablóny sme odstránili.');
+      if (!F('flat_desc')) warnings.push(d.ws?.rooms ? 'Opis bytu („byt pozostáva z“): doplnený počet izieb z pracovného listu, zvyšok (kúpeľňa, pivnica…) doplňte ručne. Vzorový text šablóny sme odstránili.' : 'Opis bytu („byt pozostáva z“) doplňte ručne, na LV nie je. Vzorový text šablóny sme odstránili.');
     } else if (/^spoluvlastníckeho podielu na pozemku.*LV č\./.test(t)) {
       fill(i, [f.lvLand, f.ku], 'LV a k. ú. pozemku');
     } else if (/^(rodinného domu – )?stavby so súpisným č\./.test(t)) {

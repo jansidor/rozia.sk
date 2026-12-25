@@ -7,6 +7,8 @@ export interface WorksheetFacts {
   street: string | null; number: string | null; rooms: string | null; floor: string | null; area: number | null;
   /** Mesto / mestská časť, parcela, LV, katastrálne územie a výmera pozemku (pracovný list pozemku a domu). */
   city: string | null; parcel: string | null; lvNo: string | null; cadastral: string | null; plotArea: number | null;
+  /** Čo má byt navyše (balkón, loggia, terasa, pivnica, komora) s výmerou, ak ju list uvádza; napr. „balkón (5 m²), pivnica (4 m²)“. */
+  extras: string | null;
 }
 
 const clean = (v: unknown, max = 80): string | null => {
@@ -28,7 +30,24 @@ export function worksheetFacts(rows: { data?: unknown }[]): WorksheetFacts {
   const areaRaw = pick('plocha', 12)?.replace(/\s/g, '').replace(',', '.');
   const areaNum = areaRaw && /^\d{1,5}(\.\d{1,2})?$/.test(areaRaw) ? Number(areaRaw) : null;
   const numOf = (v: string | null) => { const x = v?.replace(/\s/g, '').replace(',', '.'); return x && /^\d{1,8}(\.\d{1,2})?$/.test(x) && Number(x) > 0 ? Number(x) : null; };
+  const extraParts: string[] = [];
+  const EXT: [string, string][] = [['loggia', 'loggia'], ['balkon', 'balkón'], ['terasa', 'terasa'], ['pivnica', 'pivnica']];
+  for (const [k, label] of EXT) {
+    for (const r of rows) {
+      const d = r.data;
+      if (!d || typeof d !== 'object') continue;
+      const raw = (d as Record<string, unknown>)[`exterier__${k}`];
+      if (raw === undefined || raw === null || raw === '') continue;
+      const n = numOf(clean(raw, 14));
+      if (n == null && String(raw).trim() === '') continue;
+      extraParts.push(n != null ? `${label} (${String(n).replace('.', ',')} m²)` : label);
+      break;
+    }
+  }
+  const komora = rows.some((r) => { const v = r.data && typeof r.data === 'object' ? (r.data as Record<string, unknown>).sucast : null; return Array.isArray(v) && v.includes('komora'); });
+  if (komora) extraParts.push('komora');
   return {
+    extras: extraParts.length ? extraParts.join(', ') : null,
     street: pick('ulica'), number: pick('cislo', 20), rooms: digits(pick('izby', 5)), floor: digits(pick('poschodie', 5)), area: areaNum && areaNum > 0 ? areaNum : null,
     city: pick('mesto'), parcel: pick('parcela', 60), lvNo: pick('lv', 40), cadastral: pick('kat_uzemie'), plotArea: numOf(pick('plocha_pozemku', 14) ?? pick('vymera', 14)),
   };

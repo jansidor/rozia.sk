@@ -117,6 +117,7 @@ function baseFieldsFor(doc: DocKey, o: FieldOpts): FieldDef[] {
       t('notary_name', 'Notár (notárska úschova)', 'Dohoda', { voice: true, when: { key: 'model', in: ['trojdohoda'] } }),
       { key: 'encumbrances', label: 'Ťarchy (časť C LV)', kind: 'text', group: 'Nehnuteľnosť', voice: true, hint: 'Napíšte „žiadne“, ak LV nemá žiadne ťarchy.' },
       t('manager_name', 'Správa bytového domu', 'Nehnuteľnosť', { voice: true }),
+      ...(o.kind === 'byt' ? [t('flat_desc', 'Opis bytu (izby, kuchyňa, kúpeľňa, balkón, pivnica…)', 'Nehnuteľnosť', { voice: true, max: 400, hint: 'Z pracovného listu je počet izieb a exteriér. Kuchyňu a kúpeľňu doplňte alebo nadiktujte.' })] : []),
       ...sellerFields(sc, sn, false).filter((f) => !f.key.endsWith('_citizenship')),
       t('buyer_name', 'Meno a priezvisko', 'Budúci kupujúci', { voice: true }),
       t('buyer_birth_name', 'Rodné priezvisko', 'Budúci kupujúci', { voice: true }),
@@ -276,6 +277,8 @@ export interface FieldCtx {
   ws?: PropWs | null;
   mandateLvNo?: string | null;
   mandateParcel?: string | null;
+  /** Opis bytu z pracovného listu: „3 izby, balkón (5 m²), pivnica“. */
+  flatDesc?: string | null;
 }
 
 const num = (v: number | null) => (v == null || !Number.isFinite(v) ? null : String(Math.round(v * 100) / 100).replace('.', ','));
@@ -324,6 +327,7 @@ export function collectCands(ctx: FieldCtx): Record<string, Cand[]> {
     put('price', num(ctx.askingPrice), 'nabor');
     put('price', num(ctx.salePrice), 'obchod');
     put('model', 'express', 'predvolene');
+    put('flat_desc', ctx.flatDesc, 'pracovny-list');
     const enc = lv?.encumbrances;
     if (enc) put('encumbrances', enc.length ? enc.join('; ') : 'žiadne', 'lv');
   }
