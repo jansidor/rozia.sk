@@ -25,6 +25,7 @@ import { addDaysIso, todayBratislava } from '@/lib/crm/tasks';
 import { loadOpenDeadlines } from '@/lib/crm/deadline-load';
 import { urgentCount } from '@/lib/crm/deadlines';
 import { countByBroker } from '@/lib/crm/unowned';
+import { countByReason, describeProblem, isProblem, type InboundProblem } from '@/lib/crm/inbound-errors';
 import { Button } from '@/components/ui/button';
 import { waitInfo } from '@/lib/crm/waiting';
 import { stalledDeals } from '@/lib/crm/pipeline';
@@ -105,6 +106,12 @@ export default async function CrmHome({ searchParams }: { searchParams: Promise<
     ? await supa.from('mandates').select('broker_id, client:clients!inner(is_placeholder)').eq('client.is_placeholder', true).eq('status', 'aktivny').is('anonymized_at', null).limit(1000)
     : null;
   const unowned = ((unownedRes?.data ?? []) as { broker_id: string }[]);
+  // Dopyty z kalkulačky, ktoré sa nespracovali (admin): uložené v inbound_events, upozornenie bez automatického opakovania.
+  const inboundRes = me.role === 'admin'
+    ? await supa.from('inbound_events').select('id, event_id, status, error, received_at, payload').neq('status', 'processed').order('received_at', { ascending: false }).limit(50)
+    : null;
+  const nowMs = Date.now();
+  const inboundProblems = ((inboundRes?.data ?? []) as InboundProblem[]).filter((e) => isProblem(e, nowMs)).map(describeProblem);
   const unownedBrokers = me.role === 'admin' ? countByBroker(unowned.map((r) => ({ ...r, status: 'aktivny' }))) : [];
   const unownedNames = unownedBrokers.length
     ? new Map((((await supa.from('staff').select('id, full_name').in('id', unownedBrokers.map((b) => b.broker_id))).data ?? []) as { id: string; full_name: string }[]).map((x) => [x.id, x.full_name]))
@@ -189,6 +196,20 @@ export default async function CrmHome({ searchParams }: { searchParams: Promise<
               </li>
             ))}
           </ol>
+        </section>
+      )}
+      {inboundProblems.length > 0 && (
+        <section aria-labelledby="chybne-dopyty" className="mb-6 rounded-2xl border-2 border-danger bg-white p-5 shadow-card">
+          <h2 id="chybne-dopyty" className="text-xl font-semibold">{inboundProblems.length} {inboundProblems.length === 1 ? 'dopyt z kalkulačky sa nespracoval' : inboundProblems.length < 5 ? 'dopyty z kalkulačky sa nespracovali' : 'dopytov z kalkulačky sa nespracovalo'}</h2>
+          <p className="mt-1 text-muted">Zákazník vyplnil formulár na nacenime.sk, ale do Rozie sa nedostal ako ocenenie. Údaje sú uložené, treba ho kontaktovať ručne a založiť klienta.</p>
+          <ul className="mt-2 text-base">
+            {countByReason(inboundProblems).map((r) => <li key={r.reason}>{r.count}× {r.reason}</li>)}
+          </ul>
+          <ul className="mt-3 divide-y divide-subtle text-base">
+            {inboundProblems.slice(0, 5).map((p) => (
+              <li key={p.id} className="py-2"><span className="font-medium">{p.contact}</span> <span className="text-muted">({new Date(p.receivedAt).toLocaleDateString('sk-SK', { timeZone: 'Europe/Bratislava' })})</span></li>
+            ))}
+          </ul>
         </section>
       )}
       {unowned.length > 0 && (
