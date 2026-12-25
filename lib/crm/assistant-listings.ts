@@ -61,8 +61,8 @@ export function sanitizeChange(raw: unknown): Change | null {
   return Object.keys(out).length > 0 ? out : null;
 }
 
-export interface ProposalLine { label: string; from: string; to: string }
-export interface Proposal { id: string; title: string; change: Change; lines: ProposalLine[] }
+export type { Proposal, ProposalLine } from './assistant-actions';
+import type { ProposalLine } from './assistant-actions';
 
 export type Built = { error: string } | { status: AdStatus | null; data: AdData | null; lines: ProposalLine[] };
 
