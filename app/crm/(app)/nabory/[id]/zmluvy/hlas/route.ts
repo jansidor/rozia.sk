@@ -2,6 +2,7 @@ import { requireStaff } from '@/lib/crm/session';
 import { isSameOrigin } from '@/lib/crm/same-origin';
 import { friendlyError } from '@/lib/crm/errors';
 import { fieldsFor, isDocKey, sanitizeVoiceFields } from '@/lib/crm/doc-fields';
+import { propertyKind } from '@/lib/crm/reservation';
 import { extractContractValues, transcriptFromForm } from '@/lib/crm/voice-api';
 
 export const dynamic = 'force-dynamic';
@@ -27,7 +28,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const doc = String(form.get('doc') ?? '');
   if (!isDocKey(doc)) return json({ error: 'Neznámy dokument.' }, 400);
   const sellerCount = Math.min(6, Math.max(1, Number(form.get('sellers')) || 1));
-  const { data: mandate } = await supa.from('mandates').select('id').eq('id', id).maybeSingle();
+  const { data: mandate } = await supa.from('mandates').select('id, property_type').eq('id', id).maybeSingle();
   if (!mandate) return json({ error: 'Nábor neexistuje.' }, 404);
 
   const res = await transcriptFromForm(form, async () => {
@@ -35,7 +36,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return error ? friendlyError(error.message) : null;
   });
   if ('error' in res) return json({ error: res.error }, res.status);
-  const opts = { sellerCount };
+  const opts = { sellerCount, kind: propertyKind((mandate as { property_type: string | null }).property_type) };
   const voiceFields = fieldsFor(doc, opts).filter((f) => f.voice && !f.sensitive);
   try {
     const raw = await extractContractValues(voiceFields, res.transcript, todayIso(), process.env.ANTHROPIC_API_KEY ?? '');

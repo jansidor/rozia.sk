@@ -11,6 +11,7 @@
  */
 import { locativeSk, titleCase } from './sk-locative';
 import type { StoredLv } from './lv';
+import { ALL_PROPERTY_DEFS, propertyCands, propertyDefs, type PropWs } from './property-fields';
 
 /** 2027-05-31 → „31. 5. 2027“; neplatný vstup → null (kópia z contract.ts, aby modul zostal bez závislostí pre prehliadač). */
 export function skDate(v: string | null | undefined): string | null {
@@ -81,7 +82,14 @@ const sellerFields = (count: number, names: string[], lease: boolean, word?: str
     ];
   }).flat();
 
-export function fieldsFor(doc: DocKey, o: { sellerCount?: number; sellerNames?: string[]; kind?: string | null; transaction?: string | null } = {}): FieldDef[] {
+type FieldOpts = { sellerCount?: number; sellerNames?: string[]; kind?: string | null; transaction?: string | null };
+
+/** Polia dokumentu a pri každom aj popis nehnuteľnosti (obec, parcely, LV, súpisné číslo…) podľa druhu nehnuteľnosti. */
+export function fieldsFor(doc: DocKey, o: FieldOpts = {}): FieldDef[] {
+  return [...baseFieldsFor(doc, o), ...(doc === 'obhliadka' ? [] : propertyDefs(o.kind))];
+}
+
+function baseFieldsFor(doc: DocKey, o: FieldOpts): FieldDef[] {
   const sc = o.sellerCount ?? 1;
   const sn = o.sellerNames ?? [];
   switch (doc) {
@@ -90,7 +98,9 @@ export function fieldsFor(doc: DocKey, o: { sellerCount?: number; sellerNames?: 
       c('kind', 'Druh zmluvy', 'Zmluva', [{ v: 'exkluzivna', l: 'Exkluzívna (výhradná)' }, { v: 'neexkluzivna', l: 'Neexkluzívna' }], { voice: true }),
       c('place', 'Kde sa podpisuje', 'Zmluva', [{ v: 'mimo-priestorov', l: 'Mimo kancelárie (u klienta)' }, { v: 'v-priestoroch', l: 'V kancelárii' }], { voice: true }),
       m('price', o.transaction === 'prenajom' ? 'Požadované nájomné (EUR)' : 'Požadovaná cena (EUR)', 'Zmluva', { voice: true }),
-      { key: 'commission_pct', label: 'Provízia v % z ceny', kind: 'number', group: 'Zmluva', voice: true },
+      ...(o.transaction === 'prenajom'
+        ? [m('commission_eur', 'Provízia pevnou sumou (EUR)', 'Zmluva', { voice: true }), m('services', 'Preddavok na služby a energie mesačne (EUR)', 'Zmluva', { voice: true })]
+        : [{ key: 'commission_pct', label: 'Provízia v % z ceny', kind: 'number' as const, group: 'Zmluva', voice: true }]),
       d('valid_until', 'Platnosť zmluvy do', 'Zmluva', { voice: true }),
     ];
     case 'rezervacia': return [
@@ -101,6 +111,9 @@ export function fieldsFor(doc: DocKey, o: { sellerCount?: number; sellerNames?: 
       ...(o.kind === 'byt' ? [t('floor', 'Poschodie bytu', 'Nehnuteľnosť', { hint: 'Ak sa LV a pracovný list líšia, vyberte správne.' })] : []),
       { key: 'area', label: 'Výmera bytu / nehnuteľnosti (m²)', kind: 'number', group: 'Nehnuteľnosť', hint: 'Ak ju LV neuvádza, berie sa z náboru alebo pracovného listu.' },
       d('deadline', 'Kúpna zmluva najneskôr do', 'Dohoda', { voice: true }),
+      t('sign_notary', 'Notár, u ktorého sa podpíše kúpna zmluva (JUDr.)', 'Podpis kúpnej zmluvy', { voice: true, hint: 'Podpis je v posledný deň lehoty o 11:00 hod.' }),
+      t('sign_notary_street', 'Ulica notárskeho úradu', 'Podpis kúpnej zmluvy', { voice: true }),
+      t('sign_notary_city', 'Mesto notárskeho úradu', 'Podpis kúpnej zmluvy', { voice: true }),
       t('notary_name', 'Notár (notárska úschova)', 'Dohoda', { voice: true, when: { key: 'model', in: ['trojdohoda'] } }),
       { key: 'encumbrances', label: 'Ťarchy (časť C LV)', kind: 'text', group: 'Nehnuteľnosť', voice: true, hint: 'Napíšte „žiadne“, ak LV nemá žiadne ťarchy.' },
       t('manager_name', 'Správa bytového domu', 'Nehnuteľnosť', { voice: true }),
@@ -259,6 +272,10 @@ export interface FieldCtx {
   transaction?: string | null;
   /** Provízia v % z náboru (zmluva o sprostredkovaní). */
   commissionPct?: number | null;
+  /** Pracovný list a karta náboru: zdroje popisu nehnuteľnosti. */
+  ws?: PropWs | null;
+  mandateLvNo?: string | null;
+  mandateParcel?: string | null;
 }
 
 const num = (v: number | null) => (v == null || !Number.isFinite(v) ? null : String(Math.round(v * 100) / 100).replace('.', ','));
@@ -309,6 +326,11 @@ export function collectCands(ctx: FieldCtx): Record<string, Cand[]> {
     put('model', 'express', 'predvolene');
     const enc = lv?.encumbrances;
     if (enc) put('encumbrances', enc.length ? enc.join('; ') : 'žiadne', 'lv');
+  }
+  if (ctx.doc !== 'obhliadka') {
+    for (const [k, list] of Object.entries(propertyCands(ctx.kind, lv, ctx.ws, { lvNo: ctx.mandateLvNo ?? null, parcelNo: ctx.mandateParcel ?? null, areaM2: ctx.areaMandate }))) {
+      for (const c of list) put(k, c.value, c.source);
+    }
   }
   if (ctx.doc === 'kupna') { put('payment', 'uschova', 'predvolene'); put('copies', '4', 'predvolene'); }
   if (ctx.doc === 'najom') put('copies', '2', 'predvolene');
@@ -363,7 +385,7 @@ export const FIELD_PREFIX = 'f_';
 
 /** Zo vstupu formulára (kľúče `f_<pole>`) vyberie len známe polia, vyčistí ich a skryté (neplatné pri zvolenej úhrade) zahodí. */
 export function readFormFields(doc: DocKey, get: (name: string) => string | null, o: Parameters<typeof fieldsFor>[1] = {}): Record<string, string> {
-  const defs = fieldsFor(doc, o);
+  const defs: FieldDef[] = [...fieldsFor(doc, o), ...ALL_PROPERTY_DEFS.filter((p) => !fieldsFor(doc, o).some((d) => d.key === p.key))];
   const raw: Record<string, string> = {};
   for (const f of defs) raw[f.key] = cl(get(`${FIELD_PREFIX}${f.key}`), f.kind === 'text' ? (f.max ?? 200) : 60);
   const out: Record<string, string> = {};

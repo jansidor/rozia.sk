@@ -4,6 +4,8 @@ import { templateBytes } from '@/lib/crm/service';
 import { TEMPLATES_BUCKET, isTemplatePath } from '@/lib/crm/templates';
 import { DEFAULT_BROKER, TemplateError, contractKind, skBirthDate, skDate, contractTemplateCode, fillContractDocx, type ContractBroker, type ContractPlace } from '@/lib/crm/contract';
 import { parseStoredLv } from '@/lib/crm/lv';
+import { eurWordsSk } from '@/lib/crm/reservation';
+import { applyProperty } from '@/lib/crm/property-fields';
 import { friendlyError } from '@/lib/crm/errors';
 import { loadMandateOwners } from '@/lib/crm/owners';
 import { loadWorksheetFacts } from '@/lib/crm/worksheet-facts';
@@ -79,6 +81,16 @@ export async function generateContract(request: Request, id: string, FD: Record<
   // Sprostredkovateľ = aktuálny vystavovateľ provízií (0028). Bez neho ostane Ján Sidor a ostatné údaje bodkované.
   const broker = await currentBrokerLocal(supa);
 
+  // Popis nehnuteľnosti upravený vo formulári (obec, parcely, LV, súpisné číslo, mestská časť…); uložený LV sa nemení.
+  let lv = parseStoredLv((lvRow as { data?: unknown } | null)?.data ?? null);
+  const mandateData = { lvNo: m.lv_no, parcelNo: m.parcel_no, areaM2: m.area_m2 == null ? null : Number(m.area_m2) };
+  let cityPart: string | null = null;
+  if (FD) {
+    const pr = applyProperty(contractKind(m.property_type), { lv, ws, mandate: mandateData }, FD);
+    cityPart = pr.cityPart;
+    if (pr.touched) { lv = pr.lv; if (pr.ws) { ws.street = pr.ws.street ?? ws.street; ws.number = pr.ws.number ?? ws.number; } }
+  }
+
   let out: ReturnType<typeof fillContractDocx>;
   try {
     out = fillContractDocx(bytes, {
@@ -91,8 +103,13 @@ export async function generateContract(request: Request, id: string, FD: Record<
       },
       coOwners: owners.others,
       ws,
-      lv: parseStoredLv((lvRow as { data?: unknown } | null)?.data ?? null),
-      mandate: { lvNo: m.lv_no, parcelNo: m.parcel_no, areaM2: m.area_m2 == null ? null : Number(m.area_m2) },
+      lv,
+      mandate: mandateData,
+      cityPart,
+      formDriven: !!FD,
+      servicesEur: FD ? num(FD.services) : null,
+      commissionEur: FD ? num(FD.commission_eur) : null,
+      commissionEurWords: FD && num(FD.commission_eur) != null ? eurWordsSk(num(FD.commission_eur)!) : null,
       askingPrice: FD ? num(FD.price) : m.asking_price == null ? null : Number(m.asking_price),
       commissionPct: FD ? num(FD.commission_pct) : m.commission_pct == null ? null : Number(m.commission_pct),
       validUntil: FD ? (FD.valid_until ?? null) : skDate(q.get('platnost')),

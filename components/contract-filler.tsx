@@ -16,6 +16,7 @@ const VOICE_EXAMPLE: Partial<Record<string, string>> = {
   rezervacia: 'kupujúceho, cenu, zálohu, lehotu, notára a ťarchy',
   protokol: 'kupujúceho, stavy meračov, počet kľúčov a poznámky o stave nehnuteľnosti',
 };
+const PROP_GROUP = 'Nehnuteľnosť (opis';
 export interface FillerRow { def: FieldDef; cands: Cand[] }
 
 const submit = 'inline-flex min-h-11 items-center gap-2 rounded-xl bg-green-950 px-5 font-semibold text-white hover:bg-green-900 disabled:cursor-not-allowed disabled:opacity-50';
@@ -106,8 +107,11 @@ export function ContractFiller({ id, doc, rows, sellers, today, voiceTitle, auto
           {missing.length > 0 ? <>Chýba {missing.length} údajov, vo Worde ostanú bodkované. </> : <>Všetky údaje sú vyplnené. </>}
           Pod každým poľom vidíte, odkiaľ hodnota je.
         </p>
-        {groups.map((g) => (
-          <fieldset key={g} className="rounded-xl border border-subtle p-3 sm:p-4">
+        {groups.map((g) => {
+          const isProp = g.startsWith(PROP_GROUP);
+          const gap = isProp ? rows.filter((r) => r.def.group === g && (r.cands.length !== 1)).length : 0;
+          const fs = (
+          <fieldset key={g} className={isProp ? 'mt-3 rounded-xl border border-subtle p-3 sm:p-4' : 'rounded-xl border border-subtle p-3 sm:p-4'}>
             <legend className="px-1 text-lg font-semibold">{g}</legend>
             <div className="grid gap-4 sm:grid-cols-2">
               {shown.filter((r) => r.def.group === g).map(({ def }) => {
@@ -156,7 +160,15 @@ export function ContractFiller({ id, doc, rows, sellers, today, voiceTitle, auto
               })}
             </div>
           </fieldset>
-        ))}
+          );
+          return isProp ? (
+            <details key={g} open={gap > 0} className="rounded-xl border border-subtle p-3">
+              <summary className="min-h-11 cursor-pointer text-lg font-semibold">Opis nehnuteľnosti v zmluve{gap > 0 ? ` (${gap} údajov na doplnenie alebo kontrolu)` : ' (všetko vyplnené)'}</summary>
+              <p className="mt-1 text-base text-muted">Obec, parcely, číslo LV a ďalšie údaje, ktoré sa píšu do zmluvy. Čo sa nehodí (napr. mestská časť mimo Bratislavy a Košíc, druhá parcela), sa z dokumentu vynechá aj s okolitým textom.</p>
+              {fs}
+            </details>
+          ) : fs;
+        })}
         <p className="text-muted">Rodné čísla a doklady totožnosti sa len vložia do Wordu. Rozia ich neukladá ani nezapisuje do logov, po stiahnutí zmiznú. Dátumy: {today.split('-').reverse().join('. ')} je dnes.</p>
         <button type="submit" disabled={conflicts.length > 0} className={submit}><FileDown aria-hidden className="size-5" /> Stiahnuť Word</button>
         {conflicts.length > 0 && <p role="status" className="text-base">Najprv vyberte správnu hodnotu pri označených poliach, Rozia nehádže.</p>}

@@ -74,6 +74,15 @@ export interface ContractData {
   validUntil: string | null;
   signPlace: string | null;
   signDate: string | null;
+  /** Mestská časť (len Bratislava a Košice); z formulára. */
+  cityPart?: string | null;
+  /** Údaje prešli formulárom: prázdne miesta na ďalšie parcely sa považujú za „nehodí sa“ a z opisu domu odídu. */
+  formDriven?: boolean;
+  /** Prenájom: preddavok na služby a energie (EUR mesačne) a provízia pevnou sumou (EUR). */
+  servicesEur?: number | null;
+  commissionEur?: number | null;
+  /** Provízia v EUR slovom (počíta sa mimo tohto súboru, kvôli cyklickému importu). */
+  commissionEurWords?: string | null;
 }
 
 export interface FillResult { xml: string; filled: string[]; warnings: string[] }
@@ -502,7 +511,7 @@ function bytValues(d: ContractData, warnings: string[]): (string | null)[] {
   return [
     unit?.number ?? null, floorInSentence(unit?.floor ?? null) ?? floorInSentence(d.ws?.floor ?? null), bld?.supisne ?? null,
     [d.ws?.street, d.ws?.number].filter(Boolean).join(' ') || null, unit?.entrance ?? null,
-    titleCase(lv?.municipality ?? null), null, lv?.district ?? null, lv?.cadastralArea ?? null,
+    titleCase(lv?.municipality ?? null), d.cityPart ?? null, lv?.district ?? null, lv?.cadastralArea ?? null,
     bld?.parcel ?? d.mandate.parcelNo, shareA ?? null, shareB ?? null, lvNoFor(lv, 'byt') ?? d.mandate.lvNo, officeOf(lv?.district ?? null),
   ];
 }
@@ -519,7 +528,7 @@ function domValues(d: ContractData, warnings: string[]): (string | null)[] {
   return [
     bld?.supisne ?? null, d.ws?.street ?? null, d.ws?.number ?? null, locative, under,
     others[0]?.number ?? null, area(others[0]?.areaM2), others[1]?.number ?? null, area(others[1]?.areaM2),
-    lv?.cadastralArea ?? null, titleCase(lv?.municipality ?? null), null, lv?.district ?? null, lvNoFor(lv, 'dom') ?? d.mandate.lvNo, officeOf(lv?.district ?? null),
+    lv?.cadastralArea ?? null, titleCase(lv?.municipality ?? null), d.cityPart ?? null, lv?.district ?? null, lvNoFor(lv, 'dom') ?? d.mandate.lvNo, officeOf(lv?.district ?? null),
   ];
 }
 
@@ -536,7 +545,7 @@ function pozemokValues(d: ContractData): (string | null)[] {
     ? (new Set(kindsAll).size === 1 ? kindsAll[0]! : kindsAll.some((k) => / a /.test(k)) ? kindsAll.join(', ') : listSk(kindsAll))
     : null;
   return [
-    nums, areas, kinds, lv?.cadastralArea ?? null, titleCase(lv?.municipality ?? null), null, lv?.district ?? null,
+    nums, areas, kinds, lv?.cadastralArea ?? null, titleCase(lv?.municipality ?? null), d.cityPart ?? null, lv?.district ?? null,
     lvNoFor(lv, 'pozemok') ?? d.mandate.lvNo, officeOf(lv?.district ?? null),
   ];
 }
@@ -593,7 +602,7 @@ export function fillContractXml(xml: string, d: ContractData): FillResult {
     if (d.kind === 'byt') fill(idx.byt, bytValues(d, warnings), 'opis bytu');
     if (d.kind === 'dom') {
       fill(idx.dom, domValues(d, warnings), 'opis domu');
-      if (d.lv && replace.has(idx.dom)) {
+      if ((d.lv || d.formDriven) && replace.has(idx.dom)) {
         // Nevyužité miesta na ďalšie parcely („a pozemku s parc. č. …… o výmere …… m2“) sa pri uloženom LV vynechajú.
         let x = replace.get(idx.dom)!;
         x = replaceInParagraph(x, /[ \u00a0]+a[ \u00a0]pozemku s[ \u00a0]parc\. č\.[ \u00a0]*[.…]{3,}[ \u00a0]*o výmere[ \u00a0]*[.…]{3,}[ \u00a0]*m2/, () => '').xml;
@@ -625,7 +634,9 @@ export function fillContractXml(xml: string, d: ContractData): FillResult {
 
   paras.forEach((p, i) => {
     if (/^Strany sa dohodli, že Sprostredkovateľ bude Nehnuteľnosť ponúkať/.test(p.text)) {
-      fill(i, [d.askingPrice != null ? formatNumber(d.askingPrice) : null], d.variant.transaction === 'prenajom' ? 'nájomné' : 'cena');
+      fill(i, d.variant.transaction === 'prenajom'
+        ? [d.askingPrice != null ? formatNumber(d.askingPrice) : null, d.servicesEur != null ? formatNumber(d.servicesEur) : null]
+        : [d.askingPrice != null ? formatNumber(d.askingPrice) : null], d.variant.transaction === 'prenajom' ? 'nájomné' : 'cena');
     } else if (/^Strany sa dohodli, že výška sprostredkovateľskej provízie/.test(p.text)) {
       if (d.variant.transaction === 'predaj' && d.commissionPct != null && d.commissionPct > 0 && d.commissionPct < 100) {
         const pw = percentWordsSk(d.commissionPct);
@@ -640,6 +651,9 @@ export function fillContractXml(xml: string, d: ContractData): FillResult {
           replace.set(i, x);
           if (!a.count) warnings.push('Pri provízii nechajte len jeden spôsob (pevná suma alebo percentá), druhý prečiarknite.');
         }
+      }
+      if (d.variant.transaction === 'prenajom' && d.commissionEur != null && d.commissionEur > 0) {
+        fill(i, [formatNumber(d.commissionEur), d.commissionEurWords ?? null], 'provízia v EUR');
       }
       if (/nie je platiteľom DPH \/ Záujemca berie na vedomie/.test(p.text)) {
         const vat = d.broker?.vatPayer;
@@ -668,7 +682,7 @@ export function fillContractXml(xml: string, d: ContractData): FillResult {
     });
   }
   out = polishParagraphs(out, commonFixes(d.lv ? muni : null)).xml;
-  if (d.lv && hasCityDistricts(muni)) warnings.push('Nehnuteľnosť je v meste s mestskými časťami: doplňte mestskú časť.');
+  if (d.lv && hasCityDistricts(muni) && !d.cityPart) warnings.push('Nehnuteľnosť je v meste s mestskými časťami: doplňte mestskú časť.');
   if (d.lv && lvIsSplit(d.lv)) warnings.push(`Stavba je na LV č. ${d.lv.buildingLvNo} a pozemok na LV č. ${d.lv.landLvNo}. V zmluve sú uvedené obe čísla, skontrolujte vetu o liste vlastníctva.`);
   return { xml: out, filled: [...new Set(filled)], warnings };
 }

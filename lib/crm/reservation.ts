@@ -337,7 +337,7 @@ export function fillReservationXml(xml: string, d: ReservationData): FillResult 
         return null;
       }
       if (l === 'o výmere bytu' && (d.mandate.areaM2 ?? d.ws?.area) != null) { areaFromCard = true; return `${formatNumber((d.mandate.areaM2 ?? d.ws?.area)!)} m2`; }
-      if (l === 'v mestskej časti' && d.lv && muni && !hasCityDistricts(muni)) return '–';
+      if (l === 'v mestskej časti') return d.lv && muni && !hasCityDistricts(muni) ? '–' : F('p_city_part');
       if (l.startsWith('nachádzajúci sa na')) { const fl = floorOf(f.unit?.floor ?? null) ?? floorOf(d.ws?.floor ?? null); return fl === 'prízemie' ? 'prízemí' : fl && /^\d+\.$/.test(fl) ? `${fl} poschodí` : fl; }
       if (l.startsWith('bytu číslo')) return f.unit?.number ?? null;
       if (l.startsWith('v bytovom dome so súp')) return f.bld?.supisne ?? null;
@@ -475,7 +475,8 @@ export function fillReservationXml(xml: string, d: ReservationData): FillResult 
         if (p.register !== '?') replace.set(i, cur.replace(/„C“(\s*)\/(\s*)„E“/, `„${p.register}“`));
       }
     } else if (/najneskôr do \.{3,}/.test(t) && /kúpnu? zmluvu|zmluvu o prevode/.test(t)) {
-      if (d.deadline) fill(i, [d.deadline], 'lehota na kúpnu zmluvu');
+      // Posledný deň lehoty = deň podpisu u notára: dátum, notár, ulica a mesto (pole formulára), inak ostanú bodky.
+      if (d.deadline) fill(i, [d.deadline, d.deadline, F('sign_notary'), F('sign_notary_street'), F('sign_notary_city')], 'lehota na kúpnu zmluvu');
     } else if (/celková (a konečná )?kúpna cena za nehnuteľnosti je/i.test(t)) {
       fill(i, [money(d.price), words(d.price)], 'kúpna cena');
     } else if (/^prvú časť kúpnej ceny vo výške/i.test(t)) {
@@ -533,7 +534,7 @@ export function fillReservationXml(xml: string, d: ReservationData): FillResult 
   if (secondOptions > 1) warnings.push('Pri druhej časti kúpnej ceny ponechajte len jeden spôsob úhrady (pri podpise, hypotéka, vinkulácia, notárska úschova), ostatné vymažte.');
   out = applyParas(out, replace);
   out = polishParagraphs(out, commonFixes(d.lv ? muni : null)).xml;
-  if (d.lv && hasCityDistricts(muni)) warnings.push('Nehnuteľnosť je v meste s mestskými časťami: doplňte mestskú časť.');
+  if (d.lv && hasCityDistricts(muni) && !F('p_city_part')) warnings.push('Nehnuteľnosť je v meste s mestskými časťami: doplňte mestskú časť.');
   if (d.kind !== 'byt' && !ownershipDone && !f.split) warnings.push(f.owners != null && f.owners > 1 ? 'Podiely spoluvlastníkov sú rôzne alebo neznáme: vetu o podiele v článku I („podielovým spoluvlastníkom, každý v podiele ½“) upravte ručne.' : 'Počet vlastníkov nie je v nábore: ak je predávajúci jediný vlastník, v článku I prečiarknite text o podielovom spoluvlastníctve (v podiele ½).');
   if (d.model === 'trojdohoda' && d.kind !== 'byt') {
     const left = f.parcels.filter((p) => p.number !== f.underNo && !usedParcel.has(p.number));

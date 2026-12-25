@@ -7,6 +7,7 @@ import { loadWorksheetFacts } from '@/lib/crm/worksheet-facts';
 import { loadMandateOwners } from '@/lib/crm/owners';
 import { HANDOVER_CODE, fillHandoverDocx, fillReservationDocx, propertyKind, reservationTemplateCode, type ReservationModel } from '@/lib/crm/reservation';
 import { parseStoredLv } from '@/lib/crm/lv';
+import { applyProperty } from '@/lib/crm/property-fields';
 import { extraBlocks, extraDocCode, isExtraDoc } from '@/lib/crm/extra-docs';
 import { purchaseBlocks, purchaseDocx, purchaseTemplateCode, type FeePayer, type PaymentMode } from '@/lib/crm/purchase';
 import { leaseBlocks, leaseTemplateCode, isLeaseKind } from '@/lib/crm/lease';
@@ -104,7 +105,7 @@ export async function generate(request: Request, id: string, mode: 'rezervacia' 
   const bytes = mode === 'kupna' || mode === 'extra' || mode === 'najom' ? new Uint8Array() : await templateBytes(tpl!.storage_path, process.env.CRM_TEMPLATES_BUCKET || TEMPLATES_BUCKET);
   if (!bytes) return back('Súbor šablóny sa nepodarilo načítať. Dajte vedieť správcovi.');
 
-  const lv = parseStoredLv((lvRow as { data?: unknown } | null)?.data ?? null);
+  let lv = parseStoredLv((lvRow as { data?: unknown } | null)?.data ?? null);
   const mandate = { lvNo: m.lv_no, parcelNo: m.parcel_no, areaM2: m.area_m2 == null ? null : Number(m.area_m2) };
   const seller = {
     ...splitBirthName(client.full_name), address: client.address ?? owners.client?.address ?? null, phone: client.phone, email: client.email,
@@ -114,6 +115,11 @@ export async function generate(request: Request, id: string, mode: 'rezervacia' 
   const signPlace = FD ? cleanText(FD.sign_place ?? null) : cleanText(q.get('podpis_v'));
   const signDate = FD ? (FD.sign_date ?? null) : skDate(q.get('podpis_dna'));
   const fd = (k: string) => FD?.[k] ?? null;
+  // Popis nehnuteľnosti upravený vo formulári (obec, parcely, LV, súpisné číslo…): generátory čítajú výsledný LV, uložený LV sa nemení.
+  if (FD) {
+    const pr = applyProperty(kind, { lv, ws, mandate }, FD);
+    if (pr.touched) { lv = pr.lv; if (pr.ws) { ws.street = pr.ws.street ?? ws.street; ws.number = pr.ws.number ?? ws.number; } }
+  }
   // Výmera z formulára (po vyriešení konfliktu náboru a pracovného listu) má prednosť.
   const areaForm = FD ? parseEuro(fd('area')) : null;
   if (areaForm != null) { mandate.areaM2 = areaForm; if (ws) ws.area = areaForm; }
