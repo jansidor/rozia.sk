@@ -11,6 +11,11 @@ import { SOURCE_LABEL, same, skDate, type Cand, type DocKey, type FieldDef, type
  * Ak sa dva zdroje líšia, pole ostane prázdne a maklér vyberie. Čo chýba, ostane vo Worde bodkované. Rodné čísla sa zadávajú len sem,
  * idú len do Wordu a nikam sa neukladajú. Odoslanie je POST (hodnoty nejdú v adrese).
  */
+const VOICE_EXAMPLE: Partial<Record<string, string>> = {
+  zmluva: 'cenu, províziu, miesto podpisu a platnosť zmluvy',
+  rezervacia: 'kupujúceho, cenu, zálohu, lehotu, notára a ťarchy',
+  protokol: 'kupujúceho, stavy meračov, počet kľúčov a poznámky o stave nehnuteľnosti',
+};
 export interface FillerRow { def: FieldDef; cands: Cand[] }
 
 const submit = 'inline-flex min-h-11 items-center gap-2 rounded-xl bg-green-950 px-5 font-semibold text-white hover:bg-green-900 disabled:cursor-not-allowed disabled:opacity-50';
@@ -72,7 +77,7 @@ export function ContractFiller({ id, doc, rows, sellers, today, voiceTitle, auto
         endpoint={`/crm/nabory/${id}/zmluvy/hlas/`}
         extra={{ doc, sellers: String(sellers) }}
         title={`Nadiktovať údaje: ${voiceTitle}`}
-        lead="Nahovorte napríklad kupujúceho, cenu, zálohu, úschovu a lehoty. Rozia záznam prepíše a vyplní len to, čo je jasne povedané. Rodné čísla ani čísla účtov nenahovárajte, zadáte ich nižšie."
+        lead={`Nahovorte napríklad ${VOICE_EXAMPLE[doc] ?? 'kupujúceho, cenu, zálohu, úschovu a lehoty'}. Rozia záznam prepíše a vyplní len to, čo je jasne povedané. Rodné čísla ani čísla účtov nenahovárajte, zadáte ich nižšie.`}
         hint="Údaj z nahrávky sa nikdy nepoužije bez vašej kontroly. Ak sa líši od údaja z LV alebo náboru, vyberiete správny."
         onResult={(values) => applyVoice(values)}
       />

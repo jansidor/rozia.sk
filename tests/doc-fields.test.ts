@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { readFileSync as _rf, existsSync } from 'node:fs';
+import { strFromU8, unzipSync } from 'fflate';
+import { fillReservationDocx, fillHandoverDocx } from '../lib/crm/reservation';
 import { purchaseBlocks, type PurchaseData } from '../lib/crm/purchase';
 import { leaseBlocks } from '../lib/crm/lease';
 import { extraBlocks } from '../lib/crm/extra-docs';
@@ -188,5 +191,54 @@ describe('nálezy zo skúšky na stagingu', () => {
     expect(collectCands(ctx()).copies).toEqual([{ value: '4', source: 'predvolene' }]);
     const e = extraBlocks({ doc: 'plnomocenstvo-prevod', kind: 'byt', seller: P('Eva Vzorová'), lv: byt, mandate: { lvNo: null, parcelNo: null, areaM2: null }, address: null, signPlace: null, signDate: null, fields: { agent_name: 'Ján K', agent_rc: '850302/0001', agent_citizenship: 'slovenská' } });
     expect(text(e.blocks)).toContain('850302/0001');
+  });
+});
+
+const SAB = '/mnt/project-files/rozia/sablony-import/';
+const wtext = (b: Uint8Array) => strFromU8(unzipSync(b)['word/document.xml']!).replace(/<\/w:p>/g, '\n').replace(/<[^>]*>/g, '');
+const seller = { name: 'Eva Vzorová', address: 'Hlavná 1, Ružomberok', phone: '+421 900 000 000', email: 'eva@example.test', birthDate: '1. 1. 1980' };
+const FLD = { buyer_name: 'Ján Kupujúci', buyer_birth: '2. 3. 1985', buyer_rc: '850302/0001', buyer_address: 'Dlhá 5, Martin', buyer_marital: 'ženatý', buyer_email: 'jan@example.test', buyer_phone: '0900111222', seller1_rc: '800101/1234', seller1_marital: 'vydatá', encumbrances: 'žiadne', manager_name: 'Správca s.r.o.', notary_name: 'JUDr. Notár' };
+const resv = (model: 'express' | 'trojdohoda', file: string, fields: Record<string, string>) => fillReservationDocx(new Uint8Array(_rf(SAB + 'Rezervácia nehnuteľnosti/' + file)), { model, kind: 'byt', seller, lv: byt, mandate: { lvNo: null, parcelNo: null, areaM2: 64.5 }, price: 120000, deposit: 3000, deadline: '31. 5. 2027', signPlace: 'Ružomberku', signDate: '24. 12. 2026', fields });
+
+describe.skipIf(!existsSync(SAB))('šablóny firmy s hodnotami z formulára', () => {
+  it.each([['express', 'Rezervacna-dohoda-byt-express_v2.3.docx'], ['trojdohoda', 'rezervacna_trojdohoda_byt_v2.5.docx']] as const)('rezervácia %s: kupujúci, rodné čísla, stav, ťarchy, správca', (model, file) => {
+    const t = wtext(resv(model, file, FLD).bytes);
+    for (const x of ['Ján Kupujúci', '850302/0001', '800101/1234', 'ženatý', 'vydatá', 'Dlhá 5, Martin', 'žiadne', 'Správca s.r.o.', 'jan@example.test']) expect(t).toContain(x);
+    if (model === 'trojdohoda') expect(t).toContain('JUDr. Notár');
+  });
+  it('rezervácia bez hodnôt: kupujúci ostáva prázdny a upozornenie ostane', () => {
+    const r = resv('express', 'Rezervacna-dohoda-byt-express_v2.3.docx', {});
+    expect(wtext(r.bytes)).not.toContain('Ján Kupujúci');
+    expect(r.warnings.join(' ')).toContain('Údaje kupujúceho doplňte ručne');
+    expect(r.warnings.join(' ')).toContain('Rodné číslo predávajúceho doplňte ručne');
+  });
+  it('preberací protokol: kupujúci, stavy meračov, kľúče, poznámky', () => {
+    const r = fillHandoverDocx(new Uint8Array(_rf(SAB + 'Protokolárne odovzdanie po predaji/preberaci_protokol_predaj.docx')), { seller, lv: byt, kind: 'byt', mandate: { lvNo: null, parcelNo: null, areaM2: null }, address: null, signPlace: 'Ružomberku', signDate: '24. 12. 2026', fields: { buyer_name: 'Ján Kupujúci', meter_electricity: '12345', meter_gas: '678', keys_main: '3', keys_mailbox: '2', notes: 'Bez závad' } });
+    const t = wtext(r.bytes);
+    for (const x of ['Kupujúci: Ján Kupujúci', '12345', '678', 'Bez závad']) expect(t).toContain(x);
+    expect(t).toMatch(/Od bytu\n3\n/);
+  });
+});
+
+describe('katalóg: sprostredkovanie, rezervácia, protokol', () => {
+  it('zmluva o sprostredkovaní: provízia z náboru, cena, predvolené voľby', () => {
+    const rows = buildRows(ctx({ doc: 'zmluva', commissionPct: 3.5, transaction: 'predaj' }));
+    expect(rows.find((r) => r.def.key === 'commission_pct')!.cands).toEqual([{ value: '3,5', source: 'nabor' }]);
+    expect(rows.find((r) => r.def.key === 'price')!.def.label).toContain('cena');
+    expect(defaultValue(rows.find((r) => r.def.key === 'kind')!)).toBe('exkluzivna');
+  });
+  it('rezervácia: notár len pri trojdohode, rodné čísla bez kandidátov, hlas ich zahodí', () => {
+    const rows = buildRows(ctx({ doc: 'rezervacia' }));
+    expect(rows.find((r) => r.def.key === 'notary_name')!.def.when).toEqual({ key: 'model', in: ['trojdohoda'] });
+    expect(sanitizeVoiceFields('rezervacia', { buyer_name: 'Ján Kupujúci', buyer_rc: '850302/0001', deposit: '3000', deadline: '2027-05-31', model: 'trojdohoda' })).toEqual({ buyer_name: 'Ján Kupujúci', deposit: '3000', deadline: '2027-05-31', model: 'trojdohoda' });
+  });
+  it('protokol: stavy a kľúče z hlasu, poznámky', () => {
+    expect(sanitizeVoiceFields('protokol', { meter_gas: '678', keys_main: '3', notes: 'Bez závad', meter_electricity: '1234567890123' })).toEqual({ meter_gas: '678', keys_main: '3', notes: 'Bez závad' });
+  });
+  it('formulár rezervácie: dátum a notár podľa druhu', () => {
+    const g = (m: Record<string, string>) => (n: string) => m[n] ?? null;
+    const f = readFormFields('rezervacia', g({ f_model: 'express', f_notary_name: 'X', f_deadline: '2027-05-31' }), { sellerCount: 1 });
+    expect(f.notary_name).toBeUndefined();
+    expect(f.deadline).toBe('31. 5. 2027');
   });
 });
