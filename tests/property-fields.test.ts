@@ -113,3 +113,23 @@ describe('opis bytu v rezervácii', () => {
     expect(rows.find((x) => x.def.key === 'flat_desc')!.cands).toEqual([{ value: '3 izby, balkón (5 m²)', source: 'pracovny-list' }]);
   });
 });
+
+describe('počet vlastníkov, podiel a číslo domu pri pozemku', () => {
+  it('pozemok má pole čísla a vlastníkov; hodnoty sa prenesú do efektívneho LV', () => {
+    const keys = propertyDefs('pozemok').map((d) => d.key);
+    expect(keys).toEqual(expect.arrayContaining(['p_number', 'p_owner_count', 'p_owner_share']));
+    expect(propertyDefs('byt').map((d) => d.key)).not.toContain('p_owner_count');
+    const r = applyProperty('dom', { lv: null, ws: null, mandate: {} as never }, { p_owner_count: '2', p_owner_share: '1/2' });
+    expect(r.lv?.ownerCount).toBe(2);
+    expect(r.lv?.ownerShare).toBe('1/2');
+  });
+});
+
+describe('čiarka pred „v okrese“ po mestskej časti', () => {
+  it('commonFixes ju doplní', async () => {
+    const { commonFixes, polishParagraphs } = await import('../lib/crm/contract');
+    const xml = '<w:p><w:r><w:t>v meste Bratislava, v mestskej časti Ružinov v okrese Bratislava II</w:t></w:r></w:p>';
+    const out = polishParagraphs(xml, commonFixes('Bratislava')).xml;
+    expect(out).toContain('Ružinov, v okrese');
+  });
+});

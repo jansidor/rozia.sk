@@ -34,6 +34,10 @@ const COMMON: PropField[] = [
   f('p_city_part', 'Mestská časť', { hint: 'Len Bratislava a Košice. Inde sa veta o mestskej časti z dokumentu vynechá.' }),
 ];
 const STREET: PropField[] = [f('p_street', 'Ulica'), f('p_number', 'Číslo domu (orientačné / súpisné podľa adresy)')];
+const OWNER: PropField[] = [
+  f('p_owner_count', 'Počet vlastníkov', { hint: 'Pri jedinom vlastníkovi 1; pri viacerých je potrebný aj podiel.' }),
+  f('p_owner_share', 'Podiel predávajúceho (napr. 1/1 alebo 1/2)'),
+];
 const parcelSlot = (i: number, withKind: boolean): PropField[] => [
   f(i === 1 ? 'p_parcel' : `p_parcel${i}`, i === 1 ? 'Parcelné číslo' : `Parcela ${i}: číslo`),
   f(i === 1 ? 'p_area' : `p_area${i}`, i === 1 ? 'Výmera parcely (m²)' : `Parcela ${i}: výmera (m²)`),
@@ -49,9 +53,9 @@ export function propertyDefs(kind: string | null | undefined): PropField[] {
     ];
     case 'dom': case 'stavba': return [
       f('p_supisne', 'Súpisné číslo stavby'), ...STREET, f('p_parcel', 'Parcela pod stavbou'), f('p_area', 'Výmera parcely pod stavbou (m²)'),
-      ...[2, 3].flatMap((i) => parcelSlot(i, false)), ...COMMON,
+      ...[2, 3].flatMap((i) => parcelSlot(i, false)), ...OWNER, ...COMMON,
     ];
-    case 'pozemok': return [...[1, 2, 3, 4].flatMap((i) => parcelSlot(i, true)), ...STREET.slice(0, 1), ...COMMON];
+    case 'pozemok': return [...[1, 2, 3, 4].flatMap((i) => parcelSlot(i, true)), ...STREET, ...OWNER, ...COMMON];
     default: return [];
   }
 }
@@ -84,6 +88,7 @@ export function propertyCands(kind: string | null | undefined, lv: StoredLv | nu
   if (!lv?.municipality) put('p_municipality', ws?.city, 'pracovny-list');
   put('p_cadastral', lv?.cadastralArea, 'lv'); if (!lv?.cadastralArea) put('p_cadastral', ws?.cadastral, 'pracovny-list');
   put('p_street', ws?.street, 'pracovny-list'); put('p_number', ws?.number, 'pracovny-list');
+  if (kind && kind !== 'byt') { put('p_owner_count', lv?.ownerCount != null ? String(lv.ownerCount) : null, 'lv'); put('p_owner_share', lv?.ownerShare, 'lv'); }
   const bld = lv?.buildings[0];
   if (kind === 'byt') {
     const u = lv?.units[0];
@@ -131,6 +136,8 @@ export function applyProperty(kind: string | null | undefined, base: { lv: Store
   const touch = () => { touched = true; };
 
   if (changed('p_lv')) { L.lvNo = val('p_lv'); L.landLvNo = null; L.buildingLvNo = null; touch(); }
+  if (changed('p_owner_count')) { const n = parseInt(val('p_owner_count'), 10); if (n > 0) { L.ownerCount = n; touch(); } }
+  if (changed('p_owner_share')) { L.ownerShare = val('p_owner_share'); touch(); }
   if (changed('p_district')) { L.district = val('p_district'); touch(); }
   if (changed('p_municipality')) { L.municipality = val('p_municipality'); touch(); }
   if (changed('p_cadastral')) { L.cadastralArea = val('p_cadastral'); touch(); }

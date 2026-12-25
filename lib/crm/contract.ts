@@ -274,6 +274,8 @@ export function commonFixes(municipality: string | null): TextFix[] {
     // „zapísané na LV č. 12 vedený Okresným úradom“: LV (list vlastníctva) je v 6. páde → „vedenom“.
     [/(LV č\.[^,]{0,80}?,?\s+)vedený(\s+Okresným úradom)/, (m) => `${m[1]}vedenom${m[2]}`],
     [/prízemí poschodí/, 'prízemí'],
+    // Doplnená mestská časť: „v mestskej časti Ružinov v okrese …“ → čiarka pred „v okrese“ (v šablóne je za bodkami bez nej).
+    [/(v[ \u00a0]mestskej časti[ \u00a0]+[^\s.,…][^.,…]*?)([ \u00a0]+v[ \u00a0]okrese)/, (m) => `${m[1]},${m[2]}`],
   ];
   if (municipality) {
     const town = isTown(municipality);

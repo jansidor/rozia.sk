@@ -138,3 +138,25 @@ describe('kúpna, nájomná zmluva a ďalšie dokumenty z kódu: nič nezostane 
     }
   }
 });
+
+describe.skipIf(!existsSync(S))('rezervácia: viac parciel, než má šablóna blokov', () => {
+  const D = S + 'Rezervácia nehnuteľnosti/';
+  const mk = (n: number, house: boolean): StoredLv => ({
+    lvNo: '1', district: 'Ružomberok', municipality: 'RUŽOMBEROK', cadastralArea: 'Ružomberok', ownerShare: '1/1', ownerCount: 1, units: [],
+    parcels: Array.from({ length: n }, (_, i) => ({ register: 'C' as const, number: `70${i}/1`, areaM2: 100 * (i + 1), kind: i === 0 && house ? 'Zastavané plochy a nádvoria' : i % 2 ? 'Orná pôda' : 'Záhrada' })),
+    buildings: house ? [{ supisne: '8', parcel: '700/1', description: 'dom' }] : [],
+  });
+  const cases = [
+    ['Rezervacna-dohoda-dom-express_v2.3.docx', 'express', 'dom'], ['rezervacna_trojdohoda_dom_v2.5.docx', 'trojdohoda', 'dom'],
+    ['Rezervacna-dohoda-pozemok-express_v2.3.docx', 'express', 'pozemok'], ['rezervacna_trojdohoda_pozemok_v2.5.docx', 'trojdohoda', 'pozemok'],
+  ] as const;
+  for (const [f, model, kind] of cases) for (const n of [3, 5]) {
+    it(`${f}: ${n} parcely sa vypíšu všetky`, () => {
+      const d = { model, kind, broker: BROKER, seller, lv: mk(n, kind === 'dom'), mandate: empty, price: 1, deposit: 1, deadline: '1. 1. 2027', signPlace: 'Ružomberku', signDate: '1. 1. 2027' } as unknown as ReservationData;
+      const r = fillReservationDocx(new Uint8Array(readFileSync(D + f)), d);
+      const text = paras(r.bytes).join(' ');
+      for (let i = 0; i < n; i++) expect(text, `parcela 70${i}/1`).toContain(`70${i}/1`);
+      expect(r.warnings.join(' ')).not.toMatch(/nezmestili|len pre \d/);
+    });
+  }
+});

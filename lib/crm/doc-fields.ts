@@ -102,6 +102,7 @@ function baseFieldsFor(doc: DocKey, o: FieldOpts): FieldDef[] {
         ? [m('commission_eur', 'Provízia pevnou sumou (EUR)', 'Zmluva', { voice: true }), m('services', 'Preddavok na služby a energie mesačne (EUR)', 'Zmluva', { voice: true })]
         : [{ key: 'commission_pct', label: 'Provízia v % z ceny', kind: 'number' as const, group: 'Zmluva', voice: true }]),
       d('valid_until', 'Platnosť zmluvy do', 'Zmluva', { voice: true }),
+      ...(o.kind === 'byt' ? [t('floor', 'Poschodie bytu', 'Nehnuteľnosť (opis v zmluve)', { voice: true, hint: 'Ak sa LV a pracovný list líšia, vyberte správne.' })] : []),
     ];
     case 'rezervacia': return [
       ...SIGN(),
@@ -316,6 +317,8 @@ export function collectCands(ctx: FieldCtx): Record<string, Cand[]> {
   if (ctx.doc === 'zmluva') {
     put('price', num(ctx.askingPrice), 'nabor');
     put('commission_pct', num(ctx.commissionPct ?? null), 'nabor');
+    put('floor', ctx.floorLv, 'lv');
+    put('floor', ctx.floorWorksheet, 'pracovny-list');
     put('kind', 'exkluzivna', 'predvolene');
     put('place', 'mimo-priestorov', 'predvolene');
   }

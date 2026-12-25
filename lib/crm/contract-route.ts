@@ -91,6 +91,9 @@ export async function generateContract(request: Request, id: string, FD: Record<
     if (pr.touched) { lv = pr.lv; if (pr.ws) { ws.street = pr.ws.street ?? ws.street; ws.number = pr.ws.number ?? ws.number; } }
   }
 
+  // Poschodie bytu vybrané vo formulári (aj pri rozpore LV a pracovného listu).
+  if (FD?.floor) { if (lv?.units[0]) lv.units[0].floor = FD.floor; ws.floor = FD.floor; }
+
   let out: ReturnType<typeof fillContractDocx>;
   try {
     out = fillContractDocx(bytes, {
