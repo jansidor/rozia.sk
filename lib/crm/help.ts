@@ -41,6 +41,8 @@ export const HELP_SECTIONS: HelpSection[] = [
       'Chat na Prehľade: spoločný chat vidia všetci kolegovia (je aj nástenkou), súkromné správy vidia len dvaja. Údaje klientov, heslá ani rodné čísla do chatu nepíšte.',
       'Kalendár: tlačidlom Pridať udalosť zapíšete vlastnú udalosť, filter ukáže len vybrané druhy. Súkromnú udalosť vidíte len vy.',
       'Tlačidlo + vpravo dole na každej stránke: AI Rozia (poradí, kde čo nájdete), rýchle akcie a Nahlásiť problém.',
+      'AI Rozia vie aj pracovať s vašimi inzerátmi, úlohami, kalendárom a termínmi náborov (napr. „čo mám dnes“, „dom v Trnave je predaný“). Zmenu vždy najprv ukáže a zapíše sa až po tlačidle Potvrdiť zmenu.',
+      'Do názvov úloh a náborov nepíšte mená klientov. AI ich číta ako súčasť názvu a odosiela poskytovateľovi AI. Telefóny, e-maily a rodné čísla sa z nich vymažú, mená nie. Meno klienta patrí do karty klienta.',
     ],
     download: { href: '/navod/Prvy-den-v-Rozii.pdf', label: 'Stiahnuť návod Prvý deň v Rozii (PDF, 2 strany)' },
   },
