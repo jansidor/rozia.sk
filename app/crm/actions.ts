@@ -1449,16 +1449,20 @@ export async function rotateCalendarFeed(): Promise<void> { await calendarFeedAc
 export async function disableCalendarFeed(): Promise<void> { await calendarFeedAction('disable_calendar_feed', 'Odber kalendára je vypnutý, adresa prestala fungovať.'); }
 
 /** Google kalendár (0070): ručná synchronizácia a odpojenie. Prepojenie začína na /api/google/start/. */
-export async function syncGoogleNow(): Promise<void> {
+const googleBack = (data: FormData | undefined): { path: string; hash: string } => (data && String(data.get('spat') ?? '') === 'kalendar' ? { path: '/crm/kalendar/', hash: '' } : { path: '/crm/ucet/', hash: '#google' });
+
+export async function syncGoogleNow(data?: FormData): Promise<void> {
+  const { path, hash } = googleBack(data);
   const { me } = await requireStaff('broker', 'admin');
   const { serviceClient, syncStaff } = await import('@/lib/crm/google-sync');
   const db = serviceClient();
-  if (!db) redirect(`${back('/crm/ucet/', { chyba: GENERIC })}#google`);
+  if (!db) redirect(`${back(path, { chyba: GENERIC })}${hash}`);
   const r = await syncStaff(db, me.id);
-  redirect(`${back('/crm/ucet/', r.error ? { chyba: r.error } : { ok: `Google kalendár je aktuálny (nové ${r.created}, zmenené ${r.updated}, zmazané ${r.removed}).` })}#google`);
+  redirect(`${back(path, r.error ? { chyba: r.error } : { ok: `Google kalendár je aktuálny (nové ${r.created}, zmenené ${r.updated}, zmazané ${r.removed}).` })}${hash}`);
 }
 
-export async function disconnectGoogle(): Promise<void> {
+export async function disconnectGoogle(data?: FormData): Promise<void> {
+  const { path, hash } = googleBack(data);
   const { supa, me } = await requireStaff('broker', 'admin');
   const [{ serviceClient }, { openSecret }, { revokeToken }] = await Promise.all([import('@/lib/crm/google-sync'), import('@/lib/crm/secret-box'), import('@/lib/crm/google-calendar')]);
   const db = serviceClient();
@@ -1467,8 +1471,8 @@ export async function disconnectGoogle(): Promise<void> {
     if (data) { try { await revokeToken(openSecret(data.enc_token as string, me.id)); } catch { /* token sa nedá prečítať, prepojenie sa aj tak zruší */ } }
   }
   const { error } = await supa.rpc('disconnect_google_calendar');
-  if (error) redirect(`${back('/crm/ucet/', { chyba: friendlyError(error.message) })}#google`);
-  redirect(`${back('/crm/ucet/', { ok: 'Google kalendár je odpojený. Udalosti, ktoré už v ňom sú, môžete zmazať sami.' })}#google`);
+  if (error) redirect(`${back(path, { chyba: friendlyError(error.message) })}${hash}`);
+  redirect(`${back(path, { ok: 'Google kalendár je odpojený. Udalosti, ktoré už v ňom sú, môžete zmazať sami.' })}${hash}`);
 }
 
 export interface IssueState { ok?: string; error?: string }

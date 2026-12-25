@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { CalendarSync, Download } from 'lucide-react';
+import { CalendarCheck, CalendarSync, Download, RefreshCw, Unplug } from 'lucide-react';
 import { requireStaff } from '@/lib/crm/session';
 import { Flash, PageTitle } from '@/components/crm-ui';
 import { CalendarBoard } from '@/components/calendar-board';
@@ -11,6 +11,9 @@ import {
 import { todayBratislava } from '@/lib/crm/tasks';
 import { loadMyDeadlines } from '@/lib/crm/deadline-load';
 import { loadEvents } from '@/lib/crm/event-load';
+import { googleConfigured } from '@/lib/crm/google-calendar';
+import { disconnectGoogle, syncGoogleNow } from '@/app/crm/actions';
+import { sealAvailable } from '@/lib/crm/secret-box';
 
 export const metadata: Metadata = { title: 'Kalendár' };
 export const dynamic = 'force-dynamic';
@@ -25,6 +28,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const { supa, me } = await requireStaff('broker', 'admin');
   const today = todayBratislava();
+  const googleOn = googleConfigured() && sealAvailable();
+  const { data: gLink } = googleOn ? await supa.from('google_calendar_links').select('last_sync_at').maybeSingle() : { data: null };
   const view: CalView = isCalView(sp.v) ? sp.v : 'mesiac';
   // Týždeň sa riadi dňom (?d), Mesiac a Zoznam mesiacom (?m). Dátum bez mesiaca určí mesiac, aby prepínanie pohľadov držalo miesto.
   const anchor = parseDay(sp.d, sp.m ? `${monthKey(parseMonth(sp.m).year, parseMonth(sp.m).month)}-01` : today);
@@ -81,7 +86,14 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         defaultDate={defaultDate} back={{ v: view, m: baseMonth, d: view === 'tyzden' ? anchor : '' }} weekPrefix="/crm/kalendar/?v=tyzden&d="
       />
       <div className="mt-6 flex flex-wrap gap-2">
-        <Link href="/crm/ucet/#kalendar" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-3 font-medium shadow-card ring-1 ring-subtle hover:bg-green-50"><CalendarSync aria-hidden className="size-4" /> Prepojiť s mojím kalendárom</Link>
+        {googleOn && !gLink && <a href="/api/google/start/" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-3 font-medium shadow-card ring-1 ring-subtle hover:bg-green-50"><CalendarCheck aria-hidden className="size-4" /> Prepojiť Google kalendár</a>}
+        {googleOn && gLink && (
+          <>
+            <form action={syncGoogleNow}><input type="hidden" name="spat" value="kalendar" /><button type="submit" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-3 font-medium shadow-card ring-1 ring-subtle hover:bg-green-50"><RefreshCw aria-hidden className="size-4" /> Synchronizovať teraz</button></form>
+            <form action={disconnectGoogle}><input type="hidden" name="spat" value="kalendar" /><button type="submit" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-3 font-medium shadow-card ring-1 ring-subtle hover:bg-green-50"><Unplug aria-hidden className="size-4" /> Odpojiť Google kalendár</button></form>
+          </>
+        )}
+        {!googleOn && <Link href="/crm/ucet/#kalendar" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-3 font-medium shadow-card ring-1 ring-subtle hover:bg-green-50"><CalendarSync aria-hidden className="size-4" /> Prepojiť s mojím kalendárom</Link>}
         <a href="/crm/kalendar/ics/" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-3 font-medium shadow-card ring-1 ring-subtle hover:bg-green-50"><Download aria-hidden className="size-4" /> Stiahnuť .ics</a>
       </div>
     </>
