@@ -25,6 +25,8 @@ export const KNOWN: readonly string[] = [
   'Inzerát nie je váš',
   'Inzerát už na portáli je',
   'Makléra určuje nábor',
+  'Inzerát už má nábor',
+  'Nábor už má inzerát',
   'Neplatný počet zobrazení',
   'Neplatný stav inzerátu',
   'Neznámy portál',

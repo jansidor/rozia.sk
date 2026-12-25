@@ -12,7 +12,7 @@ import { AdForm } from '@/components/ad-form';
 import { AdPhotoUpload } from '@/components/ad-photo-upload';
 import { AdStatusBadge, portalStateLabel, type PortalRow } from '@/components/ad-status';
 import { CopyButton } from '@/components/copy-button';
-import { assignListing, changeListingPhoto, setListingPortal, setListingStatus } from '../../../listing-actions';
+import { assignListing, changeListingPhoto, linkListingToMandate, setListingPortal, setListingStatus } from '../../../listing-actions';
 import { AD_BUCKET, AD_COLUMNS, AD_STATUS_LABEL, MAX_PHOTOS, PORTALS, adPrice, adValues, missingForPortal, portalText, thumbPath, type Ad, type AdStatus, type Portal } from '@/lib/crm/ads';
 import { propertyTypeLabel, transactionLabel } from '@/lib/crm/mandate';
 import { site } from '@/lib/site';
@@ -29,11 +29,12 @@ export default async function ListingDetail({ params, searchParams }: { params: 
   if (!UUID.test(id)) notFound();
   const { supa, me } = await requireStaff('broker', 'admin');
   const isAdmin = me.role === 'admin';
-  const [{ data }, { data: photoRows }, { data: portalRows }, { data: staffRows }] = await Promise.all([
+  const [{ data }, { data: photoRows }, { data: portalRows }, { data: staffRows }, { data: mandateRows }] = await Promise.all([
     supa.from('crm_listings').select(`${AD_COLUMNS}, broker:staff(full_name)`).eq('id', id).maybeSingle(),
     supa.from('crm_listing_photos').select('id, storage_path').eq('listing_id', id).order('position').order('created_at').limit(MAX_PHOTOS),
     supa.from('crm_listing_portals').select('portal, state, external_url, views, views_at, last_error, confirmed_at').eq('listing_id', id),
     isAdmin ? supa.from('staff').select('id, full_name').eq('active', true).in('role', ['broker', 'admin']).order('full_name').limit(200) : Promise.resolve({ data: null }),
+    isAdmin ? supa.from('mandates').select('id, title, status, broker:staff(full_name), listing:crm_listings(id)').is('anonymized_at', null).order('title').limit(500) : Promise.resolve({ data: null }),
   ]);
   if (!data) notFound();
   const ad = data as unknown as Ad & { broker: { full_name: string } | { full_name: string }[] | null };
@@ -81,6 +82,19 @@ export default async function ListingDetail({ params, searchParams }: { params: 
                 {((staffRows ?? []) as { id: string; full_name: string }[]).map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}
               </select></div>
             <Button type="submit" variant="secondary">Priradiť</Button>
+          </form>
+        )}
+        {isAdmin && !ad.mandate_id && (
+          <form action={linkListingToMandate} className="mt-3 flex flex-wrap items-end gap-3">
+            <input type="hidden" name="id" value={ad.id} />
+            <div><label htmlFor="mandate" className="mb-1.5 block text-base font-medium">Prepojiť s náborom</label>
+              <select id="mandate" name="mandate" required defaultValue="" className={inputStyles}>
+                <option value="" disabled>Vyberte nábor</option>
+                {((mandateRows ?? []) as unknown as { id: string; title: string; status: string; broker: { full_name: string } | { full_name: string }[] | null; listing: unknown[] | null }[])
+                  .filter((m) => !m.listing || m.listing.length === 0)
+                  .map((m) => <option key={m.id} value={m.id}>{m.title}{one(m.broker)?.full_name ? ` (${one(m.broker)?.full_name})` : ''}{m.status === 'aktivny' ? '' : ` – ${m.status}`}</option>)}
+              </select></div>
+            <Button type="submit" variant="secondary">Prepojiť</Button>
           </form>
         )}
         {!canEdit && <p className="mt-2 text-muted">Inzerát upravuje jeho maklér alebo admin.</p>}
