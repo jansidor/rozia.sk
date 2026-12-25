@@ -13,7 +13,7 @@ const isHtml = (f: File) => f.type === 'text/html' || /\.html?$/i.test(f.name);
  * Doplnenie vlastníkov z LV k existujúcemu náboru (zmluva potrebuje adresu, dátum narodenia a spoluvlastníkov).
  * Súbor sa číta len v prehliadači; na server ide len meno, adresa, dátum narodenia a podiel (nikdy rodné číslo) a len so súhlasom klienta.
  */
-export function OwnersFromLv({ id }: { id: string }) {
+export function OwnersFromLv({ id, collapsed = false }: { id: string; collapsed?: boolean }) {
   const [lv, setLv] = useState<LvData | null>(null);
   const [owner, setOwner] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -38,7 +38,7 @@ export function OwnersFromLv({ id }: { id: string }) {
   }
 
   return (
-    <details open className="mt-5 rounded-2xl bg-white p-4 ring-1 ring-subtle">
+    <details open={!collapsed} className="mt-5 rounded-2xl bg-white p-4 ring-1 ring-subtle">
       <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-semibold">
         <Users aria-hidden className="size-5 text-green-700" /> Načítať údaje z LV do zmlúv (okres, obec, LV, parcela, byt, vlastníci)
       </summary>
