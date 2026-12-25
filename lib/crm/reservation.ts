@@ -70,8 +70,8 @@ interface PartyVals { name: string | null; birthName: string | null; birth: stri
 const sellerVals = (who: Party, i: number, F: (k: string) => string | null): PartyVals => ({
   name: who.name, birthName: who.birthName ?? null, birth: who.birthDate ?? null, rc: F(`seller${i + 1}_rc`), address: who.address, marital: F(`seller${i + 1}_marital`), email: who.email, phone: who.phone,
 });
-const buyerVals = (F: (k: string) => string | null): PartyVals => ({
-  name: F('buyer_name'), birthName: F('buyer_birth_name'), birth: F('buyer_birth'), rc: F('buyer_rc'), address: F('buyer_address'), marital: F('buyer_marital'), email: F('buyer_email'), phone: F('buyer_phone'),
+const buyerVals = (F: (k: string) => string | null, k = 'buyer'): PartyVals => ({
+  name: F(`${k}_name`), birthName: F(`${k}_birth_name`), birth: F(`${k}_birth`), rc: F(`${k}_rc`), address: F(`${k}_address`), marital: F(`${k}_marital`), email: F(`${k}_email`), phone: F(`${k}_phone`),
 });
 
 export interface FillResult { xml: string; filled: string[]; warnings: string[] }
@@ -318,7 +318,8 @@ export function fillReservationXml(xml: string, d: ReservationData): FillResult 
       if (party === 'buyer') {
         if (buyerDone) return tbl;
         buyerDone = true;
-        return fillParty(tbl, buyerVals(F));
+        // Druhý kupujúci (manželia, spoluvlastníci): vlastná kópia tabuľky, oddelená prázdnym odsekom.
+        return fillParty(tbl, buyerVals(F)) + (F('buyer2_name') ? `<w:p/>${fillParty(tbl, buyerVals(F, 'buyer2'))}` : '');
       }
       if (sellerDone) return tbl;
       sellerDone = true;
@@ -582,6 +583,7 @@ function applyTrojdohodaParty(xml: string, d: ReservationData, filled: string[])
   const replace = new Map<number, string>();
   let party = null as 'seller' | 'buyer' | null;
   const block: number[] = [];
+  const bblock: number[] = [];
   const F = (k: string) => (d.fields?.[k] ?? '').trim() || null;
   const fillFor = (pXml: string, text: string, who: PartyVals, log: boolean): string => {
     let cur = pXml;
@@ -604,6 +606,7 @@ function applyTrojdohodaParty(xml: string, d: ReservationData, filled: string[])
     if (party === null) return;
     if (/^(Meno a priezvisko|Dátum narodenia|Trvalý pobyt|Rodinný stav|Štátna príslušnosť|E-mail):/.test(p.text)) {
       if (party === 'buyer') {
+        bblock.push(i);
         const x = fillFor(p.xml, p.text, buyerVals(F), true);
         if (x !== p.xml) replace.set(i, x);
         return;
@@ -623,6 +626,14 @@ function applyTrojdohodaParty(xml: string, d: ReservationData, filled: string[])
     }
     replace.set(last, (replace.get(last) ?? paras[last]!.xml) + add);
     filled.push('spoluvlastníci (predávajúci)');
+  }
+  // Druhý kupujúci (manželia, spoluvlastníci): kópia údajov kupujúceho za riadkom „a“.
+  if (F('buyer2_name') && bblock.length) {
+    const last = bblock[bblock.length - 1]!;
+    const strip = (x: string) => x.replace(/ w14:(paraId|textId)="[^"]*"/g, '');
+    const add = '<w:p><w:r><w:t>a</w:t></w:r></w:p>' + bblock.map((i) => strip(fillFor(paras[i]!.xml, paras[i]!.text, buyerVals(F, 'buyer2'), false))).join('');
+    replace.set(last, (replace.get(last) ?? paras[last]!.xml) + add);
+    filled.push('druhý kupujúci');
   }
   return applyParas(xml, replace);
 }
@@ -686,7 +697,25 @@ export function fillHandoverXml(xmlIn: string, d: HandoverData): FillResult {
   const tabled = xml.replace(/<w:tbl>[\s\S]*?<\/w:tbl>/g, (tbl) => fillLabelTable(tbl, (l) => (
     l === 'elektrina' ? HF('meter_electricity') : l === 'plyn' ? HF('meter_gas') : l === 'voda – studená' ? HF('meter_water_cold') : l === 'voda – teplá' ? HF('meter_water_hot')
       : l === 'od bytu' || l === 'od domu' ? HF('keys_main') : l === 'od brány' ? HF('keys_gate') : l === 'od pivnice' ? HF('keys_cellar') : l === 'od schránky' ? HF('keys_mailbox') : null), filled));
-  xml = tabled;
+  // Čísla meračov a poznámky k nim: stĺpce „Číslo merača“ a „poznámky“ v tom istom riadku ako stav merača.
+  const METERS: Record<string, string> = { elektrina: 'electricity', plyn: 'gas', 'voda – studená': 'water_cold', 'voda – teplá': 'water_hot' };
+  xml = tabled.replace(/<w:tbl>[\s\S]*?<\/w:tbl>/g, (tbl) => {
+    const rows = readTable(tbl);
+    const edits: { start: number; end: number; xml: string }[] = [];
+    for (const row of rows) {
+      const key = METERS[label(row[0]?.text ?? '')];
+      if (!key) continue;
+      ([[2, `meter_${key}_no`], [3, `meter_${key}_note`]] as const).forEach(([ci, fk]) => {
+        const cell = row[ci], v = HF(fk);
+        if (!cell || cell.text || !v) return;
+        edits.push({ start: cell.start, end: cell.end, xml: fillCell(cell.xml, v, row[0]!.xml.match(/<w:rPr>[\s\S]*?<\/w:rPr>/)?.[0] ?? '') });
+        filled.push(fk.endsWith('_no') ? 'číslo merača' : 'poznámka k meraču');
+      });
+    }
+    let o = tbl;
+    for (const e of edits.sort((a, b) => b.start - a.start)) o = o.slice(0, e.start) + e.xml + o.slice(e.end);
+    return o;
+  });
   const paras = parasOf(xml);
   const replace = new Map<number, string>();
   paras.forEach((p, i) => {

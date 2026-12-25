@@ -65,6 +65,20 @@ const m = (key: string, label: string, group: string, o: Partial<FieldDef> = {})
 const n = (key: string, label: string, group: string, o: Partial<FieldDef> = {}): FieldDef => ({ key, label, kind: 'int', group, ...o });
 const c = (key: string, label: string, group: string, options: { v: string; l: string }[], o: Partial<FieldDef> = {}): FieldDef => ({ key, label, kind: 'choice', group, options, ...o });
 
+/** Druhý kupujúci (manžel/ka alebo spoluvlastník): všetko voliteľné, prázdne meno = jediný kupujúci. */
+const BUYER2 = (g: string): FieldDef[] => [
+  c('buyer_ownership', 'Forma nadobudnutia (len pri dvoch kupujúcich)', g, [{ v: 'bsm', l: 'Bezpodielové spoluvlastníctvo manželov' }, { v: 'podiel', l: 'Podielové spoluvlastníctvo' }], { voice: true }),
+  t('buyer_share', 'Podiel každého kupujúceho', g, { voice: true, placeholder: '1/1 alebo 1/2', hint: 'Jediný kupujúci: 1/1. Pri dvoch s podielovým spoluvlastníctvom napr. 1/2.' }),
+  t('buyer2_name', 'Druhý kupujúci: meno a priezvisko', g, { voice: true, hint: 'Vyplňte len ak kupujú dvaja (napr. manželia).' }),
+  d('buyer2_birth', 'Druhý kupujúci: dátum narodenia', g, { voice: true }),
+  t('buyer2_rc', 'Druhý kupujúci: rodné číslo', g, { sensitive: true, hint: 'Len do Wordu, Rozia ho neukladá.' }),
+  t('buyer2_citizenship', 'Druhý kupujúci: štátna príslušnosť', g, { voice: true, placeholder: 'slovenská' }),
+  t('buyer2_marital', 'Druhý kupujúci: rodinný stav', g, { voice: true }),
+  t('buyer2_address', 'Druhý kupujúci: trvalý pobyt', g, { voice: true }),
+  t('buyer2_email', 'Druhý kupujúci: e-mail', g, { voice: true }),
+  t('buyer2_phone', 'Druhý kupujúci: telefón', g, { voice: true }),
+];
+
 const SIGN = (g = 'Podpis'): FieldDef[] => [
   t('sign_place', 'Miesto podpisu (6. pád)', g, { placeholder: 'Ružomberku' }),
   d('sign_date', 'Dátum podpisu', g),
@@ -129,15 +143,31 @@ function baseFieldsFor(doc: DocKey, o: FieldOpts): FieldDef[] {
       t('buyer_email', 'E-mail', 'Budúci kupujúci', { voice: true }),
       t('buyer_phone', 'Telefón', 'Budúci kupujúci', { voice: true }),
       t('buyer_share', 'Podiel kupujúceho', 'Budúci kupujúci', { voice: true, placeholder: '1/1 alebo 1/2', hint: 'Jediný kupujúci: 1/1. Viac kupujúcich s rovnakým podielom: napr. 1/2. Prázdne = vo Worde ostane voľba.' }),
+      t('buyer2_name', 'Druhý kupujúci: meno a priezvisko', 'Budúci kupujúci', { voice: true, hint: 'Vyplňte len ak kupujú dvaja (napr. manželia).' }),
+      t('buyer2_birth_name', 'Druhý kupujúci: rodné priezvisko', 'Budúci kupujúci', { voice: true }),
+      d('buyer2_birth', 'Druhý kupujúci: dátum narodenia', 'Budúci kupujúci', { voice: true }),
+      t('buyer2_rc', 'Druhý kupujúci: rodné číslo', 'Budúci kupujúci', { sensitive: true, hint: 'Len do Wordu, Rozia ho neukladá.' }),
+      t('buyer2_address', 'Druhý kupujúci: trvalý pobyt', 'Budúci kupujúci', { voice: true }),
+      t('buyer2_marital', 'Druhý kupujúci: rodinný stav', 'Budúci kupujúci', { voice: true }),
+      t('buyer2_email', 'Druhý kupujúci: e-mail', 'Budúci kupujúci', { voice: true }),
+      t('buyer2_phone', 'Druhý kupujúci: telefón', 'Budúci kupujúci', { voice: true }),
     ];
     case 'protokol': return [
       ...SIGN(),
       t('buyer_name', 'Kupujúci (meno a priezvisko)', 'Preberanie', { voice: true }),
       t('buyer_address', 'Adresa kupujúceho', 'Preberanie', { voice: true }),
       t('meter_electricity', 'Elektrina: stav merača', 'Stavy meračov', { voice: true }),
+      t('meter_electricity_no', 'Elektrina: číslo merača', 'Stavy meračov', { sensitive: true, hint: 'Číslo z merača. Z nahrávky sa nedopĺňa, píše sa ručne.' }),
+      t('meter_electricity_note', 'Elektrina: poznámka', 'Stavy meračov', { voice: true }),
       t('meter_gas', 'Plyn: stav merača', 'Stavy meračov', { voice: true }),
+      t('meter_gas_no', 'Plyn: číslo merača', 'Stavy meračov', { sensitive: true, hint: 'Číslo z merača. Z nahrávky sa nedopĺňa, píše sa ručne.' }),
+      t('meter_gas_note', 'Plyn: poznámka', 'Stavy meračov', { voice: true }),
       t('meter_water_cold', 'Voda studená: stav merača', 'Stavy meračov', { voice: true }),
+      t('meter_water_cold_no', 'Voda studená: číslo merača', 'Stavy meračov', { sensitive: true, hint: 'Číslo z merača. Z nahrávky sa nedopĺňa, píše sa ručne.' }),
+      t('meter_water_cold_note', 'Voda studená: poznámka', 'Stavy meračov', { voice: true }),
       t('meter_water_hot', 'Voda teplá: stav merača', 'Stavy meračov', { voice: true }),
+      t('meter_water_hot_no', 'Voda teplá: číslo merača', 'Stavy meračov', { sensitive: true, hint: 'Číslo z merača. Z nahrávky sa nedopĺňa, píše sa ručne.' }),
+      t('meter_water_hot_note', 'Voda teplá: poznámka', 'Stavy meračov', { voice: true }),
       n('keys_main', 'Kľúče od bytu / domu (ks)', 'Kľúče', { voice: true }),
       n('keys_gate', 'Kľúče od brány (ks)', 'Kľúče', { voice: true }),
       n('keys_cellar', 'Kľúče od pivnice (ks)', 'Kľúče', { voice: true }),
@@ -177,6 +207,7 @@ function baseFieldsFor(doc: DocKey, o: FieldOpts): FieldDef[] {
       t('buyer_address', 'Trvalý pobyt', 'Kupujúci', { voice: true }),
       t('buyer_email', 'E-mail', 'Kupujúci', { voice: true }),
       t('buyer_phone', 'Telefón', 'Kupujúci', { voice: true }),
+      ...BUYER2('Kupujúci'),
     ];
     case 'najom': return [
       ...SIGN(),
