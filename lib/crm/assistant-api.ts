@@ -2,7 +2,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ASSISTANT_SYSTEM, sanitizeAnswer, type Turn } from './assistant';
 import { AD_COLUMNS, type Ad } from './ads';
-import { adSummary, buildChange, canEditListings, isUuid, LISTING_TOOLS, sanitizeChange, searchFilters } from './assistant-listings';
+import { adSummary, buildChange, canEditListings, isUuid, LISTING_TOOLS, listingScope, sanitizeChange, searchFilters } from './assistant-listings';
 import { ACTION_TOOLS, NAMEDAY_TOOL, GAP_LABEL, mandateGaps, type GapKind, buildDeadline, buildEvent, buildTask, buildTaskDone, redactForModel, type Built, type Proposal } from './assistant-actions';
 import { findNameday, namedaysOn } from './meniny';
 import { loadOpenDeadlines } from './deadline-load';
@@ -56,7 +56,7 @@ async function runTool(b: Block, ctx: AssistantCtx, proposals: Proposal[]): Prom
     const built = buildChange(ad, change);
     if ('error' in built) return { content: built.error, is_error: true };
     if (proposals.some((p) => p.id === ad.id)) proposals.splice(proposals.findIndex((p) => p.id === ad.id), 1);
-    proposals.push({ kind: 'listing', id: ad.id, title: ad.title, change, lines: built.lines });
+    proposals.push({ kind: 'listing', id: ad.id, title: ad.title, change, lines: built.lines, hint: listingScope(built.status ?? ad.status), href: `/crm/inzeraty/${ad.id}/` });
     return { content: 'Návrh sa zobrazil používateľovi s tlačidlom na potvrdenie. Zatiaľ nie je uložený. Stručne povedz, čo sa zmení, a že to treba potvrdiť tlačidlom.' };
   }
 

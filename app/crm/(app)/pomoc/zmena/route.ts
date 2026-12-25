@@ -5,7 +5,7 @@ import { isSameOrigin } from '@/lib/crm/same-origin';
 import { friendlyError } from '@/lib/crm/errors';
 import { notifyMatches } from '@/lib/crm/match-notify';
 import { AD_COLUMNS, type Ad } from '@/lib/crm/ads';
-import { buildChange, isUuid, sanitizeChange } from '@/lib/crm/assistant-listings';
+import { buildChange, isUuid, listingScope, sanitizeChange } from '@/lib/crm/assistant-listings';
 import { buildDeadline, buildEvent, buildTask, buildTaskDone, type ProposalKind } from '@/lib/crm/assistant-actions';
 
 export const dynamic = 'force-dynamic';
@@ -52,7 +52,7 @@ export async function POST(request: Request): Promise<Response> {
     }
     revalidatePath('/crm/inzeraty/');
     revalidatePath(`/crm/inzeraty/${ad.id}/`);
-    return json({ ok: true, message: `Inzerát „${ad.title}“ je upravený.` });
+    return json({ ok: true, message: `Inzerát „${ad.title}“ je upravený. ${listingScope(built.status ?? ad.status)}`, href: `/crm/inzeraty/${ad.id}/` });
   }
 
   const c = plain(body?.change);
