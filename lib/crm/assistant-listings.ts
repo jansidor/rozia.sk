@@ -64,6 +64,12 @@ export function sanitizeChange(raw: unknown): Change | null {
 export type { Proposal, ProposalLine } from './assistant-actions';
 import type { ProposalLine } from './assistant-actions';
 
+/** Kde sa zmena inzerátu prejaví a kto ju uvidí (zobrazí sa na karte návrhu aj po potvrdení). */
+export function listingScope(finalStatus: AdStatus): string {
+  const base = 'Zmena sa prejaví v inzeráte v Rozii, nie na webe realitynb.sk ani na karte náboru.';
+  return finalStatus === 'rozpracovany' ? `${base} Inzerát je rozpracovaný, vidí ho len jeho maklér a admin.` : base;
+}
+
 export type Built = { error: string } | { status: AdStatus | null; data: AdData | null; lines: ProposalLine[] };
 
 const eur = (v: string): string => (v === '' ? '–' : `${Number(v.replace(/\s/g, '').replace(',', '.')).toLocaleString('sk-SK')} €`);

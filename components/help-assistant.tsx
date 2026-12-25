@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { inputStyles } from '@/components/ui/field';
 
 interface Msg { role: 'user' | 'assistant'; content: string }
-interface Proposal { kind: string; id: string; title: string; change: Record<string, string>; lines: { label: string; from: string; to: string }[] }
+interface Proposal { kind: string; id: string; title: string; change: Record<string, string>; lines: { label: string; from: string; to: string }[]; hint?: string; href?: string }
 type Shown = Msg & { warning?: string; links?: string[]; proposals?: (Proposal & { state?: 'saving' | 'done' | 'error'; note?: string })[] };
 
 /** Adresy /crm/…/ v odpovedi sa zmenia na odkazy, ak ich rola má. */
@@ -79,9 +79,12 @@ export function AssistantChat({ autoFocus = false, firstName = '' }: { autoFocus
                 <div key={p.id} className="mt-3 rounded-xl bg-green-50 p-3 whitespace-normal">
                   <p className="font-semibold">Navrhovaná zmena: {p.title}</p>
                   <ul className="mt-1">{p.lines.map((l) => <li key={l.label}>{l.label}: {l.from} → <strong>{l.to}</strong></li>)}</ul>
+                  {p.hint && p.state !== 'done' && <p className="mt-1">{p.hint}</p>}
                   {p.state === 'done' || p.state === 'error' ? (
                     <p role={p.state === 'error' ? 'alert' : 'status'} className={`mt-2 ${p.state === 'error' ? 'text-danger' : 'font-semibold'}`}>{p.note}</p>
-                  ) : (
+                  ) : null}
+                  {p.href && p.state === 'done' && p.note !== 'Zmena sa neuložila.' && <p className="mt-1"><Link href={p.href} className="font-semibold text-green-700 underline underline-offset-4">Otvoriť inzerát</Link></p>}
+                  {p.state === 'done' || p.state === 'error' ? null : (
                     <div className="mt-2 flex flex-wrap gap-3">
                       <Button type="button" disabled={p.state === 'saving'} onClick={() => confirm(i, pi, true)}>Potvrdiť zmenu</Button>
                       <button type="button" disabled={p.state === 'saving'} onClick={() => confirm(i, pi, false)} className="text-green-700 underline underline-offset-4">Zrušiť</button>

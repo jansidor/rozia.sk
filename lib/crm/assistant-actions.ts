@@ -12,7 +12,7 @@ import { redactPersonalNumbers } from './voice';
 export type ProposalKind = 'listing' | 'task_add' | 'task_done' | 'event_add' | 'deadline';
 export interface ProposalLine { label: string; from: string; to: string }
 /** Návrh pre používateľa: `change` sú texty, ktoré sa po potvrdení znova skontrolujú na serveri. */
-export interface Proposal { kind: ProposalKind; id: string; title: string; change: Record<string, string>; lines: ProposalLine[] }
+export interface Proposal { kind: ProposalKind; id: string; title: string; change: Record<string, string>; lines: ProposalLine[]; hint?: string; href?: string }
 
 export type Built = { error: string } | { change: Record<string, string>; lines: ProposalLine[]; title: string };
 

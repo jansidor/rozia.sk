@@ -50,3 +50,14 @@ describe('AI pomocník: zmeny inzerátov', () => {
     expect(ASSISTANT_SYSTEM('finance')).not.toContain('propose_listing_change');
   });
 });
+
+import { listingScope } from '@/lib/crm/assistant-listings';
+describe('listingScope', () => {
+  it('uvádza, kde sa zmena prejaví', () => {
+    expect(listingScope('aktivny')).toContain('nie na webe realitynb.sk ani na karte náboru');
+    expect(listingScope('aktivny')).not.toContain('rozpracovaný');
+  });
+  it('pri rozpracovanom inzeráte uvádza, kto ho vidí', () => {
+    expect(listingScope('rozpracovany')).toContain('vidí ho len jeho maklér a admin');
+  });
+});
