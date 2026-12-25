@@ -98,6 +98,12 @@ export function mandateGaps(r: GapRow): GapKind[] {
   return out;
 }
 
+export const NAMEDAY_TOOL = {
+  name: 'get_nameday',
+  description: 'Slovenský kalendár mien. S date (RRRR-MM-DD) vráti, kto má v ten deň meniny; s name vráti, kedy má meniny dané meno. Bez parametrov vráti dnešné meniny. Mená nikdy neuvádzaj z pamäte, len z výsledku tohto nástroja.',
+  input_schema: { type: 'object', properties: { date: { type: 'string', description: 'RRRR-MM-DD' }, name: { type: 'string', description: 'krstné meno' } } },
+};
+
 export const ACTION_TOOLS = [
   {
     name: 'mandate_gaps',

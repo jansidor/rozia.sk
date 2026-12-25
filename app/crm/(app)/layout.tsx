@@ -12,6 +12,7 @@ import { Button, ButtonLink } from '@/components/ui/button';
 import { CrmSidebar } from '@/components/crm-sidebar';
 import { ReportIssue } from '@/components/report-issue';
 import { CrmFab } from '@/components/crm-fab';
+import { firstNameOf } from '@/lib/crm/meniny';
 import { loadOpenDeadlines } from '@/lib/crm/deadline-load';
 import { urgentCount } from '@/lib/crm/deadlines';
 import { parseUnread } from '@/lib/crm/chat';
@@ -93,7 +94,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         <main id="crm-obsah" tabIndex={-1} className="mx-auto max-w-[88rem] px-4 pb-24 pt-6 outline-none sm:px-6 lg:px-8 lg:pb-24 lg:pt-8">{children}</main>
       </div>
       <ReportIssue />
-      <CrmFab role={s.me.role} />
+      <CrmFab role={s.me.role} firstName={firstNameOf(s.me.fullName)} />
     </div>
   );
 }

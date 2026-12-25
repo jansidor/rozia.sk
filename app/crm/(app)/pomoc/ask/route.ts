@@ -2,6 +2,7 @@ import { requireStaff } from '@/lib/crm/session';
 import { isSameOrigin } from '@/lib/crm/same-origin';
 import { allowedLinks, pageNote, rateLimited, sanitizeTurns } from '@/lib/crm/assistant';
 import { askAssistant } from '@/lib/crm/assistant-api';
+import { firstNameOf } from '@/lib/crm/meniny';
 import { loadNameMasker } from '@/lib/crm/client-names-load';
 import { NAME_WARNING } from '@/lib/crm/client-names';
 
@@ -28,7 +29,7 @@ export async function POST(request: Request): Promise<Response> {
     const masked = turns.map((t) => { const m = mask(t.content); if (t.role === 'user') hits += m.hits; return { ...t, content: m.text }; });
     const note = pageNote(me.role, body?.page);
     const withPage = note ? masked.map((t, i) => (i === masked.length - 1 ? { ...t, content: `${note}\n${t.content}` } : t)) : masked;
-    const { text, proposals } = await askAssistant(me.role, withPage, key, { supa, userId: me.id, isAdmin: me.role === 'admin', mask });
+    const { text, proposals } = await askAssistant(me.role, withPage, key, { supa, userId: me.id, isAdmin: me.role === 'admin', firstName: firstNameOf(me.fullName), mask });
     if (!text && proposals.length === 0) return json({ error: 'Odpoveď sa nepodarila. Skúste to znova.' }, 502);
     return json({ text: text || 'Pripravil som návrh zmeny, skontrolujte ho a potvrďte.', links: allowedLinks(me.role), proposals, ...(hits > 0 ? { warning: NAME_WARNING } : {}) });
   } catch (e) {

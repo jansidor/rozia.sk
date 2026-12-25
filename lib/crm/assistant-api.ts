@@ -3,7 +3,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { ASSISTANT_SYSTEM, sanitizeAnswer, type Turn } from './assistant';
 import { AD_COLUMNS, type Ad } from './ads';
 import { adSummary, buildChange, canEditListings, isUuid, LISTING_TOOLS, sanitizeChange, searchFilters } from './assistant-listings';
-import { ACTION_TOOLS, GAP_LABEL, mandateGaps, type GapKind, buildDeadline, buildEvent, buildTask, buildTaskDone, redactForModel, type Built, type Proposal } from './assistant-actions';
+import { ACTION_TOOLS, NAMEDAY_TOOL, GAP_LABEL, mandateGaps, type GapKind, buildDeadline, buildEvent, buildTask, buildTaskDone, redactForModel, type Built, type Proposal } from './assistant-actions';
+import { findNameday, namedaysOn } from './meniny';
 import { loadOpenDeadlines } from './deadline-load';
 import { addDaysIso, todayBratislava } from './tasks';
 import { cleanSearch } from './listing';
@@ -11,7 +12,7 @@ import type { StaffRole } from './nav';
 import { anthropicHeaders, EXTRACT_MODEL, type Fetch } from './voice-api';
 
 /** Kontext prihláseného používateľa: databázový klient s jeho právami (RLS) a jeho id. */
-export interface AssistantCtx { supa: SupabaseClient; userId: string; isAdmin: boolean; /** Nahradí mená klientov označením, skôr než text pôjde k AI. */ mask: (text: string) => { text: string; hits: number } }
+export interface AssistantCtx { supa: SupabaseClient; userId: string; isAdmin: boolean; firstName: string; /** Nahradí mená klientov označením, skôr než text pôjde k AI. */ mask: (text: string) => { text: string; hits: number } }
 export interface AssistantReply { text: string; proposals: Proposal[] }
 
 type Block = { type: string; text?: string; id?: string; name?: string; input?: Record<string, unknown> };
@@ -22,6 +23,17 @@ const MAX_ROUNDS = 5;
 /** Vykoná nástroj modelu. Čítanie ide cez klienta používateľa, takže model vidí len inzeráty, ktoré smie vidieť on. */
 async function runTool(b: Block, ctx: AssistantCtx, proposals: Proposal[]): Promise<{ content: string; is_error?: boolean }> {
   const input = b.input ?? {};
+  if (b.name === 'get_nameday') {
+    const name = typeof input.name === 'string' ? input.name.trim() : '';
+    if (name) {
+      const days = findNameday(name);
+      return { content: days.length ? JSON.stringify({ meno: name, meniny: days.map((d) => (d.main ? d.day : `${d.day} (v kalendári medzi ďalšími menami)`)) }) : 'Také meno som v slovenskom kalendári nenašiel.' };
+    }
+    const iso = typeof input.date === 'string' && input.date ? input.date : todayBratislava();
+    const nd = namedaysOn(iso);
+    if (!nd) return toolError('Neplatný dátum, použi RRRR-MM-DD.');
+    return { content: JSON.stringify({ datum: iso, meniny: nd.main.length ? nd.main : 'v tento deň nie je v kalendári meno (sviatok)', dalsie_mena_v_kalendari: nd.other }) };
+  }
   if (b.name === 'find_listings') {
     let q = ctx.supa.from('crm_listings').select(AD_COLUMNS).neq('status', 'stiahnuty');
     const filters = searchFilters(input.query);
@@ -152,7 +164,7 @@ async function runActionTool(b: Block, ctx: AssistantCtx, proposals: Proposal[])
 
 /** Odpoveď pomocníka cez Claude (ANTHROPIC_API_KEY je len na serveri). Makléri a admin môžu cez nástroje hľadať a navrhovať zmeny inzerátov. */
 export async function askAssistant(role: StaffRole, turns: Turn[], key: string, ctx?: AssistantCtx, doFetch: Fetch = fetch): Promise<AssistantReply> {
-  const tools = ctx && canEditListings(role) ? [...LISTING_TOOLS, ...ACTION_TOOLS] : undefined;
+  const tools = ctx ? [NAMEDAY_TOOL, ...(canEditListings(role) ? [...LISTING_TOOLS, ...ACTION_TOOLS] : [])] : undefined;
   const messages: Msg[] = [...turns];
   const proposals: Proposal[] = [];
   let text = '';
@@ -162,7 +174,7 @@ export async function askAssistant(role: StaffRole, turns: Turn[], key: string, 
       headers: anthropicHeaders(key),
       body: JSON.stringify({
         model: EXTRACT_MODEL(), max_tokens: 1000,
-        system: [{ type: 'text', text: ASSISTANT_SYSTEM(role), cache_control: { type: 'ephemeral' } }, { type: 'text', text: `Dnes je ${todayBratislava()} (${dayName(todayBratislava())}). Dátumy píš ako RRRR-MM-DD.` }],
+        system: [{ type: 'text', text: ASSISTANT_SYSTEM(role), cache_control: { type: 'ephemeral' } }, { type: 'text', text: `Dnes je ${todayBratislava()} (${dayName(todayBratislava())}). Dátumy píš ako RRRR-MM-DD.${ctx?.firstName ? ` Používateľ sa volá ${ctx.firstName}, oslovuj ho krstným menom a tykaj mu.` : ''}` }],
         messages,
         ...(tools ? { tools } : {}),
       }),

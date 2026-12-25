@@ -33,7 +33,7 @@ const itemStyles = 'flex min-h-12 items-center gap-2.5 rounded-full bg-white py-
  * Jedno plávajúce tlačidlo + na každej stránke CRM: AI Rozia (otázky počas práce), rýchle akcie a Nahlásiť problém.
  * Zatvára sa Esc, klikom mimo a po výbere.
  */
-export function CrmFab({ role }: { role: StaffRole }) {
+export function CrmFab({ role, firstName = '' }: { role: StaffRole; firstName?: string }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [chat, setChat] = useState(false);
@@ -58,7 +58,7 @@ export function CrmFab({ role }: { role: StaffRole }) {
             <button type="button" onClick={() => setChat(false)} aria-label="Zavrieť AI Rozia" className="inline-flex size-11 items-center justify-center rounded-lg hover:bg-green-50"><X aria-hidden className="size-5" /></button>
           </div>
           <p className="text-muted">{ASSISTANT_NOTE}</p>
-          <AssistantChat autoFocus />
+          <AssistantChat autoFocus firstName={firstName} />
         </section>
       )}
       <div className={`fixed right-5 z-40 flex flex-col items-end gap-3 pb-[env(safe-area-inset-bottom)] ${lift}`}>

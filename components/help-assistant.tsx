@@ -18,7 +18,7 @@ function withLinks(text: string, links: string[]): ReactNode[] {
 }
 
 /** Rozhovor s pomocníkom. Posiela sa aj adresa stránky, na ktorej používateľ je, aby vedel odpovedať k veci. */
-export function AssistantChat({ autoFocus = false }: { autoFocus?: boolean }) {
+export function AssistantChat({ autoFocus = false, firstName = '' }: { autoFocus?: boolean; firstName?: string }) {
   const pathname = usePathname();
   const [msgs, setMsgs] = useState<Shown[]>([]);
   const [q, setQ] = useState('');
@@ -68,6 +68,7 @@ export function AssistantChat({ autoFocus = false }: { autoFocus?: boolean }) {
 
   return (
     <div>
+      {msgs.length === 0 && firstName && <p className="mt-3 font-semibold">Ahoj {firstName}, ako ti môžem pomôcť?</p>}
       {msgs.length > 0 && (
         <div className="mt-3 space-y-3" aria-live="polite">
           {msgs.map((m, i) => (
@@ -108,12 +109,12 @@ export function AssistantChat({ autoFocus = false }: { autoFocus?: boolean }) {
 export const ASSISTANT_NOTE = 'Poradí, kde v Rozii čo nájdete a ako postupovať. Nevidí klientov a môže sa mýliť. Makléri s ním môžu meniť svoje inzeráty, pridávať úlohy a udalosti a meniť termíny náborov. Každú zmenu treba potvrdiť tlačidlom. Nepíšte doňho osobné údaje ani mená klientov, uveďte radšej nehnuteľnosť.';
 
 /** Pomocník v Pomoci: otázka o práci v Rozii. Nevidí záznamy klientov ani obchodov. */
-export function HelpAssistant() {
+export function HelpAssistant({ firstName = '' }: { firstName?: string }) {
   return (
     <section aria-labelledby="h-asistent" className="rounded-2xl border border-subtle bg-white p-5 shadow-card">
       <h2 id="h-asistent" className="text-xl font-semibold">Opýtajte sa AI Rozia</h2>
       <p className="mt-1 text-muted">{ASSISTANT_NOTE}</p>
-      <AssistantChat />
+      <AssistantChat firstName={firstName} />
     </section>
   );
 }
