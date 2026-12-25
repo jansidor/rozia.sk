@@ -45,7 +45,7 @@ describe('zdroje a konflikty', () => {
   it('rodné čísla nemajú žiadneho kandidáta a nie sú v hlase', () => {
     const rows = buildRows(ctx({ sellerCount: 2 }));
     const rc = rows.filter((r) => r.def.key.endsWith('_rc'));
-    expect(rc.length).toBe(3);
+    expect(rc.length).toBe(4);
     expect(rc.every((r) => r.def.sensitive && r.cands.length === 0)).toBe(true);
     for (const d of ['kupna', 'najom', 'plnomocenstvo-energie', 'plnomocenstvo-prevod', 'obhliadka', 'upi'] as const) {
       const keys = voiceKeys(d, { sellerCount: 2 });

@@ -87,9 +87,13 @@ export function purchaseBlocks(d: PurchaseData): PurchaseResult {
   if (anyRc.missing) manual.push('rodné čísla');
   add('p', sellers.length > 1 ? '(ďalej spoločne len „predávajúci“)' : '(ďalej len „predávajúci“)');
   const noBuyer = !F('buyer_name');
-  add('p', `Kupujúci: meno a priezvisko: ${v('kupujúci: meno', F('buyer_name'))}, dátum narodenia: ${v('kupujúci: dátum narodenia', F('buyer_birth'), SHORT)}, rodné číslo: ${rcOf('buyer_rc')}, štátna príslušnosť: ${v('kupujúci: štátna príslušnosť', F('buyer_citizenship'), SHORT)}, rodinný stav: ${v('kupujúci: rodinný stav', F('buyer_marital'), SHORT)}, trvalý pobyt: ${v('kupujúci: adresa', F('buyer_address'))}, e-mail: ${v('kupujúci: e-mail', F('buyer_email'))}, tel. č.: ${v('kupujúci: telefón', F('buyer_phone'), SHORT)}`);
+  /** Dvaja kupujúci (manželia alebo spoluvlastníci): druhý má vlastné polia buyer2_*. */
+  const bp = !!F('buyer2_name');
+  const buyerLine = (k: string, head: string): string => `${head}: meno a priezvisko: ${v('kupujúci: meno', F(`${k}_name`))}, dátum narodenia: ${v('kupujúci: dátum narodenia', F(`${k}_birth`), SHORT)}, rodné číslo: ${rcOf(`${k}_rc`)}, štátna príslušnosť: ${v('kupujúci: štátna príslušnosť', F(`${k}_citizenship`), SHORT)}, rodinný stav: ${v('kupujúci: rodinný stav', F(`${k}_marital`), SHORT)}, trvalý pobyt: ${v('kupujúci: adresa', F(`${k}_address`))}, e-mail: ${v('kupujúci: e-mail', F(`${k}_email`))}, tel. č.: ${v('kupujúci: telefón', F(`${k}_phone`), SHORT)}`;
+  add('p', buyerLine('buyer', bp ? 'Kupujúci 1' : 'Kupujúci'));
+  if (bp) add('p', buyerLine('buyer2', 'Kupujúci 2'));
   if (noBuyer) manual.push('kupujúci (všetky údaje)');
-  add('p', '(ďalej len „kupujúci“)');
+  add('p', bp ? '(ďalej spoločne len „kupujúci“)' : '(ďalej len „kupujúci“)');
   add('p', '(predávajúci a kupujúci ďalej spoločne aj ako „zmluvné strany“)');
 
   // ───── II. Predmet zmluvy ─────
@@ -226,9 +230,39 @@ export function purchaseBlocks(d: PurchaseData): PurchaseResult {
   // ───── Podpisy ─────
   const loc = signPlaceSk(d.signPlace, [f.muni, br.city]) ?? locativeSk(f.muni);
   add('p', `V ${v('miesto podpisu', loc, SHORT)} dňa ${v('dátum podpisu', d.signDate, SHORT)}`);
-  const signs = [...sellers.map((s, i) => `${sellers.length > 1 ? `Predávajúci ${i + 1}` : 'Predávajúci'}\n${s.name}`), 'Kupujúci'];
+  const signs = [...sellers.map((s, i) => `${sellers.length > 1 ? `Predávajúci ${i + 1}` : 'Predávajúci'}\n${s.name}`), ...(bp ? ['Kupujúci 1\n' + (F('buyer_name') ?? ''), 'Kupujúci 2\n' + (F('buyer2_name') ?? '')] : ['Kupujúci'])];
   add('sign', signs.join('\n\n'));
+  if (bp) {
+    const own = F('buyer_ownership');
+    const share = F('buyer_share');
+    const ownTxt = own === 'bsm' ? 'do bezpodielového spoluvlastníctva manželov' : own === 'podiel' ? `do podielového spoluvlastníctva${share ? `, každý v podiele ${share}` : ` v podieloch ${DOTS}`}` : `do spoluvlastníctva (bezpodielového manželov / podielového) ${DOTS}`;
+    if (!own) manual.push('forma spoluvlastníctva kupujúcich');
+    else filled.push('forma spoluvlastníctva kupujúcich');
+    for (const x of b) if (x.t !== 'sign') x.text = buyersPlural(x.text, ownTxt);
+  }
   return { blocks: b, filled, manual: [...new Set(manual.filter((m) => !filled.includes(m)))] };
+}
+
+/** Text kúpnej zmluvy pre dvoch kupujúcich: slovesá, zámená a pády v množnom čísle. Poradie náhrad je dôležité. */
+export function buyersPlural(t: string, ownTxt: string): string {
+  return t
+    .replace(/kupujúcemu do výlučného vlastníctva/g, `kupujúcim ${ownTxt}`)
+    .replace(/kupujúci predmet kúpy( v tomto rozsahu)? od ([^ ]+) kupuje a zaväzuje sa zaplatiť/g, 'kupujúci predmet kúpy$1 od $2 kupujú a zaväzujú sa zaplatiť')
+    .replace(/^3\. Kupujúci vyhlasuje, že sa s predmetom kúpy oboznámil obhliadkou, pozná jeho stav a s ohľadom na stav a na kúpnu cenu ho kupuje tak, ako stojí a leží, a že voči jeho stavu nemá výhrady\./, '3. Kupujúci vyhlasujú, že sa s predmetom kúpy oboznámili obhliadkou, poznajú jeho stav a s ohľadom na stav a na kúpnu cenu ho kupujú tak, ako stojí a leží, a že voči jeho stavu nemajú výhrady.')
+    .replace(/kupujúci zaplatil ako zálohu/g, 'kupujúci zaplatili ako zálohu')
+    .replace(/zaplatí kupujúci/g, 'zaplatia kupujúci')
+    .replace(/Kupujúci zaplatí kúpnu cenu/g, 'Kupujúci zaplatia kúpnu cenu')
+    .replace(/kupujúci najneskôr do (.+?) uloží do úschovy/g, 'kupujúci najneskôr do $1 uložia do úschovy')
+    .replace(/Kupujúci sa zaväzuje najneskôr/g, 'Kupujúci sa zaväzujú najneskôr')
+    .replace(/úveru kupujúceho/g, 'úveru kupujúcich')
+    .replace(/vlastníckeho práva kupujúceho/g, 'vlastníckeho práva kupujúcich')
+    .replace(/nadobudne kupujúci vkladom/g, 'nadobudnú kupujúci vkladom')
+    .replace(/podá kupujúci v mene/g, 'podajú kupujúci v mene')
+    .replace(/nezavinil kupujúci/g, 'nezavinili kupujúci')
+    .replace(/kupujúcemu už zaplatenú/g, 'kupujúcim už zaplatenú')
+    .replace(/kupujúcemu najneskôr do/g, 'kupujúcim najneskôr do')
+    .replace(/prechádza na kupujúceho dňom jeho odovzdania/g, 'prechádza na kupujúcich dňom ich odovzdania')
+    .replace(/(predávajúci vráti|predávajúci vrátia) kupujúcemu/g, '$1 kupujúcim');
 }
 
 /** Rovnaký text ako Markdown (na kontrolu právnikom pred nasadením). */
