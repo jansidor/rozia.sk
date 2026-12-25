@@ -218,6 +218,15 @@ describe('firma, jeden kupujúci a vzťah spoluvlastníka v rezervácii', () => 
       expect(t).toContain('87654321');
     });
   }
+  it.skipIf(!existsSync(S))('trojdohoda: pri firme sa štátna príslušnosť nepíše, pri osobe ostáva', () => {
+    const f = S + 'Rezervácia nehnuteľnosti/rezervacna_trojdohoda_dom_v2.5.docx';
+    const run = (fields: Record<string, string>) => paras(fillReservationDocx(new Uint8Array(readFileSync(f)), { ...base, model: 'trojdohoda', fields } as unknown as ReservationData).bytes).filter((x) => /^Štátna príslušnosť/.test(x));
+    const person = run({ buyer_name: 'Ján Kupujúci' });
+    const firm = run({ buyer_company: 'Kupec s.r.o.', buyer_ico: '87654321' });
+    expect(person.length).toBe(firm.length);
+    expect(person.filter((x) => /Slovenská republika/.test(x)).length).toBe(firm.filter((x) => /Slovenská republika/.test(x)).length + 1);
+    expect(firm.some((x) => /–$/.test(x.trim()))).toBe(true);
+  });
   it.skipIf(!existsSync(S))('expres dohoda: vzťah spoluvlastníka sa zaškrtne', () => {
     const f = S + 'Rezervácia nehnuteľnosti/Rezervacna-dohoda-dom-express_v2.3.docx';
     const d = { ...base, model: 'express', coSellers: [seller], fields: { seller2_relation: 'exmanžel/ka' } } as unknown as ReservationData;

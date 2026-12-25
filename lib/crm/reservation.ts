@@ -67,12 +67,12 @@ export interface ReservationData {
   fields?: Record<string, string>;
 }
 
-interface PartyVals { name: string | null; birthName: string | null; birth: string | null; rc: string | null; address: string | null; marital: string | null; email: string | null; phone: string | null }
+interface PartyVals { name: string | null; birthName: string | null; birth: string | null; rc: string | null; address: string | null; marital: string | null; email: string | null; phone: string | null; company?: boolean }
 /** Firma alebo SZČO ako strana: meno = opis firmy, adresa = sídlo, údaje o osobe „–“. Vráti null, ak strana nie je firma. */
 const companyVals = (F: (k: string) => string | null, k: string, who?: { email: string | null; phone: string | null }): PartyVals | null => {
   const line = companyLine(F, k);
   if (!line) return null;
-  return { name: line, birthName: '–', birth: '–', rc: '–', address: F(`${k}_seat`), marital: '–', email: F(`${k}_email`) ?? who?.email ?? null, phone: F(`${k}_phone`) ?? who?.phone ?? null };
+  return { name: line, birthName: '–', birth: '–', rc: '–', address: F(`${k}_seat`), marital: '–', company: true, email: F(`${k}_email`) ?? who?.email ?? null, phone: F(`${k}_phone`) ?? who?.phone ?? null };
 };
 const sellerVals = (who: Party, i: number, F: (k: string) => string | null): PartyVals => companyVals(F, `seller${i + 1}`, who) ?? ({
   name: who.name, birthName: who.birthName ?? null, birth: who.birthDate ?? null, rc: F(`seller${i + 1}_rc`), address: who.address, marital: F(`seller${i + 1}_marital`), email: who.email, phone: who.phone,
@@ -179,6 +179,19 @@ function fillLabelTable(tbl: string, resolve: (lbl: string) => string | null | u
 // ───────── odseky ─────────
 
 /** Za popis (napr. „Predávajúci:“) vloží hodnotu, priamo do textu, v ktorom popis stojí. Ak popis v odseku nie je, odsek ostane. */
+/** Pri firme sa predvyplnená hodnota za štítkom (napr. „Slovenská republika“) nahradí pomlčkou; šablóna sa nemení. */
+export function dashAfterLabel(pXml: string, labelRe: RegExp): string {
+  let seen = false;
+  return pXml.replace(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g, (whole, raw: string) => {
+    if (seen) return '<w:t></w:t>';
+    const text = decode(raw);
+    const m = text.match(labelRe);
+    if (!m) return whole;
+    seen = true;
+    return `<w:t xml:space="preserve">${encode(`${text.slice(0, m.index! + m[0].length)} –`)}</w:t>`;
+  });
+}
+
 export function appendAfterLabel(pXml: string, labelRe: RegExp, value: string): { xml: string; done: boolean } {
   let done = false;
   const xml = pXml.replace(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g, (whole, raw: string) => {
@@ -612,6 +625,7 @@ function applyTrojdohodaParty(xml: string, d: ReservationData, filled: string[])
     else if (/^Dátum narodenia:/.test(text)) { put(/^Dátum narodenia:/, who.birth, 'dátum narodenia'); put(/Rodné číslo:/, who.rc, 'rodné číslo'); }
     else if (/^Trvalý pobyt:/.test(text)) put(/^Trvalý pobyt:/, who.address, 'adresa');
     else if (/^Rodinný stav:/.test(text)) put(/^Rodinný stav:/, who.marital, 'rodinný stav');
+    else if (/^Štátna príslušnosť:/.test(text)) { if (who.company) { cur = dashAfterLabel(cur, /^Štátna príslušnosť:/); if (log) filled.push('štátna príslušnosť (firma)'); } }
     else if (/^E-mail:/.test(text)) put(/^E-mail:/, [who.email, who.phone && `tel. ${who.phone}`].filter(Boolean).join(', '), 'kontakt');
     return cur;
   };

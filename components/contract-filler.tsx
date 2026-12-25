@@ -162,6 +162,8 @@ export function ContractFiller({ id, doc, rows, sellers, today, voiceTitle, auto
 
   const missingIn = (g: string) => shown.filter((r) => r.def.group === g && !(val[r.def.key] ?? '').trim() && !r.def.sensitive).length;
   const groups = [...new Set(shown.map((r) => r.def.group))].sort((a, b) => Number(missingIn(b) > 0) - Number(missingIn(a) > 0));
+  const plain = groups.filter((g) => !g.startsWith(PROP_GROUP) && !g.includes('firma alebo SZČO') && !g.includes('Druh'));
+  const firstOpen = plain.find((g) => missingIn(g) > 0);
   return (
     <div className="mt-3 space-y-4">
       <VoiceCapture
@@ -239,9 +241,11 @@ export function ContractFiller({ id, doc, rows, sellers, today, voiceTitle, auto
         {groups.map((g) => {
           const isProp = g.startsWith(PROP_GROUP);
           const gap = isProp ? rows.filter((r) => r.def.group === g && (r.cands.length !== 1)).length : 0;
+          const wrap = !isProp && !g.includes('firma alebo SZČO');
+          const gConflict = wrap && shown.some((r) => r.def.group === g && conflictOf(r.def.key));
           const fs = (
-          <fieldset key={g} className={isProp ? 'mt-3 rounded-xl border border-subtle p-3 sm:p-4' : 'rounded-xl border border-subtle p-3 sm:p-4'}>
-            <legend className="px-1 text-lg font-semibold">{g}{missingIn(g) > 0 ? <span className="ml-2 text-base font-normal text-muted">({missingIn(g)} {udaje(missingIn(g))} chýba)</span> : null}</legend>
+          <fieldset key={g} className={isProp ? 'mt-3 rounded-xl border border-subtle p-3 sm:p-4' : wrap ? 'mt-2' : 'rounded-xl border border-subtle p-3 sm:p-4'}>
+            <legend className={wrap ? 'sr-only' : 'px-1 text-lg font-semibold'}>{g}{missingIn(g) > 0 ? <span className="ml-2 text-base font-normal text-muted">({missingIn(g)} {udaje(missingIn(g))} chýba)</span> : null}</legend>
             <div className="grid gap-4 sm:grid-cols-2">
               {shown.filter((r) => r.def.group === g).map(({ def }) => {
                 const k = def.key; const fid = `${uid}-${k}`; const conflict = conflictOf(k); const empty = !(val[k] ?? '').trim();
@@ -297,7 +301,7 @@ export function ContractFiller({ id, doc, rows, sellers, today, voiceTitle, auto
                         : empty ? <span className={`${badge} bg-white text-muted ring-subtle`}>Chýba, ostane bodkované</span>
                           : s ? <span className={`${badge} ${s === 'hlas' ? 'bg-info-bg' : 'bg-green-50'} text-green-950 ring-subtle`}>{SOURCE_LABEL[s][0]!.toUpperCase() + SOURCE_LABEL[s].slice(1)}</span> : null}
                       {def.kind === 'date' && !empty && skDate(val[k]) ? <span className="ml-2 text-muted">{skDate(val[k])}</span> : null}
-                      {def.hint && <span className="ml-2 text-muted">{def.hint}</span>}
+                      {def.hint && <span className="ml-2 hidden text-muted sm:inline">{def.hint}</span>}
                       {k === 'encumbrances' && cands[k]?.[0]?.value === 'žiadne' && s === 'lv' ? <span className="ml-2 text-muted">V časti C sme nič nenašli. Overte na aktuálnom LV.</span> : null}
                     </p>
                   </div>
@@ -318,11 +322,23 @@ export function ContractFiller({ id, doc, rows, sellers, today, voiceTitle, auto
               <p className="mt-1 text-base text-muted">Vyplňte len ak je stranou firma alebo SZČO. Obchodné meno nahradí meno osoby v dokumente.</p>
               {fs}
             </details>
-          ) : fs;
+          ) : (
+            <details key={g} open={gConflict || g === firstOpen} className="rounded-xl border border-subtle p-3">
+              <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-3 text-lg font-semibold">
+                {g}
+                {gConflict ? <span className={`${badge} bg-warning-bg text-green-950 ring-warning`}>Treba vybrať</span>
+                  : missingIn(g) > 0 ? <span className="text-base font-normal text-muted">{missingIn(g)} {udaje(missingIn(g))} chýba</span>
+                    : <span className="text-base font-normal text-muted">vyplnené</span>}
+              </summary>
+              {fs}
+            </details>
+          );
         })}
-        <p className="text-muted">Rodné čísla a doklady totožnosti sa len vložia do Wordu. Rozia ich neukladá ani nezapisuje do logov, po stiahnutí zmiznú. Ostatné zadané údaje (kupujúci, nájomca, záloha a pod.) sa po stiahnutí uložia k náboru, aby sa ponúkli v ďalších dokumentoch; zmažú sa pri anonymizácii náboru. Dátumy: {today.split('-').reverse().join('. ')} je dnes.</p>
+        <p className="text-base text-muted">Rodné čísla a doklady sa len vložia do Wordu a neukladajú sa. Ostatné údaje sa po stiahnutí uložia k náboru pre ďalšie dokumenty a zmažú sa pri anonymizácii.</p>
+        <div className="sticky bottom-0 z-10 -mx-1 bg-white/95 px-1 py-2">
         <button type="submit" disabled={conflicts.length > 0} className={submit}><FileDown aria-hidden className="size-5" /> Stiahnuť Word</button>
         {conflicts.length > 0 && <p role="status" className="text-base">Najprv vyberte správnu hodnotu pri označených poliach, Rozia nehádže.</p>}
+        </div>
       </form>
     </div>
   );
