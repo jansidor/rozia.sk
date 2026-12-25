@@ -710,8 +710,9 @@ export function fillHandoverXml(xmlIn: string, d: HandoverData): FillResult {
     ? [people.map((x) => x.name).join(people.length > 2 ? ', ' : ' a '), d.seller.address].filter(Boolean).join(', ')
     : people.map((x) => [x.name, x.address].filter(Boolean).join(', ')).join('; ');
   const HF = (k: string) => (d.fields?.[k] ?? '').trim() || null;
-  const sellersText = companyLine(HF, 'seller1') ? [companyLine(HF, 'seller1'), HF('seller1_seat')].filter(Boolean).join(', ') : sellers;
-  const buyerText = companyLine(HF, 'buyer') ? [companyLine(HF, 'buyer'), HF('buyer_seat')].filter(Boolean).join(', ') : [HF('buyer_name'), HF('buyer_address')].filter(Boolean).join(', ') || null;
+  const sellersText = companyLine(HF, 'seller1') ? companyLine(HF, 'seller1') : sellers;
+  const oneBuyer = (k: string, name: string, addr: string) => (companyLine(HF, k) ? companyLine(HF, k) : [HF(name), HF(addr)].filter(Boolean).join(', ') || null);
+  const buyerText = [oneBuyer('buyer', 'buyer_name', 'buyer_address'), oneBuyer('buyer2', 'buyer2_name', 'buyer2_address')].filter(Boolean).join(' a ') || null;
   const tabled = xml.replace(/<w:tbl>[\s\S]*?<\/w:tbl>/g, (tbl) => fillLabelTable(tbl, (l) => (
     l === 'elektrina' ? HF('meter_electricity') : l === 'plyn' ? HF('meter_gas') : l === 'voda – studená' ? HF('meter_water_cold') : l === 'voda – teplá' ? HF('meter_water_hot')
       : l === 'od bytu' || l === 'od domu' ? HF('keys_main') : l === 'od brány' ? HF('keys_gate') : l === 'od pivnice' ? HF('keys_cellar') : l === 'od schránky' ? HF('keys_mailbox') : null), filled));
