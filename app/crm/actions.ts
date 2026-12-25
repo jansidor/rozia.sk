@@ -171,6 +171,7 @@ export async function addFinancingNote(data: FormData): Promise<void> {
 const GENERIC = friendlyError('');
 const NOT_FOUND = 'Záznam sa nenašiel alebo naň nemáte oprávnenie.';
 /** Stránka náboru; `tab` je záložka (komunikacia, dokumentacia, strany…), bez nej Obchodný prípad. */
+const UNOWNED_PAGE = '/crm/nabory/bez-majitela/';
 const mandatePage = (id: string, tab?: string) => `/crm/nabory/${id}/${tab ? `?zalozka=${tab}` : ''}`;
 const valuationPage = (id: string) => `/crm/ocenenia/${id}/`;
 
@@ -1242,12 +1243,14 @@ export async function setMandateClient(data: FormData): Promise<void> {
   const id = text(data, 'id');
   const client = text(data, 'client');
   if (!UUID.test(id) || !UUID.test(client)) redirect(back('/crm/nabory/', { chyba: GENERIC }));
-  const page = mandatePage(id, 'strany');
+  // Zo zoznamu „bez majiteľa“ sa maklér vracia späť na zoznam, aby mohol doplniť ďalšiu.
+  const page = text(data, 'spat') === 'bez-majitela' ? UNOWNED_PAGE : mandatePage(id, 'strany');
   await requireStaff('broker', 'admin');
   const supa = await crmClient();
   const { error } = await supa.rpc('set_mandate_client', { p_mandate: id, p_client: client });
   if (error) redirect(back(page, { chyba: friendlyError(error.message) }));
   revalidatePath(page);
+  revalidatePath('/crm/');
   redirect(back(page, { ok: 'Majiteľ náboru je zmenený.' }));
 }
 
@@ -1343,7 +1346,8 @@ export async function importClients(rows: unknown): Promise<ClientImportDone> {
 export async function createClient(data: FormData): Promise<void> {
   const { supa } = await requireStaff('broker', 'admin');
   const row = [{ full_name: text(data, 'full_name'), phone: text(data, 'phone'), email: text(data, 'email'), address: text(data, 'address') }];
-  const fail = (m: string) => redirect(back('/crm/klienti/novy/', { chyba: m }));
+  const nabor = UUID.test(text(data, 'nabor')) ? text(data, 'nabor') : '';
+  const fail = (m: string) => redirect(back('/crm/klienti/novy/', nabor ? { chyba: m, nabor } : { chyba: m }));
   if (!row[0]!.full_name.trim()) fail('Zadajte meno klienta.');
   if (!row[0]!.phone.trim() && !row[0]!.email.trim()) fail('Zadajte telefón alebo e-mail klienta.');
   const { data: res, error } = await supa.rpc('import_clients', { p_rows: sanitizeImportRows(row) });
@@ -1355,6 +1359,13 @@ export async function createClient(data: FormData): Promise<void> {
   const found = Array.isArray(prev) ? (prev as { status: string; client_id: string | null }[])[0] : undefined;
   if (prevError || !found?.client_id) fail('Klient je uložený, vyberte ho v zozname klientov.');
   revalidatePath(CLIENTS);
+  if (nabor) {
+    // Nový klient rovno ako majiteľ náboru zo zoznamu „bez majiteľa“.
+    const { error: setError } = await supa.rpc('set_mandate_client', { p_mandate: nabor, p_client: found!.client_id! });
+    revalidatePath(UNOWNED_PAGE);
+    revalidatePath('/crm/');
+    redirect(back(UNOWNED_PAGE, setError ? { chyba: 'Klient je uložený, vyberte ho v zozname pri nehnuteľnosti. ' + friendlyError(setError.message) } : { ok: 'Klient je založený a nastavený ako majiteľ.' }));
+  }
   redirect(back('/crm/dopyty/novy/', { klient: found!.client_id! }));
 }
 
