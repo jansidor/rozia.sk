@@ -4,6 +4,7 @@
  * Text je NÁVRH, kým ho neschváli právnik. Funkcia je čistá (bez siete a databázy), aby sa dala testovať.
  */
 
+import { companyLine } from './party-company';
 import { formatNumber, type ContractBroker } from './contract';
 import { describeProperty, eurWordsSk, facts, type Party, type PropertyKind } from './reservation';
 import { locativeSk, signPlaceSk } from './sk-locative';
@@ -74,16 +75,26 @@ export function leaseBlocks(d: LeaseData): PurchaseResult {
 
   add('h', 'Článok I – Zmluvné strany');
   ll.forEach((s, i) => {
+    const lco = companyLine(F, `seller${i + 1}`, v);
+    if (lco) { add('p', `${pl ? `Prenajímateľ ${i + 1}` : 'Prenajímateľ'}: ${lco}${s.email ? `, e-mail: ${s.email}` : ''}${s.phone ? `, tel. č.: ${s.phone}` : ''}`); return; }
     add('p', `${pl ? `Prenajímateľ ${i + 1}` : 'Prenajímateľ'}: ${v('meno prenajímateľa', s.name)}${s.birthName ? `, rodený/á ${s.birthName}` : ''}, dátum narodenia: ${v('dátum narodenia prenajímateľa', s.birthDate, SHORT)}, rodné číslo: ${rcOf(`seller${i + 1}_rc`)}, trvalý pobyt: ${v('adresa prenajímateľa', s.address)}${s.email ? `, e-mail: ${s.email}` : ''}${s.phone ? `, tel. č.: ${s.phone}` : ''}`);
   });
   if (ll.slice(1).some((x) => nameOrderUnsure(x.name))) manual.push('poradie mena spoluvlastníka (viac než dve slová)');
   if (rcMissing.v) manual.push('rodné čísla');
   add('p', pl ? '(ďalej spoločne len „prenajímatelia“)' : '(ďalej len „prenajímateľ“)');
-  const noTenant = !F('tenant_name');
-  add('p', `Nájomca: meno a priezvisko: ${v('nájomca: meno', F('tenant_name'))}, dátum narodenia: ${v('nájomca: dátum narodenia', F('tenant_birth'), SHORT)}, rodné číslo: ${rcOf('tenant_rc')}, štátna príslušnosť: ${v('nájomca: štátna príslušnosť', F('tenant_citizenship'), SHORT)}, druh a číslo dokladu totožnosti: ${v('nájomca: doklad totožnosti', F('tenant_doc'))}, trvalý pobyt: ${v('nájomca: adresa', F('tenant_address'))}, e-mail: ${v('nájomca: e-mail', F('tenant_email'))}, tel. č.: ${v('nájomca: telefón', F('tenant_phone'), SHORT)}`);
+  const noTenant = !F('tenant_name') && !F('tenant_company');
+  /** Dvaja nájomcovia (manželia, spolubývajúci): druhý má vlastné polia tenant2_*. */
+  const tp = !!(F('tenant2_name') || F('tenant2_company'));
+  const tenantLine = (k: string, head: string): string => {
+    const co = companyLine(F, k, v);
+    if (co) return `${head}: ${co}${F(`${k}_email`) ? `, e-mail: ${F(`${k}_email`)}` : ''}${F(`${k}_phone`) ? `, tel. č.: ${F(`${k}_phone`)}` : ''}`;
+    return `${head}: meno a priezvisko: ${v('nájomca: meno', F(`${k}_name`))}, dátum narodenia: ${v('nájomca: dátum narodenia', F(`${k}_birth`), SHORT)}, rodné číslo: ${rcOf(`${k}_rc`)}, štátna príslušnosť: ${v('nájomca: štátna príslušnosť', F(`${k}_citizenship`), SHORT)}, druh a číslo dokladu totožnosti: ${v('nájomca: doklad totožnosti', F(`${k}_doc`))}, trvalý pobyt: ${v('nájomca: adresa', F(`${k}_address`))}, e-mail: ${v('nájomca: e-mail', F(`${k}_email`))}, tel. č.: ${v('nájomca: telefón', F(`${k}_phone`), SHORT)}`;
+  };
+  add('p', tenantLine('tenant', tp ? 'Nájomca 1' : 'Nájomca'));
+  if (tp) add('p', tenantLine('tenant2', 'Nájomca 2'));
   if (noTenant) manual.push('nájomca (všetky údaje)');
   if (rcMissing.v && !manual.includes('rodné čísla')) manual.push('rodné čísla');
-  add('p', '(ďalej len „nájomca“; prenajímateľ a nájomca ďalej spoločne aj ako „zmluvné strany“)');
+  add('p', tp ? '(ďalej spoločne len „nájomca“; prenajímateľ a nájomca ďalej spoločne aj ako „zmluvné strany“)' : '(ďalej len „nájomca“; prenajímateľ a nájomca ďalej spoločne aj ako „zmluvné strany“)');
 
   add('h', 'Článok II – Predmet nájmu');
   const lvNo = v('číslo LV', lvNoFor(d.lv, d.kind) ?? f.lvNo, SHORT);
@@ -159,7 +170,25 @@ export function leaseBlocks(d: LeaseData): PurchaseResult {
 
   const loc = signPlaceSk(d.signPlace, [f.muni, d.broker?.city]) ?? locativeSk(f.muni);
   add('p', `V ${v('miesto podpisu', loc, SHORT)} dňa ${v('dátum podpisu', d.signDate, SHORT)}`);
-  add('sign', [...ll.map((x, i) => `${pl ? `Prenajímateľ ${i + 1}` : 'Prenajímateľ'}\n${x.name}`), 'Nájomca'].join('\n\n'));
+  add('sign', [...ll.map((x, i) => `${pl ? `Prenajímateľ ${i + 1}` : 'Prenajímateľ'}\n${F(`seller${i + 1}_company`) ?? x.name}`), ...(tp ? ['Nájomca 1\n' + (F('tenant_company') ?? F('tenant_name') ?? ''), 'Nájomca 2\n' + (F('tenant2_company') ?? F('tenant2_name') ?? '')] : ['Nájomca'])].join('\n\n'));
 
+  if (tp) for (const x of b) if (x.t !== 'sign' && !/^Nájomca [12]:/.test(x.text)) x.text = tenantsPlural(x.text);
   return { blocks: b, filled, manual: [...new Set(manual.filter((m) => !filled.includes(m)))] };
+}
+
+/** Text nájomnej zmluvy pre dvoch nájomcov: slovesá a pády v množnom čísle. */
+export function tenantsPlural(t: string): string {
+  return t
+    .replace(/nájomcovi predmet nájmu do užívania na účel bývania nájomcu a osôb žijúcich s ním v spoločnej domácnosti a nájomca sa zaväzuje platiť/, 'nájomcom predmet nájmu do užívania na účel bývania nájomcov a osôb žijúcich s nimi v spoločnej domácnosti a nájomcovia sa zaväzujú platiť')
+    .replace(/Ak nájomca po uplynutí dohodnutej doby užíva predmet nájmu/, 'Ak nájomcovia po uplynutí dohodnutej doby užívajú predmet nájmu')
+    .replace(/Okrem nájomného nájomca platí/, 'Okrem nájomného nájomcovia platia')
+    .replace(/je nájomca povinný platiť vopred/, 'sú nájomcovia povinní platiť vopred')
+    .replace(/Ak je nájomca v omeškaní s platením nájomného alebo úhrad za služby, je povinný zaplatiť/, 'Ak sú nájomcovia v omeškaní s platením nájomného alebo úhrad za služby, sú povinní zaplatiť')
+    .replace(/Nájomca zloží /, 'Nájomcovia zložia ')
+    .replace(/odovzdá nájomcovi predmet nájmu/, 'odovzdá nájomcom predmet nájmu').replace(/odovzdajú nájomcovi predmet nájmu/, 'odovzdajú nájomcom predmet nájmu')
+    .replace(/Nájomca je povinný užívať predmet nájmu riadne, chrániť ho pred poškodením a dodržiavať domový poriadok\. Drobné opravy a bežnú údržbu spojenú s užívaním hradí nájomca,/, 'Nájomcovia sú povinní užívať predmet nájmu riadne, chrániť ho pred poškodením a dodržiavať domový poriadok. Drobné opravy a bežnú údržbu spojenú s užívaním hradia nájomcovia,')
+    .replace(/Nájomca nesmie predmet/, 'Nájomcovia nesmú predmet')
+    .replace(/Nájomca umožní /, 'Nájomcovia umožnia ')
+    .replace(/môže nájomca chovať/, 'môžu nájomcovia chovať')
+    .replace(/nájomca vypratá predmet nájmu/, 'nájomcovia vypratajú predmet nájmu');
 }

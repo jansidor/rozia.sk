@@ -65,6 +65,18 @@ const m = (key: string, label: string, group: string, o: Partial<FieldDef> = {})
 const n = (key: string, label: string, group: string, o: Partial<FieldDef> = {}): FieldDef => ({ key, label, kind: 'int', group, ...o });
 const c = (key: string, label: string, group: string, options: { v: string; l: string }[], o: Partial<FieldDef> = {}): FieldDef => ({ key, label, kind: 'choice', group, options, ...o });
 
+/** Firma alebo SZČO ako strana (prázdne obchodné meno = fyzická osoba, polia osoby platia). */
+const COMPANY = (prefix: string, who: string): FieldDef[] => {
+  const g = `${who} – firma alebo SZČO`;
+  return [
+    t(`${prefix}_company`, 'Obchodné meno', g, { voice: true, hint: 'Vyplňte len ak je stranou firma alebo SZČO. Údaje o osobe (dátum narodenia, rodné číslo…) sa potom nepoužijú.' }),
+    t(`${prefix}_ico`, 'IČO', g, { voice: true }),
+    t(`${prefix}_seat`, 'Sídlo / miesto podnikania', g, { voice: true }),
+    t(`${prefix}_register`, 'Zápis v registri', g, { voice: true, placeholder: 'Obchodný register OS Žilina, oddiel Sro, vložka 123/L alebo Živnostenský register' }),
+    t(`${prefix}_rep`, 'Zastúpená (meno a funkcia)', g, { voice: true, hint: 'Pri SZČO prázdne.' }),
+  ];
+};
+
 /** Druhý kupujúci (manžel/ka alebo spoluvlastník): všetko voliteľné, prázdne meno = jediný kupujúci. */
 const BUYER2 = (g: string): FieldDef[] => [
   c('buyer_ownership', 'Forma nadobudnutia (len pri dvoch kupujúcich)', g, [{ v: 'bsm', l: 'Bezpodielové spoluvlastníctvo manželov' }, { v: 'podiel', l: 'Podielové spoluvlastníctvo' }], { voice: true }),
@@ -77,6 +89,8 @@ const BUYER2 = (g: string): FieldDef[] => [
   t('buyer2_address', 'Druhý kupujúci: trvalý pobyt', g, { voice: true }),
   t('buyer2_email', 'Druhý kupujúci: e-mail', g, { voice: true }),
   t('buyer2_phone', 'Druhý kupujúci: telefón', g, { voice: true }),
+  ...COMPANY('buyer', 'Kupujúci'),
+  ...COMPANY('buyer2', 'Druhý kupujúci'),
 ];
 
 const SIGN = (g = 'Podpis'): FieldDef[] => [
@@ -93,6 +107,7 @@ const sellerFields = (count: number, names: string[], lease: boolean, word?: str
       t(`seller${i + 1}_citizenship`, 'Štátna príslušnosť', who, { voice: true, placeholder: 'slovenská' }),
       ...(word ? [t(`seller${i + 1}_doc`, 'Druh a číslo dokladu totožnosti', who, { sensitive: true, hint: 'Len do Wordu, Rozia ho neukladá.' })] : []),
       ...(lease ? [] : [t(`seller${i + 1}_marital`, 'Rodinný stav', who, { voice: true, placeholder: 'ženatý / vydatá / slobodný…' })]),
+      ...COMPANY(`seller${i + 1}`, who),
     ];
   }).flat();
 
@@ -109,6 +124,7 @@ function baseFieldsFor(doc: DocKey, o: FieldOpts): FieldDef[] {
   switch (doc) {
     case 'zmluva': return [
       ...SIGN(),
+      ...COMPANY('seller1', 'Klient'),
       c('kind', 'Druh zmluvy', 'Zmluva', [{ v: 'exkluzivna', l: 'Exkluzívna (výhradná)' }, { v: 'neexkluzivna', l: 'Neexkluzívna' }], { voice: true }),
       c('place', 'Kde sa podpisuje', 'Zmluva', [{ v: 'mimo-priestorov', l: 'Mimo kancelárie (u klienta)' }, { v: 'v-priestoroch', l: 'V kancelárii' }], { voice: true }),
       m('price', o.transaction === 'prenajom' ? 'Požadované nájomné (EUR)' : 'Požadovaná cena (EUR)', 'Zmluva', { voice: true }),
@@ -143,6 +159,7 @@ function baseFieldsFor(doc: DocKey, o: FieldOpts): FieldDef[] {
       t('buyer_email', 'E-mail', 'Budúci kupujúci', { voice: true }),
       t('buyer_phone', 'Telefón', 'Budúci kupujúci', { voice: true }),
       t('buyer_share', 'Podiel kupujúceho', 'Budúci kupujúci', { voice: true, placeholder: '1/1 alebo 1/2', hint: 'Jediný kupujúci: 1/1. Viac kupujúcich s rovnakým podielom: napr. 1/2. Prázdne = vo Worde ostane voľba.' }),
+      c('seller2_relation', 'Vzťah druhého predávajúceho (expres dohoda)', 'Budúci predávajúci', [{ v: 'manžel/ka', l: 'Manžel/ka' }, { v: 'exmanžel/ka', l: 'Exmanžel/ka' }, { v: 'spoluvlastník', l: 'Spoluvlastník' }], { voice: true, when: { key: 'model', in: ['express'] } }),
       t('buyer2_name', 'Druhý kupujúci: meno a priezvisko', 'Budúci kupujúci', { voice: true, hint: 'Vyplňte len ak kupujú dvaja (napr. manželia).' }),
       t('buyer2_birth_name', 'Druhý kupujúci: rodné priezvisko', 'Budúci kupujúci', { voice: true }),
       d('buyer2_birth', 'Druhý kupujúci: dátum narodenia', 'Budúci kupujúci', { voice: true }),
@@ -151,9 +168,13 @@ function baseFieldsFor(doc: DocKey, o: FieldOpts): FieldDef[] {
       t('buyer2_marital', 'Druhý kupujúci: rodinný stav', 'Budúci kupujúci', { voice: true }),
       t('buyer2_email', 'Druhý kupujúci: e-mail', 'Budúci kupujúci', { voice: true }),
       t('buyer2_phone', 'Druhý kupujúci: telefón', 'Budúci kupujúci', { voice: true }),
+      ...COMPANY('buyer', 'Budúci kupujúci'),
+      ...COMPANY('buyer2', 'Druhý budúci kupujúci'),
     ];
     case 'protokol': return [
       ...SIGN(),
+      ...COMPANY('seller1', 'Predávajúci'),
+      ...COMPANY('buyer', 'Kupujúci'),
       t('buyer_name', 'Kupujúci (meno a priezvisko)', 'Preberanie', { voice: true }),
       t('buyer_address', 'Adresa kupujúceho', 'Preberanie', { voice: true }),
       t('meter_electricity', 'Elektrina: stav merača', 'Stavy meračov', { voice: true }),
@@ -177,7 +198,7 @@ function baseFieldsFor(doc: DocKey, o: FieldOpts): FieldDef[] {
     case 'kupna': return [
       ...SIGN(),
       m('price', 'Kúpna cena (EUR)', 'Cena a úhrada', { voice: true }),
-      ...(o.kind === 'byt' ? [t('floor', 'Poschodie bytu', 'Cena a úhrada', { hint: 'Ak sa LV a pracovný list líšia, vyberte správne.' })] : []),
+      ...(o.kind === 'byt' ? [t('floor', 'Poschodie bytu', 'Cena a úhrada', { hint: 'Ak sa LV a pracovný list líšia, vyberte správne.' }), t('flat_desc', 'Opis bytu a príslušenstvo (izby, kúpeľňa, pivnica…)', 'Cena a úhrada', { voice: true, max: 400, hint: 'Z pracovného listu je počet izieb a doplnky. Kúpeľňu, pivnicu a podobne doplňte alebo nadiktujte.' })] : []),
       { key: 'area', label: 'Výmera (m²)', kind: 'number', group: 'Cena a úhrada', hint: 'Do zmluvy ide výmera z LV, ak ju LV obsahuje.' },
       m('deposit', 'Záloha zaplatená podľa rezervačnej dohody (EUR)', 'Cena a úhrada', { voice: true }),
       d('reservation_date', 'Dátum rezervačnej dohody', 'Cena a úhrada', { voice: true }),
@@ -233,6 +254,16 @@ function baseFieldsFor(doc: DocKey, o: FieldOpts): FieldDef[] {
       t('tenant_address', 'Trvalý pobyt', 'Nájomca', { voice: true }),
       t('tenant_email', 'E-mail', 'Nájomca', { voice: true }),
       t('tenant_phone', 'Telefón', 'Nájomca', { voice: true }),
+      ...COMPANY('tenant', 'Nájomca'),
+      t('tenant2_name', 'Druhý nájomca: meno a priezvisko', 'Druhý nájomca', { voice: true, hint: 'Vyplňte len ak si byt prenajímajú dvaja (napr. manželia).' }),
+      d('tenant2_birth', 'Druhý nájomca: dátum narodenia', 'Druhý nájomca', { voice: true }),
+      t('tenant2_rc', 'Druhý nájomca: rodné číslo', 'Druhý nájomca', { sensitive: true, hint: 'Len do Wordu, Rozia ho neukladá.' }),
+      t('tenant2_citizenship', 'Druhý nájomca: štátna príslušnosť', 'Druhý nájomca', { voice: true }),
+      t('tenant2_doc', 'Druhý nájomca: druh a číslo dokladu totožnosti', 'Druhý nájomca', { sensitive: true, hint: 'Len do Wordu, Rozia ho neukladá.' }),
+      t('tenant2_address', 'Druhý nájomca: trvalý pobyt', 'Druhý nájomca', { voice: true }),
+      t('tenant2_email', 'Druhý nájomca: e-mail', 'Druhý nájomca', { voice: true }),
+      t('tenant2_phone', 'Druhý nájomca: telefón', 'Druhý nájomca', { voice: true }),
+      ...COMPANY('tenant2', 'Druhý nájomca'),
     ];
     case 'plnomocenstvo-energie': return [
       ...SIGN(),
@@ -354,6 +385,7 @@ export function collectCands(ctx: FieldCtx): Record<string, Cand[]> {
     put('kind', 'exkluzivna', 'predvolene');
     put('place', 'mimo-priestorov', 'predvolene');
   }
+  if (ctx.doc === 'kupna') put('flat_desc', ctx.flatDesc, 'pracovny-list');
   if (ctx.doc === 'rezervacia') {
     put('area', num(ctx.areaMandate), 'nabor');
     put('area', num(ctx.areaWorksheet), 'pracovny-list');

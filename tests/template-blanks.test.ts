@@ -201,3 +201,27 @@ describe('dvaja kupujúci a čísla meračov', () => {
     expect(t).toContain('dvojtarif');
   });
 });
+
+describe('firma, jeden kupujúci a vzťah spoluvlastníka v rezervácii', () => {
+  const base = { kind: 'dom', broker: BROKER, seller, lv: LV, mandate: empty, price: 1, deposit: 1, deadline: '1. 1. 2027', signPlace: 'Ružomberku', signDate: '1. 1. 2027' };
+  for (const file of ['rezervacna_trojdohoda_dom_v2.5.docx', 'Rezervacna-dohoda-dom-express_v2.3.docx']) {
+    const model = file.startsWith('Rez') ? 'express' : 'trojdohoda';
+    it.skipIf(!existsSync(S))(`${file}: jeden kupujúci = do svojho vlastníctva`, () => {
+      const d = { ...base, model, fields: { buyer_name: 'Ján Kupujúci' } } as unknown as ReservationData;
+      const t = paras(fillReservationDocx(new Uint8Array(readFileSync(S + 'Rezervácia nehnuteľnosti/' + file)), d).bytes).join('\n');
+      expect(t).not.toMatch(/do svojho vlastníctva[ \u00a0]*\/[ \u00a0]*podielového/);
+    });
+    it.skipIf(!existsSync(S))(`${file}: firma ako kupujúci`, () => {
+      const d = { ...base, model, fields: { buyer_company: 'Kupec s.r.o.', buyer_ico: '87654321', buyer_seat: 'Dlhá 2, Žilina' } } as unknown as ReservationData;
+      const t = paras(fillReservationDocx(new Uint8Array(readFileSync(S + 'Rezervácia nehnuteľnosti/' + file)), d).bytes).join('\n');
+      expect(t).toContain('Kupec s.r.o.');
+      expect(t).toContain('87654321');
+    });
+  }
+  it.skipIf(!existsSync(S))('expres dohoda: vzťah spoluvlastníka sa zaškrtne', () => {
+    const f = S + 'Rezervácia nehnuteľnosti/Rezervacna-dohoda-dom-express_v2.3.docx';
+    const d = { ...base, model: 'express', coSellers: [seller], fields: { seller2_relation: 'exmanžel/ka' } } as unknown as ReservationData;
+    const x = strFromU8(unzipSync(fillReservationDocx(new Uint8Array(readFileSync(f)), d).bytes)['word/document.xml']!);
+    expect(x.match(/<w:default w:val="1"\/>/g)?.length).toBe(1);
+  });
+});

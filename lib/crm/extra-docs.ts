@@ -5,6 +5,7 @@
  * Text je NÁVRH podľa šablón z knižnice, pred použitím ho má skontrolovať právnik.
  */
 
+import { companyLine } from './party-company';
 import { formatNumber, floorOf, roomsSk, type ContractBroker } from './contract';
 import { describeProperty, facts, type Party, type PropertyKind } from './reservation';
 import { locativeSk, signPlaceSk } from './sk-locative';
@@ -66,6 +67,8 @@ export function extraBlocks(d: ExtraData): PurchaseResult {
   const rcOf = (k: string): string => { const x = F(k); if (x) return x; rcMissing = true; return DOTS; };
   const party = (label: string, p: Party | null, pre: string, i = 0) => {
     const key = (n: string) => (pre === 'seller' ? `seller${i + 1}_${n}` : `${pre}_${n}`);
+    const co = p ? companyLine(F, pre === 'seller' ? `seller${i + 1}` : pre, v) : null;
+    if (co) return `${label}: ${co}`;
     const name = p ? v('meno', p.name) : v('splnomocnenec – meno', F('agent_name'));
     const birth = p ? v('dátum narodenia', p.birthDate, SHORT) : v('splnomocnenec – dátum narodenia', F('agent_birth'), SHORT);
     const addr = p ? v('adresa', p.address) : v('splnomocnenec – adresa', F('agent_address'));
