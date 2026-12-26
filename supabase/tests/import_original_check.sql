@@ -15,6 +15,13 @@ begin
     raise exception 'Nábor 302 má mať zástupného majiteľa makléra B a byť v archíve';
   end if;
   if exists (select 1 from mandates where source = 'najbyvanie-crm1' and source_id in ('303', '304')) then raise exception 'Vložil sa nábor, ktorý sa mal preskočiť'; end if;
+  select count(*) into n from legacy_deals where source = 'najbyvanie-crm1';
+  if n <> 4 then raise exception 'Obchody z originálu: čakal som 4 riadky (2. beh nič nepridá), je %', n; end if;
+  if not exists (select 1 from legacy_deals d join mandates m on m.id = d.mandate_id where d.source_id = '1' and m.source_id = '301' and d.amount = 1000 and d.kind = 'provizia' and d.closed_at = '2026-12-15' and d.sale_count = 1) then
+    raise exception 'Obchod 1 sa mal spojiť s nábor 301 a mať sumu 1000 a dátum 15. 12.';
+  end if;
+  if exists (select 1 from legacy_deals where source = 'najbyvanie-crm1' and source_id in ('4', '5')) then raise exception 'Vložil sa obchod, ktorý sa mal preskočiť (zmazaný maklér, otvorený)'; end if;
+  delete from legacy_deals where source = 'najbyvanie-crm1';
   delete from mandates where source = 'najbyvanie-crm1';
   delete from clients where source = 'najbyvanie-crm1-owner';
   delete from clients where id = '00000000-0000-0000-0000-0000000c0f09';
