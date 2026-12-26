@@ -1,8 +1,8 @@
 /** Kariérny stav makléra (career_status, 0065). Čisté funkcie, aby sa dali testovať. */
-/** deals môže byť desatinné: predaj so spoluprácou sa počíta ako 0,5 obchodu (career_status, 0067). */
+/** deals môže byť desatinné: predaj od 4 000 € hrubej odmeny je 1, od 2 000 € 0,5, menej 0 (career_status, 0088). */
 export interface CareerStatus { deals: number; level_name: string | null; level_min: number | null; next_name: string | null; next_min: number | null; level_coef?: number | null; next_coef?: number | null }
 
-/** Počet obchodov po slovensky (polovica pre spoluprácu: 1,5). */
+/** Počet obchodov po slovensky (polovičný predaj: 1,5). */
 export const dealsNum = (n: number): string => new Intl.NumberFormat('sk-SK', { maximumFractionDigits: 1 }).format(n);
 const whole = (n: number) => Number.isInteger(n);
 const dealsWord = (n: number) => (!whole(n) ? 'obchodu' : n === 1 ? 'obchod' : n >= 2 && n <= 4 ? 'obchody' : 'obchodov');
