@@ -209,12 +209,12 @@ export default async function MandateDetail({ params, searchParams }: { params: 
           <PageTitle lead={<>ID: <strong>{caseLabel(m.case_no)}</strong> · {STATUS_SK[m.status] ?? m.status} · vytvorený {dateTime(m.created_at)}</>}>{tab === 'detail' ? `Detail nehnuteľnosti: ${m.title}` : `Obchodný prípad: ${m.title}`}</PageTitle>
         </div>
       </ViewTransition>
-      <nav aria-label="Záložky nehnuteľnosti" className="-mx-4 mb-5 flex flex-wrap items-center gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
+      <nav aria-label="Záložky nehnuteľnosti" className="scroll-hint -mx-4 mb-5 flex flex-nowrap items-center gap-2 overflow-x-auto px-4 [--hint-bg:var(--color-surface)] lg:mx-0 lg:flex-wrap lg:px-0 [&_a]:shrink-0 [&_a]:whitespace-nowrap">
         {TABS.map((t) => (
           <Link key={t.value} href={t.value === 'pripad' ? `/crm/nabory/${m.id}/` : `/crm/nabory/${m.id}/?zalozka=${t.value}`} aria-current={tab === t.value ? 'page' : undefined}
             className={'inline-flex min-h-11 items-center rounded-xl px-4 font-semibold ' + (tab === t.value ? 'bg-green-950 text-white shadow-card' : 'text-green-950 hover:bg-green-50')}>{t.label}</Link>
         ))}
-        <span className="ml-auto flex flex-wrap gap-2">
+        <span className="ml-auto flex shrink-0 gap-2 lg:flex-wrap">
           <Link href={`/crm/nabory/${m.id}/?zalozka=detail`} aria-current={tab === 'detail' ? 'page' : undefined}
             className={'inline-flex min-h-11 items-center rounded-xl border-2 border-green-950 px-4 font-semibold ' + (tab === 'detail' ? 'bg-green-950 text-white' : 'hover:bg-green-50')}>Detail nehnuteľnosti</Link>
           <Link href="/crm/nabory/" transitionTypes={['nav-back']} className="inline-flex min-h-11 items-center rounded-xl border border-control bg-white px-4 font-medium hover:bg-green-50">← Späť na zoznam</Link>

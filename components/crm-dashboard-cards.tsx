@@ -133,7 +133,7 @@ export function RankingCard({ rows, tab, photos, days, baseQuery }: { rows: Rank
     <section aria-labelledby="rebricek" className={`${card} mb-6 p-5 xl:col-span-12`}>
       <h2 id="rebricek" className="text-xl font-semibold">Rebríček maklérov</h2>
       <p className="mt-1 text-muted">Za posledných {days} dní. Poradie podľa záložky: {RANKING_TABS.find((t) => t.key === tab)!.label}.</p>
-      <nav aria-label="Poradie podľa" className="-mx-1 mt-3 flex overflow-x-auto border-b border-subtle">
+      <nav aria-label="Poradie podľa" className="scroll-hint -mx-1 mt-3 flex overflow-x-auto border-b border-subtle">
         {RANKING_TABS.map((t) => (
           <Link key={t.key} href={`/crm/?${baseQuery}rebricek=${t.key}`} replace aria-current={t.key === tab ? 'true' : undefined} className={tabCls(t.key === tab)}>{t.label}</Link>
         ))}
@@ -141,7 +141,7 @@ export function RankingCard({ rows, tab, photos, days, baseQuery }: { rows: Rank
       {rows.length === 0 ? (
         <p className="mt-4 text-muted">Zatiaľ bez údajov.</p>
       ) : (
-        <div className="mt-2 overflow-x-auto">
+        <div className="scroll-hint mt-2 overflow-x-auto">
           <table className="w-full min-w-[44rem] border-collapse">
             <thead>
               <tr className="border-b border-subtle">
