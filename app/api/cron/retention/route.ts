@@ -50,6 +50,16 @@ async function purgeTempUploads(db: SupabaseClient): Promise<number> {
   }
 }
 
+/** Využitie úložiska (0095): od 70 % z 1 GB pošle adminom upozornenie. Kým migrácia nie je na produkcii, alebo pri chybe vráti null a údržba pokračuje. */
+async function checkStorage(db: SupabaseClient): Promise<number | null> {
+  try {
+    const { data, error } = await db.rpc('check_storage_usage');
+    return error || typeof data !== 'number' ? null : data;
+  } catch {
+    return null;
+  }
+}
+
 export async function GET(request: Request): Promise<Response> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -61,7 +71,7 @@ export async function GET(request: Request): Promise<Response> {
       const db = createClient(url, key, { auth: { persistSession: false } });
       const { data, error } = await db.rpc('run_retention');
       if (error) throw new Error('rpc failed');
-      return { ...((data ?? {}) as Record<string, unknown>), files_purged: await purgeFiles(db), temp_uploads_purged: await purgeTempUploads(db) };
+      return { ...((data ?? {}) as Record<string, unknown>), files_purged: await purgeFiles(db), temp_uploads_purged: await purgeTempUploads(db), storage_percent: await checkStorage(db) };
     },
   });
 }
