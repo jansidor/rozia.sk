@@ -7,6 +7,7 @@ import { BROKER_KINDS, LAWYER_KINDS, MANDATE_FILE_BUCKET, MAX_FILE_BYTES, MAX_FO
 import { cleanFileName } from '@/lib/crm/broker-invoice';
 import { parseStoredLv, parseStoredOwners } from '@/lib/crm/lv-stored';
 import { safeBack } from '@/lib/crm/legal-paths';
+import { shrinkJpeg } from '@/lib/crm/shrink-image';
 
 export const dynamic = 'force-dynamic';
 
@@ -72,6 +73,9 @@ export async function POST(request: Request): Promise<Response> {
     path = mandateFilePath(mandate, crypto.randomUUID(), type.ext);
     fileName = file.name;
   }
+
+  // Fotka dokladu z mobilu sa pred uložením zmenší (šetrí úložisko); súbor, ktorý už leží na konečnej ceste (bez šifrovania), sa nemení.
+  if (type.ext === 'jpg' && path !== stored) bytes = await shrinkJpeg(bytes);
 
   let meta: SealMeta | null = null;
   try {
