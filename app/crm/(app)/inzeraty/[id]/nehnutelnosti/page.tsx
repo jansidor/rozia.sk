@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { BackLink } from '@/components/back-link';
 import Link from '@/components/crm-link';
 import { notFound } from 'next/navigation';
 import { requireStaff } from '@/lib/crm/session';
@@ -44,7 +45,7 @@ export default async function NehnutelnostiAd({ params, searchParams }: { params
 
   return (
     <div>
-      <p className="mb-2"><Link href={`/crm/inzeraty/${ad.id}/`} className="text-green-700 underline">← Inzerát</Link></p>
+      <BackLink href={`/crm/inzeraty/${ad.id}/`}>Inzerát</BackLink>
       <PageTitle lead={<>{ad.title} · {adPrice(ad)}</>}>Údaje pre Nehnutelnosti.sk</PageTitle>
       <Flash ok={ok} error={chyba} />
       <section aria-labelledby="stav-portalu" className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card">

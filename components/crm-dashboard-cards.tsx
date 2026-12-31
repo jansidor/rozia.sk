@@ -12,11 +12,12 @@ const card = 'rounded-2xl border border-subtle bg-white shadow-card';
 /** Karta „Gratulujeme“: produkcia za minulý mesiac, ako v starom CRM. */
 export function CongratsCard({ name, gross, net, career }: { name: string; gross: number; net: number; career: CareerStatus | null }) {
   const near = nearLevelLine(career);
+  const none = gross === 0 && net === 0;
   return (
     <section aria-labelledby="gratulujeme" className={`${card} relative mb-6 overflow-hidden border-t-4 border-t-[#f59e0b] bg-white p-5 xl:col-span-7`}>
       <div className="pr-20 sm:pr-40">
-        <h2 id="gratulujeme" className="text-2xl font-semibold">Gratulujeme {name}!</h2>
-        <p className="mt-1 text-muted">Minulý mesiac si urobil/a produkciu</p>
+        <h2 id="gratulujeme" className="text-2xl font-semibold">{none ? `Dobrý deň, ${name}` : `Gratulujeme ${name}!`}</h2>
+        <p className="mt-1 text-muted">{none ? 'Minulý mesiac si ešte nemal/a žiadnu produkciu' : 'Minulý mesiac si urobil/a produkciu'}</p>
         <p className="mt-3 text-2xl font-semibold text-green-700">{euroText(gross)} / {euroText(net)}</p>
         <p className="text-muted">Hrubá odmena / netto odmena</p>
         {near && <p className="mt-3 text-lg">{near}</p>}

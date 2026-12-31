@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { BackLink } from '@/components/back-link';
 import Link from '@/components/crm-link';
 import { notFound } from 'next/navigation';
 import { requireStaff } from '@/lib/crm/session';
@@ -49,7 +50,7 @@ export default async function ValuationDetail({ params, searchParams }: { params
 
   return (
     <>
-      <p className="mb-2"><Link href="/crm/ocenenia/" className="text-green-700 underline">← Moje ocenenia</Link></p>
+      <BackLink href="/crm/ocenenia/">Moje ocenenia</BackLink>
       <PageTitle lead={`${STATUS_SK[v.status] ?? v.status} · pridelené ${dateTime(v.assigned_at ?? v.created_at)}`}>
         {v.property_type ?? 'Nehnuteľnosť'}{v.city_slug ? `, ${v.city_slug}` : ''}{v.area_m2 ? ` · ${v.area_m2} m²` : ''}
       </PageTitle>

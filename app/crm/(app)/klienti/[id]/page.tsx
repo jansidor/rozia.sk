@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { BackLink } from '@/components/back-link';
 import Link from '@/components/crm-link';
 import { notFound } from 'next/navigation';
 import { requireStaff } from '@/lib/crm/session';
@@ -69,7 +70,7 @@ export default async function ClientDetail({ params, searchParams }: { params: P
 
   return (
     <>
-      <p className="mb-2"><Link href="/crm/klienti/" className="text-green-700 underline">← Klienti</Link></p>
+      <BackLink href="/crm/klienti/">Klienti</BackLink>
       <PageTitle lead={clientSource(client.source) + ', zapísaný ' + dateTime(client.created_at)}>{clientDisplayName(client)}</PageTitle>
       <Flash ok={ok} error={chyba} />
       {!anonymized && (isAdmin || client.owner_id === me.id) && (

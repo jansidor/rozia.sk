@@ -34,8 +34,8 @@ export default async function Pipeline({ searchParams }: { searchParams: Promise
       </dl>
 
       {rows.length === 0 ? <Empty>Zatiaľ nemáte aktívne obchody. Vzniknú z nového náboru.</Empty> : (
-        <div className="-mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
-          <ol className="grid min-w-[72rem] grid-cols-7 gap-3">
+        <div className="scroll-hint -mx-4 overflow-x-auto px-4 pb-2 [--hint-bg:var(--color-surface)] sm:mx-0 sm:px-0">
+          <ol className="grid grid-cols-[repeat(7,minmax(11.5rem,1fr))] gap-3">
             {cols.map((c) => (
               <li key={c.n} className="overflow-hidden rounded-2xl bg-surface p-2 pt-0">
                 <span aria-hidden className={`-mx-2 mb-1 block h-1.5 ${TONE[STEP_TONES[(c.n - 1) % STEP_TONES.length]!].bar}`} />
@@ -49,10 +49,10 @@ export default async function Pipeline({ searchParams }: { searchParams: Promise
                     <li key={r.id}>
                       <Link href={`/crm/nabory/${r.id}/`} className="block rounded-xl bg-white p-3 shadow-card ring-1 ring-subtle hover:ring-green-700">
                         <span className="block font-medium leading-snug">{r.title}</span>
-                        {r.address && <span className="block text-base text-muted">{r.address}</span>}
+                        {r.address && !r.title.toLowerCase().includes(r.address.toLowerCase()) && <span className="block text-base text-muted">{r.address}</span>}
                         <span className="mt-1 flex items-center justify-between gap-2 text-base">
                           <span className="tabular">{r.asking_price ? eur(r.asking_price) : '–'}</span>
-                          <span className={'inline-flex items-center gap-1 ' + (isStale(r, now) ? 'font-semibold text-danger' : 'text-muted')}>
+                          <span className={'inline-flex shrink-0 items-center gap-1 whitespace-nowrap ' + (isStale(r, now) ? 'font-semibold text-danger' : 'text-muted')}>
                             <Clock aria-hidden className="size-4" />{daysInStep(r, now)} d
                           </span>
                         </span>

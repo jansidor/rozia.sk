@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { BackLink } from '@/components/back-link';
 import Link from '@/components/crm-link';
 import { notFound } from 'next/navigation';
 import { requireStaff } from '@/lib/crm/session';
@@ -38,7 +39,7 @@ export default async function MandateDocuments({ params, searchParams }: { param
 
   return (
     <>
-      <p className="mb-2"><Link href="/crm/doklady/" className="text-green-700 underline">← Kontrola dokladov</Link></p>
+      <BackLink href="/crm/doklady/">Kontrola dokladov</BackLink>
       <PageTitle lead={`Povinné doklady: ${sum.done} z ${sum.required}${sum.checked ? `, skontrolovaných ${sum.checked}` : ''}. Doklad označte ako prijatý, keď máte podpísaný originál alebo sken.`}>
         {mandate.title}
       </PageTitle>
