@@ -180,7 +180,7 @@ export default async function CrmHome({ searchParams }: { searchParams: Promise<
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 id="zaciatok" className="text-xl font-semibold">Začnite tromi krokmi</h2>
-              <p className="mt-1 text-muted">Hotové za pár minút. Ostatné položky menu sa vám odomknú samy, keď ich budete potrebovať.</p>
+              <p className="mt-1 text-muted">Hotové za pár minút. Ostatné položky menu sa vám odomknú samy, keď ich budete potrebovať. Niečo nefunguje alebo vám nesedí? Vpravo dole je tlačidlo + a v ňom Nahlásiť problém.</p>
             </div>
             <form action={hideStart}><Button type="submit" variant="secondary" size="sm">Skryť</Button></form>
           </div>
