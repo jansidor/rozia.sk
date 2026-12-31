@@ -125,3 +125,17 @@ describe('nájomná zmluva: gramatika pri viacerých prenajímateľoch', () => {
     expect(t).not.toMatch(/Prenajímateľ (sú|vyhlasujú|prenechávajú|odovzdajú|môžu)/);
   });
 });
+
+describe('nájomná zmluva: výpovedná doba a dátumy', () => {
+  const base = (over: Partial<LeaseData> = {}) => leaseBlocks({ kind: 'dom', landlords: [{ name: 'Eva Vzorová', address: null, phone: null, email: null }], lv: null, ws: null, mandate: { lvNo: null, parcelNo: null, areaM2: null }, rent: 650, services: null, deposit: null, start: '1. 2. 2027', end: null, signPlace: null, signDate: null, ...over });
+  const txt = (n: string) => base({ fields: { notice_months: n } }).blocks.map((x) => x.text).join('\n');
+  it('počet mesiacov v správnom tvare', () => {
+    expect(txt('1')).toContain('Výpovedná doba je 1 mesiac a začína');
+    expect(txt('3')).toContain('Výpovedná doba je 3 mesiace a začína');
+    expect(txt('6')).toContain('Výpovedná doba je 6 mesiacov a začína');
+  });
+  it('koniec nájmu pred začiatkom sa nahlási', () => {
+    expect(base({ end: '1. 1. 2027' }).manual.join(' ')).toMatch(/koniec nájmu je pred začiatkom/);
+    expect(base({ end: '1. 2. 2028' }).manual.join(' ')).not.toMatch(/koniec nájmu je pred/);
+  });
+});

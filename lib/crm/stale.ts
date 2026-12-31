@@ -5,11 +5,22 @@ export const STALE_DAYS = 21;
 export interface StaleClient { id: string; full_name: string; created_at: string }
 export interface StaleTouch { client_id: string | null; at: string }
 
+import { zonedYmd } from '@/lib/crm/zone';
+
 const DAY = 86_400_000;
+
+/** Dátum (YYYY-MM-DD) pre ISO čas podľa Bratislavy: 23:30 UTC je už nasledujúci deň, nie ten istý. Samotný dátum ostane. */
+function ymdOf(iso: string): string {
+  if (iso.length <= 10) return iso;
+  const t = new Date(iso);
+  if (Number.isNaN(t.getTime())) return iso.slice(0, 10);
+  const { y, m, d } = zonedYmd(t);
+  return `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
 
 /** Počet celých dní medzi dvoma ISO dátumami (YYYY-MM-DD alebo ISO čas); záporné nie. */
 export function daysBetween(fromIso: string, toDate: string): number {
-  const a = Date.parse(fromIso.slice(0, 10) + 'T00:00:00Z');
+  const a = Date.parse(ymdOf(fromIso) + 'T00:00:00Z');
   const b = Date.parse(toDate + 'T00:00:00Z');
   if (Number.isNaN(a) || Number.isNaN(b)) return 0;
   return Math.max(0, Math.floor((b - a) / DAY));
