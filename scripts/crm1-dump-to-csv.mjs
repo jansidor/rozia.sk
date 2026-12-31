@@ -14,7 +14,7 @@ export const ALLOWED = {
   n_categories: ['id', 'name'], n_subcategories: ['id', 'name'], n_actions: ['id', 'name'], n_statuses: ['id', 'name'],
   inquiries: ['id', 'client_id', 'agent_id', 'state_id', 'created_at', 'deleted'],
   inquiry_categories: ['inquiry_id', 'category_id'], inquiry_states: ['id', 'name'],
-  transactions: ['id', 'type_id', 'property_id', 'agent_id', 'collaboration', 'sale_count', 'closed'],
+  transactions: ['id', 'type_id', 'property_id', 'agent_id', 'collaboration', 'sale_count', 'closed', 'netto_reward', 'applied_coefficient'],
   transactions_types: ['id', 'name'],
 };
 const ESC = { n: '\n', r: '\r', t: '\t', 0: '\0', b: '\b', Z: '\x1a' };

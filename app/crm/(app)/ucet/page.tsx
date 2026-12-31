@@ -16,6 +16,8 @@ import { CalendarFeed } from '@/components/calendar-feed';
 import { GoogleCalendarSync, type GoogleLinkState } from '@/components/google-calendar-sync';
 import { googleConfigured } from '@/lib/crm/google-calendar';
 import { sealAvailable } from '@/lib/crm/secret-box';
+import { LegacyDeals } from '@/components/legacy-deals';
+import { loadLegacyDeals } from '@/lib/crm/legacy-deals';
 
 export const metadata: Metadata = { title: 'Môj účet' };
 
@@ -43,6 +45,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
   const { data: feedRow } = me.role === 'broker' || me.role === 'admin' ? await supa.from('calendar_feeds').select('token').maybeSingle() : { data: null };
   const googleOn = (me.role === 'broker' || me.role === 'admin') && googleConfigured() && sealAvailable();
   const { data: gLink } = googleOn ? await supa.from('google_calendar_links').select('last_sync_at, last_error').maybeSingle() : { data: null };
+  const legacyDeals = isBrokerOrAdmin ? await loadLegacyDeals(supa, me.id) : [];
   const awayUntil = (data?.away_until as string | null) ?? null;
   const branch = data?.branch as { name: string } | { name: string }[] | null | undefined;
   const branchName = Array.isArray(branch) ? branch[0]?.name : branch?.name;
@@ -127,6 +130,8 @@ export default async function Account({ searchParams }: { searchParams: Promise<
         {(me.role === 'broker' || me.role === 'admin') && <CalendarFeed token={(feedRow?.token as string | undefined) ?? null} />}
 
         {googleOn && <GoogleCalendarSync link={(gLink as GoogleLinkState | null) ?? null} />}
+
+        <LegacyDeals deals={legacyDeals} who="me" />
 
         <section className="rounded-2xl border border-subtle bg-white p-5 shadow-card md:col-span-2" aria-labelledby="export">
           <h2 id="export" className="text-xl font-semibold">Export mojich dát</h2>

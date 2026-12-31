@@ -103,7 +103,7 @@ export function buildOriginalMandatesSql(records, { batchId }) {
   return [
     '-- Nábory z originálneho starého CRM. OBSAHUJE OSOBNÉ ÚDAJE (telefón a e-mail majiteľa): nepatrí do repa ani do chatu, po použití zmazať.',
     `-- Dávka ${batchId}: ${records.length} nehnuteľností, ${brokers.length} makléri. Vyžaduje migráciu 0082.`,
-    `-- Vrátenie: delete from mandates where source = '${MANDATE_SOURCE}'; delete from clients where source = '${PLACEHOLDER_SOURCE}' and import_batch_id = '${batchId}' and not exists (select 1 from mandates m where m.client_id = clients.id);`,
+    `-- Vrátenie TOHTO behu (NIKDY nemazať podľa samotného source, zasiahlo by nábory z predošlých behov a ich úpravy): delete from mandates where source = '${MANDATE_SOURCE}' and created_at >= '${new Date().toISOString()}'; delete from clients where source = '${PLACEHOLDER_SOURCE}' and import_batch_id = '${batchId}' and not exists (select 1 from mandates m where m.client_id = clients.id);`,
     'begin;',
     'insert into clients (source, source_id, full_name, owner_id, branch_id, is_placeholder, import_batch_id)',
     `select '${PLACEHOLDER_SOURCE}', lower(s.email), ${lit(PLACEHOLDER_NAME)}, s.id, s.branch_id, true, '${batchId}'::uuid`,
