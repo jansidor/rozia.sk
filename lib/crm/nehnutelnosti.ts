@@ -127,15 +127,6 @@ export function needsFor(category: number): Need[] {
   return OBJECT;
 }
 
-/** Predvyplnenie formulára z toho, čo Rozia o inzeráte už vie. Uloží sa až po kontrole maklérom. */
-export function suggestNeh(ad: Ad): NehData {
-  const out: NehData = { ownership: 344 };
-  if (ad.property_type === 'byty' && ad.rooms != null && ad.rooms >= 1) out.category = 10 + Math.min(5, Math.floor(ad.rooms));
-  if (ad.property_type === 'domy') out.category = 20;
-  if (ad.floor != null) out.position = ad.floor < 0 ? 21503 : ad.floor === 0 ? 368 : 30826;
-  return out;
-}
-
 export interface NehPhoto { id: string; is_ai: boolean; is_visual: boolean }
 export interface NehBranch { id: string; name: string; city: string; street: string | null; zip: string | null; phone: string | null; email: string | null }
 export interface NehBroker { id: string; full_name: string; email: string | null; phone: string | null; branch: NehBranch | null }
@@ -169,10 +160,10 @@ export function missingForNeh(a: NehAd, photos: number, broker: NehBroker | null
   }
   if (d.ownership == null) form.push('vlastníctvo');
   const check: Record<Need, () => void> = {
-    usable: () => { if (!a.area_m2) ad.push('úžitková plocha'); },
-    land: () => { if (!a.land_area_m2) ad.push('plocha pozemku'); },
-    floor: () => { if (a.floor == null) ad.push('poschodie'); },
-    state: () => { if (stateCode(a) == null) ad.push('stav'); },
+    usable: () => { if (!a.area_m2) form.push('úžitková plocha'); },
+    land: () => { if (!a.land_area_m2) form.push('plocha pozemku'); },
+    floor: () => { if (a.floor == null) form.push('poschodie'); },
+    state: () => { if (stateCode(a) == null) form.push('stav'); },
     energy: () => { if (energyCode(a) == null) form.push('energetická trieda (alebo označte, že certifikát nie je)'); },
     building_area: () => { if (!d.building_area) form.push('zastavaná plocha'); },
     year: () => { if (d.year_built == null) form.push('rok výstavby'); },

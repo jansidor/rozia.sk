@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
   BUILDING_TYPES, CATEGORY_GROUPS, ELECTRIC, EQUIP, ESTATE, EXTRA_STATES, GAS, GROUND_TYPES, HEATING, HOUSE_TYPES, OWNERSHIP, POSITIONS, SEWAGE, TERRITORY, WATER,
-  buildFeed, feedKey, missingForNeh, missingCount, needsFor, parseNehForm, splitAddress, splitName, suggestNeh, type FeedRow, type LocationLookup, type NehAd, type NehBroker, type NehData,
+  buildFeed, feedKey, missingForNeh, missingCount, needsFor, parseNehForm, splitAddress, splitName, type FeedRow, type LocationLookup, type NehAd, type NehBroker, type NehData,
 } from '../lib/crm/nehnutelnosti';
-import { cityParts, guessStreet, guessTown, searchTowns, streetsOf, townById } from '../lib/crm/nehnutelnosti-locations';
+import { cityParts, guessStreet, searchTowns, streetsOf, townById, townsNamed } from '../lib/crm/nehnutelnosti-locations';
 import { photoSignature, same } from '../lib/crm/nehnutelnosti-key';
 
 vi.mock('server-only', () => ({}));
@@ -74,8 +74,8 @@ describe('Nehnutelnosti.sk: číselníky', () => {
   });
   it('lokality: obec bez diakritiky, jednoznačnosť, ulica', () => {
     expect(searchTowns('ruzomb')[0]).toMatchObject({ id: RK, name: 'Ružomberok', districtId: 508, countyId: 5 });
-    expect(guessTown('Ružomberok')?.id).toBe(RK);
-    expect(guessTown('Porúbka')).toBeNull();
+    expect(townsNamed('ruzomberok').map((t) => t.id)).toEqual([RK]);
+    expect(townsNamed('Porúbka').length).toBeGreaterThan(1);
     expect(guessStreet(RK, 'Podhora 1330/48')?.name).toBe('Podhora');
     expect(guessStreet(RK, 'Vymyslená 1')).toBeNull();
     expect(cityParts(RK).map((p) => p.name)).toContain('Černová');
@@ -105,11 +105,6 @@ describe('Nehnutelnosti.sk: povinné polia', () => {
   });
   it('kontakt makléra a pobočky', () => {
     expect(missingForNeh(ad, 1, { ...broker, phone: null, branch: { ...broker.branch!, street: 'Hlavná', phone: null } }, loc).broker).toEqual(['telefón makléra', 'pobočka Ružomberok: ulica a číslo, telefón']);
-  });
-  it('predvyplnenie', () => {
-    expect(suggestNeh(ad)).toEqual({ ownership: 344, category: 13, position: 30826 });
-    expect(suggestNeh({ ...ad, rooms: 7, floor: 0 })).toMatchObject({ category: 15, position: 368 });
-    expect(suggestNeh(land)).toEqual({ ownership: 344 });
   });
   it('mená a adresy', () => {
     expect(splitName('Ing. Ján Vzor, PhD.')).toEqual({ before: 'Ing.', first: 'Ján', last: 'Vzor', after: 'PhD.' });

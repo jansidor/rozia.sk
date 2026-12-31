@@ -52,7 +52,7 @@ export const HELP_SECTIONS: HelpSection[] = [
       'Inzerát vytvoríte v detaile náboru tlačidlom Vytvoriť inzerát. Názov, typ, cena a plocha sa prevezmú z náboru.',
       'Popis vám pomôže napísať tlačidlo Navrhnúť popis (AI): z údajov vo formulári napíše návrh. Skontrolujte ho a použite alebo zahoďte, nič sa neukladá samo.',
       'Doplňte obec, popis a parametre, nahrajte fotky a zmeňte stav na Aktívny. Prvá fotka je hlavná.',
-      'Nehnutelnosti.sk vyžaduje údaje navyše (druh, obec z ich zoznamu, rok výstavby, siete). Doplníte ich v inzeráte cez Údaje pre portál. Čo ktorému inzerátu chýba, ukáže Inzeráty → Nehnutelnosti.sk: čo treba doplniť.',
+      'Nehnutelnosti.sk vyžaduje údaje navyše (druh, obec z ich zoznamu, rok výstavby, siete). Doplníte ich v inzeráte cez Údaje pre portál. Čo Rozia nájde v pracovnom liste, liste vlastníctva, nábore alebo v texte inzerátu, predvyplní a pri poli ukáže zdroj. Skontrolujte to a uložte. Čo nie je jednoznačné, ostane prázdne. Čo ktorému inzerátu chýba, ukáže Inzeráty → Nehnutelnosti.sk: čo treba doplniť.',
       'Fotku upravenú AI alebo vizualizáciu označte pod fotkou (Označiť fotku). Portál to vyžaduje a za označenie zodpovedá inzerent.',
       'Pri portáli kliknite na Potvrdiť zverejnenie. Kým portál nie je napojený, stiahnite balík inzerátu (text a fotky), vložte ho na portál ručne a zapíšte odkaz a počet zobrazení.',
       'Keď obchod uzavriete alebo sa s klientom nedohodnete, inzerát v Rozii sa označí sám. Na portáli ho treba stiahnuť.',
