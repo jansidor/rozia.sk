@@ -34,3 +34,28 @@ describe('denná údržba (handleRetention)', () => {
     expect(await res.text()).not.toContain('tajné');
   });
 });
+
+describe('hlásenie zlyhania dennej úlohy adminovi', () => {
+  it('pri páde úlohy zavolá report s očisteným dôvodom a odpoveď ostane 500', async () => {
+    const seen: string[] = [];
+    const res = await handleRetention(req(`Bearer ${secret}`), { secret, failure: 'offer_sync_failed', run: async () => { throw new Error('rpc failed'); }, report: async (m) => { seen.push(m); } });
+    expect(res.status).toBe(500);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toContain('offer_sync_failed');
+  });
+  it('pri chýbajúcom tajomstve hlási nastavenie, úloha sa nespustí', async () => {
+    const seen: string[] = [];
+    const res = await handleRetention(req('Bearer x'), { secret: '', run: async () => ({}), report: async (m) => { seen.push(m); } });
+    expect(res.status).toBe(503);
+    expect(seen).toHaveLength(1);
+  });
+  it('chyba samotného hlásenia cron nezhodí', async () => {
+    const res = await handleRetention(req(`Bearer ${secret}`), { secret, run: async () => { throw new Error('x'); }, report: async () => { throw new Error('db down'); } });
+    expect(res.status).toBe(500);
+  });
+  it('neoprávnená požiadavka nič nehlási', async () => {
+    let n = 0;
+    await handleRetention(req('Bearer zle'), { secret, run: async () => ({}), report: async () => { n++; } });
+    expect(n).toBe(0);
+  });
+});
