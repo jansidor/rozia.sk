@@ -1182,7 +1182,7 @@ export async function saveClientWish(data: FormData): Promise<void> {
   });
   if (error) redirect(back(page, { chyba: friendlyError(error.message) }));
   revalidatePath(page);
-  redirect(back(page, { ok: page === '/crm/dopyty/' ? 'Dopyt je uložený.' : 'Kritérium je uložené.' }));
+  redirect(back(page, page === '/crm/dopyty/' ? { ok: 'Dopyt je uložený.', klient: id } : { ok: 'Kritérium je uložené.' }));
 }
 
 /** Zmaže kritérium (delete_client_wish, 0046). */
