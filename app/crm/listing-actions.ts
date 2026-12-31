@@ -8,7 +8,8 @@ import { requireStaff } from '@/lib/crm/session';
 import { friendlyError } from '@/lib/crm/errors';
 import { missingCount, missingForNeh, parseNehForm } from '@/lib/crm/nehnutelnosti';
 import { NEH_SELECT, locations, toFeedRow, type NehRaw } from '@/lib/crm/nehnutelnosti-feed';
-import { isAdStatus, isPortal, isPortalAction, parseAdForm, readAdForm, type AdFormState } from '@/lib/crm/ads';
+import { AD_FILL } from '@/lib/crm/nehnutelnosti-suggest';
+import { AD_COLUMNS, adValues, isAdStatus, isPortal, isPortalAction, parseAdForm, readAdForm, type Ad, type AdFormState } from '@/lib/crm/ads';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = (data: FormData, key: string) => String(data.get(key) ?? '').trim();
@@ -124,6 +125,20 @@ export async function saveNehnutelnosti(_prev: NehFormState, data: FormData): Pr
   const parsed = parseNehForm((k) => text(data, k), (k) => data.getAll(k).map(String), locations);
   if ('error' in parsed) return { error: parsed.error, ok: null };
   const { supa } = await requireStaff('broker', 'admin');
+  // Čo chýbalo v samotnom inzeráte (plocha, poschodie, stav, energetická trieda), sa doplní doň. Vyplnené údaje sa tu neprepisujú.
+  const fill = AD_FILL.flatMap((k) => { const v = text(data, `ad_${k}`); return v ? [[k, v] as const] : []; });
+  if (fill.length > 0) {
+    const { data: ad } = await supa.from('crm_listings').select(AD_COLUMNS).eq('id', id).maybeSingle();
+    if (!ad) return { error: friendlyError(''), ok: null };
+    const now = ad as unknown as Ad;
+    const add = fill.filter(([k]) => now[k] == null);
+    if (add.length > 0) {
+      const next = parseAdForm({ ...adValues(now), ...Object.fromEntries(add) });
+      if ('error' in next) return { error: next.error, ok: null };
+      const { error } = await supa.rpc('save_listing', { p_id: id, p_data: next.data });
+      if (error) return { error: friendlyError(error.message), ok: null };
+    }
+  }
   const { error } = await supa.rpc('save_listing_nehnutelnosti', { p_id: id, p_data: parsed.data });
   if (error) return { error: friendlyError(error.message), ok: null };
   revalidatePath(`${page(id)}nehnutelnosti/`);

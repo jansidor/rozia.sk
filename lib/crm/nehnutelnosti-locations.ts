@@ -40,12 +40,21 @@ export function searchTowns(q: string, limit = 20): Town[] {
     .sort((a, b) => a.r - b.r || a.town.name.localeCompare(b.town.name, 'sk')).slice(0, limit).map((x) => x.town);
 }
 
-/** Obec inzerátu v číselníku, len ak je zhoda jednoznačná (viac obcí má rovnaký názov). */
-export function guessTown(locality: string | null): Town | null {
-  const f = fold(locality ?? '');
-  if (!f) return null;
-  const hits = index().keys.filter((k) => k.key === f);
-  return hits.length === 1 ? hits[0]!.town : null;
+/** Všetky obce s presne týmto názvom (bez ohľadu na diakritiku); rovnomenných je na Slovensku viac. */
+export function townsNamed(name: string): Town[] {
+  const f = fold(name);
+  return f ? index().keys.filter((k) => k.key === f).map((k) => k.town) : [];
+}
+
+let partIndex: Map<string, { town: Town; part: Option }[]> | null = null;
+/** Mestská časť podľa názvu, len ak je v celom číselníku jediná (napr. „Rybárpole“ → Ružomberok). */
+export function partNamed(name: string): { town: Town; part: Option } | null {
+  if (!partIndex) {
+    partIndex = new Map();
+    for (const town of index().towns.values()) for (const part of cityParts(town.id)) partIndex.set(fold(part.name), [...(partIndex.get(fold(part.name)) ?? []), { town, part }]);
+  }
+  const hits = partIndex.get(fold(name)) ?? [];
+  return hits.length === 1 ? hits[0]! : null;
 }
 
 /** Ulica z interného poľa „Podhora 55“ v číselníku obce (číslo domu sa vynechá). */
