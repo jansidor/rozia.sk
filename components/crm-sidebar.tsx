@@ -33,13 +33,15 @@ function Brand() {
   );
 }
 
-function Item({ i, current }: { i: SidebarGroup['items'][number]; current: string | null }) {
+/** `eager`: hlavné položky (prvá skupina) sa načítajú vopred hneď, ostatné až pri kurzore/dotyku, aby ťuknutie na hlavné menu reagovalo okamžite. */
+function Item({ i, current, eager }: { i: SidebarGroup['items'][number]; current: string | null; eager?: boolean }) {
   const Icon = ICONS[i.icon];
   const active = i.href === current;
   return (
     <li>
       <Link
         href={i.href ?? '/crm/'}
+        prefetch={eager ? null : undefined}
         aria-current={active ? 'page' : undefined}
         className={
           'group/nav relative flex min-h-12 items-center gap-3 rounded-xl px-2.5 text-base font-medium transition-colors ' +
@@ -97,7 +99,7 @@ function Groups({ groups, pathname }: { groups: SidebarGroup[]; pathname: string
           <div key={g.title ?? gi}>
             {g.title && <p className="mb-1.5 flex items-center gap-2 px-3 text-base font-semibold uppercase tracking-[0.08em] text-green-400"><span aria-hidden className="size-1.5 rounded-full bg-gradient-to-r from-[#6fa8ff] to-[#5eead4]" />{g.title}</p>}
             <ul className="flex flex-col gap-0.5">
-              {g.items.map((i) => <Item key={i.href ?? i.label} i={i} current={current} />)}
+              {g.items.map((i) => <Item key={i.href ?? i.label} i={i} current={current} eager={gi === 0} />)}
             </ul>
           </div>
         ),
