@@ -26,7 +26,7 @@ export const HELP_SECTIONS: HelpSection[] = [
     body: [
       'Prihlasujete sa e-mailom a heslom. Heslo si nastavíte z pozvánky, alebo cez „Zabudnuté heslo“ na prihlasovacej stránke.',
       'Môj účet nájdete dole v bočnom paneli (vaše meno). Tam zmeníte heslo a ako maklér aj svoju dostupnosť: kým ste neprítomný, nové ocenenia z vašej pobočky idú kolegom.',
-      'Menu je zoradené podľa dňa: hore Prehľad, Úlohy, Kalendár a Termíny, potom obchody a klienti. Peniaze a Ďalšie (AML, doklady, notifikácie, pomoc) sa rozbalia kliknutím.',
+      'Menu je rovnaké ako v starom CRM: Dashboard, Transakcie, Nehnuteľnosti, Dopyty, Klienti, Kalendár, potom skupina Dokumenty (Používatelia, Pobočky, NB Akadémia, Nastavenia; môže byť zložená, rozbalíte ju kliknutím) a skupina Práca v Rozii (Úlohy, Termíny a lehoty, AML, doklady, notifikácie, pomoc).',
     ],
     link: { href: '/crm/ucet/', label: 'Môj účet' },
   },
@@ -37,7 +37,7 @@ export const HELP_SECTIONS: HelpSection[] = [
       'Na plochu telefónu: iPhone (Safari) Zdieľať a Pridať na plochu, Android (Chrome) menu prehliadača a Pridať na plochu.',
       'Upozornenia do telefónu: Môj účet, Upozornenia do telefónu, Zapnúť upozornenia na tomto zariadení. Na iPhone najprv pridajte Roziu na plochu a otvorte ju odtiaľ.',
       'Staré CRM poznáte podľa menu: Dashboard, Transakcie, Nehnuteľnosti, Dopyty, Klienti, Kalendár, Dokumenty a NB Akadémia sú v Rozii pod rovnakými názvami.',
-      'Prvý nábor: tlačidlo Nábor hore, potom Z listu vlastníctva (nahráte PDF z katastra), Z hlasu alebo Ručne.',
+      'Prvý nábor: tlačidlo Nový nábor nehnuteľnosti hore (na telefóne Nábor), potom Z listu vlastníctva (nahráte PDF z katastra), Z hlasu alebo Ručne.',
       'Chat na Prehľade: spoločný chat vidia všetci kolegovia (je aj nástenkou), súkromné správy vidia len dvaja. Údaje klientov, heslá ani rodné čísla do chatu nepíšte.',
       'Kalendár: tlačidlom Pridať udalosť zapíšete vlastnú udalosť, filter ukáže len vybrané druhy. Súkromnú udalosť vidíte len vy.',
       'Tlačidlo + vpravo dole na každej stránke: AI Rozia (poradí, kde čo nájdete), rýchle akcie a Nahlásiť problém.',
@@ -106,7 +106,7 @@ export const HELP_SECTIONS: HelpSection[] = [
   {
     id: 'nabor', title: 'Nový nábor nehnuteľnosti', roles: ['broker', 'admin'],
     steps: [
-      'Kliknite na „Nový nábor nehnuteľnosti“ (zelené tlačidlo hore).',
+      'Kliknite na „Nový nábor nehnuteľnosti“ (tlačidlo hore, na telefóne Nábor).',
       'Z listu vlastníctva: nahrajte PDF, údaje sa načítajú priamo vo vašom prehliadači, súbor ani rodné čísla sa neukladajú. Údaje z LV sú návrh, porovnajte ich s výpisom.',
       'Ručne: pre novostavbu alebo keď LV ešte nemáte.',
       'Vyberte typ nehnuteľnosti a predaj alebo prenájom. CRM navrhne potrebné dokumenty a otvorí pracovný list.',

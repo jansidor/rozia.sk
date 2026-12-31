@@ -1,4 +1,5 @@
 import 'server-only';
+import { fetchAll } from './fetch-all';
 import { createClient } from '@supabase/supabase-js';
 import { inDigest } from './deadline-mail';
 import { pushTo } from './push';
@@ -25,10 +26,10 @@ export async function sendMorningPushes(today: string): Promise<{ brokers: numbe
 
   const threeDaysAgo = new Date(Date.now() - 3 * 86_400_000).toISOString();
   const [tasks, deadlines, leads] = await Promise.all([
-    db.from('crm_tasks').select('owner_id, due_date, due_time, title').in('owner_id', ids).is('done_at', null).not('due_date', 'is', null).lte('due_date', today).limit(5000),
-    db.from('mandate_deadlines').select('due_date, mandates!inner(broker_id, status)').eq('mandates.status', 'aktivny').in('mandates.broker_id', ids)
-      .lt('due_date', addDaysIso(today, 4)).gte('due_date', addDaysIso(today, -14)).limit(5000),
-    db.from('valuations').select('assigned_to').in('assigned_to', ids).eq('status', 'pridelene').gte('assigned_at', threeDaysAgo).limit(2000),
+    fetchAll(() => db.from('crm_tasks').select('owner_id, due_date, due_time, title').in('owner_id', ids).is('done_at', null).not('due_date', 'is', null).lte('due_date', today).order('id')),
+    fetchAll(() => db.from('mandate_deadlines').select('due_date, mandates!inner(broker_id, status)').eq('mandates.status', 'aktivny').in('mandates.broker_id', ids)
+      .lt('due_date', addDaysIso(today, 4)).gte('due_date', addDaysIso(today, -14)).order('id')),
+    fetchAll(() => db.from('valuations').select('assigned_to').in('assigned_to', ids).eq('status', 'pridelene').gte('assigned_at', threeDaysAgo).order('id')),
   ]);
   if (tasks.error) throw new Error(tasks.error.message);
   if (deadlines.error) throw new Error(deadlines.error.message);

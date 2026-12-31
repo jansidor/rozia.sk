@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { BackLink } from '@/components/back-link';
 import Link from '@/components/crm-link';
 import { notFound } from 'next/navigation';
 import { requireStaff } from '@/lib/crm/session';
@@ -29,7 +30,7 @@ export default async function WorksheetPage({ params, searchParams }: { params: 
   ]);
   if (!data) notFound();
   const m = data as Mandate;
-  const back = <p className="mb-2 no-print"><Link href={`/crm/nabory/${id}/`} className="text-green-700 underline">← {m.title}</Link></p>;
+  const back = <BackLink href={`/crm/nabory/${id}/`} className="no-print">{m.title}</BackLink>;
   const kind = m.property_type === 'chaty' ? 'domy' : m.property_type;
 
   if (!isWorksheetKind(kind)) {

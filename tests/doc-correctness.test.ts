@@ -12,7 +12,7 @@ const text = (xml: string) => [...xml.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/
 const docText = (bytes: Uint8Array) => strFromU8(unzipSync(bytes)['word/document.xml']!).replace(/<\/w:p>/g, '\n').replace(/<[^>]+>/g, '').replace(/\u00a0/g, ' ');
 
 describe('percentá slovom', () => {
-  it.each([[1, 'jedno', 'percento'], [3, 'tri', 'percentá'], [2, 'dve', 'percentá'], [5, 'päť', 'percent'], [3.5, 'tri celé päť', 'percenta'], [2.5, 'dve celé päť', 'percenta']])('%s', (n, w, u) => {
+  it.each([[1, 'jedno', 'percento'], [3, 'tri', 'percentá'], [2, 'dve', 'percentá'], [5, 'päť', 'percent'], [3.5, 'tri celé päť', 'percenta'], [2.5, 'dve celé päť', 'percenta'], [2.05, 'dve celé nula päť', 'percenta'], [1.05, 'jedna celá nula päť', 'percenta']])('%s', (n, w, u) => {
     expect(percentWordsSk(n)).toEqual({ words: w, unit: u });
   });
 });
@@ -103,6 +103,11 @@ ${p(r('V ........................ dňa ........................'))}</w:body></w:
     expect(t).not.toContain('1/1, t.j. vcelku');
     expect(t).toContain('ktorý je postavený na pozemku s parc. číslom 501/4, v podiele 1/2,');
     expect(o.warnings.join(' ')).toMatch(/každý je v dohode uvedený ako budúci predávajúci/);
+  });
+  it('záloha vyššia než cena a desatinné sumy dajú upozornenie', () => {
+    expect(fillReservationXml(doc, res({ price: 100000, deposit: 120000 })).warnings.join(' ')).toMatch(/Záloha je rovnaká alebo vyššia/);
+    expect(fillReservationXml(doc, res({ price: 100000.5, deposit: 3000 })).warnings.join(' ')).toMatch(/nie je celé číslo/);
+    expect(fillReservationXml(doc, res({ price: 100000, deposit: 3000 })).warnings.join(' ')).not.toMatch(/Záloha je rovnaká|nie je celé číslo/);
   });
   it('druh pozemku z LV malým písmenom, register z LV, slovom s „eur“, podpis v 6. páde', () => {
     const t = text(fillReservationXml(doc, res()).xml);

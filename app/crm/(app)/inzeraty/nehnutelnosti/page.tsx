@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { BackLink } from '@/components/back-link';
 import Link from '@/components/crm-link';
 import { Download } from 'lucide-react';
 import { requireStaff } from '@/lib/crm/session';
@@ -35,7 +36,7 @@ export default async function Nehnutelnosti() {
 
   return (
     <div>
-      <p className="mb-2"><Link href="/crm/inzeraty/" className="text-green-700 underline">← Inzeráty</Link></p>
+      <BackLink href="/crm/inzeraty/">Inzeráty</BackLink>
       <PageTitle lead={portalConnected('nehnutelnosti') ? 'Portál si ponuku preberá sám, dvakrát denne.' : 'Automatické odosielanie je zatiaľ vypnuté. Údaje sa dajú pripraviť vopred.'}>Nehnutelnosti.sk</PageTitle>
       <Flash error={raws ? undefined : 'Inzeráty sa nepodarilo načítať.'} />
       <p className="mb-5 text-lg">V ponuke <strong>{rows.length}</strong> · úplné <strong>{ready}</strong> · potvrdené <strong>{confirmed}</strong></p>

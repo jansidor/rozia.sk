@@ -26,12 +26,13 @@ const config: NextConfig = {
         { key: 'Content-Security-Policy', value: "base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'self'" },
       ],
     }, {
-      // Neskoršie pravidlo prepíše rovnakú hlavičku (Referrer-Policy pre CRM ostáva no-referrer).
+      // Neskoršie pravidlo prepíše rovnakú hlavičku. CRM posiela adresu ďalej len sebe (same-origin): pri no-referrer prehliadač pri klasickom
+      // odoslaní formulára (pred načítaním skriptov) posiela `Origin: null` a Next také server akcie odmietne („Invalid Server Actions request“).
       source: '/crm/:path*',
       headers: [
         { key: 'X-Frame-Options', value: 'DENY' },
         { key: 'X-Content-Type-Options', value: 'nosniff' },
-        { key: 'Referrer-Policy', value: 'no-referrer' },
+        { key: 'Referrer-Policy', value: 'same-origin' },
         { key: 'Content-Security-Policy', value: "base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'" },
       ],
     }, {

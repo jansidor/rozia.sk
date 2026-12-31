@@ -123,6 +123,9 @@ export function leaseBlocks(d: LeaseData): PurchaseResult {
   add('h', 'Článok III – Účel a doba nájmu');
   add('p', `1. ${L} ${sg('prenecháva', 'prenechávajú')} nájomcovi predmet nájmu do užívania na účel bývania nájomcu a osôb žijúcich s ním v spoločnej domácnosti a nájomca sa zaväzuje platiť nájomné a úhrady za služby podľa článku IV.`);
   const start = v('začiatok nájmu', d.start, SHORT);
+  const ymd = (x: string | null) => { const m = (x ?? '').match(/^(\d+)\. (\d+)\. (\d{4})$/); return m ? Number(m[3]) * 10000 + Number(m[2]) * 100 + Number(m[1]) : null; };
+  const sY = ymd(d.start), eY = ymd(d.end);
+  if (sY != null && eY != null && eY <= sY) manual.push('koniec nájmu je pred začiatkom nájmu (skontrolujte dátumy)');
   if (d.end) {
     add('p', `2. Nájom sa dojednáva na dobu určitú, od ${start} do ${d.end}. Ak nájomca po uplynutí dohodnutej doby užíva predmet nájmu ďalej a prenajímateľ ho v lehote jedného mesiaca nevyzve na vypratanie, nájom sa nepredlžuje a platí lehota podľa zákona.`);
     filled.push('koniec nájmu');
@@ -158,7 +161,11 @@ export function leaseBlocks(d: LeaseData): PurchaseResult {
 
   add('h', 'Článok VII – Skončenie nájmu');
   add('p', '1. Nájom skončí uplynutím dohodnutej doby (ak je nájom dohodnutý na dobu určitú), dohodou zmluvných strán, výpoveďou alebo odstúpením od zmluvy.');
-  add('p', `2. Výpovedná doba je ${v('výpovedná doba (mesiace)', F('notice_months'), SHORT)} mesiace a začína plynúť prvým dňom mesiaca nasledujúceho po doručení písomnej výpovede druhej zmluvnej strane. ${L} ${sg('môže', 'môžu')} nájom vypovedať len z dôvodov ustanovených zákonom.`);
+  const nm = F('notice_months');
+  const nmN = nm && /^\d+$/.test(nm) ? Number(nm) : null;
+  const noticeTxt = nmN != null ? `${nmN} ${nmN === 1 ? 'mesiac' : nmN >= 2 && nmN <= 4 ? 'mesiace' : 'mesiacov'}` : `${v('výpovedná doba (mesiace)', nm, SHORT)} mesiace`;
+  if (nmN != null) filled.push('výpovedná doba (mesiace)');
+  add('p', `2. Výpovedná doba je ${noticeTxt} a začína plynúť prvým dňom mesiaca nasledujúceho po doručení písomnej výpovede druhej zmluvnej strane. ${L} ${sg('môže', 'môžu')} nájom vypovedať len z dôvodov ustanovených zákonom.`);
   add('p', `3. Pri skončení nájmu nájomca vypratá predmet nájmu, odovzdá ho ${sg('prenajímateľovi', 'prenajímateľom')} v stave zodpovedajúcom bežnému opotrebeniu a spíše sa o tom odovzdávací protokol.`);
 
   add('h', 'Článok VIII – Záverečné ustanovenia');

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { BackLink } from '@/components/back-link';
 import Link from '@/components/crm-link';
 import { notFound } from 'next/navigation';
 import { requireStaff } from '@/lib/crm/session';
@@ -45,7 +46,7 @@ export default async function ContractGeneratorPage({ params, searchParams }: { 
   if (!data) notFound();
   const m = data as unknown as Row;
   const client = one(m.client);
-  const back = <p className="mb-2"><Link href={`/crm/nabory/${id}/`} className="text-green-700 underline">← {m.title}</Link></p>;
+  const back = <BackLink href={`/crm/nabory/${id}/`}>{m.title}</BackLink>;
   if (m.anonymized_at || !client || m.status !== 'aktivny') {
     return <>{back}<PageTitle>Zmluvy a dokumenty</PageTitle><p>Dokumenty sa generujú len pre aktívny nábor, ktorý nie je anonymizovaný.</p></>;
   }

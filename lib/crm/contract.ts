@@ -122,7 +122,8 @@ export function numberToWordsSk(n: number): string {
   const [i, d] = (Math.round(n * 100) / 100).toFixed(2).split('.') as [string, string];
   const dec = d.replace(/0+$/, '');
   const base = words999(Number(i));
-  return dec ? `${base} celé ${words999(Number(dec))}` : base;
+  // Desatinná časť s nulou na začiatku (2,05) sa číta „nula päť“, inak by sa zamenila za 2,5.
+  return dec ? `${base} celé ${dec.startsWith('0') ? 'nula ' : ''}${words999(Number(dec))}` : base;
 }
 
 /**

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { BackLink } from '@/components/back-link';
 import Link from '@/components/crm-link';
 import { notFound } from 'next/navigation';
 import { requireStaff } from '@/lib/crm/session';
@@ -74,7 +75,7 @@ export default async function MandateAml({ params, searchParams }: { params: Pro
 
   return (
     <>
-      <p className="mb-2"><Link href="/crm/aml/" className="text-green-700 underline">← AML / KYC</Link></p>
+      <BackLink href="/crm/aml/">AML / KYC</BackLink>
       <PageTitle lead="Za každú stranu obchodu zapíšte, či máte AML dotazník a či ste overili totožnosť. Admin záznam schváli.">{mandate.title}</PageTitle>
       <p className="mb-4"><Link href={`/crm/nabory/${mandate.id}/`} className="font-semibold text-green-700 underline-offset-4 hover:underline">Otvoriť detail náboru →</Link></p>
       <Flash ok={ok} error={chyba ?? (error ? 'Záznamy sa nepodarilo načítať.' : undefined)} />

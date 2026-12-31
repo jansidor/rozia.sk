@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { BackLink } from '@/components/back-link';
 import Link from '@/components/crm-link';
 import { notFound } from 'next/navigation';
 import { requireStaff } from '@/lib/crm/session';
@@ -48,7 +49,7 @@ export default async function PitchPage({ params, searchParams }: { params: Prom
 
   return (
     <>
-      <p className="mb-2 no-print"><Link href={`/crm/ocenenia/${id}/`} className="text-green-700 underline">← Ocenenie</Link></p>
+      <BackLink href={`/crm/ocenenia/${id}/`} className="no-print">Ocenenie</BackLink>
       <div className="no-print">
         <PageTitle lead="PDF pre majiteľa s odhadom ceny, postupom predaja a vaším predstavením. Doplňte len to, čo chcete uviesť.">Podklad na získanie náboru</PageTitle>
         <form method="get" className="mb-6 grid gap-4 rounded-2xl border border-subtle bg-white p-4 shadow-card">

@@ -28,10 +28,35 @@ export function splitBirthName(full: string): { name: string; birthName: string 
   const m = full.match(/^(.*?)\s+r\.\s+(.+)$/);
   return m ? { name: m[1]!.trim(), birthName: m[2]!.trim() } : { name: full, birthName: null };
 }
-/** „3000“, „3 000,50“ → číslo; neplatné alebo záporné → null. */
+/**
+ * „3000“, „3 000,50“, „125.000“, „125,000“, „1.250.000,50“ → číslo; neplatné alebo záporné → null.
+ * Bodka alebo čiarka s presne tromi číslicami za sebou je oddeľovač tisícov (euro má najviac dve desatinné miesta), inak by sa „125.000“
+ * v zmluve prečítalo ako 125 EUR.
+ */
 export function parseEuro(v: string | null): number | null {
-  const n = Number((v ?? '').replace(/[\s ]/g, '').replace(',', '.'));
+  let t = (v ?? '').replace(/[\s\u00a0]/g, '');
+  if (!/^\d[\d.,]*$/.test(t)) return null;
+  const lastDot = t.lastIndexOf('.'), lastComma = t.lastIndexOf(',');
+  if (lastDot >= 0 && lastComma >= 0) {
+    // Obe naraz: posledný znak je desatinný, ten druhý oddeľuje tisíce.
+    const dec = Math.max(lastDot, lastComma);
+    t = t.slice(0, dec).replace(/[.,]/g, '') + '.' + t.slice(dec + 1);
+  } else if (lastDot >= 0 || lastComma >= 0) {
+    const sep = lastDot >= 0 ? '.' : ',';
+    const parts = t.split(sep);
+    const thousands = parts.length > 2 || (parts[1]!.length === 3 && parts[0]!.length <= 3);
+    t = thousands ? parts.join('') : `${parts[0]}.${parts[1]}`;
+  }
+  const n = Number(t);
   return Number.isFinite(n) && n > 0 && n < 1e9 ? Math.round(n * 100) / 100 : null;
+}
+
+/** Výmera v m²: čiarka aj bodka sú desatinné („58,125“ = 58,125 m², nie 58 125), medzery oddeľujú tisíce. */
+export function parseArea(v: string | null): number | null {
+  const t = (v ?? '').replace(/[\s\u00a0]/g, '').replace(',', '.');
+  if (!/^\d+(\.\d+)?$/.test(t)) return null;
+  const n = Number(t);
+  return n > 0 && n < 1e7 ? Math.round(n * 1000) / 1000 : null;
 }
 
 interface Row {
@@ -120,7 +145,7 @@ export async function generate(request: Request, id: string, mode: 'rezervacia' 
     if (pr.touched) { lv = pr.lv; if (pr.ws) { ws.street = pr.ws.street ?? ws.street; ws.number = pr.ws.number ?? ws.number; } }
   }
   // Výmera z formulára (po vyriešení konfliktu náboru a pracovného listu) má prednosť.
-  const areaForm = FD ? parseEuro(fd('area')) : null;
+  const areaForm = FD ? parseArea(fd('area')) : null;
   if (areaForm != null) { mandate.areaM2 = areaForm; if (ws) ws.area = areaForm; }
   // Poschodie bytu vybrané pri rozpore LV a pracovného listu.
   const floorForm = FD ? fd('floor') : null;
