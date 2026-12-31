@@ -1,7 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Ad } from './ads';
-import { parseStoredLv } from './lv';
+import { parseStoredLv } from './lv-stored';
 import { locations } from './nehnutelnosti-feed';
 import { guessStreet, partNamed, townsNamed } from './nehnutelnosti-locations';
 import { suggestFrom, type Places, type Sources, type Suggestion } from './nehnutelnosti-suggest';

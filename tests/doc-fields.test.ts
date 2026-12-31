@@ -8,7 +8,8 @@ import { leaseBlocks } from '../lib/crm/lease';
 import { extraBlocks } from '../lib/crm/extra-docs';
 import { buildRows, collectCands, defaultValue, fieldsFor, isConflict, readFormFields, sanitizeVoiceFields, voiceKeys, type FieldCtx } from '../lib/crm/doc-fields';
 import { contractPrompt, CONTRACT_SYSTEM } from '../lib/crm/voice';
-import { parseStoredLv, toStoredLv, type LvData } from '../lib/crm/lv';
+import { toStoredLv, type LvData } from '../lib/crm/lv';
+import { parseStoredLv } from '../lib/crm/lv-stored';
 
 // Vymyslené prípady.
 const byt = { lvNo: '1500', district: 'Ružomberok', municipality: 'RUŽOMBEROK', cadastralArea: 'Ružomberok', parcels: [{ register: 'C' as const, number: '10/3', areaM2: 400, kind: 'Zastavané plochy a nádvoria' }], buildings: [{ supisne: '12', parcel: '10/3', description: 'bytový dom' }], units: [{ entrance: '2', floor: '3', number: '15', commonShare: '3200/100000' }], ownerShare: '1/1', ownerCount: 1 };

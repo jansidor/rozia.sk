@@ -4,7 +4,7 @@ import { requireStaff } from '@/lib/crm/session';
 import { templateBytes } from '@/lib/crm/service';
 import { TEMPLATES_BUCKET, isTemplatePath } from '@/lib/crm/templates';
 import { DEFAULT_BROKER, TemplateError, contractKind, skBirthDate, skDate, contractTemplateCode, fillContractDocx, type ContractBroker, type ContractPlace } from '@/lib/crm/contract';
-import { parseStoredLv } from '@/lib/crm/lv';
+import { parseStoredLv } from '@/lib/crm/lv-stored';
 import { eurWordsSk } from '@/lib/crm/reservation';
 import { applyProperty } from '@/lib/crm/property-fields';
 import { friendlyError } from '@/lib/crm/errors';

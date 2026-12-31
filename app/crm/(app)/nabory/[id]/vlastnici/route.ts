@@ -1,6 +1,6 @@
 import { crmClient, requireStaff } from '@/lib/crm/session';
 import { friendlyError } from '@/lib/crm/errors';
-import { parseStoredLv, parseStoredOwners } from '@/lib/crm/lv';
+import { parseStoredLv, parseStoredOwners } from '@/lib/crm/lv-stored';
 import { isSameOrigin } from '@/lib/crm/same-origin';
 
 export const dynamic = 'force-dynamic';

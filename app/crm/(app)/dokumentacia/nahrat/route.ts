@@ -5,7 +5,7 @@ import { downloadPrivateFile, removePrivateFile, uploadPrivateFile } from '@/lib
 import { keyRing, sealFile, type KeyRing, type SealMeta } from '@/lib/crm/file-crypto';
 import { BROKER_KINDS, LAWYER_KINDS, MANDATE_FILE_BUCKET, MAX_FILE_BYTES, MAX_FORM_FILE_BYTES, detectFileType, isFileKind, mandateFilePath } from '@/lib/crm/legal';
 import { cleanFileName } from '@/lib/crm/broker-invoice';
-import { parseStoredLv, parseStoredOwners } from '@/lib/crm/lv';
+import { parseStoredLv, parseStoredOwners } from '@/lib/crm/lv-stored';
 import { safeBack } from '@/lib/crm/legal-paths';
 
 export const dynamic = 'force-dynamic';

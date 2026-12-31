@@ -6,7 +6,8 @@ import {
   appendAfterLabel, describeProperty, resolveOwnership, eurWordsSk, fillHandoverXml, fillReservationDocx, fillReservationXml, propertyKind, reservationTemplateCode,
   type ReservationData,
 } from '../lib/crm/reservation';
-import { mergeLv, parseLvText, parseStoredLv, toStoredLv, type LvData } from '../lib/crm/lv';
+import { mergeLv, parseLvText, toStoredLv, type LvData } from '../lib/crm/lv';
+import { parseStoredLv } from '../lib/crm/lv-stored';
 
 const r = (t: string) => `<w:r><w:t xml:space="preserve">${t}</w:t></w:r>`;
 const p = (...runs: string[]) => `<w:p>${runs.join('')}</w:p>`;
