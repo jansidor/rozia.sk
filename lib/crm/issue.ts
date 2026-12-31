@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { buildIssueDiscord, postDiscord } from './discord';
+import { logDiscordFailure } from './discord-log';
 import { ISSUE_MAX, ISSUE_MIN } from './issue-limits';
 
 /**
@@ -70,6 +71,8 @@ export async function notifyIssue(d: IssueMailData): Promise<number> {
       }
     } catch { /* hlásenie je uložené, e-mail je len doplnok */ }
   }
-  if (await postDiscord(buildIssueDiscord(d, base))) ok += 1;
+  const failure = await postDiscord(buildIssueDiscord(d, base));
+  if (failure) await logDiscordFailure('/crm/hlasenia/', failure);
+  else if (process.env.ISSUE_WEBHOOK_URL) ok += 1;
   return ok;
 }

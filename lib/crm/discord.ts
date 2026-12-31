@@ -45,12 +45,17 @@ export function buildMorningDiscord(d: MorningDigest, today: string, base: strin
   return { content: lines.join('\n').slice(0, 1900), allowed_mentions: { parse: [] } };
 }
 
-/** Pošle správu na webhook; chyba nikdy nevyhodí. Vráti true, ak Discord správu prijal. */
-export async function postDiscord(payload: DiscordPayload): Promise<boolean> {
+/** Dôvod neúspechu bez adresy webhooku a bez textu správy (ide do záznamu pádov). */
+export type DiscordFailure = 'neplatná adresa webhooku' | 'sieťová chyba alebo čas vypršal' | `odpoveď Discordu ${number}`;
+
+/** Pošle správu na webhook; chyba nikdy nevyhodí. Vráti null pri úspechu (alebo ak webhook nie je nastavený), inak dôvod neúspechu. */
+export async function postDiscord(payload: DiscordPayload): Promise<DiscordFailure | null> {
+  const raw = process.env.ISSUE_WEBHOOK_URL;
+  if (!raw) return null;
   const hook = webhookUrl();
-  if (!hook) return false;
+  if (!hook) return 'neplatná adresa webhooku';
   try {
     const res = await fetch(hook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(8000) });
-    return res.ok;
-  } catch { return false; }
+    return res.ok ? null : `odpoveď Discordu ${res.status}`;
+  } catch { return 'sieťová chyba alebo čas vypršal'; }
 }

@@ -1,6 +1,7 @@
 import 'server-only';
 import { createClient } from '@supabase/supabase-js';
 import { buildMorningDiscord, postDiscord, webhookUrl } from './discord';
+import { logDiscordFailure } from './discord-log';
 import { inDigest } from './deadline-mail';
 import { isVisitTask } from './morning-push';
 import { addDaysIso } from './tasks';
@@ -22,5 +23,8 @@ export async function sendMorningDiscord(today: string): Promise<{ posted: boole
     .filter((d) => inDigest(d.due_date, today))
     .map((d) => ({ kind: d.kind, due: d.due_date, case_no: (Array.isArray(d.mandates) ? d.mandates[0] : d.mandates)?.case_no ?? null }));
   const payload = buildMorningDiscord({ visits, deadlines: dl, unowned: unowned.count ?? 0 }, today, process.env.NEXT_PUBLIC_SITE_URL ?? 'https://rozia.najbyvanie.sk');
-  return { posted: payload ? await postDiscord(payload) : false };
+  if (!payload) return { posted: false };
+  const failure = await postDiscord(payload);
+  if (failure) await logDiscordFailure('/api/cron/deadlines', failure);
+  return { posted: failure === null };
 }

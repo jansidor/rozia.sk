@@ -19,3 +19,20 @@ describe('Discord hlásenia', () => {
     expect(caseLabel(null)).toBe('bez čísla');
   });
 });
+
+describe('postDiscord', () => {
+  it('bez adresy nerobí nič, so zlou adresou vráti dôvod bez adresy', async () => {
+    const { postDiscord } = await import('../lib/crm/discord');
+    const old = process.env.ISSUE_WEBHOOK_URL;
+    try {
+      delete process.env.ISSUE_WEBHOOK_URL;
+      expect(await postDiscord({ content: 'x', allowed_mentions: { parse: [] } })).toBeNull();
+      process.env.ISSUE_WEBHOOK_URL = 'https://example.com/tajne';
+      const r = await postDiscord({ content: 'x', allowed_mentions: { parse: [] } });
+      expect(r).toBe('neplatná adresa webhooku');
+      expect(String(r)).not.toContain('tajne');
+    } finally {
+      if (old === undefined) delete process.env.ISSUE_WEBHOOK_URL; else process.env.ISSUE_WEBHOOK_URL = old;
+    }
+  });
+});
