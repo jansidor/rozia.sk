@@ -6,9 +6,10 @@ describe('ciele makléra', () => {
     const q = quarterOf(new Date('2026-12-22T10:00:00Z'));
     expect(q.key).toBe('2026-10-01');
     expect(q.label).toBe('4. štvrťrok 2026');
-    expect(q.end.toISOString()).toBe('2026-12-31T23:59:59.999Z');
+    expect(q.end.toISOString()).toBe('2026-12-31T22:59:59.999Z');
     expect(quarterOf(new Date('2027-01-01T00:00:00Z')).key).toBe('2027-01-01');
-    expect(quarterOf(new Date('2026-06-30T23:59:59Z')).key).toBe('2026-04-01');
+    expect(quarterOf(new Date('2026-06-30T23:59:59Z')).key).toBe('2026-07-01'); // 1. 7. 01:59 v Bratislave
+    expect(quarterOf(new Date('2026-06-30T21:59:59Z')).key).toBe('2026-04-01');
   });
   it('plnenie, zostatok a tempo', () => {
     const q = quarterOf(new Date('2026-12-22T10:00:00Z'));
