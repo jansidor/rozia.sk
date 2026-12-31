@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { buildIssueDiscord, postDiscord } from './discord';
 import { ISSUE_MAX, ISSUE_MIN } from './issue-limits';
 
 /**
@@ -39,12 +40,6 @@ export function buildIssueMail(d: IssueMailData, base: string): { subject: strin
   return { subject, text, html };
 }
 
-/** Text pre Discord (limit 2000 znakov na správu); bez zmienok (@everyone a pod.). */
-export function buildIssueWebhook(d: IssueMailData, base: string): { content: string; allowed_mentions: { parse: [] } } {
-  const content = `**Rozia: nahlásený problém**\n${d.who} (${d.role}) na ${base.replace(/\/+$/, '')}${d.page}\n>>> ${d.message}`.slice(0, 1900);
-  return { content, allowed_mentions: { parse: [] } };
-}
-
 async function adminEmails(): Promise<string[]> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -75,15 +70,6 @@ export async function notifyIssue(d: IssueMailData): Promise<number> {
       }
     } catch { /* hlásenie je uložené, e-mail je len doplnok */ }
   }
-  const hook = process.env.ISSUE_WEBHOOK_URL;
-  if (hook && /^https:\/\/(discord\.com|discordapp\.com)\/api\/webhooks\//.test(hook)) {
-    try {
-      const res = await fetch(hook, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(buildIssueWebhook(d, base)), signal: AbortSignal.timeout(8000),
-      });
-      if (res.ok) ok += 1;
-    } catch { /* ako vyššie */ }
-  }
+  if (await postDiscord(buildIssueDiscord(d, base))) ok += 1;
   return ok;
 }
