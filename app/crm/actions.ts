@@ -1350,7 +1350,8 @@ export async function createClient(data: FormData): Promise<void> {
   const { supa } = await requireStaff('broker', 'admin');
   const row = [{ full_name: text(data, 'full_name'), phone: text(data, 'phone'), email: text(data, 'email'), address: text(data, 'address') }];
   const nabor = UUID.test(text(data, 'nabor')) ? text(data, 'nabor') : '';
-  const fail = (m: string) => redirect(back('/crm/klienti/novy/', nabor ? { chyba: m, nabor } : { chyba: m }));
+  const toDetail = nabor !== '' && text(data, 'vrat') === 'detail';
+  const fail = (m: string) => redirect(back('/crm/klienti/novy/', nabor ? { chyba: m, nabor, ...(toDetail ? { vrat: 'detail' } : {}) } : { chyba: m }));
   if (!row[0]!.full_name.trim()) fail('Zadajte meno klienta.');
   if (!row[0]!.phone.trim() && !row[0]!.email.trim()) fail('Zadajte telefón alebo e-mail klienta.');
   const { data: res, error } = await supa.rpc('import_clients', { p_rows: sanitizeImportRows(row) });
@@ -1367,6 +1368,8 @@ export async function createClient(data: FormData): Promise<void> {
     const { error: setError } = await supa.rpc('set_mandate_client', { p_mandate: nabor, p_client: found!.client_id! });
     revalidatePath(UNOWNED_PAGE);
     revalidatePath('/crm/');
+    // Z detailu náboru sa maklér vracia rovno do neho, nie na zoznam „bez majiteľa“.
+    if (toDetail) { revalidatePath(`/crm/nabory/${nabor}/`); redirect(back(`/crm/nabory/${nabor}/`, setError ? { chyba: 'Klient je uložený, vyberte ho v zozname pri nehnuteľnosti. ' + friendlyError(setError.message) } : { ok: 'Klient je založený a nastavený ako majiteľ.' })); }
     redirect(back(UNOWNED_PAGE, setError ? { chyba: 'Klient je uložený, vyberte ho v zozname pri nehnuteľnosti. ' + friendlyError(setError.message) } : { ok: 'Klient je založený a nastavený ako majiteľ.' }));
   }
   redirect(back('/crm/dopyty/novy/', { klient: found!.client_id! }));

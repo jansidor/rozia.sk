@@ -280,7 +280,7 @@ export default async function MandateDetail({ params, searchParams }: { params: 
               {ownerChoices.map((c) => <option key={c.id} value={c.id}>{c.full_name}</option>)}
             </select>
             <Button type="submit" variant="secondary" className="mt-2">Zmeniť majiteľa</Button>
-            <p className="mt-2 text-base text-muted">Klient ešte nie je v zozname? Najprv ho <Link href="/crm/klienti/novy/" className="text-green-700 underline">pridajte</Link>.</p>
+            <p className="mt-2 text-base text-muted">Klient ešte nie je v zozname? Najprv ho <Link href={`/crm/klienti/novy/?nabor=${m.id}&vrat=detail`} className="text-green-700 underline">pridajte</Link>.</p>
           </form>
         )}
         <p className="mt-2 text-base text-muted">Financovanie: {FINANCING_SK[m.financing_status] ?? m.financing_status}{m.financing_reason ? ` (${m.financing_reason})` : ''}</p>
