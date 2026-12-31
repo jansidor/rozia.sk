@@ -69,6 +69,8 @@ export default async function WorksheetPage({ params, searchParams }: { params: 
       <form id="ws-form" method="post" action={`/crm/nabory/${id}/pracovny-list/ulozit/`} className="pb-28">
         <input type="hidden" name="id" value={id} />
         <input type="hidden" name="kind" value={kind} />
+        {/* Čo list obsahoval pri načítaní: pri uložení sa tým rozozná, čo medzitým zmenil niekto iný (druhé okno). */}
+        <input type="hidden" name="orig" value={JSON.stringify(row?.data ?? {})} />
         {editable && <FormDraft userId={me.id} formId={`pracovny-list-${id}-${kind}`} />}
         <fieldset disabled={!editable} className="contents">
           <WorksheetFields sheet={sheet} data={values} />
