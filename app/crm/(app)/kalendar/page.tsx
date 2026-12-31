@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { CalendarCheck, CalendarSync, Download, RefreshCw, Unplug } from 'lucide-react';
 import { requireStaff } from '@/lib/crm/session';
 import { Flash, PageTitle } from '@/components/crm-ui';
-import { CalendarBoard } from '@/components/calendar-board';
+import { CalendarBoard, type ViewingPreset } from '@/components/calendar-board';
 import {
   addDays, buildItems, gridRange, isCalView, monthKey, monthLabel, parseDay, parseMonth, shiftMonth, weekDays, weekLabel,
   type CalDeadline, type CalTask, type CalView, type DayCell,
@@ -18,7 +18,8 @@ import { sealAvailable } from '@/lib/crm/secret-box';
 export const metadata: Metadata = { title: 'Kalendár' };
 export const dynamic = 'force-dynamic';
 
-type Params = { v?: string; m?: string; d?: string; ok?: string; chyba?: string };
+type Params = { v?: string; m?: string; d?: string; ok?: string; chyba?: string; obhliadka?: string; klient?: string; nabor?: string };
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const href = (v: CalView, extra: { m?: string; d?: string }): string => {
   const q = new URLSearchParams({ v, ...extra });
   return `/crm/kalendar/?${q.toString()}`;
@@ -54,6 +55,18 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     loadMyDeadlines(supa, me.id, from, to),
     loadEvents(supa, from, to),
   ]);
+  // Naplánovanie obhliadky z detailu klienta alebo náboru: formulár sa otvorí predvyplnený a väzba sa ukladá s udalosťou.
+  let preset: ViewingPreset | null = null;
+  if (sp.obhliadka) {
+    const cid = sp.klient && UUID_RE.test(sp.klient) ? sp.klient : null;
+    const mid = sp.nabor && UUID_RE.test(sp.nabor) ? sp.nabor : null;
+    const [{ data: pc }, { data: pm }] = await Promise.all([
+      cid ? supa.from('clients').select('id, full_name').eq('id', cid).maybeSingle() : Promise.resolve({ data: null }),
+      mid ? supa.from('mandates').select('id, title').eq('id', mid).maybeSingle() : Promise.resolve({ data: null }),
+    ]);
+    const c = pc as { id: string; full_name: string } | null; const m = pm as { id: string; title: string } | null;
+    preset = { clientId: c?.id ?? null, clientName: c?.full_name ?? null, mandateId: m?.id ?? null, mandateTitle: m?.title ?? null };
+  }
   const items = buildItems(ev.events, (tasks ?? []) as CalTask[], deadlines as CalDeadline[], today);
 
   const mini = gridRange(year, month);
@@ -83,7 +96,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           days: mini.days.map((d) => ({ ...d, isToday: d.date === today, href: href('tyzden', { d: d.date }) })),
           selected: miniSelected,
         }}
-        defaultDate={defaultDate} back={{ v: view, m: baseMonth, d: view === 'tyzden' ? anchor : '' }} weekPrefix="/crm/kalendar/?v=tyzden&d="
+        defaultDate={defaultDate} back={{ v: view, m: baseMonth, d: view === 'tyzden' ? anchor : '' }} weekPrefix="/crm/kalendar/?v=tyzden&d=" preset={preset}
       />
       <div className="mt-6 flex flex-wrap gap-2">
         {googleOn && !gLink && <a href="/api/google/start/" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-3 font-medium shadow-card ring-1 ring-subtle hover:bg-green-50"><CalendarCheck aria-hidden className="size-4" /> Prepojiť Google kalendár</a>}

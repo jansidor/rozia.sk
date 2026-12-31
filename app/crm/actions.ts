@@ -1051,10 +1051,13 @@ export async function saveEvent(data: FormData): Promise<void> {
   if (!start || !end) redirect(calendarPage(data, { chyba: 'Dátum zadajte ako dátum.' }));
   if (startTime === undefined || endTime === undefined) redirect(calendarPage(data, { chyba: 'Čas zadajte ako HH:MM.' }));
   if (!isEventCategory(category)) redirect(calendarPage(data, { chyba: GENERIC }));
+  const client = text(data, 'client'); const mandate = text(data, 'mandate');
+  if ((client && !UUID.test(client)) || (mandate && !UUID.test(mandate))) redirect(calendarPage(data, { chyba: GENERIC }));
   const supa = await crmClient();
   const { error } = await supa.rpc('save_crm_event', {
     p_id: id || null, p_title: text(data, 'title'), p_category: category, p_start: start, p_end: end,
     p_start_time: startTime, p_end_time: endTime, p_note: text(data, 'note') || null,
+    p_client: client || null, p_mandate: mandate || null,
   });
   if (error) redirect(calendarPage(data, { chyba: friendlyError(error.message) }));
   revalidatePath('/crm/kalendar', 'page');

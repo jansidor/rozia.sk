@@ -92,9 +92,9 @@ export function buildIcs(tasks: CalTask[], now: Date = new Date(), deadlines: Ca
 
 // ───────── Udalosti, pohľady a filtre (Mesiac, Týždeň, Zoznam) ─────────
 
-export type EventCategory = 'private' | 'work' | 'vacation' | 'other';
+export type EventCategory = 'private' | 'work' | 'vacation' | 'other' | 'viewing';
 export type ItemCategory = EventCategory | 'task' | 'deadline';
-export const EVENT_CATEGORIES: readonly EventCategory[] = ['private', 'work', 'vacation', 'other'];
+export const EVENT_CATEGORIES: readonly EventCategory[] = ['private', 'work', 'vacation', 'other', 'viewing'];
 export const isEventCategory = (v: string): v is EventCategory => (EVENT_CATEGORIES as readonly string[]).includes(v);
 
 /** Názov a farby druhu. Farby sú v rodine Rozie (navy, svetlomodrá) a len tam, kde treba rozlíšiť druh, fialová, zelená, jantárová a sivá. Text na pozadí má kontrast aspoň 4,5:1. */
@@ -103,21 +103,25 @@ export const CATEGORY_META: Record<ItemCategory, { label: string; chip: string; 
   private: { label: 'Súkromné', chip: 'bg-[#ede8ff] text-[#42258f]', dot: 'bg-[#7c5ce0]' },
   vacation: { label: 'Dovolenka', chip: 'bg-[#dcf3e6] text-[#14532d]', dot: 'bg-[#2e9d6a]' },
   other: { label: 'Nezaradené', chip: 'bg-[#e9ecf4] text-[#37405e]', dot: 'bg-[#7a84a0]' },
+  viewing: { label: 'Obhliadka', chip: 'bg-[#fde8d7] text-[#7a2e0b]', dot: 'bg-[#e8712b]' },
   task: { label: 'Úlohy', chip: 'bg-[#e1efff] text-[#0b3f7d]', dot: 'bg-[#6fa8ff]' },
   deadline: { label: 'Termíny náborov', chip: 'bg-warning-bg text-warning', dot: 'bg-[#f0a020]' },
 };
-export const FILTER_ORDER: readonly ItemCategory[] = ['private', 'work', 'vacation', 'other', 'task', 'deadline'];
+export const FILTER_ORDER: readonly ItemCategory[] = ['private', 'work', 'viewing', 'vacation', 'other', 'task', 'deadline'];
 
 /** Riadok z crm_events_between (0077). */
 export interface CalEvent {
   id: string; owner_id: string; owner_name: string; mine: boolean; title: string; note: string | null; category: EventCategory;
   start_date: string; end_date: string; start_time: string | null; end_time: string | null;
+  /** Väzba na klienta a nábor (0092), vráti sa len majiteľovi udalosti. */
+  client_id?: string | null; client_name?: string | null; mandate_id?: string | null; mandate_title?: string | null;
 }
 
 /** Jedna položka kalendára (udalosť, úloha alebo termín náboru), prenosná na klienta. */
 export interface CalItem {
   key: string; cat: ItemCategory; title: string; start: string; end: string; time: string | null; endTime: string | null;
   href: string | null; eventId: string | null; mine: boolean; owner: string | null; note: string | null; done: boolean; overdue: boolean;
+  clientId?: string | null; clientName?: string | null; mandateId?: string | null; mandateTitle?: string | null;
 }
 
 export type CalView = 'mesiac' | 'tyzden' | 'zoznam';
@@ -129,7 +133,8 @@ export function buildItems(events: CalEvent[], tasks: CalTask[], deadlines: CalD
   const out: CalItem[] = [];
   for (const e of events) {
     out.push({ key: `e${e.id}`, cat: e.category, title: e.title, start: e.start_date, end: e.end_date, time: hhmm(e.start_time), endTime: hhmm(e.end_time),
-      href: null, eventId: e.mine ? e.id : null, mine: e.mine, owner: e.mine ? null : e.owner_name, note: e.note, done: false, overdue: false });
+      href: null, eventId: e.mine ? e.id : null, mine: e.mine, owner: e.mine ? null : e.owner_name, note: e.note, done: false, overdue: false,
+      clientId: e.client_id ?? null, clientName: e.client_name ?? null, mandateId: e.mandate_id ?? null, mandateTitle: e.mandate_title ?? null });
   }
   for (const t of tasks) {
     if (!t.due_date) continue;

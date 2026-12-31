@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireStaff } from '@/lib/crm/session';
 import { Flash, PageTitle, dateTime } from '@/components/crm-ui';
-import { Button } from '@/components/ui/button';
+import { Button, ButtonLink } from '@/components/ui/button';
 import { inputStyles } from '@/components/ui/field';
 import { clientDisplayName, clientSource } from '@/lib/crm/clients';
 import { addClientNote, assignClient, deleteClientNote, deleteClientWish, saveClientWish, sendOfferSelection } from '@/app/crm/actions';
@@ -96,6 +96,7 @@ export default async function ClientDetail({ params, searchParams }: { params: P
           <h2 id="hotove-spravy" className="mb-2 text-xl font-semibold">Hotové správy</h2>
           <p className="mb-3 text-muted">Potvrdenie obhliadky, pripomienka alebo poďakovanie. Otvorí sa WhatsApp alebo SMS s vyplneným textom, odošlete ho sami.</p>
           <QuickMessage clientName={client.full_name} phone={client.phone} brokerName={me.fullName} address={mandateAddress} today={todayBratislava()} label="Pripraviť správu" />
+          <p className="mt-3"><ButtonLink href={`/crm/kalendar/?obhliadka=1&klient=${client.id}`} variant="secondary">Naplánovať obhliadku</ButtonLink></p>
         </section>
       )}
 

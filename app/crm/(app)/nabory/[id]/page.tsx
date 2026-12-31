@@ -450,6 +450,9 @@ export default async function MandateDetail({ params, searchParams }: { params: 
         });
         return <SellerReport mandateId={m.id} subject={rep.subject} draft={rep.text} clientEmail={client?.email} clientPhone={client?.phone} />;
       })()}
+      {active && !m.anonymized_at && (
+        <p className="mb-4"><ButtonLink href={`/crm/kalendar/?obhliadka=1&nabor=${m.id}${m.client_id ? `&klient=${m.client_id}` : ''}`} variant="secondary">Naplánovať obhliadku</ButtonLink></p>
+      )}
       {active && !m.anonymized_at && <VisitNote mandateId={m.id} today={todayBratislava()} clientPhone={client?.phone} clientEmail={client?.email} />}
 
       <section className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="poznamky">
