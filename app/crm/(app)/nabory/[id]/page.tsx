@@ -221,7 +221,12 @@ export default async function MandateDetail({ params, searchParams }: { params: 
         </span>
       </nav>
       <Flash ok={ok} error={chyba} />
-      {active && !m.anonymized_at && <div className="mb-4 no-print"><DocsLink id={m.id} /></div>}
+      {active && !m.anonymized_at && (
+        <div className="mb-4 flex flex-wrap items-center gap-x-3 no-print">
+          <DocsLink id={m.id} />
+          <p className="mt-2"><ButtonLink href={`/crm/kalendar/?obhliadka=1&nabor=${m.id}${m.client_id ? `&klient=${m.client_id}` : ''}`} variant="secondary">Naplánovať obhliadku</ButtonLink></p>
+        </div>
+      )}
 
       {tab === 'pripad' && !m.anonymized_at && (active || me.role === 'admin') && m.client_id && client && !client.is_placeholder && !(client.address ?? '').trim() && (
         <p role="note" className="mb-4 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-base">
@@ -450,9 +455,6 @@ export default async function MandateDetail({ params, searchParams }: { params: 
         });
         return <SellerReport mandateId={m.id} subject={rep.subject} draft={rep.text} clientEmail={client?.email} clientPhone={client?.phone} />;
       })()}
-      {active && !m.anonymized_at && (
-        <p className="mb-4"><ButtonLink href={`/crm/kalendar/?obhliadka=1&nabor=${m.id}${m.client_id ? `&klient=${m.client_id}` : ''}`} variant="secondary">Naplánovať obhliadku</ButtonLink></p>
-      )}
       {active && !m.anonymized_at && <VisitNote mandateId={m.id} today={todayBratislava()} clientPhone={client?.phone} clientEmail={client?.email} />}
 
       <section className="mb-6 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="poznamky">
