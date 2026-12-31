@@ -151,7 +151,7 @@ export function IncomeFormula() {
       <ol className="mt-5 space-y-3 text-[15px]">
         <li><strong>Hrubá provízia obchodu</strong> = predajná cena × provízia RK (bez DPH).</li>
         <li>
-          <strong>Váš podiel</strong> sa určí pri každom obchode podľa počtu vašich uzavretých obchodov pred ním (predaj so spoluprácou sa počíta ako pol obchodu):
+          <strong>Váš podiel</strong> sa určí pri každom obchode podľa počtu vašich uzavretých obchodov pred ním (predaj sa počíta podľa hrubej odmeny: od 4 000 € celý, od 2 000 € pol obchodu, menej sa nepočíta):
           <table className="tabular mt-3 w-full max-w-md text-left">
             <thead className="text-sm text-muted">
               <tr><th scope="col" className="py-1.5 font-medium">Úroveň</th><th scope="col" className="py-1.5 font-medium">Uzavreté obchody</th><th scope="col" className="py-1.5 font-medium">Váš podiel</th></tr>

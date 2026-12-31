@@ -14,6 +14,8 @@ import { StaffProfileFields } from '@/components/staff-profile-fields';
 import { signedUrls } from '@/lib/crm/service';
 import { STAFF_PHOTO_BUCKET, supervisorChoices } from '@/lib/crm/profile';
 import { userStatus, USER_STATUS_LABEL } from '@/lib/crm/users';
+import { LegacyDeals } from '@/components/legacy-deals';
+import { loadLegacyDeals } from '@/lib/crm/legacy-deals';
 
 export const metadata: Metadata = { title: 'Používateľ' };
 export const dynamic = 'force-dynamic';
@@ -137,6 +139,8 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
           <div className="sm:col-span-2"><Button type="submit">Uložiť kartu</Button></div>
         </form>
       </section>
+
+      <div className="mt-6"><LegacyDeals deals={await loadLegacyDeals(supa, id)} who="other" /></div>
     </>
   );
 }

@@ -254,7 +254,7 @@ export default async function Commissions({ searchParams }: { searchParams: Prom
       <section aria-labelledby="pravidla" className="rounded-2xl border border-subtle bg-white p-4 shadow-card">
         <h2 id="pravidla" className="text-xl font-semibold">Ako sa počíta</h2>
         <ul className="mt-2 list-disc space-y-1 pl-5">
-          <li>Podiel makléra sa určí pri každom obchode podľa jeho kariérnej úrovne v čase uzavretia (percento úrovne je v Nastavenia → Kariérne úrovne). Počítajú sa predošlé uzavreté obchody a obchody z minulosti, predaj so spoluprácou za pol obchodu. Obchod, ktorým maklér dosiahne vyššiu úroveň, sa ešte počíta starým percentom. Admin môže určiť aj vlastné percento na karte používateľa. Viac ako 70 % nie je.</li>
+          <li>Podiel makléra sa určí pri každom obchode podľa jeho kariérnej úrovne v čase uzavretia (percento úrovne je v Nastavenia → Kariérne úrovne). Počítajú sa predošlé uzavreté obchody a obchody z minulosti, predaj od 4 000 € hrubej odmeny za celý obchod, od 2 000 € za pol obchodu, menej sa nepočíta. Obchod, ktorým maklér dosiahne vyššiu úroveň, sa ešte počíta starým percentom. Admin môže určiť aj vlastné percento na karte používateľa. Viac ako 70 % nie je.</li>
           <li>Výplata makléra = provízia bez DPH × podiel, zvyšok je podiel Rozie. Poplatok za platformu sa tu neodpočítava.</li>
           <li>Províziu zapisuje admin podľa faktúry. Údaje náboru sa tým nemenia. Vyplatená provízia sa už nedá zmeniť.</li>
           <li>Keď sa dodatočne zaúčtuje starší obchod, nevyplatené novšie provízie toho makléra sa prepočítajú.</li>
