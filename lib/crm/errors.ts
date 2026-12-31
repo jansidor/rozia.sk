@@ -170,6 +170,7 @@ export const KNOWN: readonly string[] = [
   'Popis je príliš dlhý',
   'Suma dobropisu je vyššia ako zostatok faktúry',
   'Uveďte dôvod dobropisu',
+  'K obchodu už existuje faktúra. Najprv vystavte dobropis, potom zmeňte províziu',
   'Uveďte názov vystavovateľa',
   'Vystavovateľ neexistuje',
   'Vyberte vystavovateľa',
