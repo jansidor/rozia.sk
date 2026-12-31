@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  MAX_SHARE, TOP_TIER_FROM, brokerSummary, commissionShare, gciBefore, parseAmount, parseCommissionForm, splitCommission, suggestGross,
+  MAX_SHARE, TOP_TIER_FROM, brokerSummary, commissionShare, gciBefore, paidInYear, parseAmount, parseCommissionForm, splitCommission, suggestGross,
   type CommissionRow,
 } from '../lib/crm/commission';
 
@@ -80,5 +80,18 @@ describe('provízie – formulár', () => {
     expect(parseCommissionForm('abc', '100', '')).toEqual({ ok: false, error: 'Skontrolujte predajnú cenu' });
     expect(parseCommissionForm('1000', '4500', '')).toEqual({ ok: false, error: 'Provízia je vyššia ako predajná cena' });
     expect(parseCommissionForm('', '100', 'x'.repeat(501))).toEqual({ ok: false, error: 'Poznámka je príliš dlhá' });
+  });
+});
+
+describe('vyplatené v roku (časová zóna Bratislavy)', () => {
+  const row = (paid_at: string) => ({ status: 'vyplatena' as const, paid_at, broker_amount: 100 });
+  it('výplata 1. 1. o 00:30 miestneho času (31. 12. 23:30 UTC) patrí do nového roka', () => {
+    const now = new Date('2027-01-01T00:40:00+01:00');
+    expect(paidInYear([row('2027-01-01T00:30:00+01:00')], now)).toBe(100);
+    expect(paidInYear([row('2026-12-31T23:30:00+01:00')], now)).toBe(0);
+  });
+  it('nezapočíta nevyplatené ani riadky bez dátumu', () => {
+    const now = new Date('2026-06-01T10:00:00Z');
+    expect(paidInYear([{ status: 'schvalena', paid_at: '2026-05-01T10:00:00Z', broker_amount: 5 }, { status: 'vyplatena', paid_at: null, broker_amount: 7 }], now)).toBe(0);
   });
 });
