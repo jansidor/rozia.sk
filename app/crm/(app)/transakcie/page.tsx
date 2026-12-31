@@ -66,7 +66,7 @@ export default async function Transactions({ searchParams }: { searchParams: Pro
             <input name="q" defaultValue={f.q} placeholder="Hľadať transakciu" className={`${inputStyles} pl-10`} />
           </label>
           <button type="submit" className="min-h-11 rounded-xl border-2 border-green-950 bg-white px-4 font-semibold hover:bg-green-50">Použiť</button>
-          <Link href={exportHref} className="ml-auto inline-flex min-h-11 items-center gap-2 rounded-xl border border-control bg-white px-4 font-medium hover:bg-green-50">
+          <Link prefetch={false} href={exportHref} className="ml-auto inline-flex min-h-11 items-center gap-2 rounded-xl border border-control bg-white px-4 font-medium hover:bg-green-50">
             <Download aria-hidden className="size-5" /> Export
           </Link>
         </div>
