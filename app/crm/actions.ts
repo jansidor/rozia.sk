@@ -1374,12 +1374,14 @@ export async function createClient(data: FormData): Promise<void> {
   if (!row[0]!.phone.trim() && !row[0]!.email.trim()) fail('Zadajte telefón alebo e-mail klienta.');
   const { data: res, error } = await supa.rpc('import_clients', { p_rows: sanitizeImportRows(row) });
   if (error) fail(friendlyError(error.message));
-  const done = res as { other: number; invalid: number };
+  const done = res as { imported: number; other: number; invalid: number };
   if (done.invalid > 0) fail('Klienta sa nepodarilo uložiť, skontrolujte meno a kontakt.');
   if (done.other > 0) fail('Tento kontakt už v kancelárii eviduje iný maklér. Požiadajte admina o pridelenie klienta.');
   const { data: prev, error: prevError } = await supa.rpc('preview_client_import', { p_rows: sanitizeImportRows(row) });
   const found = Array.isArray(prev) ? (prev as { status: string; client_id: string | null }[])[0] : undefined;
   if (prevError || !found?.client_id) fail('Klient je uložený, vyberte ho v zozname klientov.');
+  // import_clients zapisuje zdroj „csv-import“; ručne pridaný klient sa musí volať „Zadaný ručne“. Zlyhanie nevadí, ostane len starší popis.
+  if (done.imported > 0) await supa.from('clients').update({ source: 'manual' }).eq('id', found!.client_id!).eq('source', 'csv-import');
   revalidatePath(CLIENTS);
   if (nabor) {
     // Nový klient rovno ako majiteľ náboru zo zoznamu „bez majiteľa“.
