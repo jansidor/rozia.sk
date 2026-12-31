@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { buildDraft, draftKey, DRAFT_PREFIX, isDraftKeyOf, isSettled, isStorable, markLost, parseDraft, shouldOffer, type Draft, type PageState, type DraftValues } from '@/lib/crm/form-draft';
+import { announceSubmitCancelled } from '@/components/double-submit-guard';
 
 const OFFLINE = 'Bez pripojenia sa formulár neuloží. Údaje ostali vo formulári, skúste to znova, keď sa pripojíte.';
 
@@ -81,6 +82,7 @@ export function FormDraft({ userId, formId }: { userId: string; formId: string }
       if (!navigator.onLine) {
         e.preventDefault();
         e.stopPropagation();
+        announceSubmitCancelled(form);
         setNotice(OFFLINE);
         return;
       }
