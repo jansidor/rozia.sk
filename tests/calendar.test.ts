@@ -39,6 +39,13 @@ describe('kalendár', () => {
     expect(ics).toContain('DURATION:PT1H');
     expect(ics).not.toContain('DTEND');
   });
+  it('súbor s časom obsahuje definíciu pásma pred prvou udalosťou, bez času ju nemá', () => {
+    const timed = buildIcs([t({ id: '1', due_date: '2027-01-10', due_time: '14:30:00' })]);
+    expect(timed).toContain('BEGIN:VTIMEZONE');
+    expect(timed.indexOf('BEGIN:VTIMEZONE')).toBeLessThan(timed.indexOf('BEGIN:VEVENT'));
+    expect(timed.match(/BEGIN:VTIMEZONE/g)).toHaveLength(1);
+    expect(buildIcs([t({ id: '2', due_date: '2027-01-10' })])).not.toContain('VTIMEZONE');
+  });
   it('v dni sú úlohy s časom pred úlohami bez času', () => {
     const g = monthGrid(2027, 1, [t({ id: 'b', due_date: '2027-01-10' }), t({ id: 'a', due_date: '2027-01-10', due_time: '09:00:00' })], '2027-01-01');
     expect(g.find((d) => d.date === '2027-01-10')!.tasks.map((x) => x.id)).toEqual(['a', 'b']);
