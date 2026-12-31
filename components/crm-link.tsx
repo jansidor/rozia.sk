@@ -20,7 +20,7 @@ export default function CrmLink({ prefetch, href, onPointerEnter, onTouchStart, 
   return (
     <NextLink
       href={href}
-      prefetch={prefetch ?? false}
+      prefetch={prefetch === undefined ? false : prefetch}
       onPointerEnter={(e) => { onPointerEnter?.(e); warm(); }}
       onTouchStart={(e) => { onTouchStart?.(e); warm(); }}
       onFocus={(e) => { onFocus?.(e); warm(); }}
