@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Download, Search } from 'lucide-react';
+import { Download, Plus, Search } from 'lucide-react';
 import { requireStaff } from '@/lib/crm/session';
 import { Flash, PageTitle } from '@/components/crm-ui';
 import { inputStyles } from '@/components/ui/field';
@@ -30,6 +30,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
     <>
       <PageTitle lead={isAdmin ? 'Všetci klienti kancelárie. Nepridelených klientov (napr. z importu) pridelíte makléra v detaile.' : 'Vaši klienti. Detail ukáže kontakt, nábory a poznámky.'}>Klienti</PageTitle>
       <p className="mb-4 flex flex-wrap gap-2">
+        <Link href="/crm/klienti/novy/?vrat=klient" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-green-950 px-4 font-semibold text-white hover:bg-green-900"><Plus aria-hidden className="size-5" /> Pridať klienta</Link>
         <Link href="/crm/klienti/import/" className="inline-flex min-h-11 items-center rounded-xl border-2 border-green-950 bg-white px-4 font-semibold hover:bg-green-50">Importovať z CSV</Link>
       </p>
       <Flash ok={sp.ok} error={sp.chyba ?? (error ? 'Klientov sa nepodarilo načítať.' : undefined)} />

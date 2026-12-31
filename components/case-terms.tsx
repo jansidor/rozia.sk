@@ -125,7 +125,7 @@ export function CaseTerms({ d }: { d: CaseTermsData }) {
                 ? 'Provízia je vyplatená, preto sa už nedá meniť. Opravu robí admin v Províziách po vrátení medzi nevyplatené.'
                 : d.closed
                   ? <>Skutočné sumy zapisuje admin po uzavretí obchodu (tu alebo v <Link href={`/crm/provizie/#p-${d.mandateId}`} className="text-green-700 underline">Províziách</Link>).</>
-                  : 'Brutto odmena sa zapíše po uzavretí obchodu. Cenu nehnuteľnosti a dohodnuté % provízie upravíte v Údajoch nižšie.'}
+                  : <>Brutto odmena sa zapíše po uzavretí obchodu. Cenu nehnuteľnosti a dohodnuté % provízie upravíte v <a href="#cena-udaje" className="text-green-700 underline">Údajoch nižšie</a>.</>}
               {' '}Prepočet = provízia × podiel spolupráce − tipérstvo.
             </p>
           </>
