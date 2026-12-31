@@ -45,3 +45,15 @@ describe('pracovné listy', () => {
     expect(progress('pozemky', { mesto: 'Liptovská Teplá', druh__ine: 'pasienok', siete: ['studňa'] })).toEqual({ filled: 3, total });
   });
 });
+
+import { splitAddress } from '@/lib/crm/worksheets';
+describe('splitAddress', () => {
+  it('rozdelí ulicu, číslo a mesto', () => {
+    expect(splitAddress('Vzorová 12, Ružomberok')).toEqual({ ulica: 'Vzorová', cislo: '12', mesto: 'Ružomberok' });
+    expect(splitAddress('Ul. Jána Kollára 5/A, Martin')).toEqual({ ulica: 'Ul. Jána Kollára', cislo: '5/A', mesto: 'Martin' });
+  });
+  it('nezrozumiteľný tvar nechá celý v ulici', () => {
+    expect(splitAddress('Ružomberok, súp. č. 123, byt č. 4')).toEqual({ ulica: 'Ružomberok, súp. č. 123, byt č. 4' });
+    expect(splitAddress('')).toEqual({});
+  });
+});
