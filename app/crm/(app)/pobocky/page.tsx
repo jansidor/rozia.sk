@@ -60,7 +60,7 @@ export default async function Branches({ searchParams }: { searchParams: Promise
         </div>
       </form>
 
-      <div className="mt-4 overflow-x-auto rounded-2xl border border-subtle bg-white shadow-card">
+      <div className="scroll-hint mt-4 overflow-x-auto rounded-2xl border border-subtle bg-white shadow-card">
         <table className="tabular cards-sm w-full md:min-w-[56rem] text-left">
           <thead className="border-b border-subtle">
             <tr>
