@@ -6,9 +6,10 @@ import { Empty, Flash, PageTitle, eur, one } from '@/components/crm-ui';
 import { inputStyles } from '@/components/ui/field';
 import { Button } from '@/components/ui/button';
 import {
-  COMMISSION_STATUS_LABEL, brokerSummary, levelShareInfo, pctLabel, suggestGross, type CommissionRow,
+  COMMISSION_STATUS_LABEL, brokerSummary, levelShareInfo, paidInYear, pctLabel, suggestGross, type CommissionRow,
 } from '@/lib/crm/commission';
 import type { CareerStatus } from '@/lib/crm/career';
+import { zonedYmd } from '@/lib/crm/zone';
 import { TONE } from '@/lib/crm/tone';
 
 export const metadata: Metadata = { title: 'Provízie' };
@@ -94,9 +95,9 @@ export default async function Commissions({ searchParams }: { searchParams: Prom
   const mine = isAdmin ? [] : rows;
   const summary = brokerSummary(mine, now, manualPct.get(me.id) ?? null);
   const mineShare = shareFor(me.id, summary.shareNow);
-  const year = now.getFullYear();
   const unpaidAll = rows.filter((r) => r.status === 'schvalena').reduce((s, r) => s + Number(r.broker_amount), 0);
-  const paidYear = rows.filter((r) => r.status === 'vyplatena' && r.paid_at && new Date(r.paid_at).getFullYear() === year).reduce((s, r) => s + Number(r.broker_amount), 0);
+  const year = zonedYmd(now).y;
+  const paidYear = paidInYear(rows, now);
   const yearAgo = new Date(now.getTime() - 365 * 86_400_000).getTime();
   const company12m = rows.filter((r) => Date.parse(r.closed_at) >= yearAgo).reduce((s, r) => s + Number(r.company_amount), 0);
 
