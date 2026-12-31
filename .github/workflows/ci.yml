@@ -19,6 +19,8 @@ jobs:
         run: npm run build
       - name: TypeScript strict
         run: npm run typecheck
+      - name: ESLint
+        run: npm run lint
       - name: Kontrast farieb (WCAG 2.2 AA)
         run: npm run check:contrast
 
