@@ -235,6 +235,16 @@ export default async function MandateDetail({ params, searchParams }: { params: 
         </p>
       )}
 
+      {tab === 'pripad' && active && !m.anonymized_at && sheet && wsProgress && wsProgress.filled < wsProgress.total && (
+        <section className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-subtle bg-white p-4 shadow-card" aria-labelledby="pracovny-list-hore">
+          <div>
+            <h2 id="pracovny-list-hore" className="text-lg font-semibold">{sheet.title}</h2>
+            <p className="text-muted">{wsRow ? `Vyplnené ${wsProgress.filled} z ${wsProgress.total} polí.` : 'Zatiaľ nevyplnený. Údaje z neho idú do zmlúv a do inzerátu.'}</p>
+          </div>
+          <ButtonLink href={`/crm/nabory/${id}/pracovny-list/`} variant="secondary">{wsRow ? 'Doplniť pracovný list' : 'Vyplniť pracovný list'}</ButtonLink>
+        </section>
+      )}
+
       {tab === 'pripad' && !m.anonymized_at && (
         <CaseTerms d={{
           mandateId: m.id, brokerName: (brokerRow as { full_name: string } | null)?.full_name ?? null, branchName: (branchRow as { name: string } | null)?.name ?? null, share: brokerShare,
