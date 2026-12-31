@@ -1,6 +1,6 @@
 import 'server-only';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { Agent, Article, Comparable, Listing, LocalityInfo, Photo, PriceStat, PropertyType, Sale, Transaction, TrustStats } from './types';
+import type { Agent, Article, Listing, LocalityInfo, Photo, PriceStat, PropertyType, Sale, Transaction, TrustStats } from './types';
 import { median } from './format';
 import { site } from './site';
 import * as demo from './demo';
@@ -18,15 +18,6 @@ function db(): SupabaseClient | null {
   if (!url || !anon) return null;
   client ??= createClient(url, anon, { auth: { persistSession: false } });
   return client;
-}
-
-/** Servisný klient (len server): na údaje, ktoré verejný kľúč nesmie čítať (pohľad comparables, viď migrácia 0003). */
-let adminClient: SupabaseClient | null = null;
-function adminDb(): SupabaseClient | null {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) return null;
-  adminClient ??= createClient(url, key, { auth: { persistSession: false } });
-  return adminClient;
 }
 
 type Row = Record<string, any>;
@@ -164,24 +155,6 @@ export async function getPriceStats(): Promise<PriceStat[]> {
   const all = demoMode ? demo.demoPriceStats : (await rows('price_stats', (q) => q.order('period', { ascending: false }).limit(2000))).map(toStat);
   const latest = all.reduce((m, s) => (s.period > m ? s.period : m), '');
   return all.filter((s) => s.period === latest);
-}
-
-export async function getComparables(citySlug: string, partSlug: string | null): Promise<Comparable[]> {
-  if (demoMode) return demo.demoComparables[partSlug ? `${citySlug}/${partSlug}` : citySlug] ?? [];
-  // Pohľad comparables nie je verejný (obsahuje aj predaje bez súhlasu klienta); číta ho len server so servisným kľúčom.
-  const c = adminDb();
-  if (!c) {
-    if (hasDatabase) console.error('[data] comparables: chýba SUPABASE_SERVICE_ROLE_KEY, odhad ceny nemá z čoho počítať');
-    return [];
-  }
-  let q = c.from('comparables').select('*').eq('city_slug', citySlug).eq('property_type', 'byty');
-  if (partSlug) q = q.eq('part_slug', partSlug);
-  const { data, error } = await q.limit(300);
-  if (error) {
-    console.error(`[data] comparables: ${error.message}`);
-    return [];
-  }
-  return ((data as Row[]) ?? []).map((r) => ({ pricePerM2: Number(r.price_per_m2), source: r.source }));
 }
 
 /* ---------- Obsah ---------- */
