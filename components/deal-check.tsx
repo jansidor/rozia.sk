@@ -16,6 +16,7 @@ export function DealCheck({ id, item, label, ok, view }: { id: string; item: str
   return (
     <form
       action={toggleDealCheck}
+      data-repeat-ok
       onSubmit={(e) => {
         e.preventDefault();
         const next = !value;

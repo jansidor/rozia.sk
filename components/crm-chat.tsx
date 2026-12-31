@@ -181,7 +181,7 @@ export function ChatPanel({ mode, peerId, meId, isAdmin, names, initial, initial
         })}
       </div>
 
-      <form onSubmit={(e) => { e.preventDefault(); lastActive.current = Date.now(); void send(false); }} className="mt-3 shrink-0 space-y-2">
+      <form data-repeat-ok onSubmit={(e) => { e.preventDefault(); lastActive.current = Date.now(); void send(false); }} className="mt-3 shrink-0 space-y-2">
         <label htmlFor={`chat-${mode}-${pace}`} className="sr-only">{label}: napíšte správu</label>
         <div className="flex items-end gap-2">
           <textarea

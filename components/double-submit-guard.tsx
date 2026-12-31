@@ -8,6 +8,7 @@ export const DOUBLE_SUBMIT_MS = 1500;
 /**
  * Poistka proti dvojitému kliku v celom CRM: druhé odoslanie rovnakého formulára do 1,5 s sa zahodí, takže nevznikne
  * duplicitná úloha, poznámka či udalosť. Tlačidlá sa nevypínajú (názov a hodnota tlačidla sa pri odoslaní zachovajú).
+ * Formulár s atribútom `data-repeat-ok` (chat, pomocník) sa nekontroluje: tam sú dve rovnaké správy za sebou oprávnené.
  * Chyba overenia formulára odoslanie neráta (to nevolá `submit`). Po návrate späť (bfcache) sa nič nepamätá.
  */
 export function DoubleSubmitGuard() {
@@ -15,7 +16,7 @@ export function DoubleSubmitGuard() {
     const last = new WeakMap<HTMLFormElement, number>();
     const onSubmit = (e: Event) => {
       const form = e.target;
-      if (!(form instanceof HTMLFormElement)) return;
+      if (!(form instanceof HTMLFormElement) || form.hasAttribute('data-repeat-ok')) return;
       const now = Date.now();
       const prev = last.get(form);
       if (prev !== undefined && now - prev < DOUBLE_SUBMIT_MS) {
