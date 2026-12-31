@@ -1,17 +1,18 @@
 /** Cieľ makléra na kalendárny štvrťrok (migrácia 0047): obdobie, plnenie a formulár. Čisté funkcie, aby sa dali testovať. */
+import { zonedMidnight, zonedYmd } from '@/lib/crm/zone';
 const DAY = 86_400_000;
 
 export interface GoalRow { period_start: string; target_payout: number | string | null; target_deals: number | null }
 
 export interface Quarter { start: Date; end: Date; key: string; label: string }
 
-/** Štvrťrok, do ktorého patrí `now` (dni v UTC, ako inde vo Výkone). `end` je posledná milisekunda štvrťroka. */
+/** Štvrťrok, do ktorého patrí `now` (dni v čase Bratislavy). `end` je posledná milisekunda štvrťroka. */
 export function quarterOf(now: Date): Quarter {
-  const y = now.getUTCFullYear();
-  const q = Math.floor(now.getUTCMonth() / 3);
-  const start = new Date(Date.UTC(y, q * 3, 1));
-  const end = new Date(Date.UTC(y, q * 3 + 3, 1) - 1);
-  return { start, end, key: start.toISOString().slice(0, 10), label: `${q + 1}. štvrťrok ${y}` };
+  const { y, m } = zonedYmd(now);
+  const q = Math.floor(m / 3);
+  const start = zonedMidnight(y, q * 3, 1);
+  const end = new Date(zonedMidnight(y, q * 3 + 3, 1).getTime() - 1);
+  return { start, end, key: `${y}-${String(q * 3 + 1).padStart(2, '0')}-01`, label: `${q + 1}. štvrťrok ${y}` };
 }
 
 export interface Progress {

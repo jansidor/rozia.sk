@@ -8,6 +8,7 @@ import { inputStyles } from '@/components/ui/field';
 import { Button } from '@/components/ui/button';
 import { DEFAULT_PERIOD, PERIODS, computeKpi, delta, kpiByBroker, monthlyTrend, pct, resolveRange } from '@/lib/crm/kpi';
 import { loadKpiData } from '@/lib/crm/kpi-load';
+import { todayBratislava } from '@/lib/crm/tasks';
 
 export const metadata: Metadata = { title: 'Výkon makléra' };
 export const dynamic = 'force-dynamic';
@@ -75,7 +76,7 @@ export default async function Performance({ searchParams }: { searchParams: Prom
     : [];
   const periodLabel = range.label;
   const csvHref = period === 'vlastne' ? `/crm/vykon/csv/?od=${sp.od}&do=${sp.do}` : `/crm/vykon/csv/?obdobie=${period}`;
-  const today = now.toISOString().slice(0, 10);
+  const today = todayBratislava(now);
 
   return (
     <>
