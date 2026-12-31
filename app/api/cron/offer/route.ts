@@ -1,5 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
+import { fetchAll } from '@/lib/crm/fetch-all';
 import { handleRetention } from '@/lib/cron';
+import { cronReporter } from '@/lib/crm/cron-log';
 import { AD_BUCKET, MAX_PHOTO_BYTES, MAX_THUMB_BYTES, thumbPath } from '@/lib/crm/ads';
 import { fetchOffer } from '@/lib/crm/offer-fetch';
 import { syncOffer, type KnownListing } from '@/lib/crm/offer-sync';
@@ -23,6 +25,7 @@ export async function GET(request: Request): Promise<Response> {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const start = Date.now();
   return handleRetention(request, {
+    report: cronReporter('/api/cron/offer'),
     secret: url && key ? (process.env.CRON_SECRET ?? '') : '',
     failure: 'offer_sync_failed',
     run: async () => {
@@ -40,7 +43,7 @@ export async function GET(request: Request): Promise<Response> {
           return bytes ? new TextDecoder().decode(bytes) : null;
         },
         known: async () => {
-          const { data, error } = await db.from('crm_listings').select('id, source_id, status, web_status, broker_id, photos:crm_listing_photos(count)').eq('source', 'realitynb').limit(5000);
+          const { data, error } = await fetchAll(() => db.from('crm_listings').select('id, source_id, status, web_status, broker_id, photos:crm_listing_photos(count)').eq('source', 'realitynb').order('id'));
           if (error) throw new Error(error.message);
           return ((data ?? []) as unknown as { id: string; source_id: string; status: string; web_status: string | null; broker_id: string | null; photos: { count: number }[] }[])
             .map((r): KnownListing => ({ id: r.id, sourceId: r.source_id, status: r.status, webStatus: r.web_status, brokerId: r.broker_id, photos: r.photos[0]?.count ?? 0 }));

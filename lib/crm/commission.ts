@@ -5,6 +5,8 @@
  * nemajú koeficient (0068); test (tests/commission.test.ts) stráži, že sedí s migráciou 0018.
  */
 
+import { zonedYmd } from '@/lib/crm/zone';
+
 export const MAX_SHARE = 0.7;
 export const WINDOW_DAYS = 365;
 /** Hranica vyššieho pásma (20 000 € hrubej provízie za 12 mesiacov). */
@@ -63,18 +65,23 @@ export interface BrokerSummary {
   count: number;
 }
 
+/** Vyplatené v kalendárnom roku `now` podľa času v Bratislave (server beží v UTC, 1. 1. po polnoci patrí už do nového roka). */
+export function paidInYear(rows: readonly Pick<CommissionRow, 'status' | 'paid_at' | 'broker_amount'>[], now: Date): number {
+  const year = zonedYmd(now).y;
+  return rows
+    .filter((r) => r.status === 'vyplatena' && r.paid_at && zonedYmd(new Date(r.paid_at)).y === year)
+    .reduce((s, r) => s + Number(r.broker_amount), 0);
+}
+
 export function brokerSummary(rows: readonly CommissionRow[], now: Date = new Date(), manualPct: number | null = null): BrokerSummary {
   const gci12m = gciBefore(rows, new Date(now.getTime() + 1));
-  const year = now.getFullYear();
   return {
     gci12m,
     shareNow: manualPct != null ? manualPct / 100 : commissionShare(gci12m),
     manual: manualPct != null,
     toTopTier: manualPct != null ? 0 : Math.max(0, TOP_TIER_FROM - gci12m),
     unpaid: rows.filter((r) => r.status === 'schvalena').reduce((s, r) => s + Number(r.broker_amount), 0),
-    paidThisYear: rows
-      .filter((r) => r.status === 'vyplatena' && r.paid_at && new Date(r.paid_at).getFullYear() === year)
-      .reduce((s, r) => s + Number(r.broker_amount), 0),
+    paidThisYear: paidInYear(rows, now),
     count: rows.length,
   };
 }

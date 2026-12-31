@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 
+vi.mock('server-only', () => ({}));
 const { rpc, upload, remove, download, visible } = vi.hoisted(() => ({ rpc: vi.fn(), upload: vi.fn(async () => true), remove: vi.fn(), download: vi.fn(), visible: vi.fn() }));
 vi.mock('@/lib/crm/session', () => ({ requireStaff: async () => ({ supa: { rpc, from: () => ({ select: () => ({ eq: () => ({ maybeSingle: visible }) }) }) }, me: { role: 'broker' } }) }));
 vi.mock('@/lib/crm/service', () => ({ uploadPrivateFile: upload, removePrivateFile: remove, downloadPrivateFile: download }));

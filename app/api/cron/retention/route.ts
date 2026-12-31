@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { handleRetention } from '@/lib/cron';
+import { cronReporter } from '@/lib/crm/cron-log';
 
 /**
  * Denná údržba databázy: anonymizácia archívu a neaktívnych leadov, mazanie starých dopytov z webu a auditu, čistenie surových udalostí.
@@ -53,6 +54,7 @@ export async function GET(request: Request): Promise<Response> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   return handleRetention(request, {
+    report: cronReporter('/api/cron/retention'),
     secret: url && key ? (process.env.CRON_SECRET ?? '') : '',
     run: async () => {
       if (!url || !key) throw new Error('not configured');

@@ -1,5 +1,6 @@
 /** Načítanie zoznamu Nehnuteľnosti (nábory) pre stránku aj export. Oprávnenia vynucuje RLS (maklér vidí len svoje). */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { fetchAll } from '@/lib/crm/fetch-all';
 import type { MandateFilters } from '@/lib/crm/listing';
 
 type One<T> = T | T[] | null;
@@ -22,17 +23,26 @@ export async function loadMandateList(
   supa: SupabaseClient, f: MandateFilters, meId: string, opts: { all?: boolean; photos?: boolean } = {},
 ): Promise<{ rows: MandateListRow[]; total: number; error: boolean }> {
   const photos = opts.photos === false ? '' : ', listing:crm_listings(photos:crm_listing_photos(storage_path, position))';
+  const base = () => {
   let q = supa
     .from('mandates')
     .select(`id, case_no, title, status, property_type, transaction, address, asking_price, broker_id, branch_id, created_at, updated_at, commission:deal_commissions(gross)${photos}`, { count: 'exact' })
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false })
+    .order('id');
   if (f.stav !== 'vsetky') q = q.eq('status', f.stav);
   if (f.mine) q = q.eq('broker_id', meId);
   if (f.makler) q = q.eq('broker_id', f.makler);
   if (f.pobocka) q = q.eq('branch_id', f.pobocka);
   if (f.q) q = q.or(`title.ilike.%${f.q}%,address.ilike.%${f.q}%,lv_no.ilike.%${f.q}%`);
-  q = opts.all ? q.limit(5000) : q.range((f.p - 1) * f.n, f.p * f.n - 1);
-  const { data, count, error } = await q;
+  return q;
+  };
+  let data: unknown[] | null; let count: number | null = null; let error: unknown;
+  if (opts.all) {
+    // Export: všetky riadky po stránkach (PostgREST vráti najviac 1 000 naraz).
+    const all = await fetchAll(() => base()); data = all.data; error = all.error;
+  } else {
+    const r = await base().range((f.p - 1) * f.n, f.p * f.n - 1); data = r.data; count = r.count; error = r.error;
+  }
   const rows = ((data ?? []) as unknown as Raw[]).map<MandateListRow>((r) => {
     const ph = first(r.listing)?.photos ?? [];
     const top = [...ph].sort((a, b) => a.position - b.position)[0];

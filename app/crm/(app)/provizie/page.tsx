@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { fetchAll } from '@/lib/crm/fetch-all';
 import Link from '@/components/crm-link';
 import { requireStaff } from '@/lib/crm/session';
 import { recordCommission, setCommissionPaid } from '@/app/crm/actions';
@@ -6,9 +7,10 @@ import { Empty, Flash, PageTitle, eur, one } from '@/components/crm-ui';
 import { inputStyles } from '@/components/ui/field';
 import { Button } from '@/components/ui/button';
 import {
-  COMMISSION_STATUS_LABEL, brokerSummary, levelShareInfo, pctLabel, suggestGross, type CommissionRow,
+  COMMISSION_STATUS_LABEL, brokerSummary, levelShareInfo, paidInYear, pctLabel, suggestGross, type CommissionRow,
 } from '@/lib/crm/commission';
 import type { CareerStatus } from '@/lib/crm/career';
+import { zonedYmd } from '@/lib/crm/zone';
 import { TONE } from '@/lib/crm/tone';
 
 export const metadata: Metadata = { title: 'Provízie' };
@@ -64,17 +66,17 @@ export default async function Commissions({ searchParams }: { searchParams: Prom
   const editId = sp.upravit && UUID.test(sp.upravit) ? sp.upravit : null;
 
   const [{ data: cData, error: cErr }, { data: mData, error: mErr }, { data: staffData }, { data: profData }] = await Promise.all([
-    supa
+    fetchAll(() => supa
       .from('deal_commissions')
       .select('mandate_id, broker_id, closed_at, sale_price, gross, gci_12m, share, broker_amount, company_amount, status, paid_at, note, mandate:mandates(id, title, address, broker_id, closed_at, asking_price, commission_pct)')
       .order('closed_at', { ascending: false })
-      .limit(1000),
-    supa
+      .order('mandate_id')),
+    fetchAll(() => supa
       .from('mandates')
       .select('id, title, address, broker_id, closed_at, asking_price, commission_pct')
       .eq('status', 'predany')
       .order('closed_at', { ascending: false })
-      .limit(1000),
+      .order('id')),
     isAdmin ? supa.from('staff').select('id, full_name').limit(500) : Promise.resolve({ data: null }),
     supa.from('staff_profiles').select('staff_id, commission_pct').not('commission_pct', 'is', null),
   ]);
@@ -94,9 +96,9 @@ export default async function Commissions({ searchParams }: { searchParams: Prom
   const mine = isAdmin ? [] : rows;
   const summary = brokerSummary(mine, now, manualPct.get(me.id) ?? null);
   const mineShare = shareFor(me.id, summary.shareNow);
-  const year = now.getFullYear();
   const unpaidAll = rows.filter((r) => r.status === 'schvalena').reduce((s, r) => s + Number(r.broker_amount), 0);
-  const paidYear = rows.filter((r) => r.status === 'vyplatena' && r.paid_at && new Date(r.paid_at).getFullYear() === year).reduce((s, r) => s + Number(r.broker_amount), 0);
+  const year = zonedYmd(now).y;
+  const paidYear = paidInYear(rows, now);
   const yearAgo = new Date(now.getTime() - 365 * 86_400_000).getTime();
   const company12m = rows.filter((r) => Date.parse(r.closed_at) >= yearAgo).reduce((s, r) => s + Number(r.company_amount), 0);
 

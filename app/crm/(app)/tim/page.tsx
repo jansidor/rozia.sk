@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { fetchAll } from '@/lib/crm/fetch-all';
 import Link from '@/components/crm-link';
 import { Download, Pencil, ScanSearch, Search, Trash2, UserPlus } from 'lucide-react';
 import { requireStaff } from '@/lib/crm/session';
@@ -35,7 +36,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<Rec
     supa.from('staff').select('id, full_name, email, role, branch_id, availability, away_until, active, created_at').order('full_name').limit(1000),
     supa.from('staff_profiles').select('staff_id, phone, billing_name, photo_path, position, supervisor_id, commission_pct, is_manager'),
     supa.from('branches').select('id, name').eq('active', true).order('name'),
-    supa.from('deal_commissions').select('broker_id, gross').gte('closed_at', yearAgo).limit(5000),
+    fetchAll(() => supa.from('deal_commissions').select('broker_id, gross').gte('closed_at', yearAgo).order('mandate_id')),
   ]);
   const gci = new Map<string, number>();
   for (const r of (gciRows ?? []) as { broker_id: string; gross: number }[]) gci.set(r.broker_id, (gci.get(r.broker_id) ?? 0) + Number(r.gross));

@@ -3,6 +3,7 @@
  * Nikdy sa nezobrazuje rodné číslo, dátum narodenia ani číslo dokladu.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { fetchAll } from '@/lib/crm/fetch-all';
 import { cleanSearch } from '@/lib/crm/listing';
 
 export type ClientView = 'vsetci' | 'moji' | 'nepridelenia';
@@ -47,6 +48,7 @@ export interface ClientRow {
   is_company: boolean | null; company_name: string | null; created_at: string; mandates: { count: number }[] | null;
 }
 export async function loadClients(supa: SupabaseClient, f: ClientFilters, meId: string, page?: { from: number; to: number }) {
+  const base = () => {
   let query = supa
     .from('clients')
     .select('id, full_name, phone, email, owner_id, source, is_company, company_name, created_at, mandates(count)', { count: 'exact' })
@@ -60,9 +62,15 @@ export async function loadClients(supa: SupabaseClient, f: ClientFilters, meId: 
     const like = `%${f.q}%`;
     query = query.or(`full_name.ilike.${like},phone.ilike.${like},email.ilike.${like},company_name.ilike.${like}`);
   }
-  query = page ? query.range(page.from, page.to) : query.limit(5000);
-  const { data, error, count } = await query;
-  return { rows: (data ?? []) as unknown as ClientRow[], total: count ?? 0, error: Boolean(error) };
+  return query;
+  };
+  if (page) {
+    const { data, error, count } = await base().range(page.from, page.to);
+    return { rows: (data ?? []) as unknown as ClientRow[], total: count ?? 0, error: Boolean(error) };
+  }
+  // Export: všetky riadky po stránkach (PostgREST vráti najviac 1 000 naraz).
+  const all = await fetchAll(() => base());
+  return { rows: all.data as unknown as ClientRow[], total: all.data.length, error: Boolean(all.error) };
 }
 
 export const CLIENT_SOURCE_LABEL: Record<string, string> = {
