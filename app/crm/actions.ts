@@ -1369,7 +1369,7 @@ export async function createClient(data: FormData): Promise<void> {
     revalidatePath(UNOWNED_PAGE);
     revalidatePath('/crm/');
     // Z detailu náboru sa maklér vracia rovno do neho, nie na zoznam „bez majiteľa“.
-    if (toDetail) { revalidatePath(`/crm/nabory/${nabor}/`); redirect(back(`/crm/nabory/${nabor}/`, setError ? { chyba: 'Klient je uložený, vyberte ho v zozname pri nehnuteľnosti. ' + friendlyError(setError.message) } : { ok: 'Klient je založený a nastavený ako majiteľ.' })); }
+    if (toDetail) { revalidatePath(`/crm/nabory/${nabor}/`); redirect(back(`/crm/nabory/${nabor}/?zalozka=strany`, setError ? { chyba: 'Klient je uložený, vyberte ho v zozname pri nehnuteľnosti. ' + friendlyError(setError.message) } : { ok: 'Klient je založený a nastavený ako majiteľ.' })); }
     redirect(back(UNOWNED_PAGE, setError ? { chyba: 'Klient je uložený, vyberte ho v zozname pri nehnuteľnosti. ' + friendlyError(setError.message) } : { ok: 'Klient je založený a nastavený ako majiteľ.' }));
   }
   redirect(back('/crm/dopyty/novy/', { klient: found!.client_id! }));
