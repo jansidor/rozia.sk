@@ -13,7 +13,7 @@ import {
 
 const WEEKDAYS = ['po', 'ut', 'st', 'št', 'pi', 'so', 'ne'];
 const ACCENT: Record<ItemCategory, string> = {
-  work: 'accent-[#2a3fa8]', private: 'accent-[#7c5ce0]', vacation: 'accent-[#2e9d6a]', other: 'accent-[#7a84a0]', task: 'accent-[#6fa8ff]', deadline: 'accent-[#f0a020]',
+  work: 'accent-[#2a3fa8]', private: 'accent-[#7c5ce0]', vacation: 'accent-[#2e9d6a]', other: 'accent-[#7a84a0]', viewing: 'accent-[#e8712b]', task: 'accent-[#6fa8ff]', deadline: 'accent-[#f0a020]',
 };
 const VIEWS: { v: CalView; label: string }[] = [{ v: 'mesiac', label: 'Mesiac' }, { v: 'tyzden', label: 'Týždeň' }, { v: 'zoznam', label: 'Zoznam' }];
 
@@ -30,13 +30,16 @@ export interface BoardProps {
   defaultDate: string;
   back: { v: CalView; m: string; d: string };
   weekPrefix: string;
+  preset?: ViewingPreset | null;
 }
 
-type FormState = { item: CalItem | null; date: string } | null;
+/** Predvyplnená obhliadka z detailu klienta alebo náboru (?obhliadka=1). */
+export interface ViewingPreset { clientId: string | null; clientName: string | null; mandateId: string | null; mandateTitle: string | null }
+type FormState = { item: CalItem | null; date: string; preset?: ViewingPreset | null } | null;
 
 export function CalendarBoard(p: BoardProps) {
   const [hidden, setHidden] = useState<Set<ItemCategory>>(new Set());
-  const [form, setForm] = useState<FormState>(null);
+  const [form, setForm] = useState<FormState>(p.preset ? { item: null, date: p.defaultDate, preset: p.preset } : null);
   const dlg = useRef<HTMLDialogElement>(null);
   useEffect(() => { if (form && dlg.current && !dlg.current.open) dlg.current.showModal(); }, [form]);
 
@@ -198,7 +201,10 @@ function FilterRow({ label, checked, onChange, accent }: { label: string; checke
 
 function EventForm({ form, back, onClose }: { form: NonNullable<FormState>; back: BoardProps['back']; onClose: () => void }) {
   const it = form.item;
-  const cat: EventCategory = it && it.cat !== 'task' && it.cat !== 'deadline' ? it.cat : 'work';
+  const preset = form.preset ?? null;
+  const cat: EventCategory = it && it.cat !== 'task' && it.cat !== 'deadline' ? it.cat : preset ? 'viewing' : 'work';
+  // Väzba na klienta a nábor sa pri úprave zachová (skrytými poľami), inak by ju uloženie zrušilo.
+  const link = it ? { clientId: it.clientId ?? null, clientName: it.clientName ?? null, mandateId: it.mandateId ?? null, mandateTitle: it.mandateTitle ?? null } : preset;
   const hid = <>
     <input type="hidden" name="v" value={back.v} /><input type="hidden" name="m" value={back.m} /><input type="hidden" name="d" value={back.d} />
   </>;
@@ -212,11 +218,20 @@ function EventForm({ form, back, onClose }: { form: NonNullable<FormState>; back
       <form action={saveEvent} className="space-y-3">
         {hid}
         {it?.eventId && <input type="hidden" name="id" value={it.eventId} />}
-        <label className="block"><span className={lbl}>Názov</span><input name="title" required maxLength={200} defaultValue={it?.title ?? ''} className={inputStyles} autoFocus /></label>
+        <label className="block"><span className={lbl}>Názov</span><input name="title" required maxLength={200} defaultValue={it?.title ?? (preset ? 'Obhliadka' : '')} className={inputStyles} autoFocus /></label>
         <label className="block"><span className={lbl}>Druh</span>
           <select name="category" defaultValue={cat} className={inputStyles}>{EVENT_CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_META[c].label}</option>)}</select>
           <span className="mt-1 block text-muted">Súkromné udalosti uvidíte len vy. Ostatné vidia aj kolegovia.</span>
         </label>
+        {link && (link.clientId || link.mandateId) && (
+          <div className="rounded-xl bg-green-50 p-3">
+            {link.clientId && <input type="hidden" name="client" value={link.clientId} />}
+            {link.mandateId && <input type="hidden" name="mandate" value={link.mandateId} />}
+            {link.clientId && <p>Klient: <Link href={`/crm/klienti/${link.clientId}/`} className="font-medium text-green-700 underline">{link.clientName ?? 'otvoriť'}</Link></p>}
+            {link.mandateId && <p>Nábor: <Link href={`/crm/nabory/${link.mandateId}/`} className="font-medium text-green-700 underline">{link.mandateTitle ?? 'otvoriť'}</Link></p>}
+            <p className="mt-1 text-muted">Viditeľné len vám. Názov udalosti, ktorý uvidia kolegovia a ktorý ide do kalendára vo vašom telefóne, nemá obsahovať meno klienta.</p>
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-3">
           <label className="block"><span className={lbl}>Od</span><input type="date" name="start" required defaultValue={it?.start ?? form.date} className={inputStyles} /></label>
           <label className="block"><span className={lbl}>Do</span><input type="date" name="end" defaultValue={it?.end ?? form.date} className={inputStyles} /></label>
