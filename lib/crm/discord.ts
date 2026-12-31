@@ -1,7 +1,7 @@
 /**
  * Hlásenia z Rozie na Discord (súkromný kanál radovan-janko): nahlásený problém a ranný súhrn.
  * Adresa webhooku je len v premennej prostredia ISSUE_WEBHOOK_URL (Vercel), nikde v kóde. Bez nej sa nič neposiela a Rozia funguje po starom.
- * Správy neobsahujú mená klientov, telefóny ani zmluvy: len čísla nehnuteľností (R0001), počty a odkaz do Rozie.
+ * Správy neobsahujú voľný text ani mená klientov, telefóny ani zmluvy: len čísla nehnuteľností (R0001), počty a odkaz do Rozie.
  */
 
 export interface DiscordPayload { content: string; allowed_mentions: { parse: [] } }
@@ -13,20 +13,12 @@ export const webhookUrl = (): string | null => {
   return u && DISCORD_HOOK.test(u) ? u : null;
 };
 
-/** Voľný text od používateľa môže obsahovať osobné údaje: e-maily, telefóny, rodné čísla, IBAN a dlhé čísla sa nahradia. */
-export function scrubPersonalData(s: string): string {
-  return s
-    .replace(/[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}(?:\s?[A-Z0-9]{1,4})?/g, '[IBAN]')
-    .replace(/[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+/g, '[e-mail]')
-    .replace(/(?:\+|00)?\d(?:[\s/-]?\d){5,}/g, '[číslo]');
-}
-
 export const caseLabel = (n: number | null | undefined): string => (n ? `R${String(n).padStart(4, '0')}` : 'bez čísla');
 
-export function buildIssueDiscord(d: { who: string; role: string; page: string; message: string }, base: string): DiscordPayload {
+/** Bez voľného textu (môže obsahovať mená klientov): len kto hlási, stránka a odkaz na zoznam hlásení v Rozii. */
+export function buildIssueDiscord(d: { who: string; role: string; page: string }, base: string): DiscordPayload {
   const b = base.replace(/\/+$/, '');
-  const content = `**Rozia: nahlásený problém**\n${d.who} (${d.role}) na ${b}${d.page}\n>>> ${scrubPersonalData(d.message)}`.slice(0, 1900);
-  return { content, allowed_mentions: { parse: [] } };
+  return { content: `**Rozia: nahlásený problém**\n${d.who} (${d.role}) na ${b}${d.page}\nHlásenie: ${b}/crm/hlasenia/`.slice(0, 1900), allowed_mentions: { parse: [] } };
 }
 
 export interface MorningDigest {

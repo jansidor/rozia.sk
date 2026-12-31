@@ -20,8 +20,8 @@ describe('Nahlásiť problém', () => {
     expect(m.text).toContain('https://rozia.najbyvanie.sk/crm/klienti/');
   });
   it('Discord správa nezmieňa nikoho a je pod limitom', () => {
-    const w = buildIssueDiscord({ who: 'A', role: 'Maklér', page: '/crm/', message: '@everyone ' + 'x'.repeat(5000) }, 'https://rozia.najbyvanie.sk');
+    const w = buildIssueDiscord({ who: 'A', role: 'Maklér', page: '/crm/', message: '@everyone ' + 'x'.repeat(5000) } as never, 'https://rozia.najbyvanie.sk');
     expect(w.allowed_mentions.parse).toEqual([]);
-    expect(w.content.length).toBeLessThanOrEqual(1900);
+    expect(w.content).not.toContain('xxxx');
   });
 });
