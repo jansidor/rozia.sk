@@ -4,6 +4,7 @@ import { Eye, ImageOff, MapPin, Search, UserRound } from 'lucide-react';
 import { requireStaff } from '@/lib/crm/session';
 import { signedUrls } from '@/lib/crm/service';
 import { Empty, Flash, PageTitle, dateTime, one } from '@/components/crm-ui';
+import { buttonStyles } from '@/components/ui/button';
 import { inputStyles } from '@/components/ui/field';
 import { AdStatusBadge, portalStateLabel, type PortalRow } from '@/components/ad-status';
 import { AdImport } from '@/components/ad-import';
@@ -36,7 +37,7 @@ export default async function Listings({ searchParams }: { searchParams: Promise
   const statuses = statusesFor(tab);
 
   let query = supa.from('crm_listings')
-    .select('id, title, status, transaction, property_type, locality, price, price_on_request, broker_id, web_status, web_price, web_price_on_request, web_changed_at, broker:staff(full_name), photos:crm_listing_photos(storage_path, position), portals:crm_listing_portals(portal, state, external_url, views, views_at, last_error, confirmed_at)')
+    .select('id, title, status, transaction, property_type, locality, price, price_on_request, broker_id, web_status, web_price, web_price_on_request, web_changed_at, broker:staff(full_name), photos:crm_listing_photos(storage_path, position), portals:crm_listing_portals(portal, state, external_url, views, views_at, last_error, confirmed_at, exported_at)')
     .order('created_at', { ascending: false })
     .order('position', { referencedTable: 'photos' })
     .limit(1, { referencedTable: 'photos' })
@@ -60,6 +61,8 @@ export default async function Listings({ searchParams }: { searchParams: Promise
     <div>
       <PageTitle lead="Ponuka kancelárie a jej zverejnenie na portáloch. Nový inzerát vytvoríte v detaile náboru.">Inzeráty</PageTitle>
       <Flash ok={sp.ok} error={sp.chyba ?? (error ? 'Inzeráty sa nepodarilo načítať.' : undefined)} />
+
+      <p className="mb-5"><Link href="/crm/inzeraty/nehnutelnosti/" className={buttonStyles({ variant: 'secondary' })}>Nehnutelnosti.sk: čo treba doplniť</Link></p>
 
       <div className="mb-5 flex flex-col gap-3">
         <nav aria-label="Stav inzerátu" className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] lg:mx-0 lg:px-0">
@@ -121,7 +124,7 @@ export default async function Listings({ searchParams }: { searchParams: Promise
                   <p className="tabular mt-auto border-t border-subtle pt-3 text-xl font-bold">{adPrice(r)}</p>
                   {r.portals.length > 0 && (
                     <ul className="text-base text-muted">
-                      {r.portals.map((p) => <li key={p.portal}>{PORTALS[p.portal].label}: {portalStateLabel(p.portal, p.state)}</li>)}
+                      {r.portals.map((p) => <li key={p.portal}>{PORTALS[p.portal].label}: {portalStateLabel(p.portal, p.state, p.exported_at)}</li>)}
                     </ul>
                   )}
                   {seen.length > 0 && <p className="tabular flex items-center gap-1.5 text-base"><Eye aria-hidden className="size-4" /> {seen.map((p) => `${PORTALS[p.portal].label} ${new Intl.NumberFormat('sk-SK').format(p.views!)} zobrazení`).join(', ')}</p>}
