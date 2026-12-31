@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { fetchAll } from '@/lib/crm/fetch-all';
 import { handleRetention } from '@/lib/cron';
 import { cronReporter } from '@/lib/crm/cron-log';
 import { AD_BUCKET, MAX_PHOTO_BYTES, MAX_THUMB_BYTES, thumbPath } from '@/lib/crm/ads';
@@ -42,7 +43,7 @@ export async function GET(request: Request): Promise<Response> {
           return bytes ? new TextDecoder().decode(bytes) : null;
         },
         known: async () => {
-          const { data, error } = await db.from('crm_listings').select('id, source_id, status, web_status, broker_id, photos:crm_listing_photos(count)').eq('source', 'realitynb').limit(5000);
+          const { data, error } = await fetchAll(() => db.from('crm_listings').select('id, source_id, status, web_status, broker_id, photos:crm_listing_photos(count)').eq('source', 'realitynb').order('id'));
           if (error) throw new Error(error.message);
           return ((data ?? []) as unknown as { id: string; source_id: string; status: string; web_status: string | null; broker_id: string | null; photos: { count: number }[] }[])
             .map((r): KnownListing => ({ id: r.id, sourceId: r.source_id, status: r.status, webStatus: r.web_status, brokerId: r.broker_id, photos: r.photos[0]?.count ?? 0 }));

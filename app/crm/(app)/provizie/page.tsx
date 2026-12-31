@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { fetchAll } from '@/lib/crm/fetch-all';
 import Link from '@/components/crm-link';
 import { requireStaff } from '@/lib/crm/session';
 import { recordCommission, setCommissionPaid } from '@/app/crm/actions';
@@ -65,17 +66,17 @@ export default async function Commissions({ searchParams }: { searchParams: Prom
   const editId = sp.upravit && UUID.test(sp.upravit) ? sp.upravit : null;
 
   const [{ data: cData, error: cErr }, { data: mData, error: mErr }, { data: staffData }, { data: profData }] = await Promise.all([
-    supa
+    fetchAll(() => supa
       .from('deal_commissions')
       .select('mandate_id, broker_id, closed_at, sale_price, gross, gci_12m, share, broker_amount, company_amount, status, paid_at, note, mandate:mandates(id, title, address, broker_id, closed_at, asking_price, commission_pct)')
       .order('closed_at', { ascending: false })
-      .limit(1000),
-    supa
+      .order('mandate_id')),
+    fetchAll(() => supa
       .from('mandates')
       .select('id, title, address, broker_id, closed_at, asking_price, commission_pct')
       .eq('status', 'predany')
       .order('closed_at', { ascending: false })
-      .limit(1000),
+      .order('id')),
     isAdmin ? supa.from('staff').select('id, full_name').limit(500) : Promise.resolve({ data: null }),
     supa.from('staff_profiles').select('staff_id, commission_pct').not('commission_pct', 'is', null),
   ]);
