@@ -5,7 +5,8 @@ import { STEP_SLIDE, stepTypes } from '@/lib/crm/motion';
 import type { ReactNode } from 'react';
 import { Check, ChevronLeft, ChevronRight, CircleCheckBig, FileText, RotateCcw, Square, SquareCheckBig } from 'lucide-react';
 import { DEAL_STEPS, PHASES, STEP_COUNT, STEP_STATE_LABEL, missingChecks, stepProgress, stepStateClosed, type StepState } from '@/lib/crm/deal';
-import { closeDeal, reopenDeal, setDealStep, toggleDealCheck } from '@/app/crm/actions';
+import { closeDeal, reopenDeal, setDealStep } from '@/app/crm/actions';
+import { DealCheck } from './deal-check';
 
 const skDay = (iso: string | null) => (iso ? new Intl.DateTimeFormat('sk-SK', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'Europe/Bratislava' }).format(new Date(iso)) : '');
 
@@ -146,16 +147,7 @@ export function DealTimeline({ id, current, view, done, editable, mandatePath, f
                 return (
                   <li key={c.key}>
                     {editable ? (
-                      <form action={toggleDealCheck}>
-                        <input type="hidden" name="id" value={id} />
-                        <input type="hidden" name="item" value={c.key} />
-                        <input type="hidden" name="done" value={ok ? '0' : '1'} />
-                        <input type="hidden" name="view" value={view} />
-                        <button type="submit" aria-pressed={ok} className="flex min-h-11 w-full items-center gap-3 rounded-xl bg-white px-3 text-left ring-1 ring-subtle hover:ring-green-700">
-                          <Icon aria-hidden className={`size-5 shrink-0 ${ok ? 'text-success' : 'text-control'}`} />
-                          <span className={ok ? 'text-muted line-through decoration-1' : ''}>{c.label}</span>
-                        </button>
-                      </form>
+                      <DealCheck id={id} item={c.key} label={c.label} ok={ok} view={view} />
                     ) : (
                       <span className="flex min-h-11 items-center gap-3 rounded-xl bg-white px-3 ring-1 ring-subtle">
                         <Icon aria-hidden className={`size-5 shrink-0 ${ok ? 'text-success' : 'text-control'}`} />{c.label}

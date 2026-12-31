@@ -62,7 +62,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 interface ClientRow { is_placeholder?: boolean; full_name: string; phone: string | null; email: string | null; address: string | null; birth_date: string | null }
 interface Mandate {
   id: string; title: string; status: string; property_type: string | null; transaction: string; address: string | null; parcel_no: string | null; lv_no: string | null; area_m2: number | null;
-  asking_price: number | null; commission_pct: number | null; financing_status: string; financing_reason: string | null; created_at: string;
+  client_id: string | null; asking_price: number | null; commission_pct: number | null; financing_status: string; financing_reason: string | null; created_at: string;
   archived_at: string | null; archive_reason: string | null; anonymized_at: string | null; valuation_id: string | null;
   deal_step: number | null; closed_at: string | null; financing_wanted: boolean | null;
   broker_id: string; branch_id: string | null; case_no: number; updated_at: string; cooperation: boolean; cooperation_share: number; tip: boolean; tip_pct: number; tipper_id: string | null;
@@ -82,7 +82,7 @@ export default async function MandateDetail({ params, searchParams }: { params: 
   const [{ data }, { data: deadlineRows }, { data: shareRows, error: shareError }] = await Promise.all([
     supa
     .from('mandates')
-    .select('id, title, status, property_type, transaction, address, parcel_no, lv_no, area_m2, asking_price, commission_pct, financing_status, financing_reason, created_at, archived_at, archive_reason, anonymized_at, valuation_id, deal_step, closed_at, financing_wanted, broker_id, branch_id, case_no, updated_at, cooperation, cooperation_share, tip, tip_pct, tipper_id, client:clients(full_name, phone, email, address, birth_date, is_placeholder)')
+    .select('id, client_id, title, status, property_type, transaction, address, parcel_no, lv_no, area_m2, asking_price, commission_pct, financing_status, financing_reason, created_at, archived_at, archive_reason, anonymized_at, valuation_id, deal_step, closed_at, financing_wanted, broker_id, branch_id, case_no, updated_at, cooperation, cooperation_share, tip, tip_pct, tipper_id, client:clients(full_name, phone, email, address, birth_date, is_placeholder)')
     .eq('id', id)
     .maybeSingle(),
     supa.from('mandate_deadlines').select('id, mandate_id, kind, due_date, label').eq('mandate_id', id).order('due_date').limit(50),
@@ -222,6 +222,13 @@ export default async function MandateDetail({ params, searchParams }: { params: 
       </nav>
       <Flash ok={ok} error={chyba} />
       {active && !m.anonymized_at && <div className="mb-4 no-print"><DocsLink id={m.id} /></div>}
+
+      {tab === 'pripad' && !m.anonymized_at && (active || me.role === 'admin') && m.client_id && client && !client.is_placeholder && !(client.address ?? '').trim() && (
+        <p role="note" className="mb-4 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-base">
+          <strong>Klient nemá vyplnenú adresu.</strong> Bez nej sa pri uzavretí obchodu nedá vystaviť faktúra za províziu a v zmluvách ostane prázdne miesto.{' '}
+          <Link href={`/crm/klienti/${m.client_id}/upravit/`} className="font-semibold text-green-700 underline">Doplniť adresu klienta</Link>
+        </p>
+      )}
 
       {tab === 'pripad' && !m.anonymized_at && (
         <CaseTerms d={{
