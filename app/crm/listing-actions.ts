@@ -6,6 +6,8 @@ import { after } from 'next/server';
 import { notifyMatches } from '@/lib/crm/match-notify';
 import { requireStaff } from '@/lib/crm/session';
 import { friendlyError } from '@/lib/crm/errors';
+import { missingCount, missingForNeh, parseNehForm } from '@/lib/crm/nehnutelnosti';
+import { NEH_SELECT, locations, toFeedRow, type NehRaw } from '@/lib/crm/nehnutelnosti-feed';
 import { isAdStatus, isPortal, isPortalAction, parseAdForm, readAdForm, type AdFormState } from '@/lib/crm/ads';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -97,11 +99,42 @@ export async function setListingPortal(data: FormData): Promise<void> {
   const rawViews = text(data, 'views').replace(/\s/g, '');
   if (rawViews && !/^\d{1,9}$/.test(rawViews)) return go(page(id), { chyba: 'Neplatný počet zobrazení' }, '#portaly');
   const { supa } = await requireStaff('broker', 'admin');
+  // Z karty Obchodný prípad nehnuteľnosti (pole mandate) sa vraciame na nehnuteľnosť, z údajov pre portál (pole back) na ne.
+  const mandate = text(data, 'mandate');
+  const leave = (params: Record<string, string>) =>
+    UUID.test(mandate) ? go(`/crm/nabory/${mandate}/`, params) : text(data, 'back') === 'nehnutelnosti' ? go(`${page(id)}nehnutelnosti/`, params) : go(page(id), params, '#portaly');
+  // Podmienky portálu kontrolujeme pri potvrdení aj pri každom vytvorení súboru (lib/crm/nehnutelnosti.ts).
+  if (portal === 'nehnutelnosti' && action === 'potvrdit') {
+    const { data: raw } = await supa.from('crm_listings').select(NEH_SELECT).eq('id', id).maybeSingle();
+    if (!raw) return leave({ chyba: friendlyError('') });
+    const row = toFeedRow(raw as unknown as NehRaw);
+    const m = missingForNeh(row.ad, row.photos.length, row.broker, locations);
+    if (missingCount(m) > 0) return leave({ chyba: `Pre Nehnutelnosti.sk ešte doplňte: ${[...m.ad, ...m.form, ...m.broker].join(', ')}.` });
+  }
   const { error } = await supa.rpc('set_listing_portal', {
     p_id: id, p_portal: portal, p_action: action, p_url: text(data, 'url') || null, p_views: rawViews ? Number(rawViews) : null,
   });
-  // Z karty Obchodný prípad nehnuteľnosti (pole mandate) sa vraciame na nehnuteľnosť, nie do inzerátu.
-  const mandate = text(data, 'mandate');
-  if (UUID.test(mandate)) go(`/crm/nabory/${mandate}/`, error ? { chyba: friendlyError(error.message) } : { ok: PORTAL_OK[action] });
-  go(page(id), error ? { chyba: friendlyError(error.message) } : { ok: PORTAL_OK[action] }, '#portaly');
+  leave(error ? { chyba: friendlyError(error.message) } : { ok: PORTAL_OK[action] });
+}
+
+export interface NehFormState { error: string | null; ok: string | null }
+/** Údaje pre Nehnutelnosti.sk. Uložiť sa dajú aj neúplné, chýbajúce ukáže stránka. */
+export async function saveNehnutelnosti(_prev: NehFormState, data: FormData): Promise<NehFormState> {
+  const id = idOrLeave(data);
+  const parsed = parseNehForm((k) => text(data, k), (k) => data.getAll(k).map(String), locations);
+  if ('error' in parsed) return { error: parsed.error, ok: null };
+  const { supa } = await requireStaff('broker', 'admin');
+  const { error } = await supa.rpc('save_listing_nehnutelnosti', { p_id: id, p_data: parsed.data });
+  if (error) return { error: friendlyError(error.message), ok: null };
+  revalidatePath(`${page(id)}nehnutelnosti/`);
+  return { error: null, ok: 'Údaje pre Nehnutelnosti.sk sú uložené.' };
+}
+
+/** Označenie fotky (AI, vizualizácia), ktoré vyžaduje Nehnutelnosti.sk. */
+export async function setPhotoFlags(data: FormData): Promise<void> {
+  const id = idOrLeave(data);
+  const photo = idOrLeave(data, 'photo');
+  const { supa } = await requireStaff('broker', 'admin');
+  const { error } = await supa.rpc('set_listing_photo_flags', { p_photo: photo, p_ai: text(data, 'ai') === '1', p_visual: text(data, 'visual') === '1' });
+  go(page(id), error ? { chyba: friendlyError(error.message) } : { ok: 'Označenie fotky je uložené.' }, '#fotky');
 }

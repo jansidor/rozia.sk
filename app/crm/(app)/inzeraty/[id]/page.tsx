@@ -12,8 +12,10 @@ import { AdForm } from '@/components/ad-form';
 import { AdPhotoUpload } from '@/components/ad-photo-upload';
 import { AdStatusBadge, portalStateLabel, type PortalRow } from '@/components/ad-status';
 import { CopyButton } from '@/components/copy-button';
-import { assignListing, changeListingPhoto, linkListingToMandate, setListingPortal, setListingStatus } from '../../../listing-actions';
+import { assignListing, changeListingPhoto, linkListingToMandate, setPhotoFlags, setListingPortal, setListingStatus } from '../../../listing-actions';
 import { AD_BUCKET, AD_COLUMNS, AD_STATUS_LABEL, MAX_PHOTOS, PORTALS, adPrice, adValues, missingForPortal, portalText, thumbPath, type Ad, type AdStatus, type Portal } from '@/lib/crm/ads';
+import { missingCount, missingForNeh } from '@/lib/crm/nehnutelnosti';
+import { NEH_SELECT, locations, toFeedRow, type NehRaw } from '@/lib/crm/nehnutelnosti-feed';
 import { propertyTypeLabel, transactionLabel } from '@/lib/crm/mandate';
 import { site } from '@/lib/site';
 
@@ -29,21 +31,24 @@ export default async function ListingDetail({ params, searchParams }: { params: 
   if (!UUID.test(id)) notFound();
   const { supa, me } = await requireStaff('broker', 'admin');
   const isAdmin = me.role === 'admin';
-  const [{ data }, { data: photoRows }, { data: portalRows }, { data: staffRows }, { data: mandateRows }] = await Promise.all([
+  const [{ data }, { data: photoRows }, { data: portalRows }, { data: staffRows }, { data: mandateRows }, { data: nehRaw }] = await Promise.all([
     supa.from('crm_listings').select(`${AD_COLUMNS}, broker:staff(full_name)`).eq('id', id).maybeSingle(),
-    supa.from('crm_listing_photos').select('id, storage_path').eq('listing_id', id).order('position').order('created_at').limit(MAX_PHOTOS),
-    supa.from('crm_listing_portals').select('portal, state, external_url, views, views_at, last_error, confirmed_at').eq('listing_id', id),
+    supa.from('crm_listing_photos').select('id, storage_path, is_ai, is_visual').eq('listing_id', id).order('position').order('created_at').limit(MAX_PHOTOS),
+    supa.from('crm_listing_portals').select('portal, state, external_url, views, views_at, last_error, confirmed_at, exported_at').eq('listing_id', id),
     isAdmin ? supa.from('staff').select('id, full_name').eq('active', true).in('role', ['broker', 'admin']).order('full_name').limit(200) : Promise.resolve({ data: null }),
     isAdmin ? supa.from('mandates').select('id, title, status, broker:staff(full_name), listing:crm_listings(id)').is('anonymized_at', null).order('title').limit(500) : Promise.resolve({ data: null }),
+    supa.from('crm_listings').select(NEH_SELECT).eq('id', id).maybeSingle(),
   ]);
   if (!data) notFound();
   const ad = data as unknown as Ad & { broker: { full_name: string } | { full_name: string }[] | null };
   const brokerName = one(ad.broker)?.full_name ?? null;
   const canEdit = isAdmin || ad.broker_id === me.id;
-  const photos = (photoRows ?? []) as { id: string; storage_path: string }[];
+  const photos = (photoRows ?? []) as { id: string; storage_path: string; is_ai: boolean; is_visual: boolean }[];
   const portals = new Map(((portalRows ?? []) as PortalRow[]).map((p) => [p.portal, p]));
   const urls = await signedUrls(AD_BUCKET, photos.flatMap((p) => [thumbPath(p.storage_path), p.storage_path]));
   const missing = missingForPortal(ad, photos.length);
+  const neh = nehRaw ? toFeedRow(nehRaw as unknown as NehRaw) : null;
+  const nehMissing = neh ? missingCount(missingForNeh(neh.ad, neh.photos.length, neh.broker, locations)) : 1;
   const offered = ad.status === 'aktivny' || ad.status === 'rezervovany';
   const contact = { name: brokerName, phone: site.phone, company: site.legal.companyName, ico: site.legal.ico };
   const left = !offered && [...portals.values()].some((p) => p.state === 'zverejneny');
@@ -111,6 +116,18 @@ export default async function ListingDetail({ params, searchParams }: { params: 
                   <img src={urls.get(thumbPath(p.storage_path))} alt={`Fotka ${i + 1}`} loading="lazy" className="absolute inset-0 size-full object-cover" />
                   {i === 0 && <span className="absolute left-2 top-2 rounded-full bg-green-950 px-2.5 py-0.5 text-base font-semibold text-white">Hlavná</span>}
                 </a>
+                {(p.is_ai || p.is_visual) && <p className="px-3 pt-2 text-base font-medium">{[p.is_ai && 'Upravená AI', p.is_visual && 'Vizualizácia'].filter(Boolean).join(', ')}</p>}
+                {canEdit && (
+                  <details className="px-3">
+                    <summary className="flex min-h-11 cursor-pointer items-center text-base text-green-700">Označiť fotku</summary>
+                    <form action={setPhotoFlags} className="pb-2">
+                      <input type="hidden" name="id" value={ad.id} /><input type="hidden" name="photo" value={p.id} />
+                      <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name="ai" value="1" defaultChecked={p.is_ai} className="size-5 shrink-0" /> Vytvorená alebo upravená AI</label>
+                      <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name="visual" value="1" defaultChecked={p.is_visual} className="size-5 shrink-0" /> Vizualizácia, nie skutočný stav</label>
+                      <Button type="submit" variant="secondary" size="sm">Uložiť označenie</Button>
+                    </form>
+                  </details>
+                )}
                 {canEdit && (
                   <form action={changeListingPhoto} className="flex flex-wrap justify-between">
                     <input type="hidden" name="id" value={ad.id} /><input type="hidden" name="photo" value={p.id} />
@@ -151,17 +168,21 @@ export default async function ListingDetail({ params, searchParams }: { params: 
               return (
                 <li key={key} className="rounded-xl border border-subtle p-4">
                   <h3 className="font-semibold">{meta.label}</h3>
-                  <p className={p?.state === 'zverejneny' ? 'text-success' : p?.state === 'chyba' ? 'text-danger' : 'text-muted'}>{portalStateLabel(key, p?.state)}{p?.last_error ? `: ${p.last_error}` : ''}</p>
+                  <p className={p?.state === 'zverejneny' ? 'text-success' : p?.state === 'chyba' ? 'text-danger' : 'text-muted'}>{portalStateLabel(key, p?.state, p?.exported_at)}{p?.last_error ? `: ${p.last_error}` : ''}</p>
                   {p?.state === 'zverejneny' && p.external_url && <p><a href={p.external_url} target="_blank" rel="noopener noreferrer" className="text-green-700 underline">Otvoriť na portáli</a></p>}
                   {p?.views != null && <p className="tabular">Zobrazenia: <strong>{new Intl.NumberFormat('sk-SK').format(p.views)}</strong> <span className="text-muted">({dateTime(p.views_at)})</span></p>}
                   <p className="mt-1 text-base text-muted">{meta.note}</p>
+                  {key === 'nehnutelnosti' && (
+                    <p className="mt-2"><Link href={`/crm/inzeraty/${ad.id}/nehnutelnosti/`} className="font-semibold text-green-700 underline">Údaje pre portál</Link>{' '}
+                      <span className={nehMissing > 0 ? 'text-warning' : 'text-success'}>{nehMissing > 0 ? `chýba: ${nehMissing}` : 'úplné'}</span></p>
+                  )}
                   <div className="mt-3 flex flex-wrap gap-2">
                     <CopyButton text={portalText(ad, key, contact)} label="Kopírovať text" />
                     <form action={setListingPortal}>
                       {hidden}
                       {p?.state === 'caka' || p?.state === 'chyba' ? <Button type="submit" name="action" value="zrusit" variant="secondary" size="sm">Zrušiť zverejnenie</Button>
                         : p?.state === 'zverejneny' ? <Button type="submit" name="action" value="stiahnut" variant="secondary" size="sm">Už nie je na portáli</Button>
-                        : <Button type="submit" name="action" value="potvrdit" size="sm" disabled={missing.length > 0 || !offered}>Potvrdiť zverejnenie</Button>}
+                        : <Button type="submit" name="action" value="potvrdit" size="sm" disabled={missing.length > 0 || !offered || (key === 'nehnutelnosti' && nehMissing > 0)}>Potvrdiť zverejnenie</Button>}
                     </form>
                   </div>
                   <form action={setListingPortal} className="mt-4 grid gap-3 border-t border-subtle pt-3">

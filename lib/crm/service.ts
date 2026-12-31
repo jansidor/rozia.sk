@@ -121,3 +121,6 @@ export async function downloadPrivateFile(bucket: string, path: string): Promise
   const { data, error } = await client.storage.from(bucket).download(path);
   return error || !data ? null : new Uint8Array(await data.arrayBuffer());
 }
+
+/** Servisný klient pre súbor na portál (app/api/export): volajúci najprv overí kľúč v adrese. */
+export const exportClient = (): SupabaseClient | null => storageClient();

@@ -1,4 +1,5 @@
 import { PROPERTY_TYPES, TRANSACTIONS, isPropertyType, isTransaction, propertyTypeLabel, transactionLabel } from './mandate';
+import { feedKey } from './nehnutelnosti';
 
 /**
  * Inzeráty v CRM (migrácia 0042, tabuľky crm_listings*). Tu sú popisy, kontrola formulára a príprava inzerátu pre portály.
@@ -19,13 +20,14 @@ export const isAdStatus = (v: unknown): v is AdStatus => typeof v === 'string' &
 export type Portal = 'nehnutelnosti' | 'bazos';
 export type PortalState = 'caka' | 'zverejneny' | 'chyba' | 'stiahnuty';
 /**
- * `connected`: či Rozia vie na portál posielať automaticky. Kým portál nepridelí prístup k importnému API, je false
- * a potvrdené inzeráty čakajú (maklér ich medzitým môže vložiť ručne z balíka inzerátu).
+ * Kým portál nie je napojený (portalConnected), potvrdené inzeráty čakajú a maklér ich môže vložiť ručne z balíka inzerátu.
  */
-export const PORTALS: Record<Portal, { label: string; connected: boolean; note: string }> = {
-  nehnutelnosti: { label: 'nehnutelnosti.sk', connected: false, note: 'Cenu určuje zmluva kancelárie s portálom.' },
-  bazos: { label: 'Bazoš', connected: false, note: 'Automatický import stojí 8 centov za inzerát, ten beží 2 mesiace.' },
+export const PORTALS: Record<Portal, { label: string; note: string }> = {
+  nehnutelnosti: { label: 'Nehnutelnosti.sk', note: 'Cenu určuje zmluva kancelárie s portálom.' },
+  bazos: { label: 'Bazoš', note: 'Automatický import stojí 8 centov za inzerát, ten beží 2 mesiace.' },
 };
+/** Nehnutelnosti.sk si ponuku sťahuje zo súboru, ktorý existuje až s kľúčom na serveri. Bazoš prístup zatiaľ nepridelil. */
+export const portalConnected = (p: Portal): boolean => p === 'nehnutelnosti' && feedKey() !== null;
 export const isPortal = (v: unknown): v is Portal => typeof v === 'string' && Object.hasOwn(PORTALS, v);
 export const PORTAL_ACTIONS = ['potvrdit', 'zrusit', 'zapisat', 'stiahnut'] as const;
 export const isPortalAction = (v: unknown): v is (typeof PORTAL_ACTIONS)[number] => (PORTAL_ACTIONS as readonly unknown[]).includes(v);
