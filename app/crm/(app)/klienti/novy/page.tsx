@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { inputStyles } from '@/components/ui/field';
 import { FormDraft } from '@/components/form-draft';
 import { IdPhotoFill } from '@/components/id-photo-fill';
+import { ClientTextFill } from '@/components/client-text-fill';
 import { createClient } from '@/app/crm/actions';
 
 export const metadata: Metadata = { title: 'Pridať klienta' };
@@ -30,6 +31,7 @@ export default async function NewClient({ searchParams }: { searchParams: Promis
         {toDetail && <input type="hidden" name="vrat" value="detail" />}
         {toClient && <input type="hidden" name="vrat" value="klient" />}
         <IdPhotoFill />
+        <ClientTextFill />
         <div><label htmlFor="full_name" className={label}>Meno a priezvisko</label><input id="full_name" name="full_name" required maxLength={200} defaultValue={sp.meno?.slice(0, 200)} autoComplete="off" className={inputStyles} /></div>
         <div><label htmlFor="address" className={label}>Adresa (nepovinné)</label><input id="address" name="address" maxLength={300} autoComplete="off" className={inputStyles} /></div>
         <div className="grid gap-5 sm:grid-cols-2">
