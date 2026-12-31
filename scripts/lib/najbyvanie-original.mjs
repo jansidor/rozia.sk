@@ -99,6 +99,7 @@ export function buildOriginalMandatesSql(records, { batchId }) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(batchId)) throw new Error('Neplatné id dávky');
   if (records.length === 0) return '-- Nábory z originálu: nič na vloženie.\n';
   const brokers = [...new Set(records.map((r) => r.broker_email))].sort();
+  const syncRows = records.filter((r) => r.status === 'archiv' && r.archive_reason === 'Predané alebo prenajaté v starom CRM').map((r) => `(${lit(r.source_id)}, ${lit(r.archive_reason)})`);
   const rows = records.map((r) => `(${[lit(r.source_id), lit(r.broker_email), lit(r.title), lit(r.transaction), lit(r.property_type), lit(r.address), lit(r.asking_price), lit(r.status), lit(r.archive_reason), lit(r.owner_phone), lit(r.owner_email)].join(', ')})`);
   return [
     '-- Nábory z originálneho starého CRM. OBSAHUJE OSOBNÉ ÚDAJE (telefón a e-mail majiteľa): nepatrí do repa ani do chatu, po použití zmazať.',
@@ -121,6 +122,23 @@ export function buildOriginalMandatesSql(records, { batchId }) {
     '  and ((v.owner_phone is not null and c.phone = v.owner_phone) or (v.owner_email is not null and lower(c.email) = v.owner_email))',
     "  order by (c.source = 'najbyvanie-import') desc, c.created_at limit 1) own on true",
     'on conflict (source, source_id) do nothing;',
+    '-- Opakovaný beh s čerstvou zálohou: nič, čo maklér v Rozii upravil, sa neprepíše. Dopĺňa sa len dvoje, a to len tam, kde je Rozia ešte v pôvodnom stave:',
+    "-- (1) nábor, ktorý je v Rozii stále aktívny a v starom CRM je už predaný alebo prenajatý, sa archivuje;",
+    '-- (2) nábor so zástupným majiteľom dostane skutočného klienta, ak ho originál pozná a v Rozii sa nájde podľa telefónu alebo e-mailu.',
+    'update mandates m set status = \'archiv\', archived_at = now(), archive_reason = v.archive_reason',
+    'from (values',
+    syncRows.join(',\n') || "('x', 'x')",
+    ') as v (source_id, archive_reason)',
+    `where m.source = '${MANDATE_SOURCE}' and m.source_id = v.source_id and m.status = 'aktivny';`,
+    'update mandates m set client_id = own.id',
+    'from (values',
+    rows.join(',\n'),
+    ') as v (source_id, broker_email, title, transaction, property_type, address, asking_price, status, archive_reason, owner_phone, owner_email)',
+    `join clients ph on ph.source = '${PLACEHOLDER_SOURCE}' and ph.source_id = v.broker_email`,
+    'join lateral (select c.id from clients c where not c.is_placeholder and c.anonymized_at is null',
+    '  and ((v.owner_phone is not null and c.phone = v.owner_phone) or (v.owner_email is not null and lower(c.email) = v.owner_email))',
+    "  order by (c.source = 'najbyvanie-import') desc, c.created_at limit 1) own on true",
+    `where m.source = '${MANDATE_SOURCE}' and m.source_id = v.source_id and m.client_id = ph.id;`,
     "-- Kontrola: select status, count(*) from mandates where source = 'najbyvanie-crm1' group by status;",
     'commit;',
     '',

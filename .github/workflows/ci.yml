@@ -239,6 +239,12 @@ jobs:
           node scripts/import-original-deals.mjs --dir tests/fixtures/crm1 --sql "$RUNNER_TEMP/import.deals.sql" --batch 33333333-4444-5555-6666-777777777777
           psql -v ON_ERROR_STOP=1 -q -f "$RUNNER_TEMP/import.deals.sql"
           psql -v ON_ERROR_STOP=1 -q -f "$RUNNER_TEMP/import.deals.sql"
+          # Čerstvá záloha v deň prechodu: maklér medzitým upravil nábor a obchod, v starom CRM pribudol nábor a jeden sa predal
+          psql -v ON_ERROR_STOP=1 -q -c "update mandates set title = 'Upravené maklérom' where source = 'najbyvanie-crm1' and source_id = '301'; update legacy_deals set title = 'Upravené maklérom' where source_id = '1';"
+          node scripts/import-original-properties.mjs --dir tests/fixtures/crm1-neskor --sql "$RUNNER_TEMP/import.original2.sql" --batch 44444444-5555-6666-7777-888888888888
+          psql -v ON_ERROR_STOP=1 -q -f "$RUNNER_TEMP/import.original2.sql"
+          node scripts/import-original-deals.mjs --dir tests/fixtures/crm1-neskor --sql "$RUNNER_TEMP/import.deals2.sql" --batch 55555555-6666-7777-8888-999999999999
+          psql -v ON_ERROR_STOP=1 -q -f "$RUNNER_TEMP/import.deals2.sql"
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/import_original_check.sql
       - name: Zlúčené migrácie (scripts/bundle-migrations.mjs) na prázdnej databáze, testy a poistka proti druhému spusteniu
         run: |

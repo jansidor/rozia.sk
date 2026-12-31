@@ -49,4 +49,11 @@ describe('nehnuteľnosti z originálu', () => {
     expect(sql).toContain("'najbyvanie-crm1'");
     expect(() => buildOriginalMandatesSql(run().records, { batchId: 'zle' })).toThrow();
   });
+  it('opakovaný beh dopĺňa len archiváciu predaných a zástupných majiteľov, nič iné neprepisuje', () => {
+    const sql = buildOriginalMandatesSql(run().records, { batchId: '11111111-2222-3333-4444-555555555555' });
+    expect(sql).toContain("m.status = 'aktivny'");
+    expect(sql).toContain('m.client_id = ph.id');
+    expect(sql.match(/update mandates m set/g)).toHaveLength(2);
+    expect(sql).not.toMatch(/set (title|asking_price|address|broker_id)/);
+  });
 });
