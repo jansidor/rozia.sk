@@ -9,6 +9,7 @@ export const PERIODS = [
 ] as const;
 export type PeriodKey = (typeof PERIODS)[number]['key'] | 'rok';
 export const DEFAULT_PERIOD: PeriodKey = '90';
+import { zonedMidnight, zonedYmd } from '@/lib/crm/zone';
 const DAY = 86_400_000;
 
 export interface KpiRange {
@@ -26,15 +27,17 @@ export interface KpiRange {
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_RANGE_DAYS = 800;
-const fmtDay = (d: Date) => new Intl.DateTimeFormat('sk-SK', { dateStyle: 'medium', timeZone: 'UTC' }).format(d);
+const fmtDay = (d: Date) => new Intl.DateTimeFormat('sk-SK', { dateStyle: 'medium', timeZone: 'Europe/Bratislava' }).format(d);
 
-/** Obdobie z adresy: ?obdobie=30|90|365|rok alebo ?od=RRRR-MM-DD&do=RRRR-MM-DD (neplatný rozsah padne na predvolené). Dni sa berú v UTC. */
+/** Obdobie z adresy: ?obdobie=30|90|365|rok alebo ?od=RRRR-MM-DD&do=RRRR-MM-DD (neplatný rozsah padne na predvolené). Dni sa berú v čase Bratislavy. */
 export function resolveRange(sp: { obdobie?: string | undefined; od?: string | undefined; do?: string | undefined }, now: Date): KpiRange {
   if (sp.od && sp.do && ISO_DAY.test(sp.od) && ISO_DAY.test(sp.do)) {
-    const from = new Date(`${sp.od}T00:00:00.000Z`);
-    const end = new Date(`${sp.do}T00:00:00.000Z`);
+    const [fy, fm, fd] = sp.od.split('-').map(Number) as [number, number, number];
+    const [ey, em, ed] = sp.do.split('-').map(Number) as [number, number, number];
+    const from = zonedMidnight(fy, fm - 1, fd);
+    const end = zonedMidnight(ey, em - 1, ed);
     if (Number.isFinite(from.getTime()) && Number.isFinite(end.getTime()) && from <= end && (end.getTime() - from.getTime()) / DAY <= MAX_RANGE_DAYS) {
-      const to = new Date(end.getTime() + DAY - 1);
+      const to = new Date(zonedMidnight(ey, em - 1, ed + 1).getTime() - 1);
       const len = to.getTime() - from.getTime() + 1;
       return {
         key: 'vlastne', from, to, prevFrom: new Date(from.getTime() - len), prevTo: new Date(from.getTime() - 1),
@@ -47,7 +50,7 @@ export function resolveRange(sp: { obdobie?: string | undefined; od?: string | u
   const len = now.getTime() - from.getTime();
   return {
     key, from, to: now, prevFrom: new Date(from.getTime() - len), prevTo: new Date(from.getTime() - 1),
-    label: key === 'rok' ? `od 1. januára ${now.getUTCFullYear()}` : `posledných ${PERIODS.find((p) => p.key === key)!.label}`,
+    label: key === 'rok' ? `od 1. januára ${zonedYmd(now).y}` : `posledných ${PERIODS.find((p) => p.key === key)!.label}`,
     file: key,
   };
 }
@@ -70,9 +73,9 @@ export function parsePeriod(v: unknown): PeriodKey {
   return v === '30' || v === '90' || v === '365' || v === 'rok' ? v : DEFAULT_PERIOD;
 }
 
-/** Začiatok obdobia (včítane). „rok“ = od 1. januára aktuálneho roka v Bratislave (zjednodušene podľa UTC roka dátumu). */
+/** Začiatok obdobia (včítane). „rok“ = od 1. januára aktuálneho roka v Bratislave. */
 export function periodStart(key: PeriodKey, now: Date): Date {
-  if (key === 'rok') return new Date(Date.UTC(now.getUTCFullYear(), 0, 1));
+  if (key === 'rok') return zonedMidnight(zonedYmd(now).y, 0, 1);
   return new Date(now.getTime() - Number(key) * DAY);
 }
 
@@ -167,12 +170,14 @@ export function monthlyTrend(
 ): { key: string; label: string; mandates: number; deals: number; gross: number }[] {
   const out: { key: string; label: string; mandates: number; deals: number; gross: number }[] = [];
   for (let i = n - 1; i >= 0; i--) {
-    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
-    const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1) - 1);
-    const key = `${start.getUTCFullYear()}-${String(start.getUTCMonth() + 1).padStart(2, '0')}`;
+    const cur = zonedYmd(now);
+    const start = zonedMidnight(cur.y, cur.m - i, 1);
+    const sy = zonedYmd(start);
+    const end = new Date(zonedMidnight(sy.y, sy.m + 1, 1).getTime() - 1);
+    const key = `${sy.y}-${String(sy.m + 1).padStart(2, '0')}`;
     out.push({
       key,
-      label: new Intl.DateTimeFormat('sk-SK', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(start),
+      label: new Intl.DateTimeFormat('sk-SK', { month: 'long', year: 'numeric', timeZone: 'Europe/Bratislava' }).format(start),
       mandates: data.mandates.filter((m) => inRange(m.created_at, start, end)).length,
       deals: data.mandates.filter((m) => m.status === 'predany' && inRange(m.closed_at, start, end)).length,
       gross: round2(sum(data.commissions.filter((c) => inRange(c.closed_at, start, end)).map((c) => c.gross))),

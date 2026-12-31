@@ -15,7 +15,7 @@ describe('KPI makléra', () => {
   });
   it('periodStart: 30 dní dozadu a začiatok roka', () => {
     expect(periodStart('30', now).toISOString()).toBe('2026-11-22T12:00:00.000Z');
-    expect(periodStart('rok', now).toISOString()).toBe('2026-01-01T00:00:00.000Z');
+    expect(periodStart('rok', now).toISOString()).toBe('2025-12-31T23:00:00.000Z'); // 1. 1. 2026 00:00 v Bratislave
   });
   it('počíta nábory, obchody, úspešnosť, dni a provízie len v období', () => {
     const data = {
@@ -89,10 +89,10 @@ describe('KPI: rozsah a porovnanie', () => {
   it('vlastný rozsah od–do vrátane posledného dňa a predošlé obdobie rovnakej dĺžky', () => {
     const r = resolveRange({ od: '2026-11-01', do: '2026-11-30' }, now);
     expect(r.key).toBe('vlastne');
-    expect(r.from.toISOString()).toBe('2026-11-01T00:00:00.000Z');
-    expect(r.to.toISOString()).toBe('2026-11-30T23:59:59.999Z');
-    expect(r.prevTo.toISOString()).toBe('2026-10-31T23:59:59.999Z');
-    expect(r.prevFrom.toISOString()).toBe('2026-10-02T00:00:00.000Z');
+    expect(r.from.toISOString()).toBe('2026-10-31T23:00:00.000Z');
+    expect(r.to.toISOString()).toBe('2026-11-30T22:59:59.999Z');
+    expect(r.prevTo.toISOString()).toBe('2026-10-31T22:59:59.999Z');
+    expect(r.prevFrom.toISOString()).toBe('2026-10-01T23:00:00.000Z'); // 30 dní pred 1. 11. (posun času 25. 10.)
     expect(r.file).toBe('2026-11-01_2026-11-30');
   });
   it('neplatný rozsah padne na predvolené obdobie', () => {

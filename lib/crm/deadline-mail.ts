@@ -67,7 +67,8 @@ export async function sendDeadlineDigests(today: string, skip: ReadonlySet<strin
     if (!mail) continue;
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      // Opakované spustenie cronu v ten istý deň nepošle e-mail druhýkrát (Resend drží kľúč 24 hodín).
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': `deadline-digest/${today}/${s.id}` },
       body: JSON.stringify({ from, to: [s.email], subject: mail.subject, text: mail.text, html: mail.html }),
       signal: AbortSignal.timeout(8000),
     }).catch(() => null);

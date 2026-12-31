@@ -29,7 +29,6 @@ function adminDb(): SupabaseClient | null {
   return adminClient;
 }
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = Record<string, any>;
 
 async function rows(table: string, build: (q: any) => any): Promise<Row[]> {
