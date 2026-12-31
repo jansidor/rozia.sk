@@ -161,6 +161,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_64.sql
       - name: Testy (0086 - cena inzerátu a náboru)
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_65.sql
+      - name: Testy (0087 - história obchodov)
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_crm_66.sql
       - name: Migrácie sú opakovateľné (0003 až 0037, 0060 a 0062 druhýkrát) a seed pobočiek
         run: |
           psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0003_hardening.sql
@@ -228,6 +230,9 @@ jobs:
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/import_original_setup.sql
           psql -v ON_ERROR_STOP=1 -q -f "$RUNNER_TEMP/import.original.sql"
           psql -v ON_ERROR_STOP=1 -q -f "$RUNNER_TEMP/import.original.sql"
+          node scripts/import-original-deals.mjs --dir tests/fixtures/crm1 --sql "$RUNNER_TEMP/import.deals.sql" --batch 33333333-4444-5555-6666-777777777777
+          psql -v ON_ERROR_STOP=1 -q -f "$RUNNER_TEMP/import.deals.sql"
+          psql -v ON_ERROR_STOP=1 -q -f "$RUNNER_TEMP/import.deals.sql"
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/import_original_check.sql
       - name: Zlúčené migrácie (scripts/bundle-migrations.mjs) na prázdnej databáze, testy a poistka proti druhému spusteniu
         run: |
