@@ -127,6 +127,7 @@ export const KNOWN: readonly string[] = [
   'Ocenenie nie je voľné alebo patrí inej pobočke',
   'Ocenenie už nie je voľné',
   'Ocenenie už patrí tomuto maklérovi',
+  'Predaný nábor sa už neodovzdáva. Požiadajte administrátora.',
   'Odovzdať môžete len svoj nábor',
   'Odovzdať môžete len svoje ocenenie',
   'Odovzdať sa dá len pridelené ocenenie',
