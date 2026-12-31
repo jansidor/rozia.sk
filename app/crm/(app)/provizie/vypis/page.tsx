@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { fetchAll } from '@/lib/crm/fetch-all';
 import Link from '@/components/crm-link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { requireStaff } from '@/lib/crm/session';
@@ -38,12 +39,12 @@ export default async function CommissionStatement({ searchParams }: { searchPara
   const brokerName = isAdmin ? brokers.find((b) => b.id === brokerId)?.full_name ?? null : me.fullName;
 
   const { data, error } = brokerId
-    ? await supa
+    ? await fetchAll(() => supa
         .from('deal_commissions')
         .select('mandate_id, broker_id, closed_at, sale_price, gross, gci_12m, share, broker_amount, company_amount, status, paid_at, note, mandate:mandates(title, address)')
         .eq('broker_id', brokerId)
         .order('closed_at')
-        .limit(2000)
+        .order('mandate_id'))
     : { data: null, error: null };
   const { rows, totals } = buildStatement((data ?? []) as unknown as Row[], period);
   const yearPeriod: Period = { kind: 'year', year: period.year };

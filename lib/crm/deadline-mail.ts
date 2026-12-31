@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { fetchAll } from './fetch-all';
 import { URGENCY_LABEL, daysPhrase, daysUntil, deadlineTitle, urgencyOf, type DeadlineKind, type UrgencyKey } from './deadlines';
 import { addDaysIso } from './tasks';
 
@@ -46,8 +47,8 @@ export async function sendDeadlineDigests(today: string, skip: ReadonlySet<strin
   const apiKey = process.env.RESEND_API_KEY;
   if (!url || !key) throw new Error('not configured');
   const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data, error } = await db.from('mandate_deadlines').select('kind, label, due_date, mandate_id, mandates!inner(title, broker_id, status)')
-    .eq('mandates.status', 'aktivny').lt('due_date', addDaysIso(today, 4)).gte('due_date', addDaysIso(today, -14)).limit(2000);
+  const { data, error } = await fetchAll(() => db.from('mandate_deadlines').select('kind, label, due_date, mandate_id, mandates!inner(title, broker_id, status)')
+    .eq('mandates.status', 'aktivny').lt('due_date', addDaysIso(today, 4)).gte('due_date', addDaysIso(today, -14)).order('id'));
   if (error) throw new Error(error.message);
   const byBroker = new Map<string, DigestItem[]>();
   for (const r of (data ?? []) as unknown as Row[]) {

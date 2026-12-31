@@ -1,4 +1,5 @@
 import 'server-only';
+import { fetchAll } from './fetch-all';
 import { createClient } from '@supabase/supabase-js';
 import type { OfferRow } from './wishes';
 import { FRESH_MS, freshPairs, groupByOwner, type ListingRow, type WishRow } from './match';
@@ -25,8 +26,8 @@ export async function notifyMatches(): Promise<number> {
       .select('id, title, transaction, property_type, locality, price, price_on_request, area_m2, rooms, updated_at').eq('status', 'aktivny').gte('updated_at', since).limit(200);
     const listings = ((ls ?? []) as unknown as (OfferRow & { updated_at: string })[]).map((l): ListingRow => ({ ...l, updatedAt: l.updated_at }));
     if (listings.length === 0) return 0;
-    const { data: ws } = await db.from('client_wishes')
-      .select('id, client_id, created_at, transaction, property_type, localities, price_min, price_max, area_min, rooms_min, client:clients(owner_id, anonymized_at)').limit(2000);
+    const { data: ws } = await fetchAll(() => db.from('client_wishes')
+      .select('id, client_id, created_at, transaction, property_type, localities, price_min, price_max, area_min, rooms_min, client:clients(owner_id, anonymized_at)').order('id'));
     const wishes: WishRow[] = [];
     for (const w of (ws ?? []) as unknown as DbWish[]) {
       const c = Array.isArray(w.client) ? w.client[0] : w.client;
@@ -34,7 +35,7 @@ export async function notifyMatches(): Promise<number> {
       wishes.push({ id: w.id, clientId: w.client_id, createdAt: w.created_at, ownerId: c.owner_id, transaction: w.transaction, property_type: w.property_type, localities: w.localities ?? [], price_min: w.price_min, price_max: w.price_max, area_min: w.area_min, rooms_min: w.rooms_min });
     }
     if (wishes.length === 0) return 0;
-    const { data: ds } = await db.from('wish_match_notified').select('wish_id, listing_id').in('listing_id', listings.map((l) => l.id)).limit(5000);
+    const { data: ds } = await fetchAll(() => db.from('wish_match_notified').select('wish_id, listing_id').in('listing_id', listings.map((l) => l.id)).order('wish_id').order('listing_id'));
     const done = new Set(((ds ?? []) as { wish_id: string; listing_id: string }[]).map((d) => `${d.wish_id}|${d.listing_id}`));
     const pairs = freshPairs(wishes, listings, done);
     if (pairs.length === 0) return 0;

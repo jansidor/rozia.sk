@@ -1,4 +1,5 @@
 import { requireStaff } from '@/lib/crm/session';
+import { fetchAll } from '@/lib/crm/fetch-all';
 import { friendlyError } from '@/lib/crm/errors';
 import { isSameOrigin } from '@/lib/crm/same-origin';
 import { OFFER_ORIGIN, isOfferPath, parseOfferDetail, parseOfferList } from '@/lib/crm/web-offer';
@@ -17,7 +18,7 @@ export async function GET(): Promise<Response> {
   const html = await fetchOffer('/', 'html');
   const items = html ? parseOfferList(new TextDecoder().decode(html)) : [];
   if (items.length === 0) return reply(502, { error: 'Ponuku z realitynb.sk sa nepodarilo načítať.' });
-  const { data, error } = await supa.from('crm_listings').select('source_id, status, broker_id, photos:crm_listing_photos(count)').eq('source', 'realitynb').order('created_at', { ascending: false }).limit(2000);
+  const { data, error } = await fetchAll(() => supa.from('crm_listings').select('source_id, status, broker_id, photos:crm_listing_photos(count)').eq('source', 'realitynb').order('created_at', { ascending: false }).order('id'));
   if (error) return reply(500, { error: friendlyError('') });
   const rows = (data ?? []) as unknown as { source_id: string; status: string; broker_id: string | null; photos: { count: number }[] }[];
   const done = new Set(rows

@@ -1,4 +1,5 @@
 import { requireStaff } from '@/lib/crm/session';
+import { fetchAll } from '@/lib/crm/fetch-all';
 import { toCsv } from '@/lib/crm/ledger';
 import type { CareerStatus } from '@/lib/crm/career';
 import { buildUserRows, filterUsers, parseUserFilters, USER_STATUS_LABEL, type ProfileRaw, type StaffRaw } from '@/lib/crm/users';
@@ -14,7 +15,7 @@ export async function GET(request: Request): Promise<Response> {
     supa.from('staff').select('id, full_name, email, role, branch_id, availability, away_until, active, created_at').order('full_name').limit(1000),
     supa.from('staff_profiles').select('staff_id, phone, billing_name, photo_path, position, supervisor_id, commission_pct, is_manager'),
     supa.from('branches').select('id, name').limit(200),
-    supa.from('deal_commissions').select('broker_id, gross').gte('closed_at', yearAgo).limit(5000),
+    fetchAll(() => supa.from('deal_commissions').select('broker_id, gross').gte('closed_at', yearAgo).order('mandate_id')),
   ]);
   if (error) return new Response('Používateľov sa nepodarilo načítať.', { status: 500, headers: { 'cache-control': 'no-store' } });
   const gci = new Map<string, number>();
