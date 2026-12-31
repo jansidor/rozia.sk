@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/crm-link';
 import { ArrowLeft, CirclePlus, Plus } from 'lucide-react';
 import { FormDraft } from '@/components/form-draft';
 import { requireStaff } from '@/lib/crm/session';

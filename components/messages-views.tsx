@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/crm-link';
 import { ArrowLeft, Lock } from 'lucide-react';
 import { ChatPanel } from '@/components/crm-chat';
 import { PageTitle } from '@/components/crm-ui';

@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link from '@/components/crm-link';
 import { useState } from 'react';
 import { ChatPanel } from '@/components/crm-chat';
 import { personInitials, type ChatMessage, type ChatPerson } from '@/lib/crm/chat';

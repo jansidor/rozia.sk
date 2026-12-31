@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/crm-link';
 import { requireStaff } from '@/lib/crm/session';
 import { PageTitle } from '@/components/crm-ui';
 import { ClientImport } from '@/components/client-import';

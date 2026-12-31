@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/crm-link';
 import { Eye, ImageOff, MapPin, Search, UserRound } from 'lucide-react';
 import { requireStaff } from '@/lib/crm/session';
 import { signedUrls } from '@/lib/crm/service';

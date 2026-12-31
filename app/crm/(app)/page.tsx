@@ -5,7 +5,7 @@ import { nameDayLine, previousMonthRange } from '@/lib/crm/dashboard';
 import { nameDayFor } from '@/lib/crm/name-days';
 import { parseRankingKey, RANKING_DAYS, type RankingRow } from '@/lib/crm/ranking';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/crm-link';
 import { Suspense } from 'react';
 import { DashboardMessages, DashboardMessagesSkeleton } from '@/components/dashboard-messages';
 import { redirect } from 'next/navigation';
@@ -75,7 +75,7 @@ export default async function CrmHome({ searchParams }: { searchParams: Promise<
 
   // Všetky nezávislé dotazy sa spustia naraz (predtým šli v siedmich kolách za sebou); závislé (poznámky a úlohy klientov, fotky rebríčka) idú až po nich.
   // RLS ukáže každej role len to, čo jej patrí.
-  const [values, vals, sold, dueTasks, openDeadlines, nClients, nMandates, nTasks, hiddenCookie, staleRows, stalledRows, freshRows, bdayRes, careerRes, totalRes, mineCount, prodRes, rankRes] = await Promise.all([
+  const [values, vals, sold, dueTasks, openDeadlines, nClients, nMandates, nTasks, hiddenCookie, staleRows, stalledRows, freshRows, bdayRes, careerRes, totalRes, mineCount, prodRes, rankRes, unownedRes, inboundRes] = await Promise.all([
     Promise.all(defs.map((d) => count(d.q))),
     supa.from('valuations').select('id, property_type, city_slug, area_m2, created_at').order('created_at', { ascending: false }).limit(4),
     supa.from('mandates').select('id, title, closed_at').eq('status', 'predany').not('closed_at', 'is', null).order('closed_at', { ascending: false }).limit(3),
@@ -100,16 +100,12 @@ export default async function CrmHome({ searchParams }: { searchParams: Promise<
     staffRole ? count(supa.from('mandates').select('id', head).eq('broker_id', me.id).eq('status', 'aktivny').is('anonymized_at', null)) : Promise.resolve(0),
     staffRole ? supa.from('deal_commissions').select('gross, broker_amount').eq('broker_id', me.id).gte('closed_at', prev.from).lt('closed_at', prev.to) : none,
     staffRole ? supa.rpc('broker_ranking', { p_metric: rankTab, p_days: RANKING_DAYS }) : none,
+    // Nábory zo starého CRM bez majiteľa (0082): maklér vidí svoje, admin počet podľa makléra.
+    staffRole ? supa.from('mandates').select('broker_id, client:clients!inner(is_placeholder)').eq('client.is_placeholder', true).eq('status', 'aktivny').is('anonymized_at', null).limit(1000) : none,
+    // Dopyty z kalkulačky, ktoré sa nespracovali (admin): uložené v inbound_events, upozornenie bez automatického opakovania.
+    me.role === 'admin' ? supa.from('inbound_events').select('id, event_id, status, error, received_at, payload').neq('status', 'processed').order('received_at', { ascending: false }).limit(50) : none,
   ]);
-  // Nábory zo starého CRM bez majiteľa (0082): maklér vidí svoje, admin počet podľa makléra.
-  const unownedRes = staffRole
-    ? await supa.from('mandates').select('broker_id, client:clients!inner(is_placeholder)').eq('client.is_placeholder', true).eq('status', 'aktivny').is('anonymized_at', null).limit(1000)
-    : null;
   const unowned = ((unownedRes?.data ?? []) as { broker_id: string }[]);
-  // Dopyty z kalkulačky, ktoré sa nespracovali (admin): uložené v inbound_events, upozornenie bez automatického opakovania.
-  const inboundRes = me.role === 'admin'
-    ? await supa.from('inbound_events').select('id, event_id, status, error, received_at, payload').neq('status', 'processed').order('received_at', { ascending: false }).limit(50)
-    : null;
   const nowMs = Date.now();
   const inboundProblems = ((inboundRes?.data ?? []) as InboundProblem[]).filter((e) => isProblem(e, nowMs)).map(describeProblem);
   const unownedBrokers = me.role === 'admin' ? countByBroker(unowned.map((r) => ({ ...r, status: 'aktivny' }))) : [];

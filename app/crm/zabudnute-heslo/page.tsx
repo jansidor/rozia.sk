@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/crm-link';
 import { requestPasswordReset } from '../actions';
 import { inputStyles } from '@/components/ui/field';
 import { SubmitButton } from '@/components/submit-button';

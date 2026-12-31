@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/crm-link';
 import { Plus } from 'lucide-react';
 import { ButtonLink } from '@/components/ui/button';
 import { requireStaff } from '@/lib/crm/session';

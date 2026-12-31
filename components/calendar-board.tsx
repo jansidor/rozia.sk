@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import Link from 'next/link';
+import Link from '@/components/crm-link';
 import { ChevronLeft, ChevronRight, Plus, Trash2, X } from 'lucide-react';
 import { deleteEvent, saveEvent } from '@/app/crm/actions';
 import { Button } from '@/components/ui/button';

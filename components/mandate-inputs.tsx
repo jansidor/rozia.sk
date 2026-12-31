@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/crm-link';
 import { AlertTriangle, CheckCircle2, CircleDashed } from 'lucide-react';
 import type { ReactNode } from 'react';
 

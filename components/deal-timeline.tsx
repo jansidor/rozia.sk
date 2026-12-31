@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/crm-link';
 import { ViewTransition } from 'react';
 import { SubmitButton } from './submit-button';
 import { STEP_SLIDE, stepTypes } from '@/lib/crm/motion';

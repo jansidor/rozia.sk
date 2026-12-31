@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import Link from 'next/link';
+import Link from '@/components/crm-link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { Building2, ClipboardList, FilePlus2, Flag, Mail, Plus, UserPlus, Users, X } from 'lucide-react';

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import Link from 'next/link';
+import Link from '@/components/crm-link';
 import { getListings } from '@/lib/data';
 import { PROPERTY_TYPES, TRANSACTIONS, type PropertyType, type Transaction } from '@/lib/types';
 import { cities, getCity } from '@/lib/localities';
