@@ -11,7 +11,7 @@ import { inputStyles } from '@/components/ui/field';
 import { PROPERTY_TYPES, TRANSACTIONS, propertyTypeLabel, transactionLabel } from '@/lib/crm/mandate';
 import { PreSignCheck } from '@/components/presign-check';
 import { contractCheck } from '@/lib/crm/precheck';
-import { parseStoredLv } from '@/lib/crm/lv';
+import { parseStoredLv } from '@/lib/crm/lv-stored';
 import { worksheetFacts } from '@/lib/crm/worksheet-facts';
 import { DealTimeline } from '@/components/deal-timeline';
 import { OwnersFromLv } from '@/components/owners-from-lv';

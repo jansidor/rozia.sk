@@ -6,7 +6,7 @@ import { DEFAULT_BROKER, TemplateError, skBirthDate, skDate, type ContractBroker
 import { loadWorksheetFacts } from '@/lib/crm/worksheet-facts';
 import { loadMandateOwners } from '@/lib/crm/owners';
 import { HANDOVER_CODE, fillHandoverDocx, fillReservationDocx, propertyKind, reservationTemplateCode, type ReservationModel } from '@/lib/crm/reservation';
-import { parseStoredLv } from '@/lib/crm/lv';
+import { parseStoredLv } from '@/lib/crm/lv-stored';
 import { applyProperty } from '@/lib/crm/property-fields';
 import { extraBlocks, extraDocCode, isExtraDoc } from '@/lib/crm/extra-docs';
 import { purchaseBlocks, purchaseDocx, purchaseTemplateCode, type FeePayer, type PaymentMode } from '@/lib/crm/purchase';

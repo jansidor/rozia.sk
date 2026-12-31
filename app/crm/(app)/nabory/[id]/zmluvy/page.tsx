@@ -6,7 +6,7 @@ import { Flash, PageTitle, one } from '@/components/crm-ui';
 import { PreSignCheck } from '@/components/presign-check';
 import { ContractList } from '@/components/contract-list';
 import { contractCheck } from '@/lib/crm/precheck';
-import { parseStoredLv } from '@/lib/crm/lv';
+import { parseStoredLv } from '@/lib/crm/lv-stored';
 import { loadMandateOwners } from '@/lib/crm/owners';
 import { loadWorksheetFacts } from '@/lib/crm/worksheet-facts';
 import { roomsSk, skBirthDate } from '@/lib/crm/contract';

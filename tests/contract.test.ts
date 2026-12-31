@@ -4,7 +4,8 @@ import {
   DEFAULT_BROKER, TemplateError, contractKind, skDate, contractTemplateCode, fillContractDocx, fillContractXml, skBirthDate, fillParagraphXml, formatNumber, numberToWordsSk,
   type ContractData,
 } from '../lib/crm/contract';
-import { parseStoredLv, toStoredLv, parseLvText } from '../lib/crm/lv';
+import { toStoredLv, parseLvText } from '../lib/crm/lv';
+import { parseStoredLv } from '../lib/crm/lv-stored';
 import { readFileSync } from 'node:fs';
 
 // Vymyslená šablóna v štruktúre ako Word: text rozdelený do viacerých behov, bodky cez hranicu behov, tabuľka záujemcu.

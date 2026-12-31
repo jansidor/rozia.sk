@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { lvNoFor, ownerShareForKind, parseStoredLv, sharesLabel, htmlToText, mandateDraftFromLv, mergeLv, parseLvText, parseStoredOwners, scopeLv, suggestPropertyType, toStoredLv, toStoredOwners, ownerAddress } from '../lib/crm/lv';
+import { lvNoFor, ownerShareForKind, sharesLabel, htmlToText, mandateDraftFromLv, mergeLv, parseLvText, scopeLv, suggestPropertyType, toStoredLv, toStoredOwners, ownerAddress } from '../lib/crm/lv';
+import { parseStoredLv, parseStoredOwners } from '../lib/crm/lv-stored';
 
 const fx = (n: string) => readFileSync(new URL(`./fixtures/${n}`, import.meta.url), 'utf8');
 
