@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/crm-link';
 import { LoginForm } from '@/components/login-form';
 import { CrmAuthShell } from '@/components/crm-auth-shell';
 import { Flash } from '@/components/crm-ui';

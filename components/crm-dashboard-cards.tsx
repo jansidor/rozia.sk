@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/crm-link';
 import { ArrowRight } from 'lucide-react';
 import { birthdayHref, birthdayLabel, daysUntilBirthday, type Birthday } from '@/lib/crm/birthdays';
 import { careerProgress, coefText, dealsNum, type CareerStatus } from '@/lib/crm/career';

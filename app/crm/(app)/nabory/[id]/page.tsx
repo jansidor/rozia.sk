@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/crm-link';
 import { ViewTransition } from 'react';
 import { NAV_SLIDE } from '@/lib/crm/motion';
 import { notFound } from 'next/navigation';

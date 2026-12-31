@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/crm-link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { requireStaff } from '@/lib/crm/session';
 import { Empty, Flash, PageTitle, eur, one } from '@/components/crm-ui';

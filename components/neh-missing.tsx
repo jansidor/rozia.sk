@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/crm-link';
 import { missingCount, type Missing } from '@/lib/crm/nehnutelnosti';
 
 /** Čo portálu chýba, s odkazom na miesto, kde sa to dopĺňa. */

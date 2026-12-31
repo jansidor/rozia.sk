@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/crm-link';
 import type { ReactNode } from 'react';
 import { redirect } from 'next/navigation';
 import { currentSession } from '@/lib/crm/session';

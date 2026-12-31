@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link from '@/components/crm-link';
 import { useState, useTransition } from 'react';
 import { Button } from '@/components/ui/button';
 import { inputStyles } from '@/components/ui/field';

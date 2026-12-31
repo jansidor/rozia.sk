@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/crm-link';
 import { TONE, STEP_TONES } from '@/lib/crm/tone';
 import { Clock } from 'lucide-react';
 import { requireStaff } from '@/lib/crm/session';

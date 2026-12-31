@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/crm-link';
 import { LEGACY_KIND_LABEL, type LegacyDeal } from '@/lib/crm/legacy-deals';
 
 const eur = (n: number) => new Intl.NumberFormat('sk-SK', { style: 'currency', currency: 'EUR', minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(n).replace(/[\u00a0\u202f]/g, '\u00a0');
