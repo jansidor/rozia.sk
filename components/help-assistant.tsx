@@ -99,7 +99,7 @@ export function AssistantChat({ autoFocus = false, firstName = '' }: { autoFocus
         </div>
       )}
       {error && <p role="alert" className="mt-3 text-danger">{error}</p>}
-      <form onSubmit={send} className="mt-3 flex flex-wrap gap-3">
+      <form data-repeat-ok onSubmit={send} className="mt-3 flex flex-wrap gap-3">
         <label className="sr-only" htmlFor="asistent-q">Vaša otázka</label>
         <input id="asistent-q" autoFocus={autoFocus} value={q} onChange={(e) => setQ(e.target.value)} maxLength={600} placeholder="Napr. Kde nájdem lehoty? Alebo: čo mám dnes" className={`${inputStyles} min-w-0 flex-1`} autoComplete="off" />
         <Button type="submit" disabled={busy || !q.trim()}>Opýtať sa</Button>
