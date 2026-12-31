@@ -35,6 +35,7 @@ import { parseGoalForm, quarterOf } from '@/lib/crm/goals';
 import { isDeadlineKind, isoDateOrNull, type DeadlineKind } from '@/lib/crm/deadlines';
 import { sendLegalMail } from '@/lib/crm/legal-mail';
 import { parseBirthInput } from '@/lib/crm/birthdays';
+import { CLIENT_EDIT_FIELDS, CLIENT_FIELD_LABEL, mergeClientEdit, type ClientEditValues } from '@/lib/crm/client-merge';
 import { parseCoefficient, parseMinDeals } from '@/lib/crm/career';
 import { isChannel } from '@/lib/crm/channels';
 import { TEST_PUSH, parseSubscription } from '@/lib/crm/push-payload';
@@ -899,14 +900,30 @@ export async function updateClient(data: FormData): Promise<void> {
   if (!UUID.test(id)) redirect(back(CLIENTS, { chyba: GENERIC }));
   const edit = `${CLIENTS}${id}/upravit/`;
   const supa = await crmClient();
-  const isCompany = text(data, 'is_company') === '1';
+  const submitted = Object.fromEntries(CLIENT_EDIT_FIELDS.map((f) => [f, f === 'is_company' ? (text(data, f) === '1' ? '1' : '') : text(data, f)])) as ClientEditValues;
+  let values = submitted;
+  // Úprava z dvoch okien naraz: nezmenené polia sa berú z aktuálneho záznamu, aby sa zmena z druhého okna ticho nestratila.
+  if (data.has('orig_full_name')) {
+    const orig = Object.fromEntries(CLIENT_EDIT_FIELDS.map((f) => [f, text(data, `orig_${f}`)])) as ClientEditValues;
+    const { data: cur } = await supa.from('clients').select('full_name, phone, email, address, company_name, is_company, birth_date').eq('id', id).maybeSingle();
+    if (cur) {
+      const c = cur as { full_name: string; phone: string | null; email: string | null; address: string | null; company_name: string | null; is_company: boolean | null; birth_date: string | null };
+      const current: ClientEditValues = { full_name: c.full_name, phone: c.phone ?? '', email: c.email ?? '', address: c.address ?? '', company_name: c.company_name ?? '', is_company: c.is_company ? '1' : '', birth_date: c.birth_date ?? '' };
+      const merged = mergeClientEdit(orig, current, submitted);
+      if (merged.conflicts.length > 0) {
+        redirect(back(edit, { chyba: `Klienta medzitým zmenil niekto iný (${merged.conflicts.map((f) => CLIENT_FIELD_LABEL[f]).join(', ')}). Údaje sú načítané znova, skontrolujte ich a uložte.` }));
+      }
+      values = merged.values;
+    }
+  }
+  const isCompany = values.is_company === '1';
   const { error } = await supa.rpc('update_client', {
-    p_client: id, p_name: text(data, 'full_name'), p_phone: text(data, 'phone'), p_email: text(data, 'email'),
-    p_address: text(data, 'address'), p_is_company: isCompany, p_company: text(data, 'company_name'),
+    p_client: id, p_name: values.full_name, p_phone: values.phone, p_email: values.email,
+    p_address: values.address, p_is_company: isCompany, p_company: values.company_name,
   });
   if (error) redirect(back(edit, { chyba: friendlyError(error.message) }));
   // Dátum narodenia (nepovinný): prázdne pole ho zmaže. Zlyhanie dátumu nezruší uloženie ostatných údajov.
-  const birth = parseBirthInput(text(data, 'birth_date'));
+  const birth = parseBirthInput(values.birth_date);
   if (birth === undefined) redirect(back(edit, { chyba: 'Dátum narodenia zadajte ako dátum. Ostatné údaje sú uložené.' }));
   const { error: birthErr } = await supa.rpc('set_client_birth', { p_client: id, p_birth: birth });
   if (birthErr) redirect(back(edit, { chyba: `${friendlyError(birthErr.message)} Ostatné údaje sú uložené.` }));

@@ -44,6 +44,13 @@ export default async function EditClient({ params, searchParams }: { params: Pro
 
       <form action={updateClient} className="mb-8 max-w-3xl space-y-5 rounded-2xl border border-subtle bg-white p-6 shadow-card">
         <input type="hidden" name="id" value={client.id} />
+        <input type="hidden" name="orig_full_name" value={client.full_name} />
+        <input type="hidden" name="orig_phone" value={client.phone ?? ''} />
+        <input type="hidden" name="orig_email" value={client.email ?? ''} />
+        <input type="hidden" name="orig_address" value={client.address ?? ''} />
+        <input type="hidden" name="orig_company_name" value={client.company_name ?? ''} />
+        <input type="hidden" name="orig_is_company" value={client.is_company ? '1' : ''} />
+        <input type="hidden" name="orig_birth_date" value={client.birth_date ?? ''} />
         <IdPhotoFill />
         <ClientTextFill />
         <div><label htmlFor="full_name" className={label}>Meno a priezvisko</label><input id="full_name" name="full_name" required maxLength={200} defaultValue={client.full_name} className={inputStyles} /></div>
