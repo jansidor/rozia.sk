@@ -218,3 +218,13 @@ label[data-voice='1'] { outline: 3px dashed var(--color-green-500); outline-offs
   .cards-sm td:not([data-label]) { text-align: center; }
   .cards-sm td:not([data-label])::before { content: none; }
 }
+
+/* Vodorovne posuvný pás: jemný tieň na okraji, kde je ešte obsah (zobrazí sa len pri pretečení). */
+.scroll-hint {
+  background:
+    linear-gradient(to right, var(--hint-bg, #fff) 30%, transparent) left center / 2rem 100% no-repeat local,
+    linear-gradient(to left, var(--hint-bg, #fff) 30%, transparent) right center / 2rem 100% no-repeat local,
+    linear-gradient(to right, rgb(22 34 107 / 0.18), transparent) left center / 0.75rem 100% no-repeat scroll,
+    linear-gradient(to left, rgb(22 34 107 / 0.18), transparent) right center / 0.75rem 100% no-repeat scroll;
+  background-color: var(--hint-bg, #fff);
+}
