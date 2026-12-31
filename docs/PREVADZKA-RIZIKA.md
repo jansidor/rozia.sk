@@ -11,12 +11,12 @@ Zhrnutie auditu spoľahlivosti pre bezplatné plány Supabase a Vercelu. Hodnoty
 | Zdroj | Limit | Stav 31. 12. | Kedy hrozí |
 |---|---|---|---|
 | Supabase databáza | 500 MB | 23 MB | nie v roku 2027 |
-| Supabase Storage | 1 GB | 301 MB (fotky 276 MB, šablóny 25 MB, ~205 kB na fotku) | po nahraní dokladov náborov (skeny LV, OP; bucket `crm-mandate-files` je zatiaľ prázdny): 60 náborov × 10 dokladov × 1–2 MB ≈ 0,6–1,2 GB, teda v prvých mesiacoch po 1. 2. |
+| Supabase Storage | 1 GB | 301 MB (fotky 276 MB, šablóny 25 MB, ~205 kB na fotku) | po nahraní dokladov náborov (bucket `crm-mandate-files` je zatiaľ prázdny): 60 náborov × 10 dokladov × 1–2 MB ≈ 0,6–1,2 GB; od 31. 12. sa JPG nad 1,5 MB pri nahraní zmenší na 2400 px (PDF, Word, PNG a staré súbory sa nemenia), teda v prvých mesiacoch po 1. 2. |
 | Supabase egress | 5 GB/mes. | nezmerané | fotky inzerátov, ak sa servírujú priamo zo Supabase bez cache |
 | Supabase pozastavenie | po 7 dňoch bez aktivity | denne prihlásení makléri | len ak by sa nepoužívalo týždeň (dovolenka); obnova v Dashboarde |
 | Supabase zálohy | Free nemá denné zálohy ani PITR | vlastná záloha na MyJOB | každý deň bez zálohy = riziko straty dňa |
 | Vercel nasadenia | 100/deň | 20+ za pár hodín pri viacerých vláknach | pri paralelnej práci viacerých vlákien; blokuje aj opravu produkcie |
-| Vercel Hobby podmienky | len nekomerčné použitie | firemná aplikácia | reálne riziko pozastavenia účtu podľa podmienok Vercelu; riešenie je Pro plán (platený), rozhodnutie majiteľa |
+| Vercel Hobby podmienky | podľa dokumentácie Vercelu určený na osobné, nekomerčné použitie ([plán Hobby](https://vercel.com/docs/plans/hobby), [Fair use](https://vercel.com/docs/limits/fair-use-guidelines); znenie som z cloudu neotvoril, over pred rozhodnutím) | firemná aplikácia | reálne riziko pozastavenia účtu podľa podmienok Vercelu; riešenie je Pro plán (platený), rozhodnutie majiteľa |
 
 ## Čo záloha nepokrýva a ako to obnoviť
 Záloha (`scripts/zaloha/`, MyJOB) má databázu, metadáta storage a súbory. Ručne treba obnoviť:
@@ -28,7 +28,7 @@ Záloha (`scripts/zaloha/`, MyJOB) má databázu, metadáta storage a súbory. R
 
 ## E-mail (overené cez verejné DNS 31. 12.)
 - DKIM `resend._domainkey.rozia.najbyvanie.sk`: je. SPF a MX pre `send.rozia.najbyvanie.sk` (Resend): sú.
-- DMARC `_dmarc.rozia.najbyvanie.sk` = `p=none` bez `rua`: nič nehlási a nič nechráni. Hlavná doména `najbyvanie.sk` má `p=reject` s hlásením na dmarc@hostcreators.sk. Odporúčanie: `v=DMARC1; p=quarantine; rua=mailto:dmarc@hostcreators.sk; adkim=r; aspf=r` po 2 týždňoch bez nesúladov.
+- DMARC `_dmarc.rozia.najbyvanie.sk` = `p=none` bez `rua`: nič nehlási a nič nechráni. Hlavná doména `najbyvanie.sk` má `p=reject` (hlásenia ide na adresu hostingu, nie našu). Odporúčanie: `v=DMARC1; p=none; rua=mailto:<adresa určená Radovanom>`; adresa musí byť Radovanova alebo firemná (nie cudzia). Sprísniť na `quarantine` až podľa nazbieraných hlásení (aspoň 2 týždne bez nesúladov).
 
 ## Čo sa pravidelne obnovuje
 - Google OAuth aplikácia v režime Testing: tokeny vypršia po 7 dňoch; pred maklérmi zverejniť aplikáciu.
