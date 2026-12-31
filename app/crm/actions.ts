@@ -598,6 +598,20 @@ export async function toggleDealCheck(data: FormData): Promise<void> {
   redirect(`${mandatePage(id)}${/^[1-7]$/.test(view) ? `?krok=${view}` : ''}#obchod`);
 }
 
+/**
+ * Odškrtnutie dokladu bez načítania stránky: volá ho klientský komponent DealCheck, ktorý zmenu ukáže hneď.
+ * Vracia výsledok namiesto presmerovania; pri chybe komponent vráti pôvodný stav a ukáže hlášku. Nastavuje sa požadovaný stav (nie prepnutie), preto poradie rýchlych klikov nevadí.
+ */
+export async function setDealCheck(id: string, item: string, done: boolean): Promise<{ ok: boolean; error?: string }> {
+  const step = stepByKey(item);
+  if (!UUID.test(id) || !step) return { ok: false, error: GENERIC };
+  const supa = await crmClient();
+  const { error } = await supa.rpc('set_deal_check', { p_mandate: id, p_step: step.n, p_item: item, p_done: done === true });
+  if (error) return { ok: false, error: friendlyError(error.message) };
+  revalidatePath(mandatePage(id));
+  return { ok: true };
+}
+
 /** Potvrdenie uzavretého obchodu v 7. kroku: nábor prejde do stavu Predaný s dátumom uzavretia (close_deal, 0016). */
 export async function closeDeal(data: FormData): Promise<void> {
   const id = text(data, 'id');
