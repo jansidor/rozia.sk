@@ -7,7 +7,6 @@ import { ROLE_LABEL, sidebarFor } from '@/lib/crm/nav';
 import { signOut } from '../actions';
 import { LogoutForm } from '@/components/logout-form';
 import { DraftSweeper } from '@/components/form-draft';
-import { DoubleSubmitGuard } from '@/components/double-submit-guard';
 import { LogOut, Plus, Search } from 'lucide-react';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { CrmSidebar } from '@/components/crm-sidebar';
@@ -66,7 +65,6 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh bg-surface print:bg-white">
       <DraftSweeper />
-      <DoubleSubmitGuard />
       <a href="#crm-obsah" className="skip-link no-print">Preskočiť na obsah</a>
       <CrmSidebar
         groups={sidebarFor(s.me.role, unread, urgentDeadlines, parseUnread(msgData))}
