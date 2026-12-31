@@ -14,7 +14,7 @@ import { MANDATE_FILE_BUCKET, isContractKind } from '@/lib/crm/legal';
 import { safeBack } from '@/lib/crm/legal-paths';
 import { isRole, ROLE_LABEL } from '@/lib/crm/nav';
 import { isPropertyType, isTransaction } from '@/lib/crm/mandate';
-import { mandateValues, type MandateFormState } from '@/lib/crm/mandate-form';
+import { MANDATE_FIELDS, mandateValues, type MandateFormState } from '@/lib/crm/mandate-form';
 import { parseCommissionForm } from '@/lib/crm/commission';
 import { parseEntityForm } from '@/lib/crm/invoice';
 import { parseAmount } from '@/lib/crm/commission';
@@ -35,6 +35,7 @@ import { parseGoalForm, quarterOf } from '@/lib/crm/goals';
 import { isDeadlineKind, isoDateOrNull, type DeadlineKind } from '@/lib/crm/deadlines';
 import { sendLegalMail } from '@/lib/crm/legal-mail';
 import { parseBirthInput } from '@/lib/crm/birthdays';
+import { mergeRecord } from '@/lib/crm/edit-merge';
 import { CLIENT_EDIT_FIELDS, CLIENT_FIELD_LABEL, mergeClientEdit, type ClientEditValues } from '@/lib/crm/client-merge';
 import { parseCoefficient, parseMinDeals } from '@/lib/crm/career';
 import { isChannel } from '@/lib/crm/channels';
@@ -222,16 +223,24 @@ export async function updateMandate(prev: MandateFormState, data: FormData): Pro
     return fail('Skontrolujte údaje: názov je povinný, čísla musia byť platné.');
   }
   const supa = await crmClient();
+  let write = { title, address: text(data, 'address').slice(0, 300) || null, parcel_no: text(data, 'parcel_no').slice(0, 60) || null, lv_no: text(data, 'lv_no').slice(0, 60) || null, area_m2: area, asking_price: price, commission_pct: commission };
+  // Úprava z dvoch okien naraz: polia, ktoré maklér nezmenil, sa vezmú z aktuálneho záznamu, aby sa zmena z druhého okna ticho nestratila.
+  if (data.has('orig_title')) {
+    const canon = (k: string, raw: string): string => (k === 'area_m2' || k === 'asking_price' || k === 'commission_pct' ? String(numberOrNull(raw.trim(), -1e12, 1e12) ?? '') : raw.trim());
+    const pick = (get: (k: string) => string) => Object.fromEntries(MANDATE_FIELDS.map((k) => [k, canon(k, get(k))]));
+    const { data: cur } = await supa.from('mandates').select('title, address, parcel_no, lv_no, area_m2, asking_price, commission_pct').eq('id', id).maybeSingle();
+    if (cur) {
+      const c = cur as Record<string, string | number | null>;
+      const merged = mergeRecord(pick((k) => text(data, `orig_${k}`)), pick((k) => (c[k] == null ? '' : String(c[k]))), pick((k) => text(data, k)));
+      if (merged.conflicts.length > 0) return fail('Nábor medzitým zmenil niekto iný. Neuložené, načítajte stránku znova, skontrolujte údaje a uložte.');
+      const mv = merged.values as Record<string, string>;
+      const n = (k: string) => { const r = numberOrNull(mv[k] ?? '', -1e12, 1e12); return r === 'bad' ? null : r; };
+      write = { title: (mv.title ?? '') || title, address: (mv.address ?? '').slice(0, 300) || null, parcel_no: (mv.parcel_no ?? '').slice(0, 60) || null, lv_no: (mv.lv_no ?? '').slice(0, 60) || null, area_m2: n('area_m2'), asking_price: n('asking_price'), commission_pct: n('commission_pct') };
+    }
+  }
   const { data: rows, error } = await supa
     .from('mandates')
-    .update({
-      title,
-      address: text(data, 'address').slice(0, 300) || null,
-      parcel_no: text(data, 'parcel_no').slice(0, 60) || null,
-      lv_no: text(data, 'lv_no').slice(0, 60) || null,
-      area_m2: area, asking_price: price, commission_pct: commission,
-      updated_at: new Date().toISOString(),
-    })
+    .update({ ...write, updated_at: new Date().toISOString() })
     .eq('id', id)
     .select('id');
   if (error || !rows || rows.length === 0) return fail(error ? friendlyError(error.message) : NOT_FOUND);

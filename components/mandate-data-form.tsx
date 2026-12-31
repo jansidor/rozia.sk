@@ -23,6 +23,7 @@ export function MandateDataForm({ id, saved }: { id: string; saved: MandateValue
     <form key={state.seq} action={action} className="mt-3 grid grid-cols-2 gap-3">
       {(state.error || state.ok) && <div className="col-span-2"><Flash error={state.error ?? undefined} ok={state.ok ?? undefined} /></div>}
       <input type="hidden" name="id" value={id} />
+      {(Object.keys(saved) as (keyof MandateValues)[]).map((k) => <input key={k} type="hidden" name={`orig_${k}`} value={saved[k]} />)}
       {field('title', 'Názov', { wide: true, required: true, maxLength: 200 })}
       {field('address', 'Adresa', { wide: true, maxLength: 300 })}
       {field('parcel_no', 'Parcela', { maxLength: 60 })}
