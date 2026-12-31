@@ -96,7 +96,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<Rec
             <input name="q" defaultValue={f.q} placeholder="Hľadať používateľa" className={`${inputStyles} pl-10`} />
           </label>
           <button type="submit" className="min-h-11 rounded-xl border-2 border-green-950 bg-white px-4 font-semibold hover:bg-green-50">Použiť</button>
-          <Link href={usersHref(f, { n: 10, p: 1 }, '/crm/tim/csv/')} className="ml-auto inline-flex min-h-11 items-center gap-2 rounded-xl border border-control bg-white px-4 font-medium hover:bg-green-50">
+          <Link prefetch={false} href={usersHref(f, { n: 10, p: 1 }, '/crm/tim/csv/')} className="ml-auto inline-flex min-h-11 items-center gap-2 rounded-xl border border-control bg-white px-4 font-medium hover:bg-green-50">
             <Download aria-hidden className="size-5" /> Export
           </Link>
           <a href="#pridat" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-green-950 px-4 font-semibold text-white hover:bg-green-900">
