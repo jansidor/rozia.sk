@@ -287,3 +287,15 @@ export function dataGetter(data: WorksheetData): (key: string) => string[] {
     return v === undefined ? [] : Array.isArray(v) ? v.map(String) : [String(v)];
   };
 }
+
+/**
+ * Adresa z náboru („Vzorová 12, Ružomberok“) sa pri prvom otvorení pracovného listu rozdelí na ulicu, číslo a mesto,
+ * aby ju maklér nepísal trikrát. Rozdelí sa len ak tvar sedí; inak ostane celá v poli ulice ako doteraz.
+ */
+export function splitAddress(address: string | null | undefined): { ulica?: string; cislo?: string; mesto?: string } {
+  const a = (address ?? '').trim();
+  if (!a) return {};
+  const m = /^([^,\d]+?)\s+(\d+[0-9a-zA-Z/]*)\s*,\s*([^,\d]+)$/.exec(a);
+  if (!m) return { ulica: a };
+  return { ulica: m[1]!.trim(), cislo: m[2]!, mesto: m[3]!.trim() };
+}

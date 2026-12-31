@@ -8,7 +8,7 @@ import { PrintButton } from '@/components/print-button';
 import { VoiceCapture } from '@/components/voice-capture';
 import { FormDraft } from '@/components/form-draft';
 import { WorksheetFields } from '@/components/worksheet-form';
-import { WORKSHEETS, isWorksheetKind, progress, type WorksheetData } from '@/lib/crm/worksheets';
+import { WORKSHEETS, isWorksheetKind, progress, splitAddress, type WorksheetData } from '@/lib/crm/worksheets';
 
 export const metadata: Metadata = { title: 'Pracovný list' };
 
@@ -46,7 +46,7 @@ export default async function WorksheetPage({ params, searchParams }: { params: 
   const row = ((savedRows ?? []) as { kind: string; data: WorksheetData; updated_at: string }[]).find((r) => r.kind === kind) ?? null;
   // Prvé otvorenie: predvyplní sa z náboru, čo je známe (adresa, parcela, výmera, maklér, dnešný dátum).
   const values: WorksheetData = row?.data ?? Object.fromEntries(Object.entries({
-    ulica: kind === 'pozemky' ? undefined : m.address ?? undefined,
+    ...(kind === 'pozemky' ? {} : Object.fromEntries(Object.entries(splitAddress(m.address)).filter(([k]) => sheet.sections.some((sec) => sec.fields.some((f) => f.k === k))))),
     lokalita: kind === 'pozemky' ? m.address ?? undefined : undefined,
     parcela: m.parcel_no ?? undefined,
     lv: m.lv_no ?? undefined,
