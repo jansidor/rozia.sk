@@ -6,7 +6,7 @@ import { requireStaff } from '@/lib/crm/session';
 import { webLeads, type WebLead, type WebLeadKind } from '@/lib/crm/service';
 import { Empty, Flash, PageTitle, dateTime, mailHref, one } from '@/components/crm-ui';
 import { propertyTypeLabel } from '@/lib/crm/mandate';
-import { describeWish, type Wish } from '@/lib/crm/wishes';
+import { describeWish, matchOffers, type OfferRow, type Wish } from '@/lib/crm/wishes';
 import { inquirySources, parseInquirySource } from '@/lib/crm/inquiry-sources';
 
 export const metadata: Metadata = { title: 'Dopyty' };
@@ -44,7 +44,7 @@ function webItem(l: WebLead): Item {
   };
 }
 
-export default async function Inquiries({ searchParams }: { searchParams: Promise<{ zdroj?: string; ok?: string; chyba?: string }> }) {
+export default async function Inquiries({ searchParams }: { searchParams: Promise<{ zdroj?: string; ok?: string; chyba?: string; klient?: string }> }) {
   const sp = await searchParams;
   const { supa, me } = await requireStaff('broker', 'admin');
   const isAdmin = me.role === 'admin';
@@ -61,6 +61,13 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
       : Promise.resolve({ data: [] as unknown[], error: null }),
   ]);
   const wishes = (wData ?? []) as unknown as WishRow[];
+  // Po uložení dopytu: koľko aktívnych ponúk zodpovedá kritériám klienta (odkaz vedie na ne).
+  const savedFor = sp.ok && sp.klient && /^[0-9a-f-]{36}$/i.test(sp.klient) ? sp.klient : null;
+  const savedWishes = savedFor ? wishes.filter((w) => w.client_id === savedFor) : [];
+  const { data: offerData } = savedWishes.length > 0
+    ? await supa.from('crm_listings').select('id, title, transaction, property_type, locality, price, price_on_request, area_m2, rooms').eq('status', 'aktivny').limit(1000)
+    : { data: [] };
+  const offerCount = savedWishes.length > 0 ? matchOffers(savedWishes, (offerData ?? []) as OfferRow[], 1000).length : null;
   const items: Item[] = [
     ...wishes.map<Item>((w) => ({
       key: `c-${w.id}`, at: w.created_at, source: 'CRM', who: one(w.client)?.full_name ?? 'Klient', href: `/crm/klienti/${w.client_id}/`, contact: { phone: null, email: null },
@@ -78,6 +85,9 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
     <>
       <PageTitle lead="Čo klienti hľadajú: dopyty zapísané v CRM aj správy z formulárov na webe rozia.sk a ocenenia z nacenime.sk, v rovnakom zozname.">Dopyty</PageTitle>
       <Flash ok={sp.ok} error={sp.chyba ?? (wErr || vErr ? 'Dopyty sa nepodarilo načítať.' : undefined)} />
+      {savedFor && offerCount !== null && (
+        <p className="-mt-2 mb-4"><Link href={`/crm/klienti/${savedFor}/#hlada`} className="inline-flex min-h-11 items-center font-semibold text-green-700 underline-offset-4 hover:underline">Zobraziť ponuky ({offerCount})</Link></p>
+      )}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         {(
           <nav aria-label="Zdroj dopytov">
