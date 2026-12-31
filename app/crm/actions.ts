@@ -1351,7 +1351,8 @@ export async function createClient(data: FormData): Promise<void> {
   const row = [{ full_name: text(data, 'full_name'), phone: text(data, 'phone'), email: text(data, 'email'), address: text(data, 'address') }];
   const nabor = UUID.test(text(data, 'nabor')) ? text(data, 'nabor') : '';
   const toDetail = nabor !== '' && text(data, 'vrat') === 'detail';
-  const fail = (m: string) => redirect(back('/crm/klienti/novy/', nabor ? { chyba: m, nabor, ...(toDetail ? { vrat: 'detail' } : {}) } : { chyba: m }));
+  const toClient = nabor === '' && text(data, 'vrat') === 'klient';
+  const fail = (m: string) => redirect(back('/crm/klienti/novy/', nabor ? { chyba: m, nabor, ...(toDetail ? { vrat: 'detail' } : {}) } : { chyba: m, ...(toClient ? { vrat: 'klient' } : {}) }));
   if (!row[0]!.full_name.trim()) fail('Zadajte meno klienta.');
   if (!row[0]!.phone.trim() && !row[0]!.email.trim()) fail('Zadajte telefón alebo e-mail klienta.');
   const { data: res, error } = await supa.rpc('import_clients', { p_rows: sanitizeImportRows(row) });
@@ -1372,6 +1373,8 @@ export async function createClient(data: FormData): Promise<void> {
     if (toDetail) { revalidatePath(`/crm/nabory/${nabor}/`); redirect(back(`/crm/nabory/${nabor}/?zalozka=strany`, setError ? { chyba: 'Klient je uložený, vyberte ho v zozname pri nehnuteľnosti. ' + friendlyError(setError.message) } : { ok: 'Klient je založený a nastavený ako majiteľ.' })); }
     redirect(back(UNOWNED_PAGE, setError ? { chyba: 'Klient je uložený, vyberte ho v zozname pri nehnuteľnosti. ' + friendlyError(setError.message) } : { ok: 'Klient je založený a nastavený ako majiteľ.' }));
   }
+  // Z tlačidla + sa maklér vracia na kartu nového klienta, nie k dopytu.
+  if (toClient) redirect(`/crm/klienti/${found!.client_id!}/`);
   redirect(back('/crm/dopyty/novy/', { klient: found!.client_id! }));
 }
 
