@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { BackLink } from '@/components/back-link';
 import Link from '@/components/crm-link';
 import { FileText, Mic, PencilLine } from 'lucide-react';
 import { requireStaff } from '@/lib/crm/session';
@@ -29,7 +30,7 @@ export default async function NewMandate({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <p className="mb-2"><Link href="/crm/nabory/" className="text-green-700 underline">← Nehnuteľnosti</Link></p>
+      <BackLink href="/crm/nabory/">Nehnuteľnosti</BackLink>
       <PageTitle lead="Z listu vlastníctva sa načíta kataster aj vlastníci. Potom sa priradia dokumenty podľa typu a otvorí sa pracovný list.">Nábor nehnuteľnosti</PageTitle>
       <Flash error={chyba} />
 

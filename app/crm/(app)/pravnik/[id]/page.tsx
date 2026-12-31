@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { BackLink } from '@/components/back-link';
 import Link from '@/components/crm-link';
 import { notFound } from 'next/navigation';
 import { requireStaff } from '@/lib/crm/session';
@@ -46,7 +47,7 @@ export default async function LegalDetail({ params, searchParams }: { params: Pr
   const names = new Map<string, string>();
   return (
     <>
-      <p className="mb-2"><Link href="/crm/pravnik/" className="text-green-700 underline">← Žiadosti o zmluvy</Link></p>
+      <BackLink href="/crm/pravnik/">Žiadosti o zmluvy</BackLink>
       <PageTitle lead={`${CONTRACT_KIND_LABEL[d.contract_kind] ?? d.contract_kind} · ${LEGAL_STATUS_LABEL[d.status]} · odoslané ${dateTime(d.created_at)}`}>{d.title}</PageTitle>
       <Flash ok={ok} error={chyba} />
 
