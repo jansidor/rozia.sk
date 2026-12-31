@@ -1,5 +1,6 @@
 import { handleRetention } from '@/lib/cron';
 import { sendDeadlineDigests } from '@/lib/crm/deadline-mail';
+import { sendMorningDiscord } from '@/lib/crm/discord-morning';
 import { sendMorningPushes } from '@/lib/crm/morning';
 import { todayBratislava } from '@/lib/crm/tasks';
 
@@ -18,7 +19,8 @@ export async function GET(request: Request): Promise<Response> {
       // Najprv ranný push do telefónu; kto ho dostal, e-mail s lehotami už nedostane (nie dvakrát to isté). Chyba pushu e-mail nezastaví.
       const push = await sendMorningPushes(today).catch(() => ({ brokers: 0, sent: 0, notified: new Set<string>() }));
       const mail = await sendDeadlineDigests(today, push.notified);
-      return { ...mail, push_brokers: push.brokers, push_sent: push.sent };
+      const discord = await sendMorningDiscord(today).catch(() => ({ posted: false }));
+      return { ...mail, discord_posted: discord.posted, push_brokers: push.brokers, push_sent: push.sent };
     },
   });
 }

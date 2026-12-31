@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildIssueMail, buildIssueWebhook, cleanIssuePage, issueMessageProblem } from '../lib/crm/issue';
+import { buildIssueDiscord } from '../lib/crm/discord';
+import { buildIssueMail, cleanIssuePage, issueMessageProblem } from '../lib/crm/issue';
 
 describe('Nahlásiť problém', () => {
   it('stránka je len cesta v CRM, inak úvod', () => {
@@ -19,7 +20,7 @@ describe('Nahlásiť problém', () => {
     expect(m.text).toContain('https://rozia.najbyvanie.sk/crm/klienti/');
   });
   it('Discord správa nezmieňa nikoho a je pod limitom', () => {
-    const w = buildIssueWebhook({ who: 'A', role: 'Maklér', page: '/crm/', message: '@everyone ' + 'x'.repeat(5000) }, 'https://rozia.najbyvanie.sk');
+    const w = buildIssueDiscord({ who: 'A', role: 'Maklér', page: '/crm/', message: '@everyone ' + 'x'.repeat(5000) }, 'https://rozia.najbyvanie.sk');
     expect(w.allowed_mentions.parse).toEqual([]);
     expect(w.content.length).toBeLessThanOrEqual(1900);
   });
