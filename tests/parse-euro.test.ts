@@ -16,3 +16,14 @@ describe('parseEuro: sumy z formulára zmluvy', () => {
     for (const raw of ['', null, 'abc', '-5', '0', '12 EUR']) expect(parseEuro(raw as string | null)).toBeNull();
   });
 });
+
+describe('parseArea: výmera nie je suma', () => {
+  it.each([['58,125', 58.125], ['58.5', 58.5], ['1 250', 1250], ['62', 62], ['0,5', 0.5]])('%s → %s', async (raw, want) => {
+    const { parseArea } = await import('@/lib/crm/doc-route');
+    expect(parseArea(raw)).toBe(want);
+  });
+  it('neplatné dá null', async () => {
+    const { parseArea } = await import('@/lib/crm/doc-route');
+    for (const raw of ['', null, 'abc', '-5', '0', '1.2.3']) expect(parseArea(raw as string | null)).toBeNull();
+  });
+});

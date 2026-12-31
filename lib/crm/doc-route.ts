@@ -51,6 +51,14 @@ export function parseEuro(v: string | null): number | null {
   return Number.isFinite(n) && n > 0 && n < 1e9 ? Math.round(n * 100) / 100 : null;
 }
 
+/** Výmera v m²: čiarka aj bodka sú desatinné („58,125“ = 58,125 m², nie 58 125), medzery oddeľujú tisíce. */
+export function parseArea(v: string | null): number | null {
+  const t = (v ?? '').replace(/[\s\u00a0]/g, '').replace(',', '.');
+  if (!/^\d+(\.\d+)?$/.test(t)) return null;
+  const n = Number(t);
+  return n > 0 && n < 1e7 ? Math.round(n * 1000) / 1000 : null;
+}
+
 interface Row {
   id: string; title: string; status: string; transaction: string; property_type: string | null; address?: string | null; lv_no: string | null; parcel_no: string | null;
   area_m2: number | null; asking_price: number | null; anonymized_at: string | null; broker_id: string;
@@ -137,7 +145,7 @@ export async function generate(request: Request, id: string, mode: 'rezervacia' 
     if (pr.touched) { lv = pr.lv; if (pr.ws) { ws.street = pr.ws.street ?? ws.street; ws.number = pr.ws.number ?? ws.number; } }
   }
   // Výmera z formulára (po vyriešení konfliktu náboru a pracovného listu) má prednosť.
-  const areaForm = FD ? parseEuro(fd('area')) : null;
+  const areaForm = FD ? parseArea(fd('area')) : null;
   if (areaForm != null) { mandate.areaM2 = areaForm; if (ws) ws.area = areaForm; }
   // Poschodie bytu vybrané pri rozpore LV a pracovného listu.
   const floorForm = FD ? fd('floor') : null;
