@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { handleRetention } from '@/lib/cron';
+import { cronReporter } from '@/lib/crm/cron-log';
 import { AD_BUCKET, MAX_PHOTO_BYTES, MAX_THUMB_BYTES, thumbPath } from '@/lib/crm/ads';
 import { fetchOffer } from '@/lib/crm/offer-fetch';
 import { syncOffer, type KnownListing } from '@/lib/crm/offer-sync';
@@ -23,6 +24,7 @@ export async function GET(request: Request): Promise<Response> {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const start = Date.now();
   return handleRetention(request, {
+    report: cronReporter('/api/cron/offer'),
     secret: url && key ? (process.env.CRON_SECRET ?? '') : '',
     failure: 'offer_sync_failed',
     run: async () => {

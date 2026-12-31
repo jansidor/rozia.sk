@@ -1,4 +1,5 @@
 import { handleRetention } from '@/lib/cron';
+import { cronReporter } from '@/lib/crm/cron-log';
 import { sendDeadlineDigests } from '@/lib/crm/deadline-mail';
 import { sendMorningDiscord } from '@/lib/crm/discord-morning';
 import { sendMorningPushes } from '@/lib/crm/morning';
@@ -12,6 +13,7 @@ export const maxDuration = 60;
 export async function GET(request: Request): Promise<Response> {
   const configured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
   return handleRetention(request, {
+    report: cronReporter('/api/cron/deadlines'),
     secret: configured ? (process.env.CRON_SECRET ?? '') : '',
     failure: 'deadline_digest_failed',
     run: async () => {
