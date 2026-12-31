@@ -36,7 +36,7 @@ export default async function Mandates({ searchParams }: { searchParams: Promise
   const thumbs = await signedUrls(AD_BUCKET, rows.flatMap((r) => (r.photoPath ? [r.photoPath] : [])));
   const pages = Math.max(1, Math.ceil(total / f.n));
   const page = Math.min(f.p, pages);
-  const th = 'px-3 py-3 text-left text-base font-semibold uppercase text-muted';
+  const th = 'whitespace-nowrap px-3 py-3 text-left text-base font-semibold uppercase text-muted';
   const icon = 'grid size-11 place-items-center rounded-full text-green-950 hover:bg-green-50';
 
   return (
@@ -82,12 +82,12 @@ export default async function Mandates({ searchParams }: { searchParams: Promise
       </form>
 
       <div className="mt-4 overflow-x-auto rounded-2xl border border-subtle bg-white shadow-card">
-        <table className="tabular cards-sm w-full md:min-w-[56rem] text-left">
+        <table className="tabular cards-sm w-full md:min-w-[64rem] text-left">
           <thead className="border-b border-subtle">
             <tr>
               <th scope="col" className={th}>Foto</th><th scope="col" className={th}>Názov / typ / cena</th><th scope="col" className={th}>Stav</th>
               <th scope="col" className={th}>Lokalita</th><th scope="col" className={th}>Maklér</th><th scope="col" className={th}>Pobočka</th>
-              <th scope="col" className={th}>Brutto odmena</th><th scope="col" className={th}>Dátum vytvorenia / aktualizácie</th><th scope="col" className={th}>Akcie</th>
+              <th scope="col" className={th}>Brutto odmena</th><th scope="col" className={th + " !whitespace-normal min-w-[10rem]"}>Dátum vytvorenia / aktualizácie</th><th scope="col" className={th}>Akcie</th>
             </tr>
           </thead>
           <tbody>
@@ -110,7 +110,7 @@ export default async function Mandates({ searchParams }: { searchParams: Promise
                       <span className="absolute left-1.5 top-1.5 rounded bg-[#ffe6ec] px-1.5 text-base font-semibold text-[#9f1239]">{caseLabel(r.caseNo)}</span>
                     </Link>
                   </td>
-                  <td data-label="Názov / typ / cena" className="px-3 py-3">
+                  <td data-label="" className="min-w-[13rem] px-3 py-3">
                     <Link href={`/crm/nabory/${r.id}/`} transitionTypes={['nav-forward']} className="font-semibold underline-offset-4 hover:underline">{r.title}</Link>
                     <span className="block text-muted">{propertyTypeLabel(r.propertyType)}</span>
                     <span className="block">{eur(r.askingPrice)}</span>
@@ -121,8 +121,8 @@ export default async function Mandates({ searchParams }: { searchParams: Promise
                   <td data-label="Maklér" className="px-3 py-3">{staff.get(r.brokerId) ?? (r.brokerId === me.id ? me.fullName : '–')}</td>
                   <td data-label="Pobočka" className="px-3 py-3">{r.branchId ? branchName.get(r.branchId) ?? '–' : '–'}</td>
                   <td data-label="Brutto odmena" className="whitespace-nowrap px-3 py-3">{eur2(r.gross)}</td>
-                  <td data-label="Vytvorené / aktualizované" className="px-3 py-3"><span className="block">{dateTime(r.createdAt)}</span><span className="block text-muted">{dateTime(r.updatedAt)}</span></td>
-                  <td data-label="Akcie" className="px-3 py-3">
+                  <td data-label="Vytvorené / aktualizované" className="whitespace-nowrap px-3 py-3"><span className="block">{dateTime(r.createdAt)}</span><span className="block text-muted">{dateTime(r.updatedAt)}</span></td>
+                  <td data-label="Akcie" className="whitespace-nowrap px-3 py-3">
                     <span className="flex">
                       <Link href={`/crm/nabory/${r.id}/?zalozka=detail`} aria-label={`Detail nehnuteľnosti: ${r.title}`} title="Detail nehnuteľnosti" className={icon}><ScanSearch aria-hidden className="size-5" /></Link>
                       <Link href={`/crm/nabory/${r.id}/`} aria-label={`Upraviť: ${r.title}`} title="Upraviť" className={icon}><Pencil aria-hidden className="size-5" /></Link>
