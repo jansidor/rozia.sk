@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { announceSubmitCancelled } from '@/components/double-submit-guard';
 
 /**
  * Formulár, ktorý sa dá odoslať len raz: po prvom odoslaní zablokuje tlačidlá (opakované kliky nič nerobia), ukáže „pending“ stav
@@ -35,6 +36,7 @@ export function GuardedForm({ action, pendingLabel, className, children }: { act
         if (gaps.length > 0) {
           // Vlastná kontrola namiesto bubliny prehliadača (tá pri dlhom formulári a rádiových tlačidlách ľahko unikne).
           e.preventDefault();
+          announceSubmitCancelled(e.currentTarget);
           setMissing(gaps.map((g) => g.label));
           gaps[0]?.focus.scrollIntoView({ behavior: 'smooth', block: 'center' });
           (gaps[0]?.focus as HTMLElement | undefined)?.focus({ preventScroll: true });
