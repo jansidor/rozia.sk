@@ -12,11 +12,12 @@ const card = 'rounded-2xl border border-subtle bg-white shadow-card';
 /** Karta „Gratulujeme“: produkcia za minulý mesiac, ako v starom CRM. */
 export function CongratsCard({ name, gross, net, career }: { name: string; gross: number; net: number; career: CareerStatus | null }) {
   const near = nearLevelLine(career);
+  const none = gross === 0 && net === 0;
   return (
     <section aria-labelledby="gratulujeme" className={`${card} relative mb-6 overflow-hidden border-t-4 border-t-[#f59e0b] bg-white p-5 xl:col-span-7`}>
       <div className="pr-20 sm:pr-40">
-        <h2 id="gratulujeme" className="text-2xl font-semibold">Gratulujeme {name}!</h2>
-        <p className="mt-1 text-muted">Minulý mesiac si urobil/a produkciu</p>
+        <h2 id="gratulujeme" className="text-2xl font-semibold">{none ? `Dobrý deň, ${name}` : `Gratulujeme ${name}!`}</h2>
+        <p className="mt-1 text-muted">{none ? 'Minulý mesiac si ešte nemal/a žiadnu produkciu' : 'Minulý mesiac si urobil/a produkciu'}</p>
         <p className="mt-3 text-2xl font-semibold text-green-700">{euroText(gross)} / {euroText(net)}</p>
         <p className="text-muted">Hrubá odmena / netto odmena</p>
         {near && <p className="mt-3 text-lg">{near}</p>}
@@ -133,7 +134,7 @@ export function RankingCard({ rows, tab, photos, days, baseQuery }: { rows: Rank
     <section aria-labelledby="rebricek" className={`${card} mb-6 p-5 xl:col-span-12`}>
       <h2 id="rebricek" className="text-xl font-semibold">Rebríček maklérov</h2>
       <p className="mt-1 text-muted">Za posledných {days} dní. Poradie podľa záložky: {RANKING_TABS.find((t) => t.key === tab)!.label}.</p>
-      <nav aria-label="Poradie podľa" className="-mx-1 mt-3 flex overflow-x-auto border-b border-subtle">
+      <nav aria-label="Poradie podľa" className="scroll-hint -mx-1 mt-3 flex overflow-x-auto border-b border-subtle">
         {RANKING_TABS.map((t) => (
           <Link key={t.key} href={`/crm/?${baseQuery}rebricek=${t.key}`} replace aria-current={t.key === tab ? 'true' : undefined} className={tabCls(t.key === tab)}>{t.label}</Link>
         ))}
@@ -141,7 +142,7 @@ export function RankingCard({ rows, tab, photos, days, baseQuery }: { rows: Rank
       {rows.length === 0 ? (
         <p className="mt-4 text-muted">Zatiaľ bez údajov.</p>
       ) : (
-        <div className="mt-2 overflow-x-auto">
+        <div className="scroll-hint mt-2 overflow-x-auto">
           <table className="w-full min-w-[44rem] border-collapse">
             <thead>
               <tr className="border-b border-subtle">

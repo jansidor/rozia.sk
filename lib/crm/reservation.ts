@@ -276,6 +276,8 @@ export function fillReservationXml(xml: string, d: ReservationData): FillResult 
   const second = d.price != null && d.deposit != null && d.price > d.deposit ? d.price - d.deposit : null;
   if (!d.lv) warnings.push('K náboru nie je uložený LV. Opis nehnuteľnosti, LV, parcely a katastrálne územie doplňte ručne.');
   if (d.price == null) warnings.push('V nábore nie je cena. Kúpnu cenu doplňte ručne.');
+  if (d.price != null && d.deposit != null && d.deposit > 0 && d.deposit >= d.price) warnings.push('Záloha je rovnaká alebo vyššia než kúpna cena. Skontrolujte sumy, druhá časť ceny sa nedoplnila.');
+  if ((d.price != null && d.price > 0 && !Number.isInteger(d.price)) || (d.deposit != null && d.deposit > 0 && !Number.isInteger(d.deposit))) warnings.push('Cena alebo záloha nie je celé číslo v eurách, preto sa suma slovom nedoplnila. Doplňte ju ručne.');
   if (d.lv && (d.kind === 'dom' || d.kind === 'stavba') && f.parcels.length === 0) warnings.push('Pozemok pod stavbou nie je na LV evidovaný: uvedie sa len číslo parcely, druh a výmeru doplňte ručne.');
   if (f.owners != null && f.owners > 1) {
     const n = countSk(f.owners, 'vlastník', 'vlastníci', 'vlastníkov');

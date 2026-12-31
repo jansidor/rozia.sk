@@ -12,6 +12,8 @@ import { BRANCH_PAGE_SIZES, branchAddress, branchesHref, filterBranches, parseBr
 export const metadata: Metadata = { title: 'Pobočky' };
 export const dynamic = 'force-dynamic';
 
+const peopleLabel = (n: number) => `${n} ${n === 1 ? 'aktívny človek' : n >= 2 && n <= 4 ? 'aktívni ľudia' : 'aktívnych ľudí'}`;
+
 export default async function Branches({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const f = parseBranchFilters(sp);
@@ -60,7 +62,7 @@ export default async function Branches({ searchParams }: { searchParams: Promise
         </div>
       </form>
 
-      <div className="mt-4 overflow-x-auto rounded-2xl border border-subtle bg-white shadow-card">
+      <div className="scroll-hint mt-4 overflow-x-auto rounded-2xl border border-subtle bg-white shadow-card">
         <table className="tabular cards-sm w-full md:min-w-[56rem] text-left">
           <thead className="border-b border-subtle">
             <tr>
@@ -75,7 +77,7 @@ export default async function Branches({ searchParams }: { searchParams: Promise
               </td></tr>
             ) : shown.map((b) => (
               <tr key={b.id} className={`border-t border-subtle align-middle ${b.active ? '' : 'opacity-75'}`}>
-                <td data-label="Názov" className="px-3 py-3 font-semibold">{b.name}<span className="block text-base font-normal text-muted">{people.get(b.id) ?? 0} aktívnych ľudí</span></td>
+                <td data-label="Názov" className="px-3 py-3 font-semibold">{b.name}<span className="block text-base font-normal text-muted">{peopleLabel(people.get(b.id) ?? 0)}</span></td>
                 <td data-label="Adresa" className="px-3 py-3">{branchAddress(b) || '–'}{!b.street ? <span className="block text-base text-muted">ulica nie je doplnená</span> : null}</td>
                 <td data-label="Telefón" className="px-3 py-3">{b.phone ?? '–'}</td>
                 <td data-label="E-mail" className="px-3 py-3">{b.email ? <a href={`mailto:${b.email}`} className="text-green-700 underline">{b.email}</a> : '–'}</td>

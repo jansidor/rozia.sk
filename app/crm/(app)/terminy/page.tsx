@@ -51,7 +51,7 @@ export default async function Deadlines({ searchParams }: { searchParams: Promis
                         <span className="block font-medium">{deadlineTitle(d, null)}</span>
                         <span className="block truncate text-muted">{d.mandateTitle}{all && names.get(d.brokerId) ? ` · ${names.get(d.brokerId)}` : ''}</span>
                       </span>
-                      <span className={'tabular text-right font-medium ' + tone[k]}>{dueLabel(d.due_date, today)}<span className="block text-base font-normal text-muted">{daysPhrase(daysUntil(d.due_date, today))}</span></span>
+                      <span className={'tabular text-left font-medium sm:text-right ' + tone[k]}>{dueLabel(d.due_date, today)}<span className="block text-base font-normal text-muted">{daysPhrase(daysUntil(d.due_date, today))}</span></span>
                     </Link>
                   </li>
                 ))}

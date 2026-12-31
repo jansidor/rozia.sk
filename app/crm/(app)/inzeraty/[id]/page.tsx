@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { BackLink } from '@/components/back-link';
 import Link from '@/components/crm-link';
 import { notFound } from 'next/navigation';
 import { Download } from 'lucide-react';
@@ -55,7 +56,7 @@ export default async function ListingDetail({ params, searchParams }: { params: 
 
   return (
     <div>
-      <p className="mb-2"><Link href="/crm/inzeraty/" className="text-green-700 underline">← Inzeráty</Link></p>
+      <BackLink href="/crm/inzeraty/">Inzeráty</BackLink>
       <PageTitle lead={<>{adPrice(ad)} · {brokerName ?? 'Bez makléra'} · upravený {dateTime(ad.updated_at)}</>}>{ad.title}</PageTitle>
       <Flash ok={ok} error={chyba} />
       <AdWebChange ad={ad} canEdit={canEdit} />

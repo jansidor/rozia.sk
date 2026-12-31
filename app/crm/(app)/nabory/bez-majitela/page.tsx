@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { fetchAll } from '@/lib/crm/fetch-all';
 import { Fragment } from 'react';
 import Link from '@/components/crm-link';
 import { ArrowLeft, CirclePlus } from 'lucide-react';
@@ -34,7 +35,7 @@ export default async function WithoutOwner({ searchParams }: { searchParams: Pro
 
   const ids = active.map((r) => r.id);
   const [{ data: clientData }, { data: ownerData }, { data: staffData }] = await Promise.all([
-    supa.from('clients').select('id, full_name, owner_id').is('anonymized_at', null).eq('is_placeholder', false).order('full_name').limit(5000),
+    fetchAll(() => supa.from('clients').select('id, full_name, owner_id').is('anonymized_at', null).eq('is_placeholder', false).order('full_name').order('id')),
     ids.length ? supa.from('mandate_owners').select('mandate_id, full_name').in('mandate_id', ids) : Promise.resolve({ data: [] }),
     isAdmin ? supa.from('staff').select('id, full_name').limit(500) : Promise.resolve({ data: null }),
   ]);

@@ -67,6 +67,13 @@ function fold(line: string): string {
 
 const nextDay = (date: string): string => { const d = new Date(`${date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); return iso(d).replace(/-/g, ''); };
 
+const VTIMEZONE_BRATISLAVA = [
+  'BEGIN:VTIMEZONE', 'TZID:Europe/Bratislava',
+  'BEGIN:STANDARD', 'DTSTART:19701025T030000', 'TZOFFSETFROM:+0200', 'TZOFFSETTO:+0100', 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'TZNAME:CET', 'END:STANDARD',
+  'BEGIN:DAYLIGHT', 'DTSTART:19700329T020000', 'TZOFFSETFROM:+0100', 'TZOFFSETTO:+0200', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU', 'TZNAME:CEST', 'END:DAYLIGHT',
+  'END:VTIMEZONE',
+];
+
 /** Nesplnené úlohy s termínom ako udalosti (.ics): bez času celodenné, s časom jednohodinové v pásme Bratislava. Poznámka sa nepridáva: súbor putuje do cudzieho kalendára. */
 export function buildIcs(tasks: CalTask[], now: Date = new Date(), deadlines: CalDeadline[] = [], opts: { subscribe?: boolean; events?: CalEvent[] } = {}): string {
   const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
@@ -86,6 +93,8 @@ export function buildIcs(tasks: CalTask[], now: Date = new Date(), deadlines: Ca
     lines.push('BEGIN:VEVENT', `UID:${d.id}@rozia`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${day}`, `DTEND;VALUE=DATE:${nextDay(d.due_date)}`, `SUMMARY:${esc(d.title)}`, 'END:VEVENT');
   }
   if (opts.events) lines.push(...eventsToIcs(opts.events));
+  // Udalosť s TZID musí mať v súbore aj definíciu pásma (RFC 5545), inak ju niektoré kalendáre (Outlook, Apple) posunú alebo odmietnu.
+  if (lines.some((l) => l.includes('TZID=Europe/Bratislava'))) lines.splice(Math.max(0, lines.indexOf('BEGIN:VEVENT')), 0, ...VTIMEZONE_BRATISLAVA);
   lines.push('END:VCALENDAR');
   return lines.map(fold).join('\r\n') + '\r\n';
 }

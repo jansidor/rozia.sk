@@ -57,7 +57,7 @@ export default async function Tasks({ searchParams }: { searchParams: Promise<{ 
           <span className="mb-1 block text-base font-medium">Čas <span className="font-normal text-muted">(nepovinný)</span></span>
           <input name="time" type="time" className={inputStyles} />
         </label>
-        <div className="flex items-end"><button type="submit" className="min-h-11 w-full rounded-xl bg-green-950 px-5 font-semibold text-white hover:bg-green-900 sm:w-auto">Pridať</button></div>
+        <div className="flex items-end max-sm:order-last"><button type="submit" className="min-h-11 w-full rounded-xl bg-green-950 px-5 font-semibold text-white hover:bg-green-900 sm:w-auto">Pridať</button></div>
         {isAdmin && staff.length > 0 && (
           <label className="block sm:col-span-3">
             <span className="mb-1 block text-base font-medium">Pre koho</span>

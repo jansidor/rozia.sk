@@ -1,4 +1,5 @@
 import 'server-only';
+import { fetchAll } from './fetch-all';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { CalTask } from './calendar';
 import { loadMyDeadlines } from './deadline-load';
@@ -51,7 +52,7 @@ export async function syncStaff(db: SupabaseClient, staffId: string): Promise<Sy
     const { data: ev, error: evError } = await db.rpc('calendar_sync_events', { p_staff: staffId });
     // Kým migrácia 0078 nebeží, udalosti sa nesynchronizujú (úlohy a termíny áno), ale existujúce záznamy udalostí sa nezmažú.
     const events = evError ? null : ((ev ?? []) as SyncEvent[]);
-    const { data: rows } = await db.from('google_calendar_events').select('source_kind, source_id, google_event_id, content_hash').eq('staff_id', staffId).limit(5000);
+    const { data: rows } = await fetchAll(() => db.from('google_calendar_events').select('source_kind, source_id, google_event_id, content_hash').eq('staff_id', staffId).order('source_kind').order('source_id'));
     const mapped: Mapped[] = (rows ?? []).filter((r) => events || r.source_kind !== 'event').map((r) => ({ kind: r.source_kind as SourceKind, id: r.source_id as string, googleId: r.google_event_id as string, hash: r.content_hash as string }));
     const plan = planSync(desiredEvents((tasks ?? []) as CalTask[], deadlines, events ?? []), mapped);
 
@@ -61,8 +62,14 @@ export async function syncStaff(db: SupabaseClient, staffId: string): Promise<Sy
     const guard = async (fn: () => Promise<void>): Promise<void> => {
       try { await fn(); } catch (e) { failure ??= e instanceof GoogleError && e.status === 403 ? 'Google odmietol zápis do kalendára (limit alebo oprávnenie).' : 'Časť udalostí sa nepodarilo zapísať, skúsime znova.'; }
     };
-    const save = (kind: SourceKind, id: string, googleId: string, hash: string) =>
-      db.from('google_calendar_events').upsert({ staff_id: staffId, source_kind: kind, source_id: id, google_event_id: googleId, content_hash: hash });
+    // Zápis prepojenia musí vyjsť: ak by zlyhal, nová udalosť v Google by ostala bez záznamu a nabudúce by sa vytvorila znova (duplicita).
+    // Preto sa v takom prípade práve vytvorená udalosť v Google hneď zmaže a chyba sa vyhodí (zápis sa zopakuje pri ďalšom behu).
+    const save = async (kind: SourceKind, id: string, googleId: string, hash: string, created = false): Promise<void> => {
+      const { error } = await db.from('google_calendar_events').upsert({ staff_id: staffId, source_kind: kind, source_id: id, google_event_id: googleId, content_hash: hash });
+      if (!error) return;
+      if (created) await deleteEvent(token, calendar, googleId).catch(() => undefined);
+      throw new Error('mapping');
+    };
 
     await inPool(take(plan.remove), (m) => guard(async () => {
       await deleteEvent(token, calendar, m.googleId);
@@ -72,11 +79,11 @@ export async function syncStaff(db: SupabaseClient, staffId: string): Promise<Sy
     await inPool(take(plan.update), (u) => guard(async () => {
       const ok = await patchEvent(token, calendar, u.googleId, u.body);
       if (ok) await save(u.kind, u.id, u.googleId, u.hash);
-      else await save(u.kind, u.id, await insertEvent(token, calendar, u.body), u.hash);
+      else await save(u.kind, u.id, await insertEvent(token, calendar, u.body), u.hash, true);
       result.updated += 1;
     }));
     await inPool(take(plan.create), (c) => guard(async () => {
-      await save(c.kind, c.id, await insertEvent(token, calendar, c.body), c.hash);
+      await save(c.kind, c.id, await insertEvent(token, calendar, c.body), c.hash, true);
       result.created += 1;
     }));
     return await finish(failure);

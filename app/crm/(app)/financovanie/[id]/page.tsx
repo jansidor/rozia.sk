@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { BackLink } from '@/components/back-link';
 import Link from '@/components/crm-link';
 import { notFound } from 'next/navigation';
 import { requireStaff } from '@/lib/crm/session';
@@ -51,7 +52,7 @@ export default async function FinancingDetail({ params, searchParams }: { params
 
   return (
     <>
-      <p className="mb-2"><Link href="/crm/financovanie/" className="text-green-700 underline">← Späť na zoznam</Link></p>
+      <BackLink href="/crm/financovanie/">Späť na zoznam</BackLink>
       <PageTitle lead={`${branch?.name ?? 'bez pobočky'} · ${STATUS_SK[mandate.status] ?? mandate.status} · vytvorené ${dateTime(mandate.created_at)}`}>{mandate.title}</PageTitle>
       <Flash ok={ok} error={chyba} />
       {wanted?.financing_wanted && (

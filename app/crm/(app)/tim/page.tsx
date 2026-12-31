@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { fetchAll } from '@/lib/crm/fetch-all';
 import Link from '@/components/crm-link';
 import { Download, Pencil, ScanSearch, Search, Trash2, UserPlus } from 'lucide-react';
 import { requireStaff } from '@/lib/crm/session';
@@ -35,7 +36,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<Rec
     supa.from('staff').select('id, full_name, email, role, branch_id, availability, away_until, active, created_at').order('full_name').limit(1000),
     supa.from('staff_profiles').select('staff_id, phone, billing_name, photo_path, position, supervisor_id, commission_pct, is_manager'),
     supa.from('branches').select('id, name').eq('active', true).order('name'),
-    supa.from('deal_commissions').select('broker_id, gross').gte('closed_at', yearAgo).limit(5000),
+    fetchAll(() => supa.from('deal_commissions').select('broker_id, gross').gte('closed_at', yearAgo).order('mandate_id')),
   ]);
   const gci = new Map<string, number>();
   for (const r of (gciRows ?? []) as { broker_id: string; gross: number }[]) gci.set(r.broker_id, (gci.get(r.broker_id) ?? 0) + Number(r.gross));
@@ -60,7 +61,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<Rec
   const page = Math.min(f.p, pages);
   const shown = rows.slice((page - 1) * f.n, page * f.n);
   const thumbs = await signedUrls(STAFF_PHOTO_BUCKET, shown.flatMap((r) => (r.photoPath ? [r.photoPath] : [])));
-  const th = 'px-3 py-3 text-left text-base font-semibold uppercase text-muted';
+  const th = 'px-2 py-3 text-left text-base font-semibold uppercase text-muted';
   const icon = 'grid size-11 place-items-center rounded-full text-green-950 hover:bg-green-50';
 
   return (
@@ -105,7 +106,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<Rec
         </div>
       </form>
 
-      <div className="mt-4 overflow-x-auto rounded-2xl border border-subtle bg-white shadow-card">
+      <div className="scroll-hint mt-4 overflow-x-auto rounded-2xl border border-subtle bg-white shadow-card">
         <table className="tabular cards-sm w-full md:min-w-[60rem] text-left">
           <thead className="border-b border-subtle">
             <tr>
@@ -124,7 +125,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<Rec
               const self = r.id === me.id;
               return (
                 <tr key={r.id} className={`border-t border-subtle align-middle ${r.status === 'vypnuty' ? 'opacity-75' : ''}`}>
-                  <td data-label="Meno" className="px-3 py-3">
+                  <td data-label="Meno" className="px-2 py-3">
                     <div className="flex items-center gap-3">
                       {thumb
                         // eslint-disable-next-line @next/next/no-img-element
@@ -140,13 +141,13 @@ export default async function Team({ searchParams }: { searchParams: Promise<Rec
                       </div>
                     </div>
                   </td>
-                  <td data-label="Názov firmy / SZČO" className="px-3 py-3">{r.company ?? ''}</td>
-                  <td data-label="Pobočka" className="px-3 py-3">{r.branchId ? branchName.get(r.branchId) ?? '–' : '–'}</td>
-                  <td data-label="Pozícia" className="px-3 py-3">{r.position}{r.position !== r.roleLabel && r.role !== 'broker' ? <span className="block text-muted">{ROLE_LABEL[r.role as keyof typeof ROLE_LABEL] ?? r.role}</span> : null}</td>
-                  <td data-label="Úroveň" className="px-3 py-3">{r.level ? <span className="whitespace-nowrap rounded-md bg-warning-bg px-1.5 text-base font-semibold text-warning" title={r.level.manual ? 'Percento určil admin' : r.level.name ? `Kariérna úroveň ${r.level.name}` : 'Pásmo podľa hrubej provízie za 12 mesiacov'}>{r.level.pct} %{r.level.manual ? ' (určené)' : ''}{r.level.name ? ` · ${r.level.name}` : ''}</span> : '–'}</td>
-                  <td data-label="Kontakt" className="px-3 py-3"><a href={`mailto:${r.email}`} className="block text-green-700 underline">{r.email}</a>{r.phone ? <span className="block">{r.phone}</span> : null}</td>
-                  <td data-label="Stav" className="px-3 py-3"><span className={`inline-flex rounded-full px-2.5 py-0.5 text-base font-semibold ring-1 ring-inset ${STATUS_STYLE[r.status]}`}>{USER_STATUS_LABEL[r.status]}</span></td>
-                  <td data-label="Akcie" className="px-3 py-3">
+                  <td data-label="Názov firmy / SZČO" className="px-2 py-3">{r.company ?? ''}</td>
+                  <td data-label="Pobočka" className="px-2 py-3">{r.branchId ? branchName.get(r.branchId) ?? '–' : '–'}</td>
+                  <td data-label="Pozícia" className="px-2 py-3">{r.position}{r.position !== r.roleLabel && r.role !== 'broker' ? <span className="block text-muted">{ROLE_LABEL[r.role as keyof typeof ROLE_LABEL] ?? r.role}</span> : null}</td>
+                  <td data-label="Úroveň" className="px-2 py-3">{r.level ? <span className="rounded-md bg-warning-bg px-1.5 text-base font-semibold text-warning" title={r.level.manual ? 'Percento určil admin' : r.level.name ? `Kariérna úroveň ${r.level.name}` : 'Pásmo podľa hrubej provízie za 12 mesiacov'}>{r.level.pct} %{r.level.manual ? ' (určené)' : ''}{r.level.name ? <span className="block">{r.level.name}</span> : null}</span> : '–'}</td>
+                  <td data-label="Kontakt" className="px-2 py-3"><a href={`mailto:${r.email}`} className="block text-green-700 underline">{r.email}</a>{r.phone ? <span className="block">{r.phone}</span> : null}</td>
+                  <td data-label="Stav" className="px-2 py-3"><span className={`inline-flex rounded-full px-2.5 py-0.5 text-base font-semibold ring-1 ring-inset ${STATUS_STYLE[r.status]}`}>{USER_STATUS_LABEL[r.status]}</span></td>
+                  <td data-label="Akcie" className="whitespace-nowrap px-2 py-3">
                     <span className="flex">
                       <Link href={`/crm/tim/${r.id}/`} aria-label={`Detail: ${r.name}`} title="Detail" className={icon}><ScanSearch aria-hidden className="size-5" /></Link>
                       <Link href={`/crm/tim/${r.id}/#karta`} aria-label={`Upraviť: ${r.name}`} title="Upraviť" className={icon}><Pencil aria-hidden className="size-5" /></Link>

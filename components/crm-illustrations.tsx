@@ -74,11 +74,6 @@ export function PersonBadgeArt({ className = '' }: P) {
   );
 }
 
-/** Pohár pre budúcu pozíciu. */
-export function CupMiniArt({ className = '' }: P) {
-  return <TrophyArt className={className} />;
-}
-
 /** Prázdny stav kalendára. */
 export function CalendarArt({ className = '' }: P) {
   return (
